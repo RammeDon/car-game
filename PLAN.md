@@ -106,3 +106,15 @@ Measured the way the player drives: controller, every aid off (`tests/physics/bi
 | F1-F5 | Small trees | 1.5-4.5 m within 8 m of the road, 2-9 km/h each, all back after starting over |
 | J1-J4 | Fast stage | 5-6 km, four straights over 350 m, three jumps of 42 m and more, every landing on the wheels, first stage unchanged |
 
+## Added after the fifth feedback round
+
+| | What | Goal |
+|---|---|---|
+| P1 | Triggers | what the controller reports, also where the browser says "pressed" from 12 % on |
+| P2, P4 | Half a pedal | half the pull at any engine speed, half the braking force, each within 5 points |
+| P3, P5 | Part throttle | also counts while the turbo winds up; the automatic gearbox does not hunt |
+| S15, S16 | Engine off the throttle | 5 to 9 dB below full throttle at any speed, no hole after lifting off |
+| S6 and on | Crashes | twenty of the same kind all differ; wood in trees, stone in rocks, scraping in glances; light, medium and hard are different sounds |
+| M | Music | every song credited, with a dated copy of its licence, all at -14 LUFS, no gap between two |
+| U1-U4 | Screens | figures of the car, stage cards, medals and settings are true and tested |
+| | Garage | costs less to draw than driving; home, stage, home, other stage without a reload and without growing memory (`play.ts round`) |

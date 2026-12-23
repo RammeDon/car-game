@@ -6,6 +6,9 @@ export interface Crossing { index: number; time: number; gain: number | null; le
 type Store = Pick<Storage, 'getItem' | 'setItem'>;
 const KEY = 'gravel-sectors-1';
 
+/** Best time of a stage without opening it, 0 if there is none. */
+export function bestTime(store: Store | null, id: string): number { try { return (JSON.parse(store?.getItem(KEY) ?? '{}')[id] as Saved | undefined)?.best?.total ?? 0; } catch { return 0; } }
+
 export class Sectors {
   /** Distance along the stage where each sector ends. */
   readonly ends: number[]; done: number[] = []; saved: Saved = { best: null, fastest: Array(SECTORS).fill(null) }; /** The run to beat, as it was at the start. */ rival: number[] | null = null; private total = 0;

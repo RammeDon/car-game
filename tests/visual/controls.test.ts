@@ -19,7 +19,9 @@ describe('controllers', () => {
     const up = [...rest]; up[9] = -1; expect(raw([], up).b[12]).toBe(1); const down = [...rest]; down[9] = 0.14; expect(raw([], down).b[13]).toBe(1); expect(raw([], down).b[12]).toBe(0); const gas = [...rest]; gas[4] = 1; expect(raw([], gas).b[7]).toBe(1); const look = [...rest]; look[2] = 0.8; look[5] = -0.6; expect(raw([], look).rx).toBe(0.8); expect(raw([], look).ry).toBe(-0.6);
   });
   it('C4 in a menu the same buttons move through it, and the car gets nothing', () => {
-    const got: string[] = [], i = new Input(a => got.push(a)); for (const b of [12, 13, 14, 15, 0, 1]) press(i, [b]); expect(got).toEqual(['menu-up', 'menu-down', 'menu-left', 'menu-right', 'menu-ok', 'menu-back']); now = pad([0, 7], [1, 0, 1, 0]); i.poll(); expect([i.raw.throttle, i.raw.handbrake, i.raw.steer, i.look.x]).toEqual([0, 0, 0, 0]);
+    const got: string[] = [], i = new Input(a => got.push(a)); for (const b of [12, 13, 14, 15, 0, 1]) press(i, [b]); expect(got).toEqual(['menu-up', 'menu-down', 'menu-left', 'menu-right', 'menu-ok', 'menu-back']); now = pad([0, 7], [1, 0, 1, 0]); i.poll(); expect([i.raw.throttle, i.raw.handbrake, i.raw.steer]).toEqual([0, 0, 0]);
+    // The car in the garage may be turned and revved, and nothing of that is left when the drive begins
+    expect([i.look.x, i.rev]).toEqual([1, 1]); i.release(); expect(i.look.x).toBe(0);
     // The press that closes the menu does nothing on the road
     got.length = 0; i.menu = false; i.poll(); expect(got).toEqual([]);
   });

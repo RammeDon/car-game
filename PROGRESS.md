@@ -209,3 +209,16 @@ The player liked the engine, the gravel and the handling. To fix: bangs like a b
 - Drawing load against round 2: 4 to 11 % more triangles at three fixed places.
 - The stage of the first rounds is unchanged, byte for byte.
 
+## Feedback round 5: pedals, engine off throttle, crashes, home screen, music
+- **Pedals:** browsers call a trigger "pressed" from about 12 % on, and the game took that for 100 %. Now it reads the way itself. Half a pedal used to give 77 % of the
+  pull, now 50. Two things leaned on the old curve and got weaker without notice: idle control and the throttle blip on a downshift, which keeps the front wheels
+  turning under hard braking. A test for braking in a corner showed it.
+- **Engine off the throttle** was 22 dB below full throttle, close to silent. In a recording of a real rally-type car it falls by 2 to 4 dB while the revs drop. Now 6 to 8.
+- **Crashes:** the old clips were mono, half of them from old tape, without bass, and every big one contained the same two hits. 123 new clips from 84 CC0 recordings. Each
+  crash is a blow, then damage, then what falls down. Groaning and buckling metal is partly put together from small pieces, no free recording was good enough.
+- **Home screen:** a garage modelled from scanned CC0 models, its light computed beforehand in two groups. First try of the light: the floor came out black, because it faced
+  downwards. A flat stand-in for the light showed that before hours of computing were wasted.
+- **Stages** now change without reloading the page: all of them are written into the same maps. The picture stands still during a pause, which also rests the graphics card.
+- **Music:** ten songs under CC0 or CC BY 4.0. Seven were dropped because page, file or album contradicted each other about the licence.
+- **For a public site:** one invented sponsor name turned out to be a real tyre brand and was replaced. The screen font had never been shipped, everybody saw a stand-in.
+

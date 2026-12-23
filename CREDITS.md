@@ -1,5 +1,37 @@
 # Credits
 
+## Music
+
+Fetched, levelled and encoded by `tools/assets/music.py`. What each licence page said on the day it was read is kept in
+[docs/licences/music](docs/licences/music). CC BY songs must be named wherever the game is shown, with the lines below. The CC0 songs
+need no credit and get one all the same.
+
+| Song | By | Used for | BPM | Length | Licence |
+|---|---|---|---|---|---|
+| 256x Oversampling | sdacfn | Home and finish screen | 127 | 4:03 | CC0 1.0 |
+| Blue | Of Far Different Nature | Home and finish screen | 128 | 2:54 | CC BY 4.0 |
+| String Theory | Andre Jetson | Home and finish screen | 125 | 4:16 | CC BY 4.0 |
+| Storm Chase | Grumplefunk | Driving | 164 | 4:43 | CC BY 4.0 |
+| Dreique Le Mar | Grumplefunk | Driving | 148 | 4:06 | CC BY 4.0 |
+| Pressurized | Grumplefunk | Driving | 164 | 5:05 | CC BY 4.0 |
+| Rumbling Roof | Soft and Furious | Driving | 135 | 5:00 | CC0 1.0 |
+| Beachclub | Michett | Driving | 130 | 3:11 | CC BY 4.0 |
+| Another Step Back | Of Far Different Nature | Driving | 169 | 3:03 | CC BY 4.0 |
+| Crypt | Of Far Different Nature | Driving | 180 | 3:27 | CC BY 4.0 |
+
+- "256x Oversampling" by sdacfn, licence [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/), from [Free Music Archive](https://freemusicarchive.org/music/sdacfn/single/256x-oversampling/). Changes: re-encoded, volume adjusted, silence trimmed.
+- "Blue" from the album Escape by Of Far Different Nature, licence [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), from [archive.org](https://archive.org/details/ofdn-escape). Changes: re-encoded, volume adjusted, silence trimmed, quiet start shortened.
+- "String Theory" by Andre Jetson, licence [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), from [Free Music Archive](https://freemusicarchive.org/music/Andre_Jetson/single/Andre_Jetson_-_String_Theory/). Changes: re-encoded, volume adjusted, silence trimmed.
+- "Storm Chase" by Grumplefunk, licence [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), from [Free Music Archive](https://freemusicarchive.org/music/grumplefunk/single/storm-chase/). Changes: re-encoded, volume adjusted, silence trimmed.
+- "Dreique Le Mar" by Grumplefunk, licence [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), from [Free Music Archive](https://freemusicarchive.org/music/grumplefunk/single/dreique-le-mar/). Changes: re-encoded, volume adjusted, silence trimmed.
+- "Pressurized" by Grumplefunk, licence [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), from [Free Music Archive](https://freemusicarchive.org/music/grumplefunk/single/pressurized/). Changes: re-encoded, volume adjusted, silence trimmed.
+- "Rumbling Roof" by Soft and Furious, licence [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/), from [Free Music Archive](https://freemusicarchive.org/music/Soft_and_Furious/Dancing_in_the_closet/Soft_and_Furious_-_Dancing_in_the_closet_-_01_Rumbling_Roof/). Changes: re-encoded, volume adjusted, silence trimmed.
+- "Beachclub" by Michett, licence [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), from [Free Music Archive](https://freemusicarchive.org/music/Michett/single/Beachclub/). Changes: re-encoded, volume adjusted, silence trimmed.
+- "Another Step Back" by Of Far Different Nature, licence [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), from [archive.org](https://archive.org/details/another-step-back). Changes: re-encoded, volume adjusted, silence trimmed.
+- "Crypt" by Of Far Different Nature, licence [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), from [archive.org](https://archive.org/details/another-step-back). Changes: re-encoded, volume adjusted, silence trimmed.
+
+None of the artists has anything to do with this game or has endorsed it.
+
 ## Software
 
 | Name | Author | Licence | Used for |
@@ -11,7 +43,7 @@
 ## Assets
 
 All from [Poly Haven](https://polyhaven.com), licence CC0. Downloaded by `tools/assets/fetch.ts`, reduced and
-repacked by `tools/blender/trees.py`, `tools/blender/props.py` and `tools/assets/pack.py`.
+repacked by `tools/blender/trees.py`, `tools/blender/props.py`, `tools/blender/garage.py` and `tools/assets/pack.py`.
 
 | Asset | Used for |
 |---|---|
@@ -21,34 +53,87 @@ repacked by `tools/blender/trees.py`, `tools/blender/props.py` and `tools/assets
 | `tree_stump_01`, `tree_stump_02`, `dead_tree_trunk`, `dead_tree_trunk_02`, `dry_branches_medium_01` | Dead wood |
 | `grass_path_3`, `forest_ground_04`, `brown_mud_rocks_01`, `brown_mud_03`, `forrest_ground_01`, `forest_leaves_02` | Ground textures |
 | `kloofendal_28d_misty_puresky` | Sky and lighting |
+| `garage_floor`, `factory_brick`, `painted_worn_brick`, `corrugated_iron_02`, `concrete_wall_006`, `painted_metal_shutter`, `rusty_metal_02` | Walls, floor and doors of the garage |
+| `overhead_crane`, `metal_tool_chest`, `metal_toolbox`, `drawer_cabinet`, `metal_office_desk`, `metal_stool_01`, `industrial_storage_cart`, `power_box_01`, `modular_industrial_pipes_01`, `industrial_wall_lamp`, `ladder_sectioned_01`, `hand_truck` | Furniture of the garage |
+| `drill_press_01`, `bench_vice_01`, `Drill_01`, `pipe_wrench`, `ratchet_wrench`, `old_military_compressor`, `portable_generator`, `portable_welding_cart` | Tools and machines |
+| `metal_jerrycan`, `barrel_03`, `Barrel_01`, `propane_tank`, `oil_tin`, `lubricant_spray`, `cardboard_box_01`, `plastic_crate_01`, `metal_trash_can`, `korean_fire_extinguisher_01`, `garden_hose_wall_mounted_01`, `boombox` | Things lying about |
 
 ## Sounds
 
-Bangs and collisions are cut and layered from these recordings by `tools/assets/sounds.py`. All are CC0, checked on each recording's own page.
+Bangs and collisions are cut and layered from these recordings by `tools/assets/sounds.py` and `tools/assets/crashes.py`. All are CC0, checked on each
+recording's own page. Buckling sheet metal, part of the groans and part of the scraping are put together from hundreds of small pieces of them.
 
 | Recording | By | Used for |
 |---|---|---|
 | [The Free Firearm Sound Library](https://archive.org/details/the-free-firearm-sound-effects-library-by-still-north-media): Mossberg, Model 12, Nova, Mosin Nagant, Tikka, CD | Still North Media | Exhaust bangs |
-| SSE Library [Metal](https://archive.org/details/SSE_Library_METAL), [Destruction](https://archive.org/details/SSE_Library_DESTRUCTION), [Rocks](https://archive.org/details/SSE_Library_ROCKS) | USC School of Cinematic Arts | Dents, crashes, stones, scraping |
-| Freesound [346299](https://freesound.org/s/346299/), [346300](https://freesound.org/s/346300/) | PauliusI | Car crash, outside and inside |
-| [209965](https://freesound.org/s/209965/) | jrosin | Rally crash |
-| [592388](https://freesound.org/s/592388/) | magnuswaker | Broken glass |
-| [397596](https://freesound.org/s/397596/), [504626](https://freesound.org/s/504626/), [584891](https://freesound.org/s/584891/) | Nightflame, leonelmail, KrystianPawlowski | Heavy thuds |
-| [321482](https://freesound.org/s/321482/), [340495](https://freesound.org/s/340495/), [587442](https://freesound.org/s/587442/) | dslrguide, mickyman5000, SamsterBirdies | Sheet metal |
-| [645349](https://freesound.org/s/645349/), [869103](https://freesound.org/s/869103/), [637912](https://freesound.org/s/637912/), [594382](https://freesound.org/s/594382/), [660471](https://freesound.org/s/660471/), [683793](https://freesound.org/s/683793/) | studio-cill, ozymandias37, kyles, Elandre01, lukabea, Elements-Library | Cracking wood and branches |
-| [179341](https://freesound.org/s/179341/), [683787](https://freesound.org/s/683787/), [669451](https://freesound.org/s/669451/), [360560](https://freesound.org/s/360560/) | lolamadeus, Elements-Library, EricsSoundschmiede, jordir | Gravel and stones |
+| Freesound [475221](https://freesound.org/s/475221/), [476121](https://freesound.org/s/476121/) | Sheyvan | Sheet metal |
+| Freesound [569406](https://freesound.org/s/569406/), [569407](https://freesound.org/s/569407/), [569408](https://freesound.org/s/569408/), [569409](https://freesound.org/s/569409/), [569411](https://freesound.org/s/569411/), [569413](https://freesound.org/s/569413/) | Sheyvan | Weight |
+| Freesound [569470](https://freesound.org/s/569470/), [569474](https://freesound.org/s/569474/), [569482](https://freesound.org/s/569482/), [569485](https://freesound.org/s/569485/), [830873](https://freesound.org/s/830873/) | Sheyvan | Leaves and needles |
+| Freesound [569497](https://freesound.org/s/569497/), [569498](https://freesound.org/s/569498/), [569499](https://freesound.org/s/569499/), [569500](https://freesound.org/s/569500/), [569501](https://freesound.org/s/569501/), [569502](https://freesound.org/s/569502/), [569503](https://freesound.org/s/569503/), [569504](https://freesound.org/s/569504/), [569505](https://freesound.org/s/569505/), [569506](https://freesound.org/s/569506/), [569507](https://freesound.org/s/569507/), [569508](https://freesound.org/s/569508/) | Sheyvan | Rock |
+| Freesound [569706](https://freesound.org/s/569706/) | Sheyvan | Wood |
+| Freesound [569735](https://freesound.org/s/569735/), [569736](https://freesound.org/s/569736/), [569737](https://freesound.org/s/569737/), [569738](https://freesound.org/s/569738/), [569739](https://freesound.org/s/569739/), [569740](https://freesound.org/s/569740/) | Sheyvan | Trickling stones |
+| Freesound [587442](https://freesound.org/s/587442/), [587443](https://freesound.org/s/587443/) | SamsterBirdies | Scrap metal: the body of every hard crash, buckling, groans |
+| Freesound [262516](https://freesound.org/s/262516/) | Stereo Surgeon | Metal crash: dents and buckles |
+| Freesound [157300](https://freesound.org/s/157300/) | husky70 | Crushed can, slowed down: buckles |
+| Freesound [518731](https://freesound.org/s/518731/) | Ashley12275 | Metal clicks: buckles, cracking plastic |
+| Freesound [497427](https://freesound.org/s/497427/) | JavierSerrat | Light dents |
+| Freesound [340495](https://freesound.org/s/340495/) | mickyman5000 | Sheet metal, dull blows |
+| Freesound [321482](https://freesound.org/s/321482/), [321488](https://freesound.org/s/321488/) | dslrguide | Sheet metal, scraping |
+| Freesound [445775](https://freesound.org/s/445775/) | DDT197 | Weight of the blow, 40 to 110 Hz |
+| Freesound [346300](https://freesound.org/s/346300/) | PauliusI | Weight, recorded inside a car |
+| Freesound [397596](https://freesound.org/s/397596/) | Nightflame | Dull blows |
+| Freesound [504626](https://freesound.org/s/504626/) | leonelmail | Dull blows |
+| Freesound [584891](https://freesound.org/s/584891/) | KrystianPawlowski | Dull blows |
+| Freesound [104351](https://freesound.org/s/104351/), [104361](https://freesound.org/s/104361/), [104365](https://freesound.org/s/104365/) | RutgerMuller | Groaning metal, scraping |
+| Freesound [380005](https://freesound.org/s/380005/) | sfstudios | Groaning metal |
+| Freesound [496836](https://freesound.org/s/496836/) | hinchinbrook | Groaning metal |
+| Freesound [556714](https://freesound.org/s/556714/) | NachtmahrTV | Groaning metal |
+| Freesound [172411](https://freesound.org/s/172411/) | EagleStealthTeam | Groaning metal |
+| Freesound [504585](https://freesound.org/s/504585/) | knoptop | Plastic: the bumper |
+| Freesound [592388](https://freesound.org/s/592388/) | magnuswaker | Broken glass |
+| Freesound [336425](https://freesound.org/s/336425/) | 221Beimesche | Broken glass, falling pieces |
+| Freesound [444134](https://freesound.org/s/444134/) | lurpsis | Broken glass, falling pieces |
+| Freesound [221528](https://freesound.org/s/221528/) | unfa | Broken glass |
+| Freesound [203368](https://freesound.org/s/203368/) | C_Rogers | Broken glass, falling pieces |
+| Freesound [613879](https://freesound.org/s/613879/) | RangoAnimations | Broken glass |
+| Freesound [869103](https://freesound.org/s/869103/) | ozymandias37 | Cracking trunk, a tree hitting the ground |
+| Freesound [494071](https://freesound.org/s/494071/) | Kinoton | Tearing trunk, a tree hitting the ground |
+| Freesound [515312](https://freesound.org/s/515312/), [515313](https://freesound.org/s/515313/) | matt_beer | Cracking wood |
+| Freesound [183452](https://freesound.org/s/183452/), [183453](https://freesound.org/s/183453/) | utsuru | Cracking wood |
+| Freesound [794522](https://freesound.org/s/794522/) | modusmogulus | Cracking wood |
+| Freesound [400644](https://freesound.org/s/400644/), [400645](https://freesound.org/s/400645/), [400646](https://freesound.org/s/400646/) | LampEight | Breaking branches, falling twigs |
+| Freesound [537436](https://freesound.org/s/537436/) | wavecal22 | Breaking branches |
+| Freesound [109357](https://freesound.org/s/109357/) | SoundCollectah | Breaking twigs |
+| Freesound [660471](https://freesound.org/s/660471/) | lukabea | Breaking twigs |
+| Freesound [594382](https://freesound.org/s/594382/) | Elandre01 | Breaking branches |
+| Freesound [637912](https://freesound.org/s/637912/) | kyles | Breaking branches |
+| Freesound [874461](https://freesound.org/s/874461/) | FairhavenCollection | Branches and leaves along the car |
+| Freesound [437356](https://freesound.org/s/437356/) | giddster | Branches and leaves |
+| Freesound [550342](https://freesound.org/s/550342/) | Nox_Sound | Falling stones, gravel |
+| Freesound [179341](https://freesound.org/s/179341/) | lolamadeus | Gravel |
+| Freesound [683787](https://freesound.org/s/683787/) | Elements-Library | Gravel |
+| Freesound [360560](https://freesound.org/s/360560/) | jordir | Small stones |
+| Freesound [422431](https://freesound.org/s/422431/), [422437](https://freesound.org/s/422437/) | BehanSean | Scraping metal |
+| Freesound [185596](https://freesound.org/s/185596/) | qubodup | Loose metal parts |
 
-The turbo whistle is synthesised. Its pitch follows measurements of [WRX - Exhaust sounds](https://freesound.org/s/273334/) by ulose2piranha (CC0); no part of the recording is in the game.
 
 ## Original work
 
 The car, livery, grass, stage layout, physics and the synthesised engine, turbo, gear, gravel and wind sounds are made for this project.
 The car is inspired by early-2000s rally saloons and is not a copy of a real one. Sponsor names are invented.
 
+## Fonts
+
+| Font | By | Licence | Used for |
+|---|---|---|---|
+| [Saira](https://github.com/Omnibus-Type/Saira) | The Saira Project Authors | SIL Open Font License 1.1 | All text on the screen |
+| [Exo 2](https://github.com/googlefonts/Exo-2.0) | The Exo 2 Project Authors | SIL Open Font License 1.1 | The logo, the neon sign, lettering on the car |
+| Saira Condensed, Barlow Condensed | Omnibus-Type, The Barlow Project Authors | SIL Open Font License 1.1 | Lettering on the car |
+
+<!-- What follows is not shown in the game. -->
+
 ## References, not included
 
 WRC Wales 2014 onboard footage and a clip of a Subaru rally car (archive.org) were only used to compare against.
 
-## Fonts
-
-Exo 2, Saira Condensed and Barlow Condensed (SIL Open Font License 1.1) for the livery and on-screen text.
+The turbo whistle is synthesised. Its pitch follows measurements of [WRX - Exhaust sounds](https://freesound.org/s/273334/) by ulose2piranha (CC0); no part of the recording is in the game.
