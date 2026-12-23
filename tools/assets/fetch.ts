@@ -13,7 +13,9 @@ export const GARAGE_MODELS = ['metal_tool_chest', 'metal_toolbox', 'drill_press_
 export const MODELS_BLEND = ['fir_tree_01', 'pine_tree_01', 'fir_sapling_medium', 'fir_sapling'];
 /** Finer versions of single textures. */
 const FINE: [string, string[]][] = [['fir_tree_01', ['twig_diff', 'twig_alpha', 'twig_nor_gl']], ['fir_sapling_medium', ['twigs_diff', 'twigs_alpha', 'twigs_nor_gl']]];
-const HDRIS = ['kloofendal_28d_misty_puresky'];
+/** The winter mountain: see tools/assets/alps_ground.py. */
+export const ALPS_TEXTURES = ['asphalt_02', 'snow_02', 'rock_face_03', 'snow_floor', 'withered_grass', 'gravel_floor_02'];
+const HDRIS = ['kloofendal_28d_misty_puresky', 'syferfontein_18d_clear_puresky', 'snow_field_puresky', 'qwantani_night_puresky'];
 
 async function get(url: string, file: string): Promise<void> {
   if (existsSync(file)) return;
@@ -31,7 +33,7 @@ type Files = Record<string, any>;
 const files = async (id: string): Promise<Files> => (await fetch(`https://api.polyhaven.com/files/${id}`, { headers: { 'User-Agent': 'asset-fetch/1.0' } })).json() as Promise<Files>;
 
 const jobs: Record<string, () => Promise<void>> = {};
-for (const [id, group] of [...TEXTURES.map(t => [t, 'tex']), ...GARAGE_TEXTURES.map(t => [t, 'garage-tex'])]) jobs[`${group}:${id}`] = async () => {
+for (const [id, group] of [...TEXTURES.map(t => [t, 'tex']), ...GARAGE_TEXTURES.map(t => [t, 'garage-tex']), ...ALPS_TEXTURES.map(t => [t, 'alps-tex'])]) jobs[`${group}:${id}`] = async () => {
   const f = await files(id);
   for (const m of ['Diffuse', 'nor_gl', 'arm', 'Displacement']) { const e = f[m]?.['2k']?.jpg ?? f[m]?.['2k']?.png; if (e) await get(e.url, join(ROOT, 'tex', id, m + (e.url.endsWith('png') ? '.png' : '.jpg'))); }
 };

@@ -89,8 +89,10 @@ export class Control {
     const turn = Math.min(1, Math.abs(u)), slideNow = Math.min(1, Math.max(0, Math.abs(car.driftAngle) - 0.10) / 0.25), slip = Math.max(axle(0), axle(2)), best = (0.19 - 0.05 * turn) * (1 - 0.8 * slideNow);
     if (v > 3) this.foot = Math.max(0.40 - 0.35 * slideNow, Math.min(1, this.foot + Math.max(-12, Math.min(5, (best - slip) * 40)) * dt * A.brake)); else this.foot = Math.min(1, this.foot + 4 * dt);
     if (this.brake < 0.05 || A.brake === 0) this.foot = 1;
-    // Throttle foot: a little wheelspin is quick on gravel, a lot only digs
-    { let q = 0, n = 1; for (let k = 0; k < 4; k++) { const w = car.wheels[k]; q += (car.drive.w[k] * car.tyre.radius - car.speedForward) / Math.max(4, Math.abs(car.speedForward)) * w.fz; n += w.fz; } const spin = q / n; this.ease = Math.max(0.25, Math.min(1, this.ease + Math.max(-9, Math.min(3.5, (0.13 - spin) * 45)) * dt)); if (A.traction === 0 || this.throttle < 0.05) this.ease = 1; }
+    // Throttle foot: a little wheelspin is quick on gravel, a lot only digs. On ice even a careful foot is too much for driven wheels: with
+    // anti-lock brakes on, the same help feathers the throttle there, and only there
+    const feather = Math.max(A.traction, A.brake * Math.min(0.85, Math.max(0, 0.55 - this.mu) * 5)), share = car.p.frontShare;
+    { let q = 0, n = 1; for (let k = share === 0 ? 2 : 0; k < (share === 1 ? 2 : 4); k++) { const w = car.wheels[k]; q += (car.drive.w[k] * car.tyre.radius - car.speedForward) / Math.max(4, Math.abs(car.speedForward)) * w.fz; n += w.fz; } const spin = q / n; this.ease = Math.max(0.25, Math.min(1, this.ease + Math.max(-9, Math.min(3.5, (0.13 - spin) * 45)) * dt)); if (feather === 0 || this.throttle < 0.05) this.ease = 1; }
     const i = car.input; i.steer = this.steer; i.handbrake = raw.handbrake;
     // Reverse: brake pedal at standstill selects reverse, as players expect with an automatic gearbox
     if (car.autoShift) {
@@ -100,6 +102,6 @@ export class Control {
       else if (car.gear === 0) car.shift(this.brake > 0.5 ? -1 : 1);
       if (car.gear === -1) { i.throttle = this.brake; i.brake = this.throttle; return; }
     }
-    i.throttle = this.throttle * (1 - (1 - this.ease) * A.traction); i.brake = this.brake * this.foot;
+    i.throttle = this.throttle * (1 - (1 - this.ease) * feather); i.brake = this.brake * this.foot;
   }
 }

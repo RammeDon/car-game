@@ -25,7 +25,7 @@ export async function drive(kind: 'ideal' | 'keyboard' | 'pad' | 'skilled', pace
     if (bot instanceof PadBot || bot instanceof SkilledBot) ctl.update(car, { left: 0, right: 0, up: 0, down: 0, handbrake: 0, analogue: true, steer: bot.steer, throttle: bot.throttle, brake: bot.brake }, DT);
     sim.step(); t += DT;
     if (!Number.isFinite(car.px + car.vy + car.wy)) { nan = true; break; }
-    const verdict = limits.update(car, DT); if (verdict === 'warn') warned += DT; else if (verdict !== 'ok') { sent++; log.push(`${verdict} s=${bot.s.toFixed(0)}`); limits.reset(bot.s); }
+    const verdict = limits.update(car, DT); if (verdict === 'warn') warned += DT; else if (verdict !== 'ok') { sent++; log.push(`${verdict} s=${bot.s.toFixed(0)}`); const q = stage.place(Math.max(stage.data.startS, limits.s - 4), 0); car.reset(q.x, q.z, q.yaw, 0, 1); limits.reset(limits.s - 4); if (sent > 12) break; }
     const dr = Math.abs(car.driftAngle) * 57.3;
     if (bot.offRoad > maxOff) maxOff = bot.offRoad; if (bot.offRoad > 1) offTime += DT; maxDrift = Math.max(maxDrift, dr); top = Math.max(top, car.speed * 3.6); if (dr > 8) slideTime += DT;
     if (car.wheels.every(w => !w.contact)) air += DT;

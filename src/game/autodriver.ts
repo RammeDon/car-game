@@ -26,7 +26,7 @@ export class AutoDriver {
       if (jump) vm = Math.min(vm, (jump.extra === 'big' ? 46 : 43) * Math.min(1.06, 0.5 + pace * 0.55)); else if (kv < 0) vm = Math.min(vm, Math.sqrt(9.81 * 1.5 / -kv));
       v[i] = vm;
     }
-    for (let i = n - 2; i >= 0; i--) v[i] = Math.min(v[i], Math.sqrt(v[i + 1] ** 2 + 2 * aBrake * (winter ? winter[i] * 0.92 : 1 - 0.4 * stage.mud[i])));
+    for (let i = n - 2; i >= 0; i--) v[i] = Math.min(v[i], Math.sqrt(v[i + 1] ** 2 + 2 * (winter ? Math.max(0.5, aBrake * winter[i] * 0.92 + 9.81 * (stage.py[i + 1] - stage.py[i])) : aBrake * (1 - 0.4 * stage.mud[i])))); // downhill the slope pushes
     for (let i = 1; i < n; i++) v[i] = Math.min(v[i], Math.sqrt(v[i - 1] ** 2 + 2 * aAcc) + 3);
     for (let i = n - 60; i < n; i++) v[i] = Math.min(v[i], Math.max(0, (n - 25 - i)) * 0.6);
   }
@@ -60,6 +60,7 @@ export class AutoDriver {
     this.slow = speed < 1.2 && v > 3 ? this.slow + dt : 0;
   }
   get stuck(): boolean { return this.slow > 3; }
+  /** Seconds without getting anywhere. */ get waiting(): number { return this.slow; }
 }
 
 /** Where a person looks: how hard to turn, -1 to 1, to reach a point ahead on the line, allowing for their own reaction time. */
@@ -67,7 +68,9 @@ function aim(st: Way, c: Vehicle, s: number, lead: number): number {
   const v = Math.max(4, c.speed), look = 5 + v * (0.72 + 0.028 * Math.max(0, v - 28)), /* the faster, the farther ahead */ sT = Math.min(st.n - 2, s + look + v * lead), yaw = st.at(st.hd, sT), off = st.at(st.line, sT);
   const tx = st.at(st.px, sT) + Math.cos(yaw) * off - c.px - c.vx * lead, tz = st.at(st.pz, sT) - Math.sin(yaw) * off - c.pz - c.vz * lead;
   const turning = c.speed > 4 ? (c.accelLat * Math.cos(c.driftAngle) - c.accelLong * Math.sin(c.driftAngle)) / c.speed : 0, vel = (c.speed > 2 ? Math.atan2(c.vx, c.vz) : c.yaw) + Math.max(-0.12, Math.min(0.12, turning * lead)), e = Math.atan2(tx, tz) - vel;
-  return 2 * Math.sin(Math.atan2(Math.sin(e), Math.cos(e))) / Math.hypot(tx, tz) * v * v / 9.4;
+  // On the winter mountain a person asks for more when the tyres give less
+  let hold = 1; if (st.grip) { let m = 0, k = 0; for (const w of c.wheels) if (w.contact) { m += w.ground.mu; k++; } if (k) hold = Math.min(1.1, m / k / 0.96); }
+  return 2 * Math.sin(Math.atan2(Math.sin(e), Math.cos(e))) / Math.hypot(tx, tz) * v * v / (9.4 * hold);
 }
 
 /** A person with a gamepad: smooth input, 0.15 s late, slightly imprecise. */
@@ -101,7 +104,7 @@ export class SkilledBot {
 export class KeyboardBot {
   left = false; right = false; up = false; down = false;
   private clock = 0; private delay = 0; private pending = [false, false, false, false];
-  private ideal: AutoDriver; lead = 0.22;
+  private ideal: AutoDriver; lead = 0.22; /** Seconds of backing out left, after running nose first into a wall. */ private out = 0;
   constructor(private stage: Way, private car: Vehicle, pace: number, private intent: () => number) { this.ideal = new AutoDriver(stage, car, pace); }
   get s(): number { return this.ideal.s; } get offRoad(): number { return this.ideal.offRoad; } get stuck(): boolean { return this.ideal.stuck; }
   update(dt: number): void {
@@ -113,5 +116,6 @@ export class KeyboardBot {
       this.pending = [need - now > 0.10, need - now < -0.10, w.throttle > 0.25, w.brake > 0.12];
     }
     if (this.delay <= 0) [this.left, this.right, this.up, this.down] = this.pending;
+    if (this.stage.grip && this.ideal.waiting > 0.8 && this.out <= 0) this.out = 2.2; if (this.out > 0) { this.out -= dt; const need = aim(this.stage, c, this.s, 0); [this.left, this.right, this.up, this.down] = [need < 0, need > 0, false, true]; }
   }
 }
