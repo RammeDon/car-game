@@ -43,6 +43,8 @@ export class View {
     this.effects = new Effects((x, z) => stage.shape(x, z)); S.add(this.effects.group); this.mirror = new Mirror(R); Mirror.show(this.dome, this.terrain.group, this.road.group, this.vegetation.far, this.effects.group, sun, sun.target); const sc = world.scatter; this.cameras = new Cameras(this.camera, stage, (x, z) => { let m = 99; const c = Math.floor((x + 1024) / 32), r = Math.floor((z + 1024) / 32); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const k = (r + a) * 64 + c + b; for (let i = sc.treeStart[k]; i < sc.treeStart[k + 1]; i++) { const h = sc.trees[i * 8 + 3]; m = Math.min(m, Math.hypot(sc.trees[i * 8] - x, sc.trees[i * 8 + 2] - z) - (sc.trees[i * 8 + 5] > 2 ? 2.4 * Math.min(1.3, h) : 0.4)); } } return m; }); this.vegetation.warm = this.effects.warm = true; this.post = new Post(R, S, this.camera, { taa: this.opt.taa, samples: this.opt.blur, scale: this.opt.scale }); progress('graphics', 1);
   }
 
+  /** The picture jumps: start the smoothing afresh. */
+  cut(): void { this.sinceCut = 0; }
   resize(w: number, h: number, ratio: number): void { this.renderer.setPixelRatio(ratio); this.renderer.setSize(w, h, false); this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); }
   setScale(s: number): void { if (Math.abs(s - this.scaleNow) < 0.01) return; this.scaleNow = s; this.post.setScale(s); }
 
