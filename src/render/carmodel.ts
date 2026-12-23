@@ -8,7 +8,7 @@ import { type Land, LANDS } from './lands.ts';
 import { noiseAt } from './ground.ts';
 import { carMRT, type N, noMotionMRT, toView, U } from './shared.ts';
 import { LAYER_CAR } from './sky.ts';
-import { abs, cameraPosition, float, frontFacing, max, mix, normalize, normalWorld, pmremTexture, positionGeometry, positionWorld, reflect, smoothstep, texture, uv, vec2, vec3, vec4, vertexColor } from './tsl.ts';
+import { abs, cameraPosition, float, frontFacing, max, mix, normalize, normalWorld, pmremTexture, positionGeometry, positionWorld, reflect, smoothstep, texture, uniform, uv, vec2, vec3, vec4, vertexColor } from './tsl.ts';
 
 const HUB = ['tyre', 'rim', 'nuts', 'disc', 'disc_holes', 'caliper', 'knuckle', 'damper', 'spring', 'arms'], SPIN = new Set(['tyre', 'rim', 'nuts', 'disc', 'disc_holes']), STEER = ['steer_rim', 'steer_mark', 'steer_hub', 'steer_buttons'], ARM = ['arm_upper', 'arm_fore', 'glove'];
 const INSIDE = new Set(['lining', 'door_cards', 'sills_top', 'dash', 'gauge_face', 'gauge_box', 'trip_face', 'console', 'switches', 'toggles', 'red_bits', 'levers', 'knobs', 'pedals', 'tub', 'int_mirror_body', 'int_mirror', 'seat_shell', 'seat_pad', 'seat_rails', 'belts', 'cage', 'notes', 'suitL', 'suitR', 'bootsL', 'bootsR', 'helmetL', 'helmetR', 'visorL', 'visorR']);
@@ -22,7 +22,7 @@ const CABIN = new Set(['carbon', 'cage', 'suit', 'glove', 'dash', 'lining', 'fab
 class Surroundings extends (THREE as unknown as { TempNode: new (type: string) => any }).TempNode {
   constructor(private env: THREE.Texture, private gain: N) { super('vec3'); }
   /** A scene may bring its own surroundings: the garage does. The shader is built for each scene on its own. */
-  setup(b: { scene?: THREE.Scene; context: { getUV(n: unknown, b: unknown): N; getTextureLevel(n: unknown): N } }): N { const hall = b.scene?.userData.hall as { map: THREE.Texture; gain: N } | undefined, look = pmremTexture(hall?.map ?? this.env, U.carInv.mul(vec4(b.context.getUV(this, b), 0)).xyz, b.context.getTextureLevel(this)), l = look.mul(this.gain); if (!hall) CarModel.looks.add(look as unknown as { value: THREE.Texture }); return hall ? l.mul(hall.gain) : l; }
+  setup(b: { scene?: THREE.Scene; context: { getUV(n: unknown, b: unknown): N; getTextureLevel(n: unknown): N } }): N { const hall = b.scene?.userData.hall as { map: THREE.Texture; gain: N } | undefined, look = pmremTexture(hall?.map ?? CarModel.sky ?? this.env, U.carInv.mul(vec4(b.context.getUV(this, b), 0)).xyz, b.context.getTextureLevel(this)), l = look.mul(this.gain); if (!hall) CarModel.looks.add(look as unknown as { value: THREE.Texture }); return hall ? l.mul(hall.gain) : l.add(vec3(0.0125, 0.0115, 0.0105).mul(U.beam).mul(this.gain)); /* at night: what the lit road ahead throws back */ }
 }
 
 /** What the car reflects: sky above a wall of trees with a gap along the road, gravel below. */
@@ -65,7 +65,7 @@ export class CarModel {
     // Static parts are merged per material to keep draw calls low
     const groups = new Map<string, THREE.BufferGeometry[]>();
     for (const [name, mesh] of m) {
-      if (HUB.includes(name) || STEER.includes(name) || ARM.includes(name)) continue; const mat = (mesh.material as THREE.Material).name, solo = ['helmetL', 'visorL'].includes(name) ? name : name.startsWith('pod_') ? 'pod' : '', key = `${INSIDE.has(name) ? 'in' : 'out'}|${mat}|${solo}`; let l = groups.get(key); if (!l) groups.set(key, l = []); l.push(mesh.geometry);
+      if (HUB.includes(name) || STEER.includes(name) || ARM.includes(name)) continue; const mat = name.startsWith('exhaust') ? 'pipe' : (mesh.material as THREE.Material).name, solo = ['helmetL', 'visorL'].includes(name) ? name : name.startsWith('pod_') ? 'pod' : '', key = `${INSIDE.has(name) ? 'in' : 'out'}|${mat}|${solo}`; let l = groups.get(key); if (!l) groups.set(key, l = []); l.push(mesh.geometry);
     }
     for (const [key, list] of groups) {
       const [where, mat, solo] = key.split('|'), g = mergeGeometries(list, false)!, mesh = new THREE.Mesh(g, mats[mat] ?? mats.black_plastic); mesh.name = key; if (mat === 'emit_brake') this.findLamps(g); mesh.receiveShadow = true; mesh.frustumCulled = false;
@@ -74,7 +74,7 @@ export class CarModel {
     }
     for (let i = 0; i < 4; i++) {
       const side = i % 2 === 0 ? 1 : -1, pivot = new THREE.Group(), spin = new THREE.Group(), fixed = new THREE.Group(); pivot.add(spin, fixed); if (side < 0) fixed.scale.x = -1; const turn = new THREE.Group(); if (side < 0) turn.rotation.y = Math.PI; spin.add(turn);
-      const by = new Map<string, THREE.BufferGeometry[]>(); for (const n of HUB) { const q = m.get(n)!, k = (SPIN.has(n) ? 's|' : 'f|') + (q.material as THREE.Material).name; let l = by.get(k); if (!l) by.set(k, l = []); l.push(q.geometry); }
+      const by = new Map<string, THREE.BufferGeometry[]>(); for (const n of HUB) { const q = m.get(n); if (!q) continue; const k = n === 'disc' ? `s|disc${i}` : (SPIN.has(n) ? 's|' : 'f|') + (q.material as THREE.Material).name; let l = by.get(k); if (!l) by.set(k, l = []); l.push(q.geometry); }
       for (const [k, l] of by) { const mesh = new THREE.Mesh(mergeGeometries(l, false)!, mats[k.slice(2) + '_w'] ?? mats[k.slice(2)]); mesh.castShadow = true; mesh.receiveShadow = true; mesh.layers.enable(LAYER_CAR); mesh.frustumCulled = false; (k[0] === 's' ? turn : fixed).add(mesh); }
       this.root.add(pivot); this.hubs.push({ pivot, spin, side });
     }
@@ -115,6 +115,9 @@ export class CarModel {
     // Tyres pick up the road colour on the tread, wheels get dusty
     const tr = uv().y, tyreDust = smoothstep(0.70, 0.95, tr).mul(0.55).add(0.28).mul(U.dirt.mul(0.8).add(0.35)).min(0.9); const tw = std('rubber_w', mix(vec3(0.020, 0.019, 0.018), mud.mul(0.85), tyreDust.mul(n2.x.mul(0.6).add(0.55)).min(1)), 0.90, 0, { dirt: 0 }); void tw; const gd = U.dirt.mul(n2.x.mul(0.6).add(0.45)).min(0.85); std('gold_w', mix(vec3(0.62, 0.40, 0.13), mud, gd), mix(float(0.34), float(0.9), gd), 0.9, { dirt: 0 }); for (const [k, q] of Object.entries(S.materials)) { std(k, vec3(...q.color), q.roughness, q.metalness); std(`${k}_w`, mix(vec3(...q.color), mud, gd), mix(float(q.roughness), float(0.9), gd), q.metalness, { dirt: 0 }); }
     std('emit_head', vec3(1), 0.3, 0, { dirt: 0, emissive: vec3(1, 0.96, 0.86).mul(U.lamps.mul(9)) }); std('emit_tail', vec3(0.35, 0.01, 0.008), 0.35, 0, { dirt: 0, emissive: vec3(1, 0.030, 0.012).mul(U.lamps.mul(1.5)) }); std('emit_brake', vec3(0.35, 0.01, 0.008), 0.35, 0, { dirt: 0, emissive: vec3(1, 0.055, 0.025).mul(U.brake.mul(17)) });
+    // Metal that starts to glow: dark red first, then orange
+    const ember = (h: N): N => mix(vec3(1, 0.030, 0.004), vec3(1, 0.26, 0.045), h.pow(0.8)).mul(h).mul(3.4); for (let i = 0; i < 4; i++) { const q = std(`disc${i}`, vec3(0.30, 0.295, 0.29), 0.38, 0.9, { dirt: 0.25, side: THREE.DoubleSide }); q.emissiveNode = ember(this.heat[i]); }
+    const pipe = std('pipe', vec3(0.30, 0.285, 0.27), 0.42, 1, { side: THREE.DoubleSide }), tip = S.tailpipes[0]; pipe.emissiveNode = ember(this.heat[4]).mul(smoothstep(0.62, 0.0, L.z.sub(tip[2]).abs())).mul(noiseAt(vec2(L.x, L.z).mul(2.1)).x.mul(0.5).add(0.6)).mul(0.8);
     const glass = (name: string, tint: N, alpha: number, o: { inside?: number; dirt?: number } = {}) => {
       const m = new THREE.MeshStandardNodeMaterial({ transparent: true, side: THREE.DoubleSide, depthWrite: false }), nv = normalWorld, f = float(1).sub(abs(nv.dot(normalize(cameraPosition.sub(positionWorld))))).pow(5).mul(0.96).add(0.04), k = dirt.mul(o.dirt ?? 0.6).add(amount.mul(0.10)).min(0.8);
       // Seen from inside the glass is nearly clear
@@ -130,6 +133,7 @@ export class CarModel {
   }
 
   private livery: THREE.Texture | null = null; private static env: { sky: SkyInfo; map: THREE.Texture } | null = null;
+  /** What cars mirror right now. */ static get sky(): THREE.Texture | undefined { return this.env?.map; }
   /** The lookups into the surroundings in every car material, to be pointed at another sky. */ static readonly looks = new Set<{ value: THREE.Texture }>();
   /** Another landscape: all cars mirror it from now on. */
   static surround(renderer: THREE.WebGPURenderer, sky: SkyInfo, imp: THREE.Texture, land: Land): void { const was = this.env?.map; this.env = null; const map = this.around(renderer, sky, imp, land); for (const q of this.looks) q.value = map; was?.dispose(); }
@@ -138,6 +142,8 @@ export class CarModel {
   /** Takes the car off the graphics card. */
   dispose(): void { this.root.removeFromParent(); this.root.traverse(o => { const m = o as THREE.Mesh; m.geometry?.dispose(); for (const q of Array.isArray(m.material) ? m.material : m.material ? [m.material] : []) q.dispose(); }); this.livery?.dispose(); this.gaugeTex?.dispose(); this.tripTex?.dispose(); }
   setView(inside: boolean): void { for (const o of this.driverHead) o.visible = !inside; }
+  /** How brightly the four discs and the tailpipe glow, 0-1. */ readonly heat = [0, 1, 2, 3, 4].map(() => uniform(0));
+  setHeat(disc: number[], pipe: number): void { disc.forEach((v, i) => { this.heat[i].value = v; }); this.heat[4].value = pipe; }
   setPods(on: boolean): void { for (const o of this.pods) o.visible = on; }
 
   /** pose: interpolated physics state. */

@@ -1,4 +1,5 @@
 import { DT, Sim } from '../physics/sim.ts';
+import { Heat, shine } from '../physics/heat.ts';
 import { TestGround } from '../physics/surface.ts';
 import { loadWorld } from '../render/assets.ts';
 import { DEFAULTS, makePose, type Options, savePose, View } from '../render/view.ts';
@@ -37,7 +38,7 @@ const store = (): Storage | null => { try { return localStorage; } catch { retur
 const frame = (): Promise<unknown> => new Promise(r => requestAnimationFrame(r));
 
 class Game {
-  sound = new Sound(); music = new Music(); readonly rumble = new Rumble(); private full = new FullScreen(on => { const s = this.ui.settings; if (s.v.full !== (on ? '1' : '0')) s.set('full', on ? '1' : '0'); this.ui.refresh(); }); /** For the picture and sound tests. */ readonly debug = { U, THREE, Mixer, fetchClips }; private bench: Bench | null = null;
+  sound = new Sound(); music = new Music(); readonly rumble = new Rumble(); readonly heat = new Heat(); private full = new FullScreen(on => { const s = this.ui.settings; if (s.v.full !== (on ? '1' : '0')) s.set('full', on ? '1' : '0'); this.ui.refresh(); }); /** For the picture and sound tests. */ readonly debug = { U, THREE, Mixer, fetchClips }; private bench: Bench | null = null;
   state: State = 'loading'; stage!: Stage; /** The stage as it is driven now, forwards or back. */ way!: Way; /** What is driven. */ choice: Choice = { stage: '', dir: 'forward', car: 'car17', night: false }; readonly vault = new Vault(); private recorder = new Recorder(); /** The run to race against. */ replay: Replay | null = null; /** The car on the stage, and the one that stands in the garage. */ sim!: Sim; hall!: Sim; view!: View; control = new Control(); hud: Hud; ui: Ui; input: Input; look = new Look(); sectors!: Sectors; private gains: { time: number; gain: number | null }[] = []; private lockLost = -1e9; auto!: AutoDriver; time = 0; count = 0; private acc = 0; private last = 0; private prev = makePose(); private hallPrev = makePose(); private rp: RoadPoint = { s: 0, d: 0, i: 0, dist: 0 }; s = 0; private before: State = 'driving'; private fpsOn = params.has('fps'); private frames: number[] = []; penalty = 0; limits!: Limits; private back = new Return(); private warned = false; private shifts = 0; manualLoop = params.has('test'); opt: Options;
   /** Which stage stands, and which one is being loaded. */ on = ''; private coming: { id: string; stop: AbortController; done: Promise<unknown> } | null = null; /** Pictures still wanted although the game is paused. */ private still = 0; private engineOn = 0;
   /** This run so far: top speed (km/h), longest flight (m), small trees. */ private run = { top: 0, jump: 0, air: 0, trees: 0 };
@@ -87,9 +88,10 @@ class Game {
   private get car(): CarInfo { return carOf(this.choice.car); }
   /** The name times and ghosts of this run are kept under. */
   private key(car = this.choice.car): string { const D = this.stage.data; return runKey(`${D.seed}-${D.length}`, this.choice.dir, car); }
+  private layout(on = this.on): string { const C = this.choice; return `${on} ${C.dir} ${C.car} ${C.night ? 'night' : 'day'}`; }
   /** Car, direction, limits and times for the stage that stands. */
   private async lay(): Promise<void> {
-    const C = this.choice, name = `${this.on} ${C.dir} ${C.car}`; if (this.laid === name) return; const world = this.view.world; this.way = wayOf(this.stage, C.dir); const D = this.way.data, old = this.sim; this.sim = await Sim.create(this.stage, { obstacles: world.scatter.obstacles, car: this.car.physics }); old?.world.free(); await this.view.loadCar(this.sim.car); this.view.dress(this.stage, this.way);
+    const C = this.choice, name = this.layout(); if (this.laid === name) return; const world = this.view.world; this.way = wayOf(this.stage, C.dir); const D = this.way.data, old = this.sim; this.sim = await Sim.create(this.stage, { obstacles: world.scatter.obstacles, car: this.car.physics }); old?.world.free(); await this.view.loadCar(this.sim.car); this.view.dress(this.stage, this.way); await this.view.daylight(C.night);
     this.limits = new Limits(this.way); this.sectors = new Sectors(D.startS, D.finishS, this.key(), store()); this.sim.car.autoShift = this.ui.settings.v.gearbox !== 'manual'; this.control.aids = aidsFrom(this.ui.settings.v); this.auto = new AutoDriver(this.way, this.sim.car, 0.86); this.feel(params.get('feel') ?? this.ui.settings.v.feel); this.prev = makePose();
     this.sound.feed.passing = new Passing([...world.scatter.obstacles.filter(o => o.h > 2 || o.id).map(o => ({ x: o.x, z: o.z, size: o.id ? 0.18 + o.h * 0.07 : Math.min(1, 0.35 + o.r * 4) })), ...this.view.posts.map(o => ({ ...o, size: 0.5 }))]); this.view.place('stage'); this.place(D.startS, 0); this.laid = name;
   }
@@ -106,7 +108,7 @@ class Game {
   // ---- From screen to screen ----
   /** From the stage choice: put the stage up if it does not stand yet, then off to the start line. */
   async drive(id: string): Promise<void> {
-    if (this.state === 'staging') return; this.wake(); this.leaveCar(); this.ui.settings.set('stage', id); this.pick(); const C = this.choice; if (this.on !== id || this.laid !== `${id} ${C.dir} ${C.car}`) {
+    if (this.state === 'staging') return; this.wake(); this.leaveCar(); this.ui.settings.set('stage', id); this.pick(); if (this.on !== id || this.laid !== this.layout(id)) {
       this.state = 'staging'; this.ui.loading(id); await frame(); await frame(); try { await this.build(id); await this.lay(); this.ui.progress(1, 'Warming up the engine'); await frame(); for (let i = 0; i < 5; i++) { this.picture(1 / 60); await frame(); } } catch (e) { console.error(e); this.ui.fail(`This stage could not be loaded: ${e instanceof Error ? e.message : e}. Reload the page to try again.`); return; }
     }
     this.view.place('stage'); this.restart();
@@ -119,7 +121,7 @@ class Game {
   resume(): void { if (this.state === 'paused' && performance.now() - this.lockLost > 400) { this.wake(); this.go(this.before); } }
   /** Back to the start line with a fresh clock. */
   restart(): void {
-    this.wake(); this.curtain(); void this.summon(); this.place(this.way.data.startS, 0); this.recorder.clear(); this.view.effects.clear(); this.view.flames.clear(); this.view.felled.clear(); this.rumble.clear(); this.sim.regrow(); this.time = 0; this.penalty = 0; this.back.cancel(); this.hud.fade(0); this.hud.warn(''); this.hud.message(''); this.warned = false; this.sectors.start(); this.gains = []; this.run = { top: 0, jump: 0, air: 0, trees: 0 }; this.count = 3.999; U.dirt.value = 0.12; this.go('countdown');
+    this.wake(); this.curtain(); void this.summon(); this.place(this.way.data.startS, 0); this.recorder.clear(); this.view.effects.clear(); this.view.flames.clear(); this.view.felled.clear(); this.rumble.clear(); this.heat.clear(); this.sim.regrow(); this.time = 0; this.penalty = 0; this.back.cancel(); this.hud.fade(0); this.hud.warn(''); this.hud.message(''); this.warned = false; this.sectors.start(); this.gains = []; this.run = { top: 0, jump: 0, air: 0, trees: 0 }; this.count = 3.999; U.dirt.value = 0.12; this.go('countdown');
   }
   /** Sound may only start after a button has been pressed. */
   private wake(): void { void this.sound.start(); if (this.sound.ctx) this.music.attach(this.sound.ctx, this.sound.out ?? undefined); }
@@ -151,7 +153,7 @@ class Game {
   step(): void {
     const car = this.sim.car, st = this.state; savePose(this.sim, this.prev);
     if (st === 'demo') this.auto.update(DT); else if (st === 'finished') this.rollOut(car); else { this.control.update(car, this.input.raw, DT); if (st === 'countdown') { car.input.handbrake = 1; car.input.brake = 0; } if (st === 'ready' || st === 'loading') { car.input.throttle = 0; car.input.handbrake = 1; } }
-    this.sim.step(); for (const a of car.engine.events.bangs) { this.view.cameras.knock(a * 0.4); this.view.flames.bang(a); } if (car.shiftCount !== this.shifts) { this.shifts = car.shiftCount; this.view.cameras.knock(0.6); } this.rumble.step(this.sim); this.sound.step(this.sim); if (this.sim.snaps.length) { this.run.trees += this.sim.snaps.length; for (const q of this.sim.snaps) { this.view.snap(q); } this.sim.snaps.length = 0; } this.view.effects.emit(car); if (st === 'driving') { this.watch(); this.s = this.limits.here; } else if (this.stage.project(car.px, car.pz, this.rp)) this.s = this.rp.s;
+    this.sim.step(); for (const a of car.engine.events.bangs) { this.view.cameras.knock(a * 0.4); this.view.flames.bang(a); } if (car.shiftCount !== this.shifts) { this.shifts = car.shiftCount; this.view.cameras.knock(0.6); } this.rumble.step(this.sim); this.heat.step(car, DT); this.sound.step(this.sim); if (this.sim.snaps.length) { this.run.trees += this.sim.snaps.length; for (const q of this.sim.snaps) { this.view.snap(q); } this.sim.snaps.length = 0; } this.view.effects.emit(car); if (st === 'driving') { this.watch(); this.s = this.limits.here; } else if (this.stage.project(car.px, car.pz, this.rp)) this.s = this.rp.s;
     // Dirt builds up with distance, faster through mud
     const mud = this.way.at(this.way.mud, this.s); U.dirt.value = Math.min(1, U.dirt.value + car.speed * DT * (0.00020 + mud * 0.0011)); U.wet.value += ((mud > 0.3 ? 1 : 0) - U.wet.value) * DT * (mud > 0.3 ? 0.8 : 0.03);
     if (st === 'countdown') { this.count -= DT; if (this.count <= 0) { this.state = 'driving'; this.hud.flash('Go', '', 0.9); } else this.hud.message(String(Math.ceil(this.count)), 'Hold the throttle, release on Go'); }
@@ -178,7 +180,7 @@ class Game {
     view.hall(hall, this.hallPrev, this.acc / DT, dt); this.sound.frame(hall, false, this.engineOn < 0.01 ? 0 : this.engineOn * 0.8); this.ui.rev(hall.car.engine.rpm);
   }
   /** One picture of the stage. */
-  private picture(dt: number, pace = 1): void { const R = this.replay, on = this.state === 'driving' || this.state === 'countdown' || this.state === 'paused' || this.state === 'finished'; this.view.ghost.update(R && on ? R.at(this.time - DT + this.acc) : null, this.view.car.root.position, dt * pace, !!R && this.time < R.length); this.view.frame(this.sim, this.prev, this.acc / DT, dt, { distance: Math.max(0, this.s - this.way.data.startS), time: this.time, s: this.s }, pace); }
+  private picture(dt: number, pace = 1): void { this.view.car.setHeat(this.heat.disc.map(shine), shine(this.heat.pipe + 40)); const R = this.replay, on = this.state === 'driving' || this.state === 'countdown' || this.state === 'paused' || this.state === 'finished'; this.view.ghost.update(R && on ? R.at(this.time - DT + this.acc) : null, this.view.car.root.position, dt * pace, !!R && this.time < R.length); this.view.frame(this.sim, this.prev, this.acc / DT, dt, { distance: Math.max(0, this.s - this.way.data.startS), time: this.time, s: this.s }, pace); }
   tick(dt: number): void {
     this.input.poll(dt); if (this.state !== 'driving') { this.taste -= dt; this.input.rumble(this.taste > 0 ? { low: 0.34, high: 0.30, left: 0, right: 0 } : null); } if (this.state === 'garage') { this.hallTick(dt); return; } if (this.state === 'staging' || this.state === 'loading') { if (this.hall) this.sound.frame(this.hall, false, 0); return; }
     if (this.state === 'paused') { this.sound.frame(this.sim, false, 0); if (this.still > 0) { this.still--; this.picture(1 / 60); } return; } // the picture stands, and so does the graphics card

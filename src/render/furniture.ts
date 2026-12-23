@@ -2,9 +2,10 @@ import * as THREE from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { rng } from '../game/layout.ts';
 import type { Stage, Way } from '../game/stage.ts';
+import { glow, type Lamp } from './roadside.ts';
 import { type N, skyAt, toView } from './shared.ts';
 import { LAYER_NEAR } from './sky.ts';
-import { normalWorld, positionWorld, texture, uv, vec4, vertexColor, float } from './tsl.ts';
+import { normalWorld, positionWorld, texture, uv, vec3, vec4, vertexColor, float } from './tsl.ts';
 
 /** Atlas of printed boards, 4 x 4 cells. */
 function boards(): THREE.CanvasTexture {
@@ -41,6 +42,12 @@ export function furniture(stage: Stage, way: Way = stage): THREE.Group {
   for (const [s, i] of [[way.data.startS + 7, 2], [way.data.finishS, 3]]) {
     const w = way.at(way.w, s) / 2 + 1.1, a = way.place(s, w), b = way.place(s, -w), y = Math.max(a.y, b.y) + 4.5, mid = way.place(s, 0); for (const p of [a, b]) paint(pole, [0.32, 0.33, 0.34], M4(p.x, (p.y + y) / 2 + 0.2, p.z, 0, 0.06, y - p.y + 0.9, 0.06)); board(i, w * 2 - 0.2, 1.05, M4(mid.x, y, mid.z, mid.yaw + Math.PI), true); for (const [d, q] of [[w + 0.4, 9], [-w - 0.4, 4]]) { const p = way.place(s - 9, d); board(q, 2.2, 0.95, M4(p.x, p.y + 0.62, p.z, p.yaw + Math.PI + (d > 0 ? 0.45 : -0.45)), true); }
   }
+  // In the forest too, floodlights show the start and the finish at night. The mountain has its own, see roadside.ts
+  const lamps: Lamp[] = group.userData.lamps = [], glass: THREE.BufferGeometry[] = []; if (!stage.alps) for (const s of [way.data.startS + 16, way.data.finishS - 5, way.data.finishS + 17]) for (const side of [1, -1] as const) {
+    const w = way.at(way.w, s) / 2, p = way.place(s, side * (w + 3.3)), yaw = p.yaw + (side > 0 ? -Math.PI / 2 : Math.PI / 2), c = Math.cos(yaw), sn = Math.sin(yaw); paint(pole, [0.20, 0.21, 0.22], M4(p.x, p.y + 2.5, p.z, 0, 0.045, 5.2, 0.045)); for (const o of [-0.34, 0.34]) { paint(box, [0.05, 0.05, 0.055], M4(p.x + c * o, p.y + 5.02, p.z - sn * o, yaw, 0.52, 0.34, 0.20)); const g = new THREE.PlaneGeometry(0.46, 0.28); g.applyMatrix4(M4(p.x + c * o + sn * 0.107, p.y + 5.02, p.z - sn * o + c * 0.107, yaw)); glass.push(g); }
+    lamps.push({ x: p.x + sn * 0.2, y: p.y + 5.0, z: p.z + c * 0.2, kind: 'flood', yaw });
+  }
+  if (glass.length) { lampGlass ??= (() => { const m = new THREE.MeshBasicNodeMaterial(); m.colorNode = vec4(vec3(0.92, 0.96, 1).mul(glow.mul(11).add(0.35)), 1); return m; })(); const m = new THREE.Mesh(mergeGeometries(glass, false)!, lampGlass); group.add(m); }
   // Timber piles at clearings, cut ends facing the road. None on the mountain
   const cut = [0.50, 0.36, 0.20], bark = [0.15, 0.115, 0.085], logG = new THREE.CylinderGeometry(1, 1, 1, 10, 1, true), endG = new THREE.CircleGeometry(1, 10);
   for (let k = 0; k < (stage.alps ? 0 : 9); k++) { const s = 330 + k * 520 + R() * 120, side = R() < 0.5 ? 1 : -1, w = stage.at(stage.w, s) / 2, p = at(s, side * (w + 5.2)), n = 6 + Math.floor(R() * 3); for (let row = 0; row < 5; row++) for (let i = 0; i < n - row; i++) { const r = 0.13 + R() * 0.07, o = (i - (n - row) / 2) * 0.37 + row * 0.0, y = p.y + 0.14 + row * 0.30, c = Math.cos(p.yaw), sn = Math.sin(p.yaw), x = p.x + sn * o, z = p.z + c * o, j = (R() - 0.5) * 0.35; paint(logG, bark, M4(x + c * j, y, z - sn * j, p.yaw, 4.2, r, r).multiply(new THREE.Matrix4().makeRotationZ(Math.PI / 2))); for (const e of [-1, 1]) paint(endG, cut.map(v => v * (0.8 + R() * 0.4)), M4(x + c * (j + e * 2.1), y, z - sn * (j + e * 2.1), p.yaw + e * Math.PI / 2, r, r, 1)); } }
@@ -66,7 +73,7 @@ export function furniture(stage: Stage, way: Way = stage): THREE.Group {
   };
   const [sm, pm] = looks ??= materials(); mk(solid, sm); mk(print, pm); return group;
 }
-let looks: THREE.MeshStandardNodeMaterial[] | undefined;
+let looks: THREE.MeshStandardNodeMaterial[] | undefined, lampGlass: THREE.Material | undefined;
 /** Painted things and printed boards. Made once, every stage uses them. */
 function materials(): THREE.MeshStandardNodeMaterial[] {
   const sm = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide }), sky = (): N => skyAt(positionWorld.xz); sm.colorNode = vec4(vertexColor().xyz, 1); sm.roughnessNode = float(0.85); sm.aoNode = normalWorld.y.mul(0.25).add(0.75).mul(sky());

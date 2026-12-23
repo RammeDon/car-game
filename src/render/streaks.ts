@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import { FEEL } from '../game/speedfeel.ts';
 import { rng } from '../game/layout.ts';
 import { type N, noMotionMRT, skyAt, U } from './shared.ts';
+import { lampLight } from './night.ts';
 import { attribute, cameraPosition, cross, Fn, mix, normalize, positionGeometry, positionWorld, smoothstep, step, uniform, varying, vec3, vec4 } from './tsl.ts';
 
 const LAMPS = 4, SEG = 22, KEEP = 64, SPECKS = 900, BOX = [46, 7.5, 46];
@@ -9,7 +10,7 @@ const LAMPS = 4, SEG = 22, KEEP = 64, SPECKS = 900, BOX = [46, 7.5, 46];
 /** What speed leaves in the air: light trails behind the tail lamps, and specks of dust and needles rushing past the lens. */
 export class Streaks {
   readonly group = new THREE.Group(); private ribbon: THREE.Mesh; private pos: Float32Array; private lamps: THREE.Vector3[] = []; private past: { p: THREE.Vector3[] }[] = []; private power = uniform(0); private hot = uniform(0);
-  private specks: THREE.Mesh; private corner = uniform(new THREE.Vector3()); private rel = uniform(new THREE.Vector3(0, 0, 1)); private show = uniform(0); private eye = new THREE.Vector3(); private v = new THREE.Vector3(); warm = false;
+  private specks: THREE.Mesh; private corner = uniform(new THREE.Vector3()); private rel = uniform(new THREE.Vector3(0, 0, 1)); private show = uniform(0); /** Snowfall, 0-1, and how far wind and weight have carried everything in the air so far. */ private fall = uniform(0); private drift = uniform(new THREE.Vector3()); snow = 0; private eye = new THREE.Vector3(); private v = new THREE.Vector3(); warm = false;
 
   /** Rear lamps of the car on show. Up to four leave a trail. */
   setLamps(l: THREE.Vector3[]): void { this.lamps = l.slice(0, LAMPS); this.past.length = 0; this.pos.fill(0); }
@@ -24,10 +25,10 @@ export class Streaks {
     // Specks hang still in the world. A box of them travels with the camera, and what leaves it at the back comes in again at the front
     const R = rng(31), seed = new Float32Array(SPECKS * 4).map(() => R()), q = new THREE.InstancedBufferGeometry(), plane = new THREE.PlaneGeometry(1, 1); q.index = plane.index; q.setAttribute('position', plane.attributes.position); q.setAttribute('seed', new THREE.InstancedBufferAttribute(seed, 4)); q.instanceCount = SPECKS;
     const sm = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide }), s = attribute('seed', 'vec4') as N, box = vec3(...BOX as [number, number, number]);
-    const centre: N = s.xyz.add(vec3(0.55, 0.05, 0.35).mul(U.time).div(box)).sub(this.corner.div(box)).fract().mul(box).add(this.corner);
-    sm.positionNode = Fn(() => { const c = centre.toVar(), to = normalize(cameraPosition.sub(c)), l = this.rel.length().max(0.001).toVar(), ax = this.rel.div(l).toVar(), sd = normalize(cross(ax, to)); return c.add(ax.mul(positionGeometry.y.mul(l.mul(0.007).mul(s.w.add(0.5)).add(0.012)))).add(sd.mul(positionGeometry.x.mul(s.w.mul(0.007).add(0.005)))); })();
-    const d = varying(centre.sub(cameraPosition).length()) as N, w = varying(s.w) as N, needle = step(0.72, w), lit = skyAt(varying(centre.xz)).mul(0.9).add(0.1), pg = varying(positionGeometry.xy) as N, soft = pg.y.abs().mul(2).oneMinus().max(0).pow(0.7).mul(pg.x.abs().mul(2).oneMinus().max(0));
-    sm.colorNode = vec4(mix(U.haze.mul(1.15).add(U.sunColor.mul(0.10)), vec3(0.085, 0.060, 0.026).mul(U.haze), needle).mul(lit), soft.mul(this.show).mul(smoothstep(1.6, 4.0, d)).mul(smoothstep(23, 12, d)).mul(needle.mul(0.6).add(w.mul(0.9)).add(0.25)).clamp(0, 0.85)); (sm as unknown as { mrtNode: N }).mrtNode = noMotionMRT();
+    const centre: N = s.xyz.add(this.drift.add(vec3(s.w.mul(40).add(U.time.mul(0.9)).sin(), 0, s.w.mul(77).add(U.time.mul(0.7)).cos()).mul(this.fall.mul(0.35))).div(box)).sub(this.corner.div(box)).fract().mul(box).add(this.corner);
+    sm.positionNode = Fn(() => { const c = centre.toVar(), to = normalize(cameraPosition.sub(c)), l = this.rel.length().max(0.001).toVar(), ax = this.rel.div(l).toVar(), sd = normalize(cross(ax, to)); return c.add(ax.mul(positionGeometry.y.mul(l.mul(0.007).mul(s.w.add(0.5)).add(this.fall.mul(0.012).add(0.012))))).add(sd.mul(positionGeometry.x.mul(s.w.mul(0.007).add(0.005)).mul(this.fall.mul(1.5).add(1)))); })();
+    const d = varying(centre.sub(cameraPosition).length()) as N, w = varying(s.w) as N, needle = step(0.72, w).mul(this.fall.oneMinus()), lit = skyAt(varying(centre.xz)).mul(0.9).add(0.1), pg = varying(positionGeometry.xy) as N, soft = pg.y.abs().mul(2).oneMinus().max(0).pow(0.7).mul(pg.x.abs().mul(2).oneMinus().max(0));
+    sm.colorNode = vec4(mix(U.haze.mul(this.fall.mul(0.75).add(1.15)).add(U.sunColor.mul(this.fall.mul(0.25).add(0.10))).add(lampLight(positionWorld).mul(0.9)), vec3(0.085, 0.060, 0.026).mul(U.haze), needle).mul(lit), soft.mul(this.show).mul(smoothstep(1.6, 4.0, d)).mul(smoothstep(23, 12, d)).mul(needle.mul(0.6).add(w.mul(0.9)).add(0.25)).clamp(0, 0.85)); (sm as unknown as { mrtNode: N }).mrtNode = noMotionMRT();
     this.specks = new THREE.Mesh(q, sm); this.specks.frustumCulled = false; this.specks.renderOrder = 11; this.specks.visible = false; this.group.add(this.specks);
   }
 
@@ -47,6 +48,6 @@ export class Streaks {
       }); this.ribbon.geometry.attributes.position.needsUpdate = true; }
     // Specks stretch along the camera's own movement
     const e = cam.position, move = this.v.subVectors(e, this.eye).divideScalar(Math.max(dt, 1e-3)); if (move.length() < 90) this.rel.value.lerp(move, Math.min(1, dt * 20)); this.eye.copy(e); const z = cam.matrixWorld.elements, fx = -z[8], fz = -z[10], fl = Math.hypot(fx, fz) || 1;
-    this.corner.value.set(e.x + fx / fl * 13 - BOX[0] / 2, e.y - 2.6, e.z + fz / fl * 13 - BOX[2] / 2); this.show.value = FEEL.specks * amount; this.specks.visible = amount > 0.004 || this.warm;
+    this.corner.value.set(e.x + fx / fl * 13 - BOX[0] / 2, e.y - 2.6, e.z + fz / fl * 13 - BOX[2] / 2); this.fall.value += (this.snow - this.fall.value) * Math.min(1, dt * 0.7); const f = this.fall.value; this.drift.value.x += (0.55 + 0.4 * f) * dt; this.drift.value.y += (0.05 - 1.5 * f) * dt; this.drift.value.z += (0.35 + 0.3 * f) * dt; this.show.value = Math.max(FEEL.specks * amount * (1 - f), f * 0.8); this.specks.visible = this.show.value > 0.004 || this.warm;
   }
 }

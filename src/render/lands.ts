@@ -18,3 +18,5 @@ export const LANDS: Record<'forest' | 'givre' | 'neiges', Land> = {
   neiges: { sky: 'sky/neiges.hdr', gain: 1.25, sun: 2.6, sunColor: [1, 0.93, 0.84], veil: 0.15, lift: 1.0, exposure: 0.88, fog: 0.0019, beams: 0.004, peaks: 0.8, frost: [0.45, 1], flakes: 1, ground: ALPS_LAYERS, mirror: { trees: 0.25, ground: [0.50, 0.52, 0.55] } },
 };
 export type LandId = keyof typeof LANDS;
+/** The same places without a sun: stars, a trace of light in the sky, and otherwise only lamps. */
+export const NIGHT: Pick<Land, 'sky' | 'gain' | 'sunColor' | 'veil' | 'lift' | 'exposure' | 'fog' | 'mirror'> & { air: [number, number, number] } = { sky: 'sky/night.hdr', gain: 0.0035, sunColor: [0, 0, 0], veil: 0.25, lift: 7, exposure: 1.0, fog: 0.0016, mirror: { trees: 0.6, ground: [0.2, 0.2, 0.2] }, air: [0.0016, 0.0021, 0.0034] };
