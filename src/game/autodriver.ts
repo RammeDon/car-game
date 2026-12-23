@@ -47,7 +47,8 @@ export class AutoDriver {
     // Extra lock to generate slip at the front as cornering load rises
     const ff = Math.atan(L * kappa) + 0.013 * (this.stage.grip ? Math.min(1, (c.wheels[0].ground.latPeak + c.wheels[1].ground.latPeak) / 2 / SURFACES[0].latPeak) : 1) * kappa * speed * speed; // tarmac needs less of it
     // Between walls it learns from staying off the line: number 6 turns in more than it is asked to when it rolls into a bend
-    this.trim = this.stage.grip ? Math.max(-0.14, Math.min(0.14, this.trim * (1 - dt * 0.8) + eLat * dt * 0.08)) : 0;
+    const firm = this.stage.grip ? Math.max(0, Math.min(1, (Math.min(c.wheels[0].ground.mu, c.wheels[1].ground.mu, c.wheels[2].ground.mu, c.wheels[3].ground.mu) - 0.7) * 3)) : 0; // on ice every correction is one too many
+    this.trim = Math.max(-0.14, Math.min(0.14, this.trim * (1 - dt * (0.8 + 5 * (1 - firm))) + eLat * dt * 0.08 * firm));
     const steer = ff + this.trim + eHead * 0.95 + Math.atan(eLat * 1.0 / (2.5 + speed * 0.55)) + c.driftAngle * 0.95 - (c.yawRate - kappa * speed) * 0.085;
     inp.steer = Math.max(-1, Math.min(1, steer / c.p.maxSteer));
 
