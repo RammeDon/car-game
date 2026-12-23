@@ -1,5 +1,5 @@
 import RAPIER from '@dimforge/rapier3d-compat';
-import type { Ground } from './surface.ts';
+import { type Ground, makeSample } from './surface.ts';
 import { RALLY_CAR, Vehicle } from './vehicle.ts';
 
 export const DT = 1 / 120;
@@ -9,8 +9,10 @@ export interface Obstacle { x: number; y: number; z: number; r: number; h: numbe
 /** A small tree that has just been run over: `loss` is the speed it cost in m/s, `side` where it hit, -1 left to 1 right. */
 export interface Snap { id: number; x: number; y: number; z: number; h: number; vx: number; vz: number; loss: number; side: number }
 
-/** What was hit, how hard (change of speed in m/s) and on which side of the car (-1 left to 1 right). */
-export interface Impact { speed: number; x: number; y: number; z: number; kind: 'tree' | 'rock' | 'ground'; side: number }
+/** What was hit, how hard (change of speed in m/s), on which side of the car (-1 left to 1 right) and how: `graze` is 0 head-on and 1 when the car only slides along it. */
+export interface Impact { speed: number; x: number; y: number; z: number; kind: 'tree' | 'rock' | 'ground'; side: number; graze: number }
+/** The angle between the way the car goes and the way it is pushed, 0 (straight against it) to 1 (across). Only looks, changes nothing. */
+const grazing = (v: number[], x: number, y: number, z: number): number => { const n = Math.hypot(v[0], v[1], v[2]) * Math.hypot(x, y, z); return n > 1e-6 ? Math.acos(Math.min(1, Math.abs(v[0] * x + v[1] * y + v[2] * z) / n)) * 2 / Math.PI : 0; };
 
 /**
  * The physics world: one car and static obstacles. The ground is not in Rapier: wheels and bodywork both
@@ -23,7 +25,7 @@ export class Sim {
   bodyScrape = 0;
   /** Small trees broken since the last look, and all that are down. */
   snaps: Snap[] = []; readonly felled = new Set<number>(); private saplings = new Map<number, Obstacle[]>();
-  private pre = [0, 0, 0];
+  private pre = [0, 0, 0]; private under = makeSample();
   /** Thousands of trees and rocks, but only those near the car exist in the physics world. */
   private grid = new Map<number, Obstacle[]>(); private live = new Map<Obstacle, RAPIER.Collider>(); private fixed: RAPIER.RigidBody; private at = [1e9, 1e9];
   private static cell(x: number, z: number): number { return (Math.floor(x / 12) + 512) * 1024 + Math.floor(z / 12) + 512; }
@@ -91,7 +93,7 @@ export class Sim {
     const b = c.body!, t = b.translation(), r = b.rotation(), l = b.linvel(), w = b.angvel();
     c.px = t.x; c.py = t.y; c.pz = t.z; c.qx = r.x; c.qy = r.y; c.qz = r.z; c.qw = r.w;
     c.vx = l.x; c.vy = l.y; c.vz = l.z; c.wx = w.x; c.wy = w.y; c.wz = w.z;
-    let dv = Math.hypot(l.x - v[0], l.y - v[1], l.z - v[2]);
+    let dv = Math.hypot(l.x - v[0], l.y - v[1], l.z - v[2]); const push = [l.x - v[0], l.y - v[1], l.z - v[2]];
     if (dv > 0.6) { // a tree stops the approach with a small bounce; more than that is the solver pushing out an overlap
       const d = [l.x - v[0], l.y - v[1], l.z - v[2]], spin = Math.hypot(pw[0], pw[1], pw[2]), into = -(v[0] * d[0] + v[1] * d[1] + v[2] * d[2]) / dv, k = Math.min(1, (Math.max(0, into) * 1.15 + Math.min(2.2, spin * 1.4) + 0.5) / dv);
       if (k < 0.999) { c.vx = v[0] + d[0] * k; c.vy = v[1] + d[1] * k; c.vz = v[2] + d[2] * k; c.wx = pw[0] + (w.x - pw[0]) * k; c.wy = pw[1] + (w.y - pw[1]) * k; c.wz = pw[2] + (w.z - pw[2]) * k; b.setLinvel({ x: c.vx, y: c.vy, z: c.vz }, true); b.setAngvel({ x: c.wx, y: c.wy, z: c.wz }, true); dv *= k; }
@@ -101,7 +103,8 @@ export class Sim {
     this.lastImpact = null; if (dv > 0.35) {
       // Only trees and rocks are solid objects, so the nearest one is what we hit
       let at: { x: number; z: number } = hit, kind: Impact['kind'] = 'ground'; if (!ground) { let best = 1e9; for (const o of this.live.keys()) { const d = Math.hypot(o.x - t.x, o.z - t.z) - o.r; if (d < best) { best = d; at = o; kind = o.h > 2 ? 'tree' : 'rock'; } } }
-      const x = at.x - t.x, z = at.z - t.z, right = -(x * c.L[0] + z * c.L[2]); this.lastImpact = { speed: dv, x: t.x, y: t.y, z: t.z, kind, side: Math.max(-1, Math.min(1, right / 1.1)) };
+      const x = at.x - t.x, z = at.z - t.z, right = -(x * c.L[0] + z * c.L[2]); if (ground) { const u = this.under; c.ground.sample(hit.x, hit.z, u); push[0] = u.nx; push[1] = u.ny; push[2] = u.nz; } // the ground pushes along its slope
+      this.lastImpact = { speed: dv, x: t.x, y: t.y, z: t.z, kind, side: Math.max(-1, Math.min(1, right / 1.1)), graze: grazing(v, push[0], push[1], push[2]) };
     }
     this.mow();
   }

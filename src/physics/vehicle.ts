@@ -390,7 +390,7 @@ export class Vehicle {
 
     // Powertrain
     let throttle = input.throttle, cut = false;
-    if (shifting) { if (this.targetGear > this.gear) cut = true; else throttle = Math.max(throttle, 0.55); }
+    if (shifting) { if (this.targetGear > this.gear) cut = true; else throttle = Math.max(throttle, 0.85); } // a blip brings the engine up to the lower gear
     const te = engine.update(h, throttle, cut);
     const cl = p.centreLock;
     let centre = cl.coast + (cl.power - cl.coast) * input.throttle;

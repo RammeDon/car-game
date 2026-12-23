@@ -19,6 +19,8 @@ export function lerpTable(xs: number[], ys: number[], x: number): number {
 }
 
 export const fullTorque = (rpm: number) => lerpTable(RPM, TORQUE, rpm);
+/** At part throttle the turbo makes less pressure. This much of the difference is made up for by opening further. */
+const PULL = 0.1;
 const friction = (rpm: number) => 16 + 0.0062 * rpm;
 
 /** `bangs`: strength 0-1 of every shot from the exhaust since the last look. */
@@ -84,7 +86,7 @@ export class Engine {
     // Idle control
     let throttle = throttleIn;
     const idleErr = (this.idle - rpm) / 400;
-    if (throttle < 0.25 && idleErr > -0.5) throttle = Math.max(throttle, Math.min(0.3, 0.05 + 0.12 * (idleErr + 0.5)));
+    if (throttle < 0.25 && idleErr > -0.5) throttle = Math.max(throttle, Math.min(0.53, 0.07 + 0.23 * (idleErr + 0.5))); // also what keeps nearly locked wheels turning under hard braking
 
     const lim = this.launchLimit > 0 ? this.launchLimit : this.limiter;
     if (rpm > lim) this.limiterTimer = 0.035;
@@ -107,8 +109,10 @@ export class Engine {
     this.charge += (1 + 2.05 * this.turbo * this.turbo - this.charge) * Math.min(1, h / 0.035);
 
     // Throttle body and manifold filling
-    const open = 1 - Math.pow(1 - Math.min(1, throttle), 2.2);
-    const pm = 0.28 + (Math.min(this.charge, target + 0.08) - 0.28) * open;
+    // The pedal asks for a share of the torque this engine speed can give, as the electronics of a rally car do it: half the pedal is half
+    // the pull. The first bit only covers the engine's own friction. The share is taken of the air that is there, so the turbo keeps its lag
+    const pedal = Math.min(1, throttle), fric = friction(rpm), full = lerpTable(RPM, TORQUE, rpm) + fric, ask = (fric * Math.min(1, pedal / 0.08) + (full - fric) * pedal) / full, air = Math.min(this.charge, target + 0.08), most = target + 0.08;
+    const pm = Math.max(0.28, Math.min(air, 0.15 + (air + (most - air) * PULL - 0.15) * ask));
     this.manifold += (pm - this.manifold) * Math.min(1, h / 0.04);
 
     const gas = Math.max(0, Math.min(1, (this.manifold - 0.55) / 1.4)), press = Math.sqrt(Math.max(0, Math.min(1, (this.charge - 1) / 1.3))), aim = Math.min(1, 0.10 + 0.16 * rpm / 7000 + (0.16 + 0.66 * rpm / 7000) * press * (0.25 + 0.75 * gas));
@@ -118,8 +122,6 @@ export class Engine {
     this.wasShift = cutIgnition; this.vent = Math.max(0, this.vent - h);
     this.lastThrottle = throttleIn;
 
-    const fric = friction(rpm);
-    const full = lerpTable(RPM, TORQUE, rpm) + fric;
     let ti = full * Math.max(0, (this.manifold - 0.15) / (target - 0.15));
     if (cut || overrun) ti = 0;
     this.load = ti / 640;

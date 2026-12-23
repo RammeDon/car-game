@@ -7,3 +7,4 @@ __pycache__/
 *.blend1
 tools/blender/__pycache__/
 .shots/
+/.claude/
