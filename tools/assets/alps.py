@@ -4,6 +4,7 @@ Textures of the walls, rails, rocks and houses beside the mountain roads, from P
     python tools/assets/alps.py [stone] [rock] [house] [metal]     textures; first
     python tools/blender/alps.py                                   things.glb and things.json, needs the atlas table and height maps written here
     python tools/assets/alps.py pack                               copies them to public/assets/alps
+    python tools/assets/alps.py larch                              twigs for `trees.py larch`; then `pack.py trees`
 
 Colour in <name>.webp, normal x, normal y (up is up) and roughness in <name>_n.webp. All four wrap to the sides. Where each part of a
 texture lies and how many metres it shows is written to .cache/build/alps/atlas.json.
