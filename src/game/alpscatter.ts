@@ -26,8 +26,8 @@ export function alpScatter(stage: Stage): Scatter {
   for (let s = 5; s < stage.n - 5; s++) for (const side of [-1, 1]) {
     const w = stage.at(stage.w, s) / 2, put = (n: number, e0: number, e1: number, f: (x: number, z: number, y: number, e: number) => void) => { const c = Math.floor(n) + (R() < n % 1 ? 1 : 0); for (let k = 0; k < c; k++) { const e = e0 + (e1 - e0) * R(), q = stage.place(s + R() - 0.5, side * (w + e)); if (!stage.project(q.x, q.z, p) || Math.abs(p.dist - stage.at(stage.w, p.s) / 2 - e) > 0.8) continue; f(q.x, q.z, stage.shape(q.x, q.z), e); } }, bank = stage.banks[side > 0 ? 0 : 1][s] > 0.2;
     // Dry blades wherever snow has not covered them, fewer the whiter it is
-    put(bank ? 1.6 : 4.2, bank ? 2.0 : 0.25, 5, (x, z, y, e) => { if (R() > stage.white(x, z, y) + (e < 0.9 && bank ? 1 : 0.02) && vnoise(x / 6, z / 6, 51) > -0.35 && slope(x, z, y) < 1.3) plant(x, z, y - 0.03, R() < 0.6 ? 2 : 3, 0.45 + R() * 0.55); });
-    put(5, 5, 24, (x, z, y) => { if (R() > stage.white(x, z, y) * 0.9 && vnoise(x / 6, z / 6, 51) > -0.2 && slope(x, z, y) < 1.2) plant(x, z, y - 0.03, R() < 0.7 ? 2 : 1, 0.5 + R() * 0.6); });
+    put(bank ? 1.6 : 4.2, bank ? 2.0 : 0.25, 5, (x, z, y, e) => { if (R() > stage.white(x, z, y) + (e < 0.9 && bank ? 1 : 0.02) && vnoise(x / 6, z / 6, 51) > -0.35 && slope(x, z, y) < 0.7) plant(x, z, y - 0.03, R() < 0.6 ? 2 : 3, 0.45 + R() * 0.55); });
+    put(5, 5, 24, (x, z, y) => { if (R() > stage.white(x, z, y) * 0.9 && vnoise(x / 6, z / 6, 51) > -0.2 && slope(x, z, y) < 0.75) plant(x, z, y - 0.03, R() < 0.7 ? 2 : 1, 0.5 + R() * 0.6); });
     put(0.10, 2.4, 14, (x, z, y) => { if (R() > stage.white(x, z, y) * 0.7) plant(x, z, y - 0.04, 8 + Math.floor(R() * 4), 0.3 + R() * 0.45); });
     // Stones: small ones fallen onto the verge, larger ones farther out
     put(0.30, 0.15, 1.5, (x, z, y) => plant(x, z, y - 0.01, 12 + Math.floor(R() * 13), 0.035 + R() * R() * 0.09)); put(0.10, 3, 18, (x, z, y) => plant(x, z, y - 0.05, 12 + Math.floor(R() * 13), 0.2 + R() * R() * 0.9));

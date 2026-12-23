@@ -34,6 +34,12 @@ export const SPOTS: Record<string, Spot> = {
   quick: { s: 4712, cam: 'chase', kmh: 100, run: 0.35, dirt: 0.35, note: 'Medium speed' },
   slow: { s: 3548, cam: 'chase', kmh: 30, run: 0.35, dirt: 0.35, note: 'Walking the car: must look calm' },
   inside: { s: 3548, cam: 'cockpit', kmh: 140, run: 0.35, dirt: 0.35, note: 'High speed from the driver seat' },
+  // On the mountain: --extra stage=givre or stage=neiges, with &car=car30, &dir=back, &night=1 as wanted
+  village: { s: 70, cam: 'chase', kmh: 40, run: 0.8, dirt: 0.05, note: 'Houses and lamps at the start' },
+  ice: { s: 1500, cam: 'chase', kmh: 70, run: 1.0, dirt: 0.15, note: 'Tarmac and ice' },
+  col: { s: 950, cam: 'chase', kmh: 45, run: 1.4, dirt: 0.15, note: 'Before a mountain hairpin' },
+  top: { s: 4300, cam: 'chase', kmh: 80, run: 1.2, dirt: 0.2, note: 'Near the top' },
+  mountain: { s: 2600, cam: 'free', kmh: 70, run: 1.0, dirt: 0.2, eye: [5.5, 2.2, 8], at: [0, 0.6, 0], fov: 46, note: 'The car with the valley behind it' },
   forest: { s: 3900, cam: 'chase', kmh: 90, run: 1.2, dirt: 0.5, note: 'Dense forest' },
 };
 const args = process.argv.slice(2), opt = (k: string, d: string) => { const i = args.indexOf(k); return i < 0 ? d : args.splice(i, 2)[1]; }, flag = (k: string) => { const i = args.indexOf(k); if (i >= 0) args.splice(i, 1); return i >= 0; };

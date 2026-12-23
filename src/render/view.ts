@@ -57,11 +57,11 @@ export class View {
     this.effects = new Effects(this.ground); this.flames = new Flames(this.ground, (x, y, z, vx, vy, vz, a) => this.effects.puff(x, y, z, vx, vy, vz, a)); this.crew.add(this.effects.group, this.flames.group); S.add(this.crew); this.streaks = new Streaks(); this.wear(); S.add(this.streaks.group, this.ghost.root); this.night = new Night(this.opt.shadow.near / 2); this.night.join(S); this.night.wear(this.car.shape.headlamps); this.mirror = new Mirror(R);
     this.post = new Post(R, S, this.camera, { taa: this.opt.taa, samples: this.opt.blur, scale: this.opt.scale }); progress('graphics', 1);
   }
-  private heaven!: Dome; private skies = new Map<LandId | 'night', Promise<SkyInfo>>(); private land: LandId = 'forest'; private lit = 'forest day'; /** The car's lamps in the dark, street lamps and stars. */ night!: Night; private soil: LandId | '' = ''; private earth: GroundTextures | null = null; private mountain: { hill: RoughMaterial; road: RoughMaterial } | null = null;
+  private heaven!: Dome; private skies = new Map<LandId | 'night', Promise<SkyInfo>>(); private land: LandId = 'forest'; private lit = 'forest day'; /** The car's lamps in the dark, street lamps and stars. */ night!: Night; private soil: LandId | '' = ''; private earth: GroundTextures | null = null; /** The mountains on the horizon, once they were needed. */ private range: THREE.Texture | null = null; private mountain: { hill: RoughMaterial; road: RoughMaterial } | null = null;
   private skyOf(id: LandId | 'night'): Promise<SkyInfo> { let s = this.skies.get(id); if (!s) this.skies.set(id, s = loadSky(id === 'night' ? NIGHT : LANDS[id])); return s; }
   /** Sky, light, air and ground of a landscape. The textures are written over those of the one before, so none needs memory of its own. */
   private async landscape(id: LandId, progress: Progress): Promise<void> {
-    const L = LANDS[id], [sky] = await Promise.all([this.skyOf(id), (async () => { const g = L.ground.join(); if (this.soil && LANDS[this.soil].ground.join() === g) return; this.earth = await loadGround(this.opt.ground, progress, L.ground, this.earth ?? undefined); setGround(this.earth); this.soil = id; })()]);
+    const L = LANDS[id], [sky] = await Promise.all([this.skyOf(id), (async () => { const g = L.ground.join(); if (this.soil && LANDS[this.soil].ground.join() === g) return; this.earth = await loadGround(this.opt.ground, progress, L.ground, this.earth ?? undefined); setGround(this.earth); this.soil = id; })(), L.peaks && !this.range ? tex('sky/peaks.webp', false).then(t => { this.range = t; this.heaven.mountains(t); }) : null]);
     this.land = id; await this.daylight(this.night.on);
   }
   /** Turn day into night or back, for the landscape that stands. */

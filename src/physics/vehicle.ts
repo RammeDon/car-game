@@ -81,6 +81,8 @@ for (const s of [-1, 1]) {
   LOWER.push([s * 0.72, 0.24, 1.75], [s * 0.72, 0.24, -1.7], [s * 0.80, 0.42, 2.12], [s * 0.80, 0.42, -2.12], [s * 0.86, 0.75, 1.7], [s * 0.86, 0.85, -1.9], [s * 0.70, 0.72, 2.05]);
   CABIN.push([s * 0.80, 0.80, 0.95], [s * 0.80, 0.85, -1.6], [s * 0.56, 1.40, 0.15], [s * 0.56, 1.40, -0.75]);
 }
+/** Points given for one side, and those in the middle. */
+const both = (side: Points, mid: Points = []): Points => [...side.flatMap(([x, y, z]) => [[x, y, z], [-x, y, z]] as Points), ...mid];
 /** The same shape stretched to another car's size. */
 const fit = (p: Points, w: number, l: number, h: number): Points => p.map(([x, y, z]) => [x * w, 0.24 + (y - 0.24) * h, z * l]);
 
@@ -88,7 +90,9 @@ const fit = (p: Points, w: number, l: number, h: number): Points => p.map(([x, y
 export const CAR17: CarPhysics = { id: 'car17', vehicle: RALLY_CAR, engine: BOXER, drive: { ...RALLY_DRIVETRAIN, frontShare: RALLY_CAR.frontShare }, body: { touch: HULL, lower: LOWER, cabin: CABIN } };
 /** Light at the back only as long as the throttle allows it: rear-wheel drive, almost even weight, softer rear bar for traction. */
 export const CAR30: CarPhysics = {
-  id: 'car30', engine: HOWLER, drive: REAR_DRIVE, body: { touch: fit(HULL, 0.97, 1.0, 0.95), lower: fit(LOWER, 0.97, 1.01, 0.95), cabin: fit(CABIN, 0.95, 0.96, 0.97) },
+  id: 'car30', engine: HOWLER, drive: REAR_DRIVE, 
+  body: { touch: both([[0.45, 0.225, 2.13], [0.78, 0.225, 1.9], [0.7, 0.225, 1.64], [0.83, 0.225, 0.76], [0.83, 0.225, -0.78], [0.6, 0.318, -2.09], [0.79, 0.322, -1.88], [0.868, 0.55, 0.88], [0.868, 0.55, -0.88], [0.76, 0.45, 2.03], [0.77, 0.47, -2.03], [0.7, 0.73, 1.98], [0.72, 0.97, -2.02], [0.5, 1.32, 0.07], [0.555, 1.335, -0.45], [0.5, 1.318, -0.92]], [[0, 0.215, 1.1], [0, 0.215, 0], [0, 0.215, -1.3]]),
+    lower: both([[0.7, 0.215, 1.75], [0.7, 0.22, -1.65], [0.76, 0.42, 2.09], [0.77, 0.44, -2.09], [0.84, 0.74, 1.7], [0.84, 0.86, -1.9], [0.68, 0.7, 2.06]]), cabin: both([[0.76, 0.86, 0.72], [0.76, 0.9, -1.5], [0.54, 1.335, 0.06], [0.54, 1.33, -0.92]]) },
   vehicle: {
     mass: 1200, inertia: [1480, 1600, 400], cgHeight: 0.43, wheelbase: 2.565, frontWeight: 0.505, trackF: 1.45, trackR: 1.46, maxSteer: 0.68, steerRate: 3.2, ackermann: 0.45,
     brakeTorque: 3700, brakeBias: 0.655, handbrakeTorque: 2300, arbF: 10_500, arbR: 6_000, rearGrip: 1.10, frontShare: 0, springs: [0.86, 0.84], dampers: [0.87, 0.86], tyreRadius: 0.310, unsprung: 33, antiRoll: 21_000,
