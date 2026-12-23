@@ -6,8 +6,9 @@ BLUE, DEEP, CYAN, YEL, WHITE, RED, BLACK = (9, 40, 128), (5, 20, 72), (38, 132, 
 im = Image.new('RGB', (W, W), BLUE); vin = Image.new('L', (W, W), 255); d, v = ImageDraw.Draw(im), ImageDraw.Draw(vin)
 font = lambda n, s: ImageFont.truetype(F + n, s)
 def poly(pts, c): d.polygon(pts, fill=c); v.polygon(pts, fill=0)
-def text(x, y, t, fn, size, c, anchor='mm', rot=0, stretch=1.0, layer=im):
+def text(x, y, t, fn, size, c, anchor='mm', rot=0, stretch=1.0, layer=im, flip=False):
     f = font(fn, size); b = f.getbbox(t, anchor='ls'); w, h = b[2] - b[0] + 20, b[3] - b[1] + 20; T = Image.new('L', (w, h), 0); ImageDraw.Draw(T).text((10 - b[0], 10 - b[1]), t, font=f, fill=255, anchor='ls'); T = T.resize((int(w * stretch), h), Image.LANCZOS)
+    if flip: T = T.transpose(Image.FLIP_TOP_BOTTOM) # the top of the atlas is laid out mirrored
     if rot: T = T.rotate(rot, expand=True, resample=Image.BICUBIC)
     ox = {'l': 0, 'm': T.width // 2, 'r': T.width}[anchor[0]]; oy = T.height // 2; im.paste(Image.new('RGB', T.size, c), (int(x - ox), int(y - oy)), T); vin.paste(Image.new('L', T.size, 0), (int(x - ox), int(y - oy)), T)
 def bez(p, n=60): t = np.linspace(0, 1, n)[:, None]; p = np.array(p, float); return (1 - t) ** 3 * p[0] + 3 * (1 - t) ** 2 * t * p[1] + 3 * (1 - t) * t ** 2 * p[2] + t ** 3 * p[3]
@@ -32,7 +33,7 @@ X = lambda x: (2.27 - x) * M + 16; Y = lambda y: (.82 - y) * M + 2158.6; q = lam
 for s in (1, -1):
     poly(q(list(bez([(2.27, .30 * s), (1.7, .33 * s), (1.2, .55 * s), (.7, .80 * s)])) + list(bez([(2.27, .44 * s), (1.7, .46 * s), (1.3, .66 * s), (.95, .82 * s)])[::-1])), YEL); poly(q(list(bez([(2.27, .22 * s), (1.7, .25 * s), (1.2, .46 * s), (.7, .70 * s)])) + list(bez([(2.27, .27 * s), (1.7, .30 * s), (1.2, .52 * s), (.7, .76 * s)])[::-1])), CYAN)
     poly(q([(-.98, .60 * s), (-.98, .40 * s), (-.30, .60 * s)]), YEL)
-text(X(1.755), Y(0), 'NORRSKEN', XB, 84, WHITE, rot=90); text(X(-.74), Y(0), '17', XB, 330, WHITE, rot=-90); text(X(-1.85), Y(0), 'GRUSKRAFT', XB, 130, WHITE, rot=-90)
+text(X(1.755), Y(0), 'NORRSKEN', XB, 84, WHITE, rot=90, flip=True); text(X(-.74), Y(0), '17', XB, 330, WHITE, rot=-90, flip=True); text(X(-1.85), Y(0), 'GRUSKRAFT', XB, 130, WHITE, rot=-90, flip=True)
 # Front and rear
 fx = lambda y: (y + .90) * M * .94 + 16; rx = lambda y: (.90 - y) * M * .94 + 1638; fz = lambda z: (1.02 - z) * M * .62 + 3571.7
 

@@ -113,7 +113,7 @@ const CARD_OF = [[2, 2], [0, 1], [3, 0], [2, 2], [5, 5], [4, 4], [4, 5], [5, 5],
 
 export class Vegetation {
   readonly group = new THREE.Group();
-  private near: { L0: [Copies, Copies]; L1: [Copies, Copies]; S: [Copies, Copies] }[] = []; private byKind: (typeof this.near)[number][] = []; private plants: Copies[] = []; private cards!: Copies; private shade!: Copies; private cardData = new Float32Array(STRIDE);
+  private reach = 1; private near: { L0: [Copies, Copies]; L1: [Copies, Copies]; S: [Copies, Copies] }[] = []; private byKind: (typeof this.near)[number][] = []; private plants: Copies[] = []; private cards!: Copies; private shade!: Copies; private cardData = new Float32Array(STRIDE);
   private frustum = new THREE.Frustum(); private box = new THREE.Box3(); stats = { trees: 0, plants: 0 };
 
   set warm(on: boolean) { Copies.warm = on; }
@@ -150,7 +150,7 @@ export class Vegetation {
 
   /** Pick what to draw this frame. `shadowAt` refreshes the casters of the near shadow map. */
   update(cam: THREE.PerspectiveCamera, viewProj: THREE.Matrix4, shadowAt: THREE.Vector3 | null, quality = 1): void {
-    this.frustum.setFromProjectionMatrix(viewProj); const e = cam.position, { trees, treeStart, plants, plantStart } = W.scatter, zoom = Math.max(1, Math.min(2.6, 0.55 / Math.tan(cam.fov * Math.PI / 360))), l0 = 16 * quality * zoom, end = FADE.to * zoom + 2; fadeU.value.set(FADE.from * zoom, FADE.to * zoom);
+    this.frustum.setFromProjectionMatrix(viewProj); const e = cam.position, { trees, treeStart, plants, plantStart } = W.scatter, zoom = Math.max(1, Math.min(1.8, 0.55 / Math.tan(cam.fov * Math.PI / 360))) * this.reach, l0 = 16 * quality * zoom, end = FADE.to * zoom + 2; fadeU.value.set(FADE.from * zoom, FADE.to * zoom);
     for (const t of this.near) for (const c of [...t.L0, ...t.L1]) c.begin(); for (const c of this.plants) c.begin(); this.cards.begin(); let nt = 0, np = 0;
     this.chunks(e, end, true, q => { for (let i = treeStart[q]; i < treeStart[q + 1]; i++) { const o = i * STRIDE, k = trees[o + 5]; if (!this.byKind[k]) continue; const d = Math.hypot(trees[o] - e.x, trees[o + 1] + 4 - e.y, trees[o + 2] - e.z); if (d > end) continue; const s = d < l0 ? this.byKind[k].L0 : this.byKind[k].L1; s[0].push(trees, o); s[1].push(trees, o); nt++; } });
     const pr = 28, cr = 136, D = this.cardData;
@@ -159,7 +159,9 @@ export class Vegetation {
       if (k < 12) { if (d < pr) { this.plants[k].push(plants, o); np++; } if (d > 20 && d < cr && (i % 5 < 2 || k > 3)) { const v = CARD_OF[k][i & 1]; for (let j = 0; j < STRIDE; j++) D[j] = plants[o + j]; D[3] *= CARD_W[v] * (k === 3 ? 0.42 : k > 3 ? 0.95 : 0.9); D[5] = v; this.cards.push(D, 0); } }
       else if (d < (plants[o + 3] > 0.3 ? cr : 60)) { this.plants[k].push(plants, o); np++; }
     } });
-    for (const t of this.near) for (const c of [...t.L0, ...t.L1]) c.end(); for (const c of this.plants) c.end(); this.cards.end(); this.stats.trees = nt; this.stats.plants = np;
+    for (const t of this.near) for (const c of [...t.L0, ...t.L1]) c.end(); for (const c of this.plants) c.end(); this.cards.end(); let cost = 0; for (const t of this.near) for (const c of [...t.L0, ...t.L1]) cost += c.count * (c.mesh.geometry.index!.count / 3);
+    // Keep the near trees inside their triangle budget by drawing in the switch to pictures a little
+    this.reach = cost > 2.35e6 ? Math.max(0.5, this.reach * 0.94) : cost < 2.0e6 ? Math.min(1, this.reach * 1.01) : this.reach; this.stats.trees = nt; this.stats.plants = np;
     if (shadowAt) {
       for (const t of this.near) for (const c of t.S) c.begin(); this.shade.begin();
       // Trees up to a shadow's length towards the sun can still reach the map

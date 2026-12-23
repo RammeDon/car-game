@@ -51,7 +51,7 @@ f_wind = lambda p: when((p[:, 0] > 0) & (np.abs(p[:, 1]) < .66 + (1.0 - p[:, 2])
 
 def inner(e): P, N, U = e; k = ~((np.abs(P[:, 0, 1]) < 1e-5) & (np.abs(P[:, 1, 1]) < 1e-5)); return P[k], N[k], U[k]
 def near(e, f, tol=.004): P, N, U = e; k = (np.abs(f(P[:, 0])) < tol) & (np.abs(f(P[:, 1])) < tol); return P[k], N[k], U[k]
-GAP = .0024
+GAP = .0031
 def panel(rest, f, depth=.014):
     """Take a panel out of `rest`, leaving a real gap with turned-in edges."""
     a, rest = rest.split(lambda p, u: f(p) + GAP); _, rest = rest.split(lambda p, u: f(p) - GAP)
