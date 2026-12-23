@@ -1,5 +1,7 @@
 """Check pictures of a finished car file, any car the same way:
-python look.py <car.glb|car.blend> <livery picture> <car.json|-> <out prefix> <view> [<view> ...] [size=960x540] [spp=20] [night] [lock=35] [bump=.145]"""
+python look.py <car.glb|car.blend> <livery picture> <car.json|-> <out prefix> <view> [<view> ...] [size=960x540] [spp=20] [night] [lock=35] [bump=.145]
+[floor=0: without the ground] [cull=1: back faces vanish as in the game] [noglass=1] [glare=2: exposure]
+Views of exhaust and crew that follow the measurements of the car: pipe pipein piper piplow tunnel2 below, crewf crewl crewr heads headL headR mate lap."""
 import sys, os, math, json, re; import bpy, numpy as np
 from mathutils import Vector, Matrix
 HUB = ['tyre', 'rim', 'nuts', 'disc', 'disc_holes', 'caliper', 'knuckle', 'damper', 'spring', 'arms']; SPIN = HUB[:5]; STEER = ['steer_rim', 'steer_mark', 'steer_hub', 'steer_buttons']; ARM = ['arm_upper', 'arm_fore', 'glove']
@@ -9,7 +11,7 @@ def near_views(J):
     """Views that hang on the measurements of the car: the tail pipe and the two seats."""
     t = J['tailpipes'][0]; x, y, z = t[2], t[0], t[1]; s = 1 if y > 0 else -1; e = J['eye']; ex, ey, ez = e[2], e[0], e[1]
     return {'pipe': ((x - .85, y - s * .34, z + .26), (x + .10, y, z), 62), 'pipein': ((x - .75, y - s * .07, z + .09), (x + .10, y, z), 85), 'piper': ((x - 1.25, y + s * .75, .62), (x + .20, y * .5, z + .06), 48), 'piplow': ((x - 1.15, y * .2, .10), (x + .60, y * .35, .30), 34), 'tunnel': ((x - .55, y * .25, .07), (x + 1.60, y * .1, .23), 22), 'below': ((x - .55, y * 1.5, -.85), (x + 1.05, y * .2, .25), 36), 'tunnel2': ((x - .10, y * .15, .09), (x + 1.2, y * .25, .29), 20),
-        'crewf': ((2.55, .25, 1.62), (ex - .02, 0, ez - .16), 58), 'crewl': ((ex + .45, ey + 2.05, ez + .12), (ex + .06, ey, ez - .10), 62), 'crewr': ((ex + .45, -ey - 2.05, ez + .12), (ex + .10, -ey, ez - .12), 62), 'heads': ((ex + 1.05, .10, ez + .12), (ex, 0, ez - .10), 34), 'headL': ((ex + .75, ey + .55, ez + .10), (ex, ey, ez - .04), 75), 'headR': ((ex + .75, -ey - .55, ez + .10), (ex, -ey, ez - .04), 75), 'across': ((ex + .28, ey + .10, ez + .16), (ex + .10, -ey, ez - .25), 26)}
+        'crewf': ((2.55, .25, 1.62), (ex - .02, 0, ez - .16), 58), 'crewl': ((ex + .45, ey + 2.05, ez + .12), (ex + .06, ey, ez - .10), 62), 'crewr': ((ex + .45, -ey - 2.05, ez + .12), (ex + .10, -ey, ez - .12), 62), 'heads': ((ex + 1.05, .10, ez + .12), (ex, 0, ez - .10), 34), 'headL': ((ex + .75, ey + .55, ez + .10), (ex, ey, ez - .04), 75), 'headR': ((ex + .75, -ey - .55, ez + .10), (ex, -ey, ez - .04), 75), 'mate': ((ex, ey, ez), (ex + .30, ey - 1.0, ez - .22), 21), 'lap': ((ex, ey, ez), (ex + .62, ey + .06, ez - .60), 21), 'across': ((ex + .28, ey + .10, ez + .16), (ex + .10, -ey, ez - .25), 26)}
 b2 = lambda q: Vector((q[1], -q[0], q[2])); game = lambda q: Vector((q[0], -q[2], q[1]))   # car axes, game axes -> Blender
 
 def mat(name, col, rough=.5, metal=0.0, coat=0.0, alpha=1.0, emit=None, k=1.0):
@@ -34,6 +36,15 @@ def materials(livery, lamps=False, extra={}):
     if p and livery != '-':
         M('paint', (.5, .5, .5), .35, 0, 1); nt = p.node_tree; b = nt.nodes['Principled BSDF']; t = nt.nodes.new('ShaderNodeTexImage'); t.image = bpy.data.images.load(os.path.abspath(livery)); t.image.alpha_mode = 'CHANNEL_PACKED'; nt.links.new(t.outputs[0], b.inputs['Base Color']); r = nt.nodes.new('ShaderNodeMapRange'); r.inputs[1].default_value = .25; r.inputs[2].default_value = 1; r.inputs[4].default_value = .78; nt.links.new(t.outputs[1], r.inputs[0]); nt.links.new(r.outputs[0], b.inputs['Metallic'])
     elif p: M('paint', (.55, .55, .55), .35, .3, 1)
+
+DOUBLE = {'black_gloss', 'steel', 'chrome', 'flap', 'lamp_black', 'carbon', 'lining', 'fabric', 'harness', 'pipe', 'floor_m'}
+def cull():
+    """Back faces vanish as in the game, which draws most materials from one side only: shows holes that Cycles would hide."""
+    for m in bpy.data.materials:
+        if m.name in DOUBLE or m.name.startswith(('glass', 'lens')) or not m.use_nodes: continue
+        nt = m.node_tree; o = next((q for q in nt.nodes if q.type == 'OUTPUT_MATERIAL'), None); b = nt.nodes.get('Principled BSDF')
+        if not o or not b: continue
+        g, t, x = nt.nodes.new('ShaderNodeNewGeometry'), nt.nodes.new('ShaderNodeBsdfTransparent'), nt.nodes.new('ShaderNodeMixShader'); nt.links.new(g.outputs['Backfacing'], x.inputs[0]); nt.links.new(b.outputs[0], x.inputs[1]); nt.links.new(t.outputs[0], x.inputs[2]); nt.links.new(x.outputs[0], o.inputs[0])
 
 def pipes():
     """Exhaust as the game has it: one brownish metal, shaded by the red channel of the vertex colours; the tint of the other two is shown as well."""
@@ -81,6 +92,7 @@ if __name__ == '__main__':
     if src.endswith('.glb'): bpy.ops.wm.read_factory_settings(use_empty=True); bpy.ops.import_scene.gltf(filepath=src)
     else: bpy.ops.wm.open_mainfile(filepath=src)
     materials(livery, night or 'lamps' in o, J.get('materials', {})); pipes(); place(J, float(o.get('lock', 0)), float(o.get('bump', 0))); studio(int(o.get('spp', 20)), tuple(int(v) for v in o.get('size', '960x540').split('x')), night=night)
+    if 'cull' in o: cull()
     if 'floor' in o: bpy.data.objects['studio_floor'].hide_render = True
     if 'glare' in o: bpy.context.scene.view_settings.exposure = float(o['glare'])
     VIEWS.update(near_views(J)); head = [q for q in bpy.data.objects if re.match(r'^(helmet|visor|head)\w*L$', q.name)]
@@ -88,7 +100,7 @@ if __name__ == '__main__':
         for q in bpy.data.objects:
             if q.name.startswith('glass'): q.hide_render = True
     for v in views:
-        for q in head: q.hide_render = v in ('cockpit', 'codriver', 'dials')
-        if v in ('cockpit', 'codriver', 'dials'):
-            bpy.context.scene.view_settings.exposure = 1.6; e = J['eye']; shot(f'{out}_{v}.png', *(VIEWS[v] if v == 'dials' else ((e[2], e[0], e[1]), (e[2] + 1.6, e[0] - .10, e[1] - .235), 17) if v == 'cockpit' else ((e[2] - .05, e[0] - .05, e[1] + .03), (e[2] + .75, e[0] - .85, e[1] - .45), 17)))
+        for q in head: q.hide_render = v in ('cockpit', 'codriver', 'dials', 'lap', 'mate')
+        if v in ('cockpit', 'codriver', 'dials', 'lap', 'mate'):
+            bpy.context.scene.view_settings.exposure = 1.6; e = J['eye']; shot(f'{out}_{v}.png', *(VIEWS[v] if v in ('dials', 'lap', 'mate') else ((e[2], e[0], e[1]), (e[2] + 1.6, e[0] - .10, e[1] - .235), 17) if v == 'cockpit' else ((e[2] - .05, e[0] - .05, e[1] + .03), (e[2] + .75, e[0] - .85, e[1] - .45), 17)))
         else: shot(f'{out}_{v}.png', *VIEWS[v])

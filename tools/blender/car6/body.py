@@ -7,7 +7,7 @@ from carlib import *
 from car_body import honey, inner, near
 import shape as S
 from exhaust import System, notched
-from thin import add, simplify, soften
+from thin import add, lighter, plain, simplify, soften
 from shape import WB, ARCH, K, NV
 
 # ---- Livery atlas: left, right, top, front and rear view of the car side by side, metres to uv ----
@@ -166,7 +166,7 @@ def build():
         elif nm == 'left': done.append(w); gloss_one.append(k)
         else: done.append(w.both()); gloss.append(k) if k is not None else None
     back1 = []; BACKING[:] = BACKING
-    add('body', charted(cat(*done)), 'paint')
+    add('body', lighter(charted(cat(*done)), None, 4, .0003, 1.2, seams=True), 'paint')
     # ---- Glass with a black printed border ----
     for k, (f, wd) in PANES.items():
         strip = lambda p, u: 1.3065 - .012 * (p[:, 1] / .45) ** 2 - p[:, 2]; c, b = panes[k].split(lambda p, u: f(p) + wd); frit.append(thin(b, 3, .0003).offset(-.0018))
@@ -184,7 +184,7 @@ def build():
     # ---- Lamps ----
     a = simplify(hole['head'], 2.5, .0003); add('head_lens', a.offset(-.0012).both(), 'lens'); p, c, b, o = headlamp(hole['head'], None); add('head_house', mir(*[thin(q, 5) for q in p]), 'lamp_black'); add('head_reflector', mir(*c), 'chrome'); add('head_bulb', mir(*b), 'emit_head'); add('head_indicator', mir(*[thin(q, 5) for q in o]), 'lens_orange')
     a = simplify(hole['tail'], 2.5, .0003); t, r = a.offset(-.0012).split(lambda p, u: .935 + (p[:, 0] + 1.6) * .3 - p[:, 2]); add('tail_lens', r.both(), 'lens_red'); add('tail_amber', t.both(), 'lens_orange'); p, c, tl, br = taillamp(hole['tail']); add('tail_house', mir(*[thin(q, 5) for q in p]), 'lamp_black'); add('tail_reflector', mir(*c), 'chrome'); add('tail_light', mir(*tl), 'emit_tail'); add('brake_light', mir(*br), 'emit_brake')
-    flat = lambda s: Soup(s.P, s.N, s.U * 0); add('surrounds', soften(flat(cat(cat(*frit, *gloss).both(), *[g for g in gloss_one if g is not None]))), 'black_gloss'); add('dark', EX.pierce(soften(flat(cat(*dark, under_skin(cat(*BACKING))).both()))), 'black_plastic'); return OBJ
+    flat = lambda s: Soup(s.P, s.N, s.U * 0); add('surrounds', lighter(soften(flat(cat(cat(*frit, *gloss).both(), *[g for g in gloss_one if g is not None]))), None, 4, .0003, 1.2), 'black_gloss'); add('dark', plain(EX.pierce(soften(flat(cat(*dark, under_skin(cat(*BACKING))).both())))), 'black_plastic'); return OBJ
 gloss_one = []
 def under_skin(s):
     """Only those faces of the dark ribbons that really lie under the skin; at tight folds a ribbon could come out again."""

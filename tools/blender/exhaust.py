@@ -22,9 +22,9 @@ def lathex(prof, n, **k): return lathe(prof, n, **k).rot('z', -90)      # (radiu
 def path(pts, step=.03):
     """Bent tube: straight pieces with round corners, evenly spaced points."""
     c = curve(pts, 16 * len(pts)) if len(pts) > 2 else np.asarray(pts, float); l = np.r_[0, np.cumsum(np.linalg.norm(np.diff(c, axis=0), axis=1))]; t = np.linspace(0, l[-1], max(3, int(l[-1] / step) + 1)); return np.stack([np.interp(t, l, c[:, k]) for k in range(3)], 1)
-def bead(p, d, r, w=.0032, n=26):
+def bead(p, d, r, w=.0032, n=22):
     """Weld seam: a ring of small overlapping puddles."""
-    a = np.linspace(0, 2 * math.pi, n + 1)[:-1]; k = w * (1 + .28 * (np.arange(n) % 2)); q = np.stack([0 * a, np.cos(a) * r, np.sin(a) * r], 1); return place(tube(q, k, 4, closed=True), p, d)
+    a = np.linspace(0, 2 * math.pi, n + 1)[:-1]; k = w * (1 + .28 * (np.arange(n) % 2)); q = np.stack([0 * a, np.cos(a) * r, np.sin(a) * r], 1); return place(tube(q, k, 3, closed=True), p, d)
 def bolt(p, d, r=.0055, h=.0075, tail=.0): return place(lathex([(0, h), (r * .8, h), (r, h * .82), (r, h * .82), (r, 0), (r, 0), (r * 1.5, 0), (r * 1.5, -.0015)] + ([(r * .55, -.0015), (r * .55, -tail), (0, -tail)] if tail else []), 6), p, d)
 def flange(p, d, r):
     """Two plates with a gasket between them and two bolts through them."""
@@ -38,8 +38,8 @@ def notched(x0, x1, y0, y1, z0, z1, a, b, top, w=.010):
     k = [(y0, z0), (a, z0), (a, top), (b, top), (b, z0), (y1, z0), (y1, z1)] + ([(b + w, z1), (b + w, top + w), (a - w, top + w), (a - w, z1)] if top > z1 - w else []) + [(y0, z1)]; return extrude(k, x0, x1, 0, 'yz')
 
 class System:
-    def __init__(s, tips, r=.050, can=None, run=(), run_r=.034, slash=0., oval=(1., 1.), gap=.021, flange_at=.55, hang=(), shields=((.35, 1.),), ring=.085, collar=.012, deep=.26, sides=34, straps=(.25, .75), droop=0., stand=.030):
-        s.tips = [np.array(t, float) for t in tips]; s.r, s.can, s.run, s.run_r, s.slash, s.oval, s.gap, s.flange_at, s.hang, s.shields, s.ring, s.collar, s.deep, s.sides, s.straps, s.droop, s.stand = r, can, [np.array(q, float) for q in run], run_r, math.radians(slash), np.array(oval, float), gap, flange_at, hang, shields, ring, collar, deep, sides, straps, math.radians(droop), stand; s.lips = []
+    def __init__(s, tips, r=.050, can=None, run=(), run_r=.034, slash=0., oval=(1., 1.), gap=.021, flange_at=.55, hang=(), shields=((.35, 1.),), ring=.085, collar=.012, deep=.26, sides=None, straps=(.25, .75), droop=0., stand=.030):
+        s.tips = [np.array(t, float) for t in tips]; s.r, s.can, s.run, s.run_r, s.slash, s.oval, s.gap, s.flange_at, s.hang, s.shields, s.ring, s.collar, s.deep, s.sides, s.straps, s.droop, s.stand = r, can, [np.array(q, float) for q in run], run_r, math.radians(slash), np.array(oval, float), gap, flange_at, hang, shields, ring, collar, deep, sides or (34 if r > .042 else 26), straps, math.radians(droop), stand; s.lips = []
     def tailpipes(s): return [[round(float(q), 3) for q in (t[1], t[2], t[0])] for t in s.tips]
 
     # ---- The opening ----
@@ -124,7 +124,7 @@ class System:
             p = path([start, *([start + d * .028] if s.can else []), *s.run], .040); l = np.r_[0, np.cumsum(np.linalg.norm(np.diff(p, axis=0), axis=1))]; at = lambda f: (np.array([np.interp(f * l[-1], l, p[:, k]) for k in range(3)]), np.array([np.interp(min(f * l[-1] + .01, l[-1]), l, p[:, k]) - np.interp(max(f * l[-1] - .01, 0), l, p[:, k]) for k in range(3)]))
             run.append(tube(p, s.run_r, 16)); steel.append(flange(*at(s.flange_at), s.run_r))
             if s.can: steel.append(bead(b, d, s.run_r + .001))
-            for f in (.16, s.flange_at - .022, s.flange_at + .022): q, v = at(f); steel.append(bead(q, v, s.run_r + .0006, .0026, 22))
+            for f in (.16, s.flange_at - .022, s.flange_at + .022): q, v = at(f); steel.append(bead(q, v, s.run_r + .0006, .0026, 18))
             for f0, f1 in s.shields: # embossed trough over the pipe, stiffening beads across it
                 m = np.linspace(f0, f1, int((f1 - f0) * l[-1] / .042) + 2); th = np.radians(np.linspace(-6, 186, 10)); G = []
                 for j, f in enumerate(m): q, v = at(f); R = turnto(v); rr = s.run_r + .0165 + .0022 * (j % 3 == 0); c, k = np.cos(th), np.sin(th); e2 = np.sign(c) * np.abs(c) ** .62 * rr * 1.18, np.where(k > 0, np.abs(k) ** .72, k) * rr; G.append(q + e2[0][:, None] * R[:, 1] + e2[1][:, None] * R[:, 2])

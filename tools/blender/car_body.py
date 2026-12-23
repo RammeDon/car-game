@@ -4,6 +4,7 @@ from carlib import *
 from car_shape import *
 import car_shape as CS
 from exhaust import System, notched
+from thin import lighter, plain
 
 # One big pipe low on the right, through the dark valance
 EX = System(tips=[(-2.205, -.520, .290)], r=.050, slash=9, gap=.019, collar=.009, can=((-2.060, -.500, .300), (-1.740, -.470, .300), (.105, .077)),
@@ -114,7 +115,7 @@ def build():
     for nm, f, wd in (('wind', f_wind, .020), ('rearw', f_rear, .022), ('sideF', f_gF, .012), ('sideR', f_gR, .012)):
         a, g = g.split(lambda p, u: f(p)); c, b = a.split(lambda p, u: f(p) + wd); glass[nm] = c.offset(-.0025); frit += [b.offset(-.0015), wall(inner(near(g.edges(), f)), along=.006), wall(inner(near(c.edges(), lambda p: f(p) + wd)), along=.004)]
     bp, g = g.split(lambda p, u: when(p[:, 1] > .5, poly_sdf(xz(p), [(-.325, .93), (-.385, .93), (-.40, 1.316), (-.335, 1.316)]))); frit.append(bp.offset(-.001))  # B-pillar
-    cowl, g = g.split(lambda p, u: np.where(p[:, 0] > .2, p[:, 2] - .962 + .02 * smooth(.5, .8, p[:, 1]), big)); dark.append(cowl); roof, pil = g.split(lambda p, u: 1.318 + .012 * smooth(.45, .2, p[:, 1]) - p[:, 2] + np.where((p[:, 0] < .10) & (p[:, 0] > -1.02), 0, .2)); add('pillars', cat(roof, pil).both(), 'paint', paint_uv)
+    cowl, g = g.split(lambda p, u: np.where(p[:, 0] > .2, p[:, 2] - .962 + .02 * smooth(.5, .8, p[:, 1]), big)); dark.append(cowl); roof, pil = g.split(lambda p, u: 1.318 + .012 * smooth(.45, .2, p[:, 1]) - p[:, 2] + np.where((p[:, 0] < .10) & (p[:, 0] > -1.02), 0, .2)); add('pillars', lighter(cat(roof, pil).both(), paint_uv), 'paint')
     for k, v in glass.items(): add('glass_' + k, v.both(), 'glass_front' if k == 'wind' else 'glass')
-    add('surrounds', cat(*frit, *gloss).both(), 'black_gloss'); add('dark', EX.pierce(cat(*dark, *BACKING).both()), 'black_plastic')
+    add('surrounds', cat(*frit, *gloss).both(), 'black_gloss'); add('dark', plain(EX.pierce(cat(*dark, *BACKING).both())), 'black_plastic')
     return OBJ

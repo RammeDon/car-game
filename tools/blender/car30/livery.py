@@ -1,7 +1,8 @@
 """Draws the livery atlas of number 30: RGB colour, alpha = paint or vinyl. Own design, invented sponsors: the slats of the
 nose go on along the flanks as bars that grow into a deep red field over the rear wheel, with a black tail behind it.
 python livery.py <out.webp> [<check picture.png>], layout as in body.py (850 pixels per metre)."""
-import os, sys, math, numpy as np
+import os, sys, math, numpy as np; sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import crew, crewstyle
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 F = '.cache/fonts/'; W = 4096; K = 2; M = 850
 WHITE, RED, BLACK, GREY, SILVER = (226, 226, 221), (134, 9, 14), (15, 15, 17), (74, 76, 80), (168, 170, 172)
@@ -79,5 +80,5 @@ def chips(n, fx_, fy, s0, s1, c=(96, 94, 90)):
 chips(170, lambda: fx(r.uniform(-.86, .86)), lambda: fz(.26 + .27 * r.random() ** 1.4), .5, 1.9); chips(70, lambda: fx(r.uniform(-.8, .8)), lambda: fz(r.uniform(.69, .745)), .5, 1.5); chips(120, lambda: X(2.06 - .5 * r.random() ** 2), lambda: Y(r.uniform(-.72, .72)), .5, 1.4)
 for oy, sgn in ((8, -1), (1040, 1)):
     for x0, n in ((.86, 80), (-1.62, 90)): chips(n, lambda: (2.18 + sgn * (x0 - .22 * r.random() ** 1.5)) * M + 16, lambda: (1.385 - .22 - .40 * r.random() ** 1.6) * M + oy, .5, 1.8)
-im = im.resize((W, W), Image.LANCZOS); al = al.resize((W, W), Image.BOX); al = al.point(lambda a: SOLID if a > (SOLID + VINYL) // 2 else VINYL); o = im.copy(); o.putalpha(al); o.save(sys.argv[1], quality=88, method=6, exact=True, alpha_quality=100); print('livery', os.path.getsize(sys.argv[1]) // 1024, 'KB')
+im = im.resize((W, W), Image.LANCZOS); al = al.resize((W, W), Image.BOX); al = al.point(lambda a: SOLID if a > (SOLID + VINYL) // 2 else VINYL); o = im.copy(); o.putalpha(al); crew.paint(o, crewstyle.ATLAS['30'], **crewstyle.CREW['30']); o.save(sys.argv[1], quality=88, method=6, exact=True, alpha_quality=100); print('livery', os.path.getsize(sys.argv[1]) // 1024, 'KB')
 if len(sys.argv) > 2: o.save(sys.argv[2])

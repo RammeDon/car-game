@@ -11,8 +11,7 @@ A = lambda *q: np.array(q, float)
 # ---- Joints, left side. The driver's arms from the shoulder on belong to the game ----
 SHOULDER, HIP, KNEE, ANKLE = A(-.285, .195, .945), A(-.200, .094, .448), A(.235, .128, .572), A(.628, .098, .352)
 STUB = A(-.222, .200, .934)                                       # where the driver's sleeves begin
-ELBOW, WRIST = (A(-.118, .292, .702), A(-.120, -.300, .712)), (A(.062, .140, .688), A(.070, -.128, .742))   # co-driver: left, right
-NECK = A(-.312, 0, 1.000)
+ELBOW, WRIST = (A(-.128, .298, .706), A(-.128, -.310, .712)), (A(.046, .152, .690), A(.014, -.130, .722))   # co-driver: left, right
 
 def smin(a, b, k): h = np.maximum(k - np.abs(a - b), 0) / k; return np.minimum(a, b) - h * h * k * .25
 def cone(p, a, b, ra, rb, flat=None):
@@ -22,8 +21,8 @@ def egg(p, c, r): r = np.asarray(r, float); q = (p - c) / r; l = np.linalg.norm(
 def body(p, who):
     """Signed distance to the body under the overalls; who = 0 driver, 1 co-driver."""
     m = p * [1, 1, 1]; m[:, 1] = np.abs(p[:, 1])
-    t = egg(p, A(-.205, 0, .455), (.128, .176, .118)); t = smin(t, egg(p, A(-.212, 0, .575), (.122, .158, .140)), .06); t = smin(t, egg(p, A(-.262, 0, .790), (.128, .168, .185)), .07)
-    t = smin(t, cone(m, A(-.298, 0, .930), A(-.288, .165, .942), .070, .060), .06); t = smin(t, cone(p, A(-.318, 0, .950), A(-.295, 0, 1.075), .072, .058), .035)
+    t = egg(p, A(-.205, 0, .455), (.128, .176, .118)); t = smin(t, egg(p, A(-.212, 0, .575), (.124, .164, .140)), .06); t = smin(t, egg(p, A(-.262, 0, .790), (.128, .176, .185)), .07)
+    t = smin(t, cone(m, A(-.298, 0, .930), A(-.288, .165, .942), .070, .060), .06); t = smin(t, cone(p, A(-.316, 0, .945), A(-.272, 0, 1.080), .072, .058), .035)
     leg = smin(cone(m, HIP, KNEE, .094, .066), cone(m, KNEE, ANKLE, .064, .046), .030); t = smin(t, leg, .035)
     if who == 0: arm = smin(np.linalg.norm(m - SHOULDER, axis=1) - .068, cone(m, SHOULDER, STUB, .066, .063), .02); return smin(t, arm, .035)
     for e, w, s in zip(ELBOW, WRIST, (1, -1)): S = SHOULDER * [1, s, 1]; t = smin(t, smin(cone(p, S, e, .062, .049), cone(p, e, w, .047, .033), .025), .030)

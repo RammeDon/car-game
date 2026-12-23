@@ -1,7 +1,8 @@
 """Number 30: measurements for the game, in its axes (X left, Y up, Z forward)."""
 from shape import *
+from crewstyle import SUIT
 DX, DZ = -.070, -.025   # the crew sits further back and lower than in number 17
-def extra(): return {'rim_white': {'color': [.70, .70, .68], 'roughness': .34, 'metalness': 0.0}, 'shell': {'color': [.30, .305, .31], 'roughness': .58, 'metalness': 0.0}}
+def extra(): return {'rim_white': {'color': [.70, .70, .68], 'roughness': .34, 'metalness': 0.0}, 'shell': {'color': [.30, .305, .31], 'roughness': .58, 'metalness': 0.0}, 'suit': SUIT['30']}
 def game(p): return [round(float(p[1]), 3), round(float(p[2]), 3), round(float(p[0]), 3)]
 def both(*p): return [[s * x, y, z] for x, y, z in p for s in (1, -1)]
 def data():

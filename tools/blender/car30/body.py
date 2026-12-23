@@ -1,6 +1,7 @@
 """Number 30, outside skin: panels with real gaps, blistered arches, bumpers, slatted nose and tail panels, lamps, glass."""
 from shape import *
 from exhaust import System, notched
+from thin import lighter, plain
 
 # Twin pipes under the left end of the rear bumper, which has an arch cut into its lower edge for them
 EX = System(tips=[(-2.178, .487, .336), (-2.178, .403, .336)], r=.0355, slash=0, gap=.0185, collar=.0, can=((-2.035, .445, .344), (-1.745, .372, .338), (.112, .070)),
@@ -256,7 +257,7 @@ def glasshouse():
     for nm, f, wd in (('wind', f_wind, .020), ('rearw', f_rear, .022), ('sideF', f_gF, .010), ('sideR', f_gR, .012)):
         a, g = g.split(f); lp, ln, cl = chain(near(g.edges(), f)); q = lp + ln * .0008; q = slim(even(np.vstack([q, q[:1]]) if cl else q, .010)); lines[nm] = (q[:-1] if cl else q, cl); c, b = a.split(lambda p, u: f(p, u) + wd); gl[nm] = c.offset(-.0030); black += [b.offset(-.0030), wall(inner(near(g.edges(), f)), along=.0175)]
     bp, g = g.split(lambda p, u: when((p[:, 1] > .5) & (p[:, 2] > .955), poly_sdf(xz(p), [(-.488, .90), (-.574, .90), (-.580, 1.311), (-.494, 1.311)]))); black.append(bp.offset(-.0015))
-    add('pillars', g.both(), 'paint', green_uv)
+    add('pillars', lighter(g.both(), green_uv), 'paint')
     for k, v in gl.items(): add('glass_' + k, v.both(), 'glass_front' if k == 'wind' else 'glass')
     # Rubber round every pane, gutter along the roof
     for nm in ('sideF', 'sideR'): q, cl = lines[nm]; seal.append(tube(q, .0050, 6, closed=cl).both())
@@ -277,4 +278,4 @@ def build():
     bonnet()
     for f in (f_door, f_boot): a, body = panel(body, f); paint.append(a)
     paint.append(body); whole = cat(*paint).both(); a, whole = panel(whole, f_fuel); add('body', whole + a, 'paint', body_uv); add('blisters', cat(*side).both(), 'paint', sgn_side_uv)
-    black = glasshouse(); add('surrounds', cat(*black, *gloss).both(), 'black_gloss'); add('dark', EX.pierce(cat(*dark, *BACKING).both()), 'black_plastic'); return OBJ
+    black = glasshouse(); add('surrounds', lighter(cat(*black, *gloss), None, 4, .0003, 1.2).both(), 'black_gloss'); add('dark', plain(EX.pierce(cat(*dark, *BACKING).both())), 'black_plastic'); return OBJ

@@ -10,7 +10,7 @@ import shape as S
 from body import EX, PLAIN, PLAIN2, charted
 from exhaust import notched
 from shape import WB, RW, ARCH, FACE, TF
-from thin import add
+from thin import add, lighter
 
 def around(item, n, axis='y', first=0): return cat(*[item.rot(axis, first + 360 * k / n) for k in range(n)])
 def both_sides(s): return cat(s, s.flip())
@@ -84,7 +84,7 @@ def wing():
     lip = np.array(P).transpose(1, 0, 2); low = lip.copy(); low[..., 2] -= .003 + .022 * np.sin(np.linspace(.35, math.pi, 16))[:, None]; a, b = fix_up(grid(lip)), fix_up(grid(low)).flip(); eg = np.stack([lip[-1], low[-1]], 0); rim = [fix(grid(eg, np.tile([-1., 0, 0], (2, 33, 1))))] + [fix(grid(np.stack([lip[:, k], low[:, k]], 0), np.tile([0, sg, 0.], (2, 16, 1)))) for k, sg in ((0, -1.), (-1, 1.))]
     plate = rounded([(-1.392, 1.222), (-1.560, 1.166), (-1.728, 1.246), (-1.762, 1.428), (-1.482, 1.436)], [.030, .070, .045, .022, .050]); plates = cat(*[extrude(plate, y - .0055, y + .0055, .0025) for y in (.5055, -.5055)])
     stay = [(-1.420, 1.292), (-1.560, 1.292), (-1.610, 1.362), (-1.480, 1.384)]; stays = cat(*[extrude(stay, yy - .005, yy + .005, .002) for yy in (-.18, .18)])
-    gur = cat(*[box(-1.7115, 0, 1.3750, .003, 1.0, .018, .001)]); rest_ = plates.N[..., 1].mean(1) * np.sign(plates.P[..., 1].mean(1)) <= .5; on_chart = lambda q, k: Soup(q.P, q.N, B.chart_uv(k, q.P)); add('wing', cat(on_chart(cat(blade, stays), 'blade'), *[on_chart(Soup(plates.P[m], plates.N[m], plates.U[m]), k) for k, m in (('plateL', plates.N[..., 1].mean(1) * (plates.P[..., 1].mean(1) > 0) > .5), ('plateR', plates.N[..., 1].mean(1) * (plates.P[..., 1].mean(1) < 0) < -.5))], Soup(plates.P[rest_], plates.N[rest_], PLAIN2(plates.P[rest_].reshape(-1, 3), 0, 0).reshape(-1, 3, 2)), charted(cat(a, b, *rim))), 'paint'); add('wing_edge', gur, 'black_plastic')
+    gur = cat(*[box(-1.7115, 0, 1.3750, .003, 1.0, .018, .001)]); rest_ = plates.N[..., 1].mean(1) * np.sign(plates.P[..., 1].mean(1)) <= .5; on_chart = lambda q, k: Soup(q.P, q.N, B.chart_uv(k, q.P)); add('wing', lighter(cat(on_chart(cat(blade, stays), 'blade'), *[on_chart(Soup(plates.P[m], plates.N[m], plates.U[m]), k) for k, m in (('plateL', plates.N[..., 1].mean(1) * (plates.P[..., 1].mean(1) > 0) > .5), ('plateR', plates.N[..., 1].mean(1) * (plates.P[..., 1].mean(1) < 0) < -.5))], Soup(plates.P[rest_], plates.N[rest_], PLAIN2(plates.P[rest_].reshape(-1, 3), 0, 0).reshape(-1, 3, 2)), charted(cat(a, b, *rim))), None, 4, .0003, 1.2, seams=True), 'paint'); add('wing_edge', gur, 'black_plastic')
 
 def top_details():
     # Two hot-air outlets in the bonnet, the slats follow its curve
@@ -140,7 +140,7 @@ def trim():
     th = np.linspace(0, 2 * math.pi, 33); oval = np.array([C.side(x + .076 * np.sign(math.cos(t)) * abs(math.cos(t)) ** .7, z - .004 + .026 * np.sign(math.sin(t)) * abs(math.sin(t)) ** .8)[0] for t in th]); mid = C.side(x, z - .004)[0]; oc = lambda q: q + n * .0008; dk = fix(Soup(np.stack([np.tile(oc(mid), (32, 1)), oc(oval[:-1]), oc(oval[1:])], 1), np.tile(n, (32, 3, 1)), np.zeros((32, 3, 2)))); add('handle_well', cat(dk, tube(oc(oval[:-1]), .0018, 5, closed=True)).both(), 'black_gloss')
     pts = [C.side(x + q, z + .001)[0] + C.side(x + q, z)[1] * h for q, h in ((-.078, .002), (-.062, .012), (-.02, .017), (.02, .017), (.062, .012), (.078, .002))]; add('handles', bar(curve(pts, 20), .0095, .0050, .6, 12, up=tuple(n)).both(), 'paint', PLAIN)
     rp, rn = C.side(.735, .770); add('repeater', cat(tilt(lathe([(0, .0075), (.012, .0068), (.021, .0035), (.023, 0)], 24).rot('x', 90), rn).move(*rp)).both(), 'lens_orange')
-    bolt = lathe([(0, .0038), (.0050, .0038), (.0050, .0038), (.0058, .0010)], 6); cup = lathe([(0, .0013), (.0092, .0013), (.0098, 0)], 12); bl = []
+    bolt = lathe([(0, .0038), (.0050, .0038), (.0050, .0038), (.0058, .0010)], 6); cup = lathe([(0, .0013), (.0092, .0013), (.0098, 0)], 9); bl = []
     for i, (cx, cz, R) in enumerate(ARCH):
         for a in np.linspace(-8, 188, 15):
             a = math.radians(a); q = (cx + math.cos(a) * (R + .031), cz + math.sin(a) * (R + .031)); s, m = C.side(*q); bl += [tilt(cat(bolt, cup).rot('x', 90), m).move(*s)]
