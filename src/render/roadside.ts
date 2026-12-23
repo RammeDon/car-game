@@ -5,14 +5,15 @@ import { rng } from '../game/layout.ts';
 import { type Stage, WALL } from '../game/stage.ts';
 import { loadGLB, tex } from './assets.ts';
 import { noiseAt } from './ground.ts';
-import { type N, skyAt, toView, U } from './shared.ts';
+import { Still } from './herd.ts';
+import { common, type N, skyAt, toView, U } from './shared.ts';
 import { LAYER_NEAR } from './sky.ts';
 import { float, mix, normalWorld, positionWorld, smoothstep, texture, uniform, uv, vec2, vec3, vec4, vertexColor } from './tsl.ts';
 
 /** A lamp beside the road: where its light hangs. */
 export interface Lamp { x: number; y: number; z: number; kind: 'street' | 'flood'; /** The way a floodlight looks. */ yaw: number }
 /** How bright windows and lamp glasses are: 0 by day. */
-export const glow = uniform(0);
+export const glow = common(0);
 /** A thing by its name; one that is made of several materials has a part for each (`house_a`, `house_a__roof` ...). */
 type Things = Map<string, { geometry: THREE.BufferGeometry; material: string }[]>;
 
@@ -57,6 +58,7 @@ export class Roadside {
     for (const h of houses(stage)) put(['house_a', 'house_b', 'house_c', 'house_d', 'house_e', 'barn_a', 'chapel_a'][h.kind], h.x, h.y - 0.25, h.z, h.yaw);
     for (const l of stage.alps?.lamps ?? []) { const flood = l.s < stage.data.startS + 20 && l.s > stage.data.startS + 10 || l.s > stage.data.finishS - 10, q = stage.place(l.s, l.side * (stage.at(stage.w, l.s) / 2 + (flood ? 3.4 : 2.5))), y = stage.shape(q.x, q.z), yaw = q.yaw + (l.side > 0 ? -Math.PI / 2 : Math.PI / 2), out = flood ? 0.2 : 0.9; put(flood ? 'floodlight' : 'lamp_post', q.x, y - 0.05, q.z, yaw); this.lamps.push({ x: q.x + Math.sin(yaw) * out, y: y + (flood ? 5 : 4.6), z: q.z + Math.cos(yaw) * out, kind: flood ? 'flood' : 'street', yaw }); }
     for (let s = 60; s < stage.n - 60; s += 23 + R() * 20) { const side = R() < 0.5 ? 1 : -1, w = stage.at(stage.w, s) / 2, q = stage.place(s, side * (w + 0.55)); if (R() < 0.3) put('km_stone', q.x, stage.shape(q.x, q.z) - 0.05, q.z, q.yaw); else for (let k = 0; k < 2 + R() * 4; k++) { const e = stage.place(s + (R() - 0.5) * 5, side * (w + 0.25 + R() * 1.3)); const y = stage.shape(e.x, e.z); if (stage.white(e.x, e.z, y) > 0.3 || stage.banks[side > 0 ? 0 : 1][Math.round(s)] > 0.1) put(`clod_${pick(['a', 'b', 'c'])}`, e.x, y, e.z, R() * 6.28, 0, 0.4 + R() * 0.8, 0.4 + R() * 0.8, 0.4 + R() * 0.8); } }
-    for (const [k, l] of by) { const m = new THREE.Mesh(mergeGeometries(l, false)!, this.looks[k.split('|')[0]] ?? this.looks.paint); m.receiveShadow = true; m.castShadow = true; m.layers.enable(LAYER_NEAR); group.add(m); } return group;
+    // One object per material, cut into stretches of road
+    const mats = new Map<string, { geometry: THREE.BufferGeometry; group: string }[]>(), still: Still[] = group.userData.still = []; for (const [k, l] of by) { const [mat, ...at] = k.split('|'); let q = mats.get(mat); if (!q) mats.set(mat, q = []); for (const geometry of l) q.push({ geometry, group: at.join() }); } for (const [mat, l] of mats) { const q = new Still(l, this.looks[mat] ?? this.looks.paint, LAYER_NEAR); still.push(q); group.add(q.group); } return group;
   }
 }

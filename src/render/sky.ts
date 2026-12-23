@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
-import { Fn, float, fract, min, mix, positionWorld, screenCoordinate, shadow, smoothstep, step, texture, uniform, vec2, vec4 } from './tsl.ts';
-import { type N, U } from './shared.ts';
+import { Fn, float, fract, min, mix, positionWorld, screenCoordinate, shadow, smoothstep, step, texture, vec2, vec4 } from './tsl.ts';
+import { common, type N, U } from './shared.ts';
 
 class LwLight extends THREE.Object3D { target = new THREE.Object3D(); shadow!: THREE.DirectionalLightShadow; castShadow = true; }
 
@@ -25,7 +25,7 @@ export const LAYER_CAR = 2, LAYER_NEAR = 3, LAYER_FAR = 4;
  */
 export class StageShadowNode extends (THREE as unknown as { ShadowBaseNode: new (l: THREE.Light) => any }).ShadowBaseNode {
   private maps: { light: LwLight; node: N; half: number }[] = [];
-  private centre = uniform(new THREE.Vector3());
+  private centre = common(new THREE.Vector3());
   readonly nearHalf = 46;
   private last = new THREE.Vector3(1e9, 0, 0);
   constructor(private sun: THREE.DirectionalLight, private dir: THREE.Vector3, sizes: { car: number; near: number; far: number }) {
@@ -54,11 +54,10 @@ export class StageShadowNode extends (THREE as unknown as { ShadowBaseNode: new 
     this.last.copy(c); this.centre.value.copy(c); this.place(1, c, 130); this.maps[1].light.shadow.needsUpdate = true; return true;
   }
   get nearCentre(): THREE.Vector3 { return this.last; }
-  /** Share of sunlight reaching a point in the air, 0 or 1 softened by the map filter. Usable once the maps have been drawn. */
-  airLight(p: N): N {
-    const at = (i: number, bias: number) => { const s = this.maps[i].light.shadow, c = uniform(s.matrix).mul(vec4(p, 1)); return { uv: vec2(c.x, c.y.oneMinus()), z: c.z.sub(bias), map: (s.map as unknown as { depthTexture: THREE.DepthTexture }).depthTexture }; };
-    const a = at(1, 0.002), b = at(2, 0.0012), near = texture(a.map, a.uv).compare(a.z), far = texture(b.map, b.uv).compare(b.z); return mix(near, far, step(this.nearHalf * 0.85, p.sub(this.centre).length()));
-  }
+  /** Draw the map around the car afresh at the next chance. */
+  renew(): void { this.last.set(1e9, 0, 0); }
+  /** Share of sunlight reaching a point in the air, 0 or 1 softened by the map filter. The map of the whole forest is fine enough for that. Usable once it has been drawn. */
+  airLight(p: N): N { const s = this.maps[2].light.shadow, c = common(s.matrix).mul(vec4(p, 1)); return texture((s.map as unknown as { depthTexture: THREE.DepthTexture }).depthTexture, vec2(c.x, c.y.oneMinus())).compare(c.z.sub(0.0012)); }
   setup(builder: N): N {
     if (this.maps[0].node === null) for (const m of this.maps) m.node = (shadow as N)(m.light, m.light.shadow);
     const [car, near, far] = this.maps.map(m => m.node);

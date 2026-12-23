@@ -1,8 +1,9 @@
 import * as THREE from 'three/webgpu';
 import { STRIDE } from '../game/scatter.ts';
 import type { GroundTextures, StripData } from './assets.ts';
+import { Flock, Herd, Pieces } from './herd.ts';
 import { carShade, heightAt, mapNormal, mapUV, type N, RoughMaterial, skyAt, toView, U, W } from './shared.ts';
-import { attribute, cameraPosition, dFdx, dFdy, dot, float, floor, Fn, fract, max, mix, modelWorldMatrix, normalize, positionGeometry, positionWorld, reflect, smoothstep, texture, varying, vec2, vec3, vec4 } from './tsl.ts';
+import { attribute, cameraPosition, dFdx, dFdy, dot, float, floor, Fn, fract, max, mix, normalize, positionGeometry, positionWorld, reflect, smoothstep, texture, varying, vec2, vec3, vec4 } from './tsl.ts';
 void STRIDE; void reflect;
 
 let G!: GroundTextures, noise!: THREE.Texture;
@@ -48,41 +49,43 @@ function wild(p: N, nMap: N, grassW: N, extra?: { stones: N; lane?: N }): { a: N
 /** Stones spilled over the road edge. The same on both sides of the seam between road strip and terrain. */
 const verge = (road: N): N => smoothstep(0.0, 0.7, road).mul(0.5);
 
-/** Rings of terrain around the camera, finer near it. Vertices read the height map. */
+/** Rings of terrain around the camera, finer near it. Vertices read the height map. Every quarter of a ring is a copy: where it lies, and how large its cells are. */
 export class Terrain {
-  readonly group = new THREE.Group(); private rings: { mesh: THREE.Mesh; cell: number; qx: number; qz: number }[] = []; private box = new THREE.Box3(); private forest: RoughMaterial; /** Where a corner of the net lies: for every material that is laid over the hills. */ private corner: N; /** Lowest and highest ground, to skip what is out of view. */ private low = -70; private high = 80;
+  readonly group = new THREE.Group(); private herd: Herd; private rows: Float32Array; private rings: { cell: number; qx: number; qz: number; shape: number }[] = []; private box = new THREE.Box3(); private forest: RoughMaterial; /** Where a corner of the net lies: for every material that is laid over the hills. */ private corner: N; /** Lowest and highest ground, to skip what is out of view. */ private low = -70; private high = 80; private sum = -1;
   constructor(levels = 8, private half = 64) {
-    const m = this.forest = new RoughMaterial();
+    const m = this.forest = new RoughMaterial(), at = (): N => attribute('ia', 'vec4');
     const wp = Fn(() => {
-      const g = positionGeometry.toVar(), d = max(g.x.abs(), g.z.abs()).div(half), t = smoothstep(0.72, 0.94, d), odd = fract(vec2(g.x, g.z).mul(0.5)).mul(2), q = vec2(g.x, g.z).sub(odd.mul(t).mul(vec2(g.x, g.z).sign())).toVar(), cell = modelWorldMatrix[0].x;
-      const w = modelWorldMatrix.mul(vec4(q.x, 0, q.y, 1)).xyz.toVar(), road = texture(W.surfTex, mapUV(w.xz)).level(cell.max(0.5).log2().add(1)).y;
+      const g = positionGeometry.toVar(), d = max(g.x.abs(), g.z.abs()).div(half), t = smoothstep(0.72, 0.94, d), odd = fract(vec2(g.x, g.z).mul(0.5)).mul(2), q = vec2(g.x, g.z).sub(odd.mul(t).mul(vec2(g.x, g.z).sign())).toVar(), cell = at().w;
+      const w = q.mul(cell).add(at().xz).toVar(), road = texture(W.surfTex, mapUV(w)).level(cell.max(0.5).log2().add(1)).y;
       // Tuck the terrain under the road strip
       const sink = mix(smoothstep(0.30, 0.80, road), smoothstep(0.01, 0.18, road), smoothstep(0.3, 0.9, cell)).mul(cell.mul(0.24).add(0.20));
-      return vec3(q.x, heightAt(w.xz).sub(sink), q.y);
+      return vec3(w.x, heightAt(w).sub(sink), w.y);
     });
     this.corner = wp; m.positionNode = wp();
     const p = positionWorld.xz, nMap = mapNormal(p).toVar(), sf = texture(W.surfTex, mapUV(p)).toVar(), w = wild(p, nMap, sf.w, { stones: max(verge(sf.y), sf.x), lane: sf.x }), cav = texture(W.normalTex, mapUV(p)).z;
     finish(m, { color: w.a, normal: nrm(nMap, w.b, float(0.9)), rough: w.rough, ao: w.b.w.mul(cav.mul(0.9).add(0.55).min(1)) }, p, carShade(positionWorld));
-    // Quarters, so the part behind the camera is skipped
-    for (let l = 0; l < levels; l++) for (const [qx, qz] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
-      const mesh = new THREE.Mesh(this.ring(l === 0 ? 0 : half / 2 - 3, qx, qz), m), cell = 0.25 * 2 ** l; mesh.scale.set(cell, 1, cell); mesh.renderOrder = 2; mesh.frustumCulled = false; mesh.receiveShadow = true; mesh.castShadow = false; this.group.add(mesh); this.rings.push({ mesh, cell, qx, qz });
-    }
+    // Quarters, so the part behind the camera is skipped. The innermost net has no hole
+    const Q = [[0, 0], [1, 0], [0, 1], [1, 1]], shapes = [0, half / 2 - 3].flatMap(hole => Q.map(([qx, qz]) => this.ring(hole, qx, qz))); for (let l = 0; l < levels; l++) Q.forEach(([qx, qz], i) => this.rings.push({ cell: 0.25 * 2 ** l, qx, qz, shape: (l ? 4 : 0) + i })); this.rows = new Float32Array(this.rings.length * 8);
+    this.herd = new Herd(new Flock(shapes), m, shapes.map((_, i) => i < 4 ? 1 : levels - 1)).each(o => { o.renderOrder = 2; o.castShadow = false; }).addTo(this.group);
   }
   /** Cover the hills with another material, null for the forest floor. `low`, `high`: how far they reach. */
-  wear(m: RoughMaterial | null, low = -70, high = 80): void { if (m && !m.positionNode) m.positionNode = this.corner(); for (const r of this.rings) r.mesh.material = m ?? this.forest; this.low = low; this.high = high; }
+  wear(m: RoughMaterial | null, low = -70, high = 80): void { if (m && !m.positionNode) m.positionNode = this.corner(); this.herd.each(o => { o.material = m ?? this.forest; }); this.low = low; this.high = high; this.sum = -1; }
   private ring(hole: number, qx: number, qz: number): THREE.BufferGeometry {
-    const h = this.half, n = 2 * h + 1, pos = new Float32Array(n * n * 3), idx: number[] = [];
-    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { pos[(j * n + i) * 3] = i - h; pos[(j * n + i) * 3 + 2] = j - h; }
-    for (let j = qz * h; j < h + qz * h; j++) for (let i = qx * h; i < h + qx * h; i++) { if (hole && Math.abs(i - h + 0.5) < hole && Math.abs(j - h + 0.5) < hole) continue; const a = j * n + i; if ((i + j) & 1) idx.push(a, a + n, a + 1, a + 1, a + n, a + n + 1); else idx.push(a, a + n, a + n + 1, a, a + n + 1, a + 1); }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(pos.length).map((_, i) => i % 3 === 1 ? 1 : 0), 3)); g.setIndex(idx); return g;
+    const h = this.half, n = 2 * h + 1, pos = new Float32Array(n * n * 3), idx: number[] = [], used = new Map<number, number>(), pts: number[] = [];
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { pos[(j * n + i) * 3] = i - h; pos[(j * n + i) * 3 + 2] = j - h; } const v = (k: number): number => { let u = used.get(k); if (u === undefined) { u = pts.length / 3; used.set(k, u); pts.push(pos[k * 3], 0, pos[k * 3 + 2]); } return u; };
+    for (let j = qz * h; j < h + qz * h; j++) for (let i = qx * h; i < h + qx * h; i++) { if (hole && Math.abs(i - h + 0.5) < hole && Math.abs(j - h + 0.5) < hole) continue; const a = j * n + i; for (const k of (i + j) & 1 ? [a, a + n, a + 1, a + 1, a + n, a + n + 1] : [a, a + n, a + n + 1, a, a + n + 1, a + 1]) idx.push(v(k)); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(Float32Array.from(pts), 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(pts.length).map((_, i) => i % 3 === 1 ? 1 : 0), 3)); g.setIndex(idx); return g;
   }
-  update(cam: THREE.Vector3, view: THREE.Frustum): void { const h = this.half; for (const { mesh, cell, qx, qz } of this.rings) { const s = cell * 2, x = Math.round(cam.x / s) * s, z = Math.round(cam.z / s) * s; mesh.position.set(x, 0, z); this.box.min.set(x + (qx - 1) * h * cell, this.low, z + (qz - 1) * h * cell); this.box.max.set(x + qx * h * cell, this.high, z + qz * h * cell); mesh.visible = view.intersectsBox(this.box); } }
+  update(cam: THREE.Vector3, view: THREE.Frustum): void {
+    const h = this.half, R = this.rows, seen: number[] = []; let sum = 7; this.rings.forEach(({ cell, qx, qz }, i) => { const s = cell * 2, x = Math.round(cam.x / s) * s, z = Math.round(cam.z / s) * s; this.box.min.set(x + (qx - 1) * h * cell, this.low, z + (qz - 1) * h * cell); this.box.max.set(x + qx * h * cell, this.high, z + qz * h * cell); if (!view.intersectsBox(this.box)) return; seen.push(i); R[i * 8] = x; R[i * 8 + 2] = z; R[i * 8 + 3] = cell; sum = (sum * 31 + i * 7919 + x * 13 + z * 101) % 1e12; });
+    if (sum === this.sum) return; this.sum = sum; this.herd.begin(R); for (const i of seen) this.herd.push(this.rings[i].shape, i); this.herd.end();
+  }
 }
 
 /** The road itself, with coordinates along and across, so wheel lines, loose ridges and puddles stay sharp. */
 export class Road {
-  readonly group = new THREE.Group(); private parts: { mesh: THREE.Mesh; c: THREE.Vector3; r: number }[] = [];
-  readonly material = new RoughMaterial(); private ball = new THREE.Sphere();
+  readonly group = new THREE.Group(); private strip: Pieces | null = null;
+  readonly material = new RoughMaterial();
   constructor() {
     const m = this.material, r = varying(attribute('road', 'vec4')), p = positionWorld.xz, s = r.x, x = r.y, w = r.w, e = r.z.abs().sub(w).toVar();
     const sf = texture(W.surfTex, mapUV(p)).toVar(), nMap = mapNormal(p).toVar(), n1 = noiseAt(vec2(s.mul(0.013), x.mul(0.55))), n2 = noiseAt(vec2(s.mul(0.045), x.mul(1.9))), n3 = noiseAt(p.mul(0.09)), n4 = noiseAt(p.mul(0.011));
@@ -108,14 +111,11 @@ export class Road {
   }
   /** Lay the road of a stage, in place of the one before. `over`: another material than gravel. */
   lay(d: StripData, over: THREE.Material | null = null): void {
-    for (const q of this.parts) { this.group.remove(q.mesh); q.mesh.geometry.dispose(); } this.parts.length = 0; const m = over ?? this.material, { nA, nS } = d, seg = 128;
-    for (let j0 = 0; j0 < nS - 1; j0 += seg) {
-      const j1 = Math.min(nS - 1, j0 + seg), rows = j1 - j0 + 1, a = j0 * nA, z = (j1 + 1) * nA, geo = new THREE.BufferGeometry(), idx: number[] = [];
-      geo.setAttribute('position', new THREE.BufferAttribute(d.pos.slice(a * 3, z * 3), 3)); geo.setAttribute('normal', new THREE.BufferAttribute(d.nor.slice(a * 3, z * 3), 3)); geo.setAttribute('road', new THREE.BufferAttribute(d.road.slice(a * 4, z * 4), 4));
-      for (let j = 0; j < rows - 1; j++) for (let i = 0; i < nA - 1; i++) { const q = j * nA + i; idx.push(q, q + nA, q + 1, q + 1, q + nA, q + nA + 1); }
-      geo.setIndex(idx); geo.computeBoundingSphere(); const mesh = new THREE.Mesh(geo, m); mesh.renderOrder = 1; mesh.receiveShadow = true; this.group.add(mesh); this.parts.push({ mesh, c: geo.boundingSphere!.center, r: geo.boundingSphere!.radius });
-    }
+    this.strip?.dispose(); const { nA, nS } = d, seg = 128, geo = new THREE.BufferGeometry(), idx = new Uint32Array((nS - 1) * (nA - 1) * 6), parts: { start: number; count: number; ball: THREE.Sphere }[] = []; let k = 0;
+    geo.setAttribute('position', new THREE.BufferAttribute(d.pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(d.nor, 3)); geo.setAttribute('road', new THREE.BufferAttribute(d.road, 4));
+    for (let j0 = 0; j0 < nS - 1; j0 += seg) { const j1 = Math.min(nS - 1, j0 + seg), start = k, box = new THREE.Box3(), v = new THREE.Vector3(); for (let j = j0; j < j1; j++) for (let i = 0; i < nA - 1; i++) { const q = j * nA + i; idx[k++] = q; idx[k++] = q + nA; idx[k++] = q + 1; idx[k++] = q + 1; idx[k++] = q + nA; idx[k++] = q + nA + 1; } for (let q = j0 * nA; q < (j1 + 1) * nA; q++) box.expandByPoint(v.fromArray(d.pos, q * 3)); parts.push({ start, count: k - start, ball: box.getBoundingSphere(new THREE.Sphere()) }); }
+    geo.setIndex(new THREE.BufferAttribute(idx, 1)); this.strip = new Pieces(geo, over ?? this.material, parts, 620); this.strip.mesh.renderOrder = 1; this.strip.mesh.receiveShadow = true; this.group.add(this.strip.mesh);
   }
-  update(cam: THREE.Vector3, view: THREE.Frustum): void { for (const q of this.parts) { this.ball.set(q.c, q.r); q.mesh.visible = q.c.distanceTo(cam) - q.r < 620 && view.intersectsSphere(this.ball); } }
+  update(cam: THREE.Vector3, view: THREE.Frustum): void { this.strip?.update(cam, view); }
 }
 export { cameraPosition, vec3 };

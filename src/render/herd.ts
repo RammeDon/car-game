@@ -1,0 +1,92 @@
+import * as THREE from 'three/webgpu';
+
+/**
+ * Many copies of many shapes that share one material, as a single object: one set of buffers and a list of draw commands, each with its own
+ * share of the copies. Every separate object costs the processor about as much as fifty such commands, and the processor is what sets the pace.
+ *
+ * Per copy the material reads `ia` = position + scale and `ib` = cos, sin, tint, kind (and `ic` = the lean of a fallen tree).
+ */
+interface Shape { start: number; count: number }
+/** The merged points and triangles of several shapes. Herds for the picture and for the shadow share it. */
+export class Flock {
+  readonly attributes: Record<string, THREE.BufferAttribute> = {}; readonly index: THREE.BufferAttribute; readonly shapes: Shape[] = [];
+  constructor(list: THREE.BufferGeometry[]) {
+    const names = Object.keys(list[0].attributes), points = list.reduce((a, g) => a + g.attributes.position.count, 0); let at = 0, from = 0;
+    for (const n of names) { const a = list[0].attributes[n] as THREE.BufferAttribute, C = a.array.constructor as new (n: number) => Float32Array, out = new C(points * a.itemSize); let o = 0; for (const g of list) { const b = g.attributes[n] as THREE.BufferAttribute | undefined, m = g.attributes.position.count * a.itemSize; if (b) { if (b.itemSize !== a.itemSize || b.array.constructor !== C) throw new Error(`Shapes of one herd differ in ${n}`); out.set(b.array as Float32Array, o); } o += m; } this.attributes[n] = new THREE.BufferAttribute(out, a.itemSize, a.normalized); }
+    const idx = new Uint32Array(list.reduce((a, g) => a + g.index!.count, 0)); for (const g of list) { const s = g.index!.array; for (let i = 0; i < s.length; i++) idx[from + i] = s[i] + at; this.shapes.push({ start: from, count: s.length }); from += s.length; at += g.attributes.position.count; } this.index = new THREE.BufferAttribute(idx, 1);
+  }
+}
+
+type Commands = { isBatchedMesh: boolean; _mergedDrawStarts: Int32Array; _mergedDrawCounts: Int32Array; _mergedDrawInstanceCounts: Int32Array; _mergedDrawCount: number; _multiDrawBytesPerElement: number; _matricesTexture: object; _indirectTexture: object; _colorsTexture: null };
+/** three.js draws lists of commands only for its own BatchedMesh, whose shader reads every position from a texture. Herds bring their own positions, so that part is skipped for them. */
+function useCommands(): void {
+  const P = THREE.NodeMaterial.prototype as unknown as { setupPosition(b: { object: Partial<Commands> & { isHerd?: boolean } }): unknown; herds?: boolean }, own = P.setupPosition; if (P.herds) return; P.herds = true;
+  P.setupPosition = function (b) { const o = b.object; if (!o.isHerd) return own.call(this, b); o.isBatchedMesh = false; try { return own.call(this, b); } finally { o.isBatchedMesh = true; } };
+}
+/** Set once the graphics card is known: WebGL2 cannot start a draw in the middle of the copies, there every shape stays an object of its own. */
+let commands = false;
+export function allowCommands(on: boolean): void { commands = on; if (on) useCommands(); }
+
+const ROW = 8;
+class Lot { // the copies of one drawable
+  readonly mesh: THREE.Mesh; readonly data: Float32Array; private buffer: THREE.InstancedInterleavedBuffer; private lean: THREE.InstancedBufferAttribute | null; private geo = new THREE.InstancedBufferGeometry();
+  constructor(f: Flock, material: THREE.Material, readonly cap: number, leaning: boolean, shape?: Shape) {
+    const g = this.geo; for (const [n, a] of Object.entries(f.attributes)) g.setAttribute(n, a); g.setIndex(f.index); this.data = new Float32Array(cap * ROW); this.buffer = new THREE.InstancedInterleavedBuffer(this.data, ROW, 1); this.buffer; g.setAttribute('ia', new THREE.InterleavedBufferAttribute(this.buffer, 4, 0)); g.setAttribute('ib', new THREE.InterleavedBufferAttribute(this.buffer, 4, 4)); this.lean = leaning ? new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4) : null; if (this.lean) g.setAttribute('ic', this.lean);
+    g.instanceCount = 0; if (shape) g.setDrawRange(shape.start, shape.count); this.mesh = new THREE.Mesh(g, material); this.mesh.frustumCulled = false; this.mesh.receiveShadow = true; this.mesh.visible = false;
+  }
+  get leans(): Float32Array | null { return this.lean ? this.lean.array as Float32Array : null; }
+  show(n: number): void { this.geo.instanceCount = n; this.mesh.visible = n > 0; if (!n) return; this.buffer.clearUpdateRanges(); this.buffer.addUpdateRange(0, n * ROW); this.buffer.needsUpdate = true; if (this.lean) { this.lean.clearUpdateRanges(); this.lean.addUpdateRange(0, n * 4); this.lean.needsUpdate = true; } }
+}
+
+export class Herd {
+  readonly meshes: THREE.Mesh[] = []; /** Copies per shape, now. */ readonly counts: Int32Array; /** Triangles of all copies. */ triangles = 0; private lots: Lot[] = []; private lists: Int32Array[]; private src: Float32Array = new Float32Array(0); private leanOf: Float32Array[] | null; private one: Commands | null = null; private room: number;
+  /** While set, every shape is drawn at least once so that all shaders are ready before the drive. */ static warm = false;
+  /** `caps`: at most so many copies of each shape. */
+  constructor(private flock: Flock, material: THREE.Material, caps: number[], leaning = false) {
+    const S = flock.shapes; this.counts = new Int32Array(S.length); this.lists = caps.map(c => new Int32Array(c)); this.leanOf = leaning ? caps.map(c => new Float32Array(c * 4)) : null; this.room = caps.reduce((a, b) => a + b, 0);
+    if (commands) { const l = new Lot(flock, material, this.room, leaning), o = this.one = l.mesh as unknown as Commands & { isHerd: boolean }; (o as unknown as { isHerd: boolean }).isHerd = true; o.isBatchedMesh = true; o._mergedDrawStarts = new Int32Array(S.length); o._mergedDrawCounts = new Int32Array(S.length); o._mergedDrawInstanceCounts = new Int32Array(S.length); o._mergedDrawCount = 0; o._multiDrawBytesPerElement = 1; o._matricesTexture = { id: 0, version: 0 }; o._indirectTexture = { version: 0 }; o._colorsTexture = null; this.lots.push(l); }
+    else S.forEach((s, i) => this.lots.push(new Lot(flock, material, caps[i], leaning, s))); for (const l of this.lots) this.meshes.push(l.mesh);
+  }
+  each(f: (m: THREE.Mesh) => void): this { this.meshes.forEach(f); return this; }
+  addTo(g: THREE.Object3D): this { for (const m of this.meshes) g.add(m); return this; }
+  /** Start a new selection. `rows`: eight numbers per copy, as described above; push() takes the number of a row. */
+  begin(rows: Float32Array): void { this.src = rows; this.counts.fill(0); }
+  push(shape: number, row: number): void { const n = this.counts[shape], l = this.lists[shape]; if (n >= l.length) return; l[n] = row; this.counts[shape] = n + 1; }
+  /** The same with a lean: direction (x, z) and angle. */
+  tip(shape: number, row: number, dx: number, dz: number, angle: number): void { const n = this.counts[shape]; this.push(shape, row); if (this.counts[shape] === n) return; const a = this.leanOf![shape]; a[n * 4] = dx; a[n * 4 + 1] = dz; a[n * 4 + 2] = angle; }
+  end(): void {
+    const S = this.flock.shapes, src = this.src, copy = (d: Float32Array, at: number, list: Int32Array, n: number): void => { for (let i = 0, o = at * ROW; i < n; i++) { const r = list[i] * ROW; for (let k = 0; k < ROW; k++) d[o++] = src[r + k]; } }; let total = 0, k = 0, tri = 0; const o = this.one, floor = Herd.warm ? 1 : 0;
+    for (let i = 0; i < S.length; i++) { let n = this.counts[i]; if (!n && floor && src.length >= ROW) { this.lists[i][0] = 0; n = 1; if (this.leanOf) this.leanOf[i].fill(0, 0, 4); } if (o) { if (n) { copy(this.lots[0].data, total, this.lists[i], n); if (this.leanOf) this.lots[0].leans!.set(this.leanOf[i].subarray(0, n * 4), total * 4); o._mergedDrawStarts[k] = S[i].start; o._mergedDrawCounts[k] = S[i].count; o._mergedDrawInstanceCounts[k++] = n; total += n; } } else { const l = this.lots[i]; if (n) { copy(l.data, 0, this.lists[i], n); if (this.leanOf) l.leans!.set(this.leanOf[i].subarray(0, n * 4)); } l.show(n); } tri += n * S[i].count / 3; }
+    if (o) { o._mergedDrawCount = k; this.lots[0].show(total); } this.triangles = tri;
+  }
+}
+
+/**
+ * Pieces that never move, cut from one long list of triangles: the road, walls, fences. What is in view is a list of commands again, and nothing is
+ * sent to the graphics card while driving.
+ */
+export class Pieces {
+  readonly mesh: THREE.Mesh; private one: Commands | null = null; private parts: { start: number; count: number; ball: THREE.Sphere }[]; triangles = 0;
+  constructor(geometry: THREE.BufferGeometry, material: THREE.Material, parts: { start: number; count: number; ball: THREE.Sphere }[], readonly far = 1e9) {
+    this.parts = parts; const n = parts.length; this.mesh = new THREE.Mesh(geometry, material); this.mesh.frustumCulled = false;
+    if (commands) { const o = this.one = this.mesh as unknown as Commands & { isHerd: boolean }; (o as unknown as { isHerd: boolean }).isHerd = true; o.isBatchedMesh = true; o._mergedDrawStarts = new Int32Array(n); o._mergedDrawCounts = new Int32Array(n); o._mergedDrawInstanceCounts = new Int32Array(n).fill(1); o._mergedDrawCount = 0; o._multiDrawBytesPerElement = 1; o._matricesTexture = { id: 0, version: 0 }; o._indirectTexture = { version: 0 }; o._colorsTexture = null; }
+  }
+  /** Which pieces are in view and near enough. Neighbours in the list become one command. */
+  update(eye: THREE.Vector3, view: THREE.Frustum | null): void {
+    const o = this.one; let k = 0, tri = 0, first = Infinity, last = 0; for (const p of this.parts) { if (p.ball.center.distanceTo(eye) - p.ball.radius > this.far || view && !view.intersectsSphere(p.ball)) continue; tri += p.count / 3; if (o) { if (k && o._mergedDrawStarts[k - 1] + o._mergedDrawCounts[k - 1] === p.start) o._mergedDrawCounts[k - 1] += p.count; else { o._mergedDrawStarts[k] = p.start; o._mergedDrawCounts[k++] = p.count; } } else { first = Math.min(first, p.start); last = Math.max(last, p.start + p.count); } }
+    if (o) o._mergedDrawCount = k; else if (last > first) this.mesh.geometry.setDrawRange(first, last - first); this.mesh.visible = tri > 0; this.triangles = tri;
+  }
+  dispose(): void { this.mesh.removeFromParent(); this.mesh.geometry.dispose(); }
+}
+/** Something that stands still and throws a shadow. The shadow map is only drawn now and then, for all sides of the car, so it has a list of its own. */
+export class Still {
+  readonly group = new THREE.Group(); private seen: Pieces; private cast: Pieces;
+  constructor(list: { geometry: THREE.BufferGeometry; group: string }[], material: THREE.Material, layer: number, far = 900) { const p = pieces(list); this.seen = new Pieces(p.geometry, material, p.parts, far); this.seen.mesh.receiveShadow = true; const twin = new THREE.BufferGeometry(); for (const [n, a] of Object.entries(p.geometry.attributes)) twin.setAttribute(n, a); twin.setIndex(p.geometry.index); this.cast = new Pieces(twin, material, p.parts, 85); this.cast.mesh.layers.set(layer); this.cast.mesh.castShadow = true; this.group.add(this.seen.mesh, this.cast.mesh); }
+  update(eye: THREE.Vector3, view: THREE.Frustum, shadowAt: THREE.Vector3 | null): void { this.seen.update(eye, view); if (shadowAt) this.cast.update(shadowAt, null); }
+  dispose(): void { this.seen.dispose(); this.cast.dispose(); this.group.removeFromParent(); }
+}
+/** Joins geometries and remembers where each one lies. `groups`: which of them belong to one piece. */
+export function pieces(list: { geometry: THREE.BufferGeometry; group: string }[]): { geometry: THREE.BufferGeometry; parts: { start: number; count: number; ball: THREE.Sphere }[] } {
+  const by = new Map<string, THREE.BufferGeometry[]>(); for (const { geometry: g, group } of list) { let l = by.get(group); if (!l) by.set(group, l = []); if (!g.index) g.setIndex(Array.from({ length: g.attributes.position.count }, (_, i) => i)); l.push(g); } const all = [...by.values()].flat(), f = new Flock(all), geometry = new THREE.BufferGeometry(), parts: { start: number; count: number; ball: THREE.Sphere }[] = []; for (const [n, a] of Object.entries(f.attributes)) geometry.setAttribute(n, a); geometry.setIndex(f.index); let i = 0;
+  for (const l of by.values()) { const box = new THREE.Box3(), start = f.shapes[i].start; let count = 0; for (const g of l) { g.computeBoundingBox(); box.union(g.boundingBox!); count += f.shapes[i++].count; } parts.push({ start, count, ball: box.getBoundingSphere(new THREE.Sphere()) }); } return { geometry, parts };
+}

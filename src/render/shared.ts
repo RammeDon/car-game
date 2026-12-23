@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { cameraPosition, cameraViewMatrix, Fn, floor, float, fract, ivec2, mat4, mix, mrt, normalize, positionWorld, screenCoordinate, smoothstep, texture, textureLoad, uniform, specularColor, specularColorBlended, specularF90, vec2, vec3, vec4 } from './tsl.ts';
+import { cameraPosition, cameraViewMatrix, Fn, floor, float, fract, ivec2, mat4, mix, mrt, normalize, positionWorld, renderGroup, screenCoordinate, smoothstep, texture, textureLoad, uniform, specularColor, specularColorBlended, specularF90, vec2, vec3, vec4 } from './tsl.ts';
 import { WORLD } from '../game/layout.ts';
 import { MAP_N, type SkyInfo, type World } from './assets.ts';
 
@@ -15,16 +15,18 @@ export class RoughMaterial extends THREE.MeshStandardNodeMaterial {
   setupSpecular(): void { const s = float(this.shine).toVar(), f = vec3(0.04).mul(s); specularColor.assign(f); specularColorBlended.assign(f); specularF90.assign(s); }
 }
 
-/** Uniforms shared by all materials. */
+/** A value that is the same for everything in a picture. It is sent once per pass; without a group of its own every single object would get a copy of it. */
+export const common = (v: unknown): N => uniform(v).setGroup(renderGroup);
+/** What all materials share. */
 export const U = {
-  time: uniform(0), wind: uniform(new THREE.Vector2(0.8, 0.6)),
-  sunDir: uniform(new THREE.Vector3(0, 1, 0)), sunColor: uniform(new THREE.Color(1, 1, 1)), haze: uniform(new THREE.Color(1, 1, 1)), glow: uniform(new THREE.Color(1, 1, 1)), zenith: uniform(new THREE.Color(1, 1, 1)),
-  fogDensity: uniform(0.0021), fogHeight: uniform(0), ambient: uniform(1),
+  time: common(0), wind: common(new THREE.Vector2(0.8, 0.6)),
+  sunDir: common(new THREE.Vector3(0, 1, 0)), sunColor: common(new THREE.Color(1, 1, 1)), haze: common(new THREE.Color(1, 1, 1)), glow: common(new THREE.Color(1, 1, 1)), zenith: common(new THREE.Color(1, 1, 1)),
+  fogDensity: common(0.0021), fogHeight: common(0), ambient: common(1),
   /** World to car and back for reflections, contact shade and motion. */
-  carInv: uniform(new THREE.Matrix4()), carPrev: uniform(new THREE.Matrix4()), carNow: uniform(new THREE.Matrix4()), carPrevInv: uniform(new THREE.Matrix4()), carOn: uniform(1), /** Half the car's width and length, for its shade. */ carHalf: uniform(new THREE.Vector2(0.78, 2.10)),
-  viewProj: uniform(new THREE.Matrix4()), prevViewProj: uniform(new THREE.Matrix4()),
-  invViewProj: uniform(new THREE.Matrix4()), eye: uniform(new THREE.Vector3()), dirt: uniform(0), wet: uniform(0), brake: uniform(0), lamps: uniform(1),
-  /** Winter: snow on what grows, below and above the snow line (metres). Zero in the forests. */ frost: uniform(new THREE.Vector2(0, 0)), snowline: uniform(1e4), peaks: uniform(0), /** The car's lamps at night: 0 by day or switched off. */ beam: uniform(0), /** What sticks to the car: 0 earth, 1 the grey film of salt and slush. */ salt: uniform(0), /** How much of the sky reaches the car, 1 in the open. */ canopy: uniform(1),
+  carInv: common(new THREE.Matrix4()), carPrev: common(new THREE.Matrix4()), carNow: common(new THREE.Matrix4()), carPrevInv: common(new THREE.Matrix4()), carOn: common(1), /** Half the car's width and length, for its shade. */ carHalf: common(new THREE.Vector2(0.78, 2.10)),
+  viewProj: common(new THREE.Matrix4()), prevViewProj: common(new THREE.Matrix4()),
+  invViewProj: common(new THREE.Matrix4()), eye: common(new THREE.Vector3()), dirt: common(0), wet: common(0), brake: common(0), lamps: common(1),
+  /** Winter: snow on what grows, below and above the snow line (metres). Zero in the forests. */ frost: common(new THREE.Vector2(0, 0)), snowline: common(1e4), peaks: common(0), /** The car's lamps at night: 0 by day or switched off. */ beam: common(0), /** What sticks to the car: 0 earth, 1 the grey film of salt and slush. */ salt: common(0), /** How much of the sky reaches the car, 1 in the open. */ canopy: common(1),
 };
 
 export let W!: World;

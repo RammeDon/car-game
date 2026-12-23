@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { type Gathering, piles } from '../game/crowdspots.ts';
 import { rng } from '../game/layout.ts';
 import type { Stage, Way } from '../game/stage.ts';
+import { Still } from './herd.ts';
 import { glow, type Lamp } from './roadside.ts';
 import { type N, skyAt, toView } from './shared.ts';
 import { LAYER_NEAR } from './sky.ts';
@@ -62,11 +63,9 @@ export function furniture(stage: Stage, way: Way = stage, crowd: Gathering[] = [
     const T = g.tape; if (T.length < 3) return; const b = T[0], face = Math.atan2(T[1].x - b.x, T[1].z - b.z), yaw = at(g.s, 0).yaw, along = Math.cos(face - yaw) > 0 ? 1 : -1; if (!stage.alps) { board(8, 0.75, 0.5, M4(b.x, b.y + 1.32, b.z, yaw + (along > 0 ? Math.PI : 0)), true); post(b.x, b.y, b.z, 1.6); }
     if (T.length > 4 && g.kind !== 'start') { const k = Math.floor(T.length / 2), p = T[k - 1], q = T[k], L = Math.hypot(q.x - p.x, q.z - p.z); if (L < 4 && L > 2) board(4 + (i * 3 + 1) % 4, Math.min(2.6, L - 0.15), 0.72, M4((p.x + q.x) / 2, (p.y + q.y) / 2 + 0.46, (p.z + q.z) / 2, yaw + (g.side > 0 ? -Math.PI / 2 : Math.PI / 2)), true); }
   });
-  const mk = (list: THREE.BufferGeometry[], m: THREE.MeshStandardNodeMaterial) => {
-    // Split by position so that only nearby groups are drawn
-    const by = new Map<string, THREE.BufferGeometry[]>(); for (const g of list) { g.computeBoundingBox(); const c = g.boundingBox!.getCenter(new THREE.Vector3()), k = `${Math.round(c.x / 160)},${Math.round(c.z / 160)}`; let l = by.get(k); if (!l) by.set(k, l = []); l.push(g); }
-    for (const l of by.values()) { const mesh = new THREE.Mesh(mergeGeometries(l, false)!, m); mesh.receiveShadow = true; mesh.castShadow = true; mesh.layers.enable(LAYER_NEAR); group.add(mesh); }
-  };
+  // Cut into stretches, so that only what is in view is drawn
+  const mk = (list: THREE.BufferGeometry[], m: THREE.Material): void => { if (!list.length) return; const c = new THREE.Vector3(), q = new Still(list.map(g => { g.computeBoundingBox(); g.boundingBox!.getCenter(c); return { geometry: g, group: `${Math.round(c.x / 110)},${Math.round(c.z / 110)}` }; }), m, LAYER_NEAR); still.push(q); group.add(q.group); };
+  const still: Still[] = group.userData.still = [];
   const [sm, pm] = looks ??= materials(); mk(solid, sm); mk(print, pm); return group;
 }
 let looks: THREE.MeshStandardNodeMaterial[] | undefined, lampGlass: THREE.Material | undefined;
