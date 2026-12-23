@@ -153,6 +153,11 @@ export function buildScatter(stage: Stage): Scatter {
       const kind = u < 0.80 ? (vnoise(q.x / 23, q.z / 23, 53) + (Y() - 0.5) > 0 ? 2 : 1) : u < 0.90 ? 4 + Math.floor(Y() * 4) : u < 0.95 ? 8 + Math.floor(Y() * 4) : 29 + Math.floor(Y() * 3); plants.push(q.x, stage.shape(q.x, q.z) - 0.02, q.z, kind < 3 ? 0.95 + Y() * 0.45 : kind < 8 ? 0.7 + Y() * 0.5 : 0.35 + Y() * 0.4, Y() * 6.2832, kind, Y(), 0);
     }
   }
+  // Side roads and their yards are kept clear. Taken out at the end, so that everything else stays where it was
+  if (stage.lanes.length) {
+    const clear = (l: number[], room: (i: number) => number) => { let n = 0; for (let i = 0; i < l.length; i += STRIDE) { if (stage.laneRoom(l[i], l[i + 2]) < room(i)) continue; for (let k = 0; k < STRIDE; k++) l[n + k] = l[i + k]; n += STRIDE; } l.length = n; };
+    clear(trees, i => trees[i + 5] > 2 && trees[i + 5] < 6 ? 0.5 + 0.9 * trees[i + 3] : 1.3); clear(plants, i => plants[i + 5] < 4 ? -0.1 : 0.5); for (let i = obstacles.length - 1; i >= 0; i--) if (stage.laneRoom(obstacles[i].x, obstacles[i].z) < 0.5 + (obstacles[i].id ? 0.4 : 0.8)) obstacles.splice(i, 1);
+  }
   const sky = openSky(trees);
   const t = sortChunks(trees), q = sortChunks(plants);
   return { trees: t.data, treeStart: t.start, plants: q.data, plantStart: q.start, obstacles, sky };
