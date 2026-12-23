@@ -5,7 +5,7 @@ import { BASE, loadGLB, tex } from './assets.ts';
 import { noiseAt } from './ground.ts';
 import { dither, heightAt, type N, RoughMaterial, skyAt, toView, U, W } from './shared.ts';
 import { LAYER_FAR, LAYER_NEAR } from './sky.ts';
-import { abs, attribute, cameraPosition, cos, cross, float, Fn, fract, max, mix, normalize, normalGeometry, positionGeometry, sin, smoothstep, step, texture, uv, varying, vec2, vec3, vec4, vertexColor, uniform } from './tsl.ts';
+import { abs, attribute, cameraPosition, cos, cross, dFdx, dFdy, float, floor, Fn, fract, max, mix, normalize, normalGeometry, positionGeometry, sin, smoothstep, step, texture, uv, varying, vec2, vec3, vec4, vertexColor, uniform } from './tsl.ts';
 
 /** Trees turn from meshes into pictures over this distance, where a picture has as many pixels as the screen shows. Long lenses push it out. */
 const FADE = { from: 42, to: 44.5 }, fadeU = uniform(new THREE.Vector2(FADE.from, FADE.to));
@@ -42,6 +42,14 @@ function place(flex: N, amount: number): N {
 }
 const worldNormal = (): N => varying(rotY(normalGeometry, ib()));
 
+/**
+ * Alpha cut-off for needles. Far away a texture averages needles and gaps to one value, and a fixed cut-off turns whole twigs
+ * into solid patches. There the cut-off varies from cell to cell, about one pixel each and fixed to the twig, so the share of gaps survives.
+ */
+const cutoff = (u: N, size: N): N => {
+  const t = u.mul(size), dx = dFdx(t), dy = dFdy(t), lod = max(dx.dot(dx), dy.dot(dy)).max(1e-4).log2().mul(0.5), cell = floor(t.div(lod.max(0).ceil().exp2())), h = fract(cell.dot(vec2(12.9898, 78.233)).sin().mul(43758.5453));
+  return mix(float(0.42), h.mul(0.70).add(0.14), smoothstep(0.9, 2.6, lod));
+};
 /** Conifers are greyer and more olive than the scans. */
 const olive = (c: N): N => mix(c, vec3(c.dot(vec3(0.3, 0.6, 0.1))).mul(vec3(1.0, 1.04, 0.80)), 0.30);
 /** Light that shines through leaves and needles when looking towards the sun. */
@@ -58,7 +66,7 @@ function treeMaterials(kind: 'fir' | 'spruce', t: Record<string, THREE.Texture>,
   wood.colorNode = vec4(mix(bark.xyz.mul(vec3(0.92, 0.86, 0.78)), vec3(0.075, 0.095, 0.022), moss), 1); wood.normalNode = toView(wn); wood.roughnessNode = float(0.9); wood.aoNode = vc.x.mul(skyAt(wp.xz)).mul(U.ambient); if (fade) wood.maskNode = cut;
   leaf.positionNode = place(vc.y, 0.34); const c = texture(t[kind + '_twig'], uv()), tint = varying(ib().z), wl = varying(place(vc.y, 0)), age = vc.z;
   const full = c.xyz.mul(mix(vec3(0.36, 0.45, 0.44), vec3(0.54, 0.55, 0.42), tint)).mul(kind === 'fir' ? 1.05 : 0.95).mul(mix(float(0.75), float(1.12), age)).mul(vc.x.mul(0.62).add(0.38)), dapple = smoothstep(0.36, 0.62, noiseAt(vec2(wl.x.add(wl.z.mul(0.6)).mul(0.83), wl.y.add(wl.z.mul(0.35)).mul(0.71))).x).mul(0.62).add(0.46), col = olive(full).mul(dapple).toVar();
-  leaf.colorNode = vec4(col, c.w); leaf.alphaTest = 0.42; leaf.normalNode = toView(normalize(worldNormal())); leaf.roughnessNode = float(0.72); leaf.aoNode = vc.x.mul(vc.x.mul(0.6).add(0.4)).mul(skyAt(wl.xz).pow(1.35).mul(0.80).add(0.08)).mul(U.ambient); leaf.emissiveNode = through(col, wl, 0.60).mul(vc.x); if (fade) leaf.maskNode = cut;
+  leaf.colorNode = vec4(col, 1);  leaf.normalNode = toView(normalize(worldNormal())); leaf.roughnessNode = float(0.72); leaf.aoNode = vc.x.mul(vc.x.mul(0.6).add(0.4)).mul(skyAt(wl.xz).pow(1.35).mul(0.80).add(0.08)).mul(U.ambient); leaf.emissiveNode = through(col, wl, 0.60).mul(vc.x); leaf.maskNode = cut.and(c.w.greaterThan(cutoff(uv(), vec2(2048, 2048))));
   return { wood, leaf };
 }
 
@@ -81,7 +89,7 @@ function impostorMaterial(alb: THREE.Texture, nor: THREE.Texture, meta: Record<s
   const n = texture(nor, u).xyz.toVar(), nx = n.x.sub(0.5).mul(2), ny = n.y.sub(0.5).mul(2), nz = float(1).sub(nx.mul(nx)).sub(ny.mul(ny)).max(0.05).sqrt(), vr = varying(right), vf = varying(flat), wn = vr.mul(nx).add(vec3(0, ny, 0)).add(vf.mul(nz));
   const tint = varying(b.z), wp = varying(pos), col = c.xyz.mul(mix(vec3(0.36, 0.45, 0.44), vec3(0.54, 0.55, 0.42), tint)).toVar(), vd = varying(d);
   // The cut-off varies with noise fixed to the tree, which breaks up solid outlines. Noise fixed to the screen would leave dots against the sky
-  m.colorNode = vec4(olive(col).mul(smoothstep(0.02, 0.42, n.z).mul(0.62).add(0.38)), 1); m.maskNode = dither().lessThan(smoothstep(fadeU.x, fadeU.y, vd)).and(c.w.greaterThan(noiseAt(u.mul(vec2(61, 97))).y.sub(0.5).mul(0.42).add(0.40))); m.normalNode = toView(normalize(wn)); m.roughnessNode = float(0.8); m.aoNode = n.z.mul(skyAt(wp.xz).pow(1.35).mul(0.80).add(0.08)).mul(U.ambient); m.emissiveNode = through(col, wp, 0.58).mul(n.z); return m;
+  m.colorNode = vec4(olive(col).mul(smoothstep(0.02, 0.42, n.z).mul(0.62).add(0.38)), 1); m.maskNode = dither().lessThan(smoothstep(fadeU.x, fadeU.y, vd)).and(c.w.greaterThan(cutoff(u, vec2(2048, 6144)))); m.normalNode = toView(normalize(wn)); m.roughnessNode = float(0.8); m.aoNode = n.z.mul(skyAt(wp.xz).pow(1.35).mul(0.80).add(0.08)).mul(U.ambient); m.emissiveNode = through(col, wp, 0.58).mul(n.z); return m;
 }
 
 function cardMaterial(alb: THREE.Texture, nor: THREE.Texture): THREE.MeshStandardNodeMaterial {

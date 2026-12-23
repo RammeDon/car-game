@@ -1,8 +1,18 @@
 import * as THREE from 'three/webgpu';
-import { Fn, float, min, mix, positionWorld, shadow, smoothstep, step, texture, uniform, vec2, vec4 } from './tsl.ts';
-import type { N } from './shared.ts';
+import { Fn, float, fract, min, mix, positionWorld, screenCoordinate, shadow, smoothstep, step, texture, uniform, vec2, vec4 } from './tsl.ts';
+import { type N, U } from './shared.ts';
 
 class LwLight extends THREE.Object3D { target = new THREE.Object3D(); shadow!: THREE.DirectionalLightShadow; castShadow = true; }
+
+/**
+ * Soft shadow edge from six samples. The pattern turns every frame: three.js keeps it fixed to the screen, and as the car also
+ * stands still on the screen, its paint would carry the same speckle for as long as you drive.
+ */
+const softEdge = Fn(({ depthTexture, shadowCoord, shadow: s }: { depthTexture: THREE.DepthTexture; shadowCoord: N; shadow: THREE.DirectionalLightShadow }) => {
+  const spin = fract(fract(screenCoordinate.x.mul(0.06711056).add(screenCoordinate.y.mul(0.00583715))).mul(52.9829189).add(U.time.mul(37.08))).mul(6.28319).toVar(), r = s.radius / s.mapSize.x; let sum: N = float(0);
+  for (let i = 0; i < 6; i++) { const a = spin.add(i * 2.39996), d = Math.sqrt((i + 0.5) / 6) * r; sum = sum.add(texture(depthTexture, shadowCoord.xy.add(vec2(a.cos(), a.sin()).mul(d))).compare(shadowCoord.z)); }
+  return sum.div(6);
+});
 
 /** Render layers used only by shadow cameras. */
 export const LAYER_CAR = 2, LAYER_NEAR = 3, LAYER_FAR = 4;
@@ -21,7 +31,7 @@ export class StageShadowNode extends (THREE as unknown as { ShadowBaseNode: new 
   constructor(private sun: THREE.DirectionalLight, private dir: THREE.Vector3, sizes: { car: number; near: number; far: number }, stageBox: THREE.Box3) {
     super(sun);
     const mk = (half: number, size: number, layer: number, bias: number, normalBias: number, depth: number, radius: number) => {
-      const l = new LwLight(), s = l.shadow = sun.shadow.clone() as THREE.DirectionalLightShadow, c = s.camera; s.mapSize.set(size, size); s.bias = bias; s.normalBias = normalBias; s.radius = radius;
+      const l = new LwLight(), s = l.shadow = sun.shadow.clone() as THREE.DirectionalLightShadow, c = s.camera; s.mapSize.set(size, size); s.bias = bias; s.normalBias = normalBias; s.radius = radius; (s as unknown as { filterNode: N }).filterNode = softEdge;
       c.left = c.bottom = -half; c.right = c.top = half; c.near = 0; c.far = depth; c.layers.set(layer); c.updateProjectionMatrix(); s.autoUpdate = false; s.needsUpdate = true;
       this.maps.push({ light: l, node: null, half }); return l;
     };
