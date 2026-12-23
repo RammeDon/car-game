@@ -78,6 +78,7 @@ export function tyreForce(
     dx = dx * (1 - w) + (sx / m) * w; dy = dy * (1 - w) + (sy / m) * w;
     const n = Math.hypot(dx, dy) || 1;
     fx = f * dx / n; fy = f * dy / n;
+    if (svx * vx < 0) fx *= g.bite; // turning slower than the road goes by: braking
   }
   // Ploughing: a sliding tyre pushes a wedge of loose stone in front of it.
   if (g.plow > 0 && slipSpeed > 0.3) {

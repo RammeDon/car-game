@@ -32,7 +32,7 @@ export const RALLY_CAR: VehicleParams = {
   mass: 1390, inertia: [1720, 1880, 470],
   cgHeight: 0.50, wheelbase: 2.54, frontWeight: 0.54, trackF: 1.54, trackR: 1.54,
   maxSteer: 0.62, steerRate: 2.1, ackermann: 0.45,
-  brakeTorque: 4300, brakeBias: 0.66, handbrakeTorque: 2600,
+  brakeTorque: 4300, brakeBias: 0.70, handbrakeTorque: 2600,
   dragArea: 0.82, liftF: 0.10, liftR: 0.34,
   centreLock: { power: 0.35, coast: 0.10, brake: 0.05 },
 };

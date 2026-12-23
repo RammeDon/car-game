@@ -3,7 +3,8 @@ import * as d from './drives.ts';
 
 describe('handling goals (PLAN.md H1-H12)', () => {
   it('H1 0-100 km/h on gravel', async () => { const r = await d.accel(); expect(r.t100).toBeGreaterThan(4); expect(r.t100).toBeLessThan(5.5); });
-  it('H2 100-0 km/h on gravel, stable', async () => { const r = await d.brake(); expect(r.dist).toBeGreaterThan(50); expect(r.dist).toBeLessThan(65); expect(r.yaw).toBeLessThan(8); });
+  it('H2 100-0 km/h on gravel, stable', async () => { const r = await d.brake(); expect(r.dist).toBeGreaterThan(43); expect(r.dist).toBeLessThan(52); expect(r.yaw).toBeLessThan(8); });
+  it('H2b brakes keep most of their force while steering', async () => { for (const surf of [0, 1]) { const a = await d.brakeTurn(0, surf), b = await d.brakeTurn(1, surf); expect(b.g / a.g).toBeGreaterThan(0.78); expect(b.g).toBeGreaterThan(surf ? 0.60 : 0.70); expect(b.turned).toBeGreaterThan(6); expect(b.slide).toBeLessThan(25); } });
   it('H3 catches a 30 degree slide at 80 km/h', async () => { const r = await d.slideRecovery(); expect(r.spun).toBe(false); expect(r.time).toBeLessThan(2.5); });
   it('H3b also on loose gravel and from 45 degrees', async () => { for (const [a, s] of [[30, 1], [45, 0]]) { const r = await d.slideRecovery(a, 80, s); expect(r.spun).toBe(false); } });
   it('H4 lateral grip', async () => { const r = await d.skidpad(); expect(r.g).toBeGreaterThan(0.6); expect(r.g).toBeLessThan(0.8); });

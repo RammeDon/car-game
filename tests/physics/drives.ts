@@ -2,6 +2,7 @@
 import { DT, Sim } from '../../src/physics/sim.ts';
 import { TestGround } from '../../src/physics/surface.ts';
 import type { Vehicle } from '../../src/physics/vehicle.ts';
+import { Control } from '../../src/game/control.ts';
 import { frictionCurve, GRAVEL_TYRE, tyreForce } from '../../src/physics/tyre.ts';
 import { makeSample, setSurface } from '../../src/physics/surface.ts';
 
@@ -32,6 +33,14 @@ export async function brake(surface = 0, pedal = 1): Promise<{ dist: number; tim
   const z0 = c.pz, x0 = c.px; let t = 0;
   while (c.speedForward > 0.3 && t < 12) { sim.step(); t += DT; }
   return { dist: Math.hypot(c.pz - z0, c.px - x0), time: t, yaw: Math.abs(c.yaw) * 57.3 };
+}
+
+/** Braking through the player's controls for one second at 90 km/h with a held steering request: deceleration (g), path change and slide (deg). */
+export async function brakeTurn(steer: number, surface = 0): Promise<{ g: number; turned: number; slide: number }> {
+  const sim = await Sim.create(new TestGround(surface, 1)), c = sim.car, ctl = new Control(); c.reset(0, 0, 0, 25, 4); c.input.throttle = 0.3; await settle(sim, 0.5);
+  const v0 = c.speed, y0 = Math.atan2(c.vx, c.vz); let slide = 0;
+  for (let t = 0; t < 1; t += DT) { ctl.update(c, { left: 0, right: 0, up: 0, down: 0, handbrake: 0, analogue: true, steer, throttle: 0, brake: 1 }, DT); sim.step(); slide = Math.max(slide, Math.abs(c.driftAngle) * 57.3); }
+  return { g: (v0 - c.speed) / 9.81, turned: (Math.atan2(c.vx, c.vz) - y0) * 57.3, slide };
 }
 
 /** Simple driver who steers towards the direction of travel. */

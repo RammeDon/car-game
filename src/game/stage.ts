@@ -126,7 +126,7 @@ export class Stage implements Ground {
     if (p.dist < w + 0.2) {
       const t = 1 - this.packed(p);
       mixSurface(out, 0, 1, t);
-      if (md > 0.02) { const m = SURFACES[2]; const u = Math.min(1, md); out.mu += (m.mu - out.mu) * u; out.plow += (m.plow - out.plow) * u; out.roll += (m.roll - out.roll) * u; out.loose += (m.loose - out.loose) * u; out.latPeak += (m.latPeak - out.latPeak) * u; out.longPeak += (m.longPeak - out.longPeak) * u; if (u > 0.5) out.kind = 2; }
+      if (md > 0.02) { const m = SURFACES[2]; const u = Math.min(1, md); out.mu += (m.mu - out.mu) * u; out.plow += (m.plow - out.plow) * u; out.bite += (m.bite - out.bite) * u; out.roll += (m.roll - out.roll) * u; out.loose += (m.loose - out.loose) * u; out.latPeak += (m.latPeak - out.latPeak) * u; out.longPeak += (m.longPeak - out.longPeak) * u; if (u > 0.5) out.kind = 2; }
     } else mixSurface(out, 3, 4, sstep(w + 2.5, w + 6, p.dist));
   }
   /** 1 on the swept wheel lines, 0 on loose stone. */

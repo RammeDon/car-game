@@ -11,6 +11,8 @@ export interface SurfaceProps {
   longPeak: number;
   /** Extra force per newton of load from ploughing loose material when sliding. */
   plow: number;
+  /** Extra grip along the wheel while braking: a slowed gravel tyre digs its blocks in and pushes stones ahead of it. */
+  bite: number;
   /** Rolling resistance coefficient. */
   roll: number;
   /** How much loose material there is, 0-1. Drives dust, stones and sound. */
@@ -21,17 +23,17 @@ export interface SurfaceProps {
 
 export const SURFACES: SurfaceProps[] = [
   // 0: swept, compacted wheel line
-  { name: 'packed', mu: 0.74, residual: 0.86, latPeak: 0.25, longPeak: 0.17, plow: 0.05, roll: 0.018, loose: 0.35, rough: 0.004 },
+  { name: 'packed', mu: 0.74, residual: 0.86, latPeak: 0.25, longPeak: 0.17, plow: 0.05, bite: 1.18, roll: 0.018, loose: 0.35, rough: 0.004 },
   // 1: loose gravel between and outside the lines
-  { name: 'loose', mu: 0.60, residual: 0.93, latPeak: 0.34, longPeak: 0.26, plow: 0.16, roll: 0.034, loose: 1.0, rough: 0.009 },
+  { name: 'loose', mu: 0.60, residual: 0.93, latPeak: 0.34, longPeak: 0.26, plow: 0.16, bite: 1.17, roll: 0.034, loose: 1.0, rough: 0.009 },
   // 2: wet mud
-  { name: 'mud', mu: 0.46, residual: 0.90, latPeak: 0.36, longPeak: 0.30, plow: 0.16, roll: 0.055, loose: 0.5, rough: 0.010 },
+  { name: 'mud', mu: 0.46, residual: 0.90, latPeak: 0.36, longPeak: 0.30, plow: 0.16, bite: 1.12, roll: 0.055, loose: 0.5, rough: 0.010 },
   // 3: grass verge
-  { name: 'grass', mu: 0.50, residual: 0.80, latPeak: 0.28, longPeak: 0.20, plow: 0.10, roll: 0.060, loose: 0.25, rough: 0.022 },
+  { name: 'grass', mu: 0.50, residual: 0.80, latPeak: 0.28, longPeak: 0.20, plow: 0.10, bite: 1.12, roll: 0.060, loose: 0.25, rough: 0.022 },
   // 4: forest floor
-  { name: 'forest', mu: 0.52, residual: 0.85, latPeak: 0.32, longPeak: 0.25, plow: 0.18, roll: 0.090, loose: 0.4, rough: 0.035 },
+  { name: 'forest', mu: 0.52, residual: 0.85, latPeak: 0.32, longPeak: 0.25, plow: 0.18, bite: 1.10, roll: 0.090, loose: 0.4, rough: 0.035 },
   // 5: tarmac, only for validation drives
-  { name: 'tarmac', mu: 1.0, residual: 0.80, latPeak: 0.14, longPeak: 0.10, plow: 0, roll: 0.012, loose: 0, rough: 0.001 },
+  { name: 'tarmac', mu: 1.0, residual: 0.80, latPeak: 0.14, longPeak: 0.10, plow: 0, bite: 1.00, roll: 0.012, loose: 0, rough: 0.001 },
 ];
 
 export interface GroundSample {
@@ -39,13 +41,13 @@ export interface GroundSample {
   nx: number; ny: number; nz: number;
   /** Blended surface properties at this point. */
   mu: number; residual: number; latPeak: number; longPeak: number;
-  plow: number; roll: number; loose: number;
+  plow: number; bite: number; roll: number; loose: number;
   /** Dominant surface index. */
   kind: number;
 }
 
 export function makeSample(): GroundSample {
-  return { height: 0, nx: 0, ny: 1, nz: 0, mu: 0.7, residual: 0.9, latPeak: 0.3, longPeak: 0.2, plow: 0, roll: 0.02, loose: 0, kind: 0 };
+  return { height: 0, nx: 0, ny: 1, nz: 0, mu: 0.7, residual: 0.9, latPeak: 0.3, longPeak: 0.2, plow: 0, bite: 1, roll: 0.02, loose: 0, kind: 0 };
 }
 
 export interface Ground {
@@ -58,7 +60,7 @@ export interface Ground {
 export function setSurface(out: GroundSample, i: number): void {
   const s = SURFACES[i];
   out.mu = s.mu; out.residual = s.residual; out.latPeak = s.latPeak; out.longPeak = s.longPeak;
-  out.plow = s.plow; out.roll = s.roll; out.loose = s.loose; out.kind = i;
+  out.plow = s.plow; out.bite = s.bite; out.roll = s.roll; out.loose = s.loose; out.kind = i;
 }
 
 /** Blend two surfaces, t = 0 gives a, t = 1 gives b. */
@@ -66,7 +68,7 @@ export function mixSurface(out: GroundSample, a: number, b: number, t: number): 
   const p = SURFACES[a], q = SURFACES[b], u = 1 - t;
   out.mu = p.mu * u + q.mu * t; out.residual = p.residual * u + q.residual * t;
   out.latPeak = p.latPeak * u + q.latPeak * t; out.longPeak = p.longPeak * u + q.longPeak * t;
-  out.plow = p.plow * u + q.plow * t; out.roll = p.roll * u + q.roll * t;
+  out.plow = p.plow * u + q.plow * t; out.bite = p.bite * u + q.bite * t; out.roll = p.roll * u + q.roll * t;
   out.loose = p.loose * u + q.loose * t; out.kind = t > 0.5 ? b : a;
 }
 

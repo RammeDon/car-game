@@ -53,10 +53,13 @@ export class Control {
     const ramp = (cur: number, t: number, up: number, dn: number) => cur + Math.max(-dn * dt, Math.min(up * dt, t - cur));
     this.throttle = raw.analogue ? tgtT : ramp(this.throttle, tgtT, 6, 12);
     this.brake = raw.analogue ? tgtB : ramp(this.brake, tgtB, 4.5, 12);
-    // Brake foot: ease off when the front wheels stop turning, more so while cornering, so the car still steers.
-    let lock = 0; for (let k = 0; k < 2; k++) lock = Math.max(lock, 1 - Math.max(0, car.drive.w[k]) * car.tyre.radius / Math.max(1, Math.abs(car.speedForward)));
-    const okLock = 0.42 - 0.24 * Math.min(1, Math.abs(u));
-    if (v > 3 && lock > okLock) this.foot = Math.max(0.22, this.foot - 9 * dt * assist); else this.foot = Math.min(1, this.foot + 4 * dt);
+    // Brake foot: hold both axles near their best grip, lighter while cornering so the car still steers, and lighter again once it slides,
+    // or the rear locks and comes round. Each wheel counts by the load it carries: in a corner the light inner one locks early and says
+    // nothing about how hard the car can still brake.
+    const axle = (a: number): number => { let q = 0, n = 1; for (let k = a; k < a + 2; k++) { const w = car.wheels[k]; q += (1 - Math.max(0, car.drive.w[k]) * car.tyre.radius / Math.max(1, Math.abs(car.speedForward))) * w.fz; n += w.fz; } return q / n; };
+    const turn = Math.min(1, Math.abs(u)), slideNow = Math.min(1, Math.max(0, Math.abs(car.driftAngle) - 0.10) / 0.25), slip = Math.max(axle(0), axle(2)), best = (0.40 - 0.17 * turn) * (1 - 0.8 * slideNow);
+    if (v > 3) this.foot = Math.max(0.40 - 0.35 * slideNow, Math.min(1, this.foot + Math.max(-12, Math.min(5, (best - slip) * 40)) * dt * assist)); else this.foot = Math.min(1, this.foot + 4 * dt);
+    if (this.brake < 0.05) this.foot = 1;
     const i = car.input; i.steer = this.steer; i.handbrake = raw.handbrake;
     // Reverse: brake pedal at standstill selects reverse, as players expect with an automatic gearbox
     if (car.autoShift) {
