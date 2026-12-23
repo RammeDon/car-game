@@ -12,11 +12,15 @@
     "type": "audio/webm; codecs=\"opus\""
    }
   ],
+  "style": "techno",
+  "use": "home",
+  "uses": [
+   "home"
+  ],
+  "changes": "re-encoded, volume adjusted, silence trimmed",
   "seconds": 243.32,
   "bpm": 127.0,
-  "lufs": -14.0,
-  "use": "home",
-  "changes": "re-encoded, volume adjusted, silence trimmed"
+  "lufs": -14.0
  },
  {
   "id": "blue",
@@ -31,11 +35,15 @@
     "type": "audio/webm; codecs=\"opus\""
    }
   ],
+  "style": "techno",
+  "use": "home",
+  "uses": [
+   "home"
+  ],
+  "changes": "re-encoded, volume adjusted, silence trimmed, quiet start shortened",
   "seconds": 173.9,
   "bpm": 128.0,
-  "lufs": -14.0,
-  "use": "home",
-  "changes": "re-encoded, volume adjusted, silence trimmed, quiet start shortened"
+  "lufs": -14.0
  },
  {
   "id": "string-theory",
@@ -50,11 +58,17 @@
     "type": "audio/webm; codecs=\"opus\""
    }
   ],
+  "style": "techno",
+  "use": "home",
+  "uses": [
+   "home",
+   "finish"
+  ],
+  "drop": 84.4,
+  "changes": "re-encoded, volume adjusted, silence trimmed",
   "seconds": 256.22,
   "bpm": 125.0,
-  "lufs": -14.0,
-  "use": "home",
-  "changes": "re-encoded, volume adjusted, silence trimmed"
+  "lufs": -14.0
  },
  {
   "id": "storm-chase",
@@ -69,11 +83,15 @@
     "type": "audio/webm; codecs=\"opus\""
    }
   ],
+  "style": "techno",
+  "use": "drive",
+  "uses": [
+   "drive"
+  ],
+  "changes": "re-encoded, volume adjusted, silence trimmed",
   "seconds": 282.66,
   "bpm": 164.0,
-  "lufs": -14.0,
-  "use": "drive",
-  "changes": "re-encoded, volume adjusted, silence trimmed"
+  "lufs": -14.0
  },
  {
   "id": "dreique-le-mar",
@@ -88,11 +106,17 @@
     "type": "audio/webm; codecs=\"opus\""
    }
   ],
+  "style": "techno",
+  "use": "drive",
+  "uses": [
+   "drive",
+   "finish"
+  ],
+  "drop": 12.91,
+  "changes": "re-encoded, volume adjusted, silence trimmed",
   "seconds": 245.86,
   "bpm": 148.0,
-  "lufs": -14.0,
-  "use": "drive",
-  "changes": "re-encoded, volume adjusted, silence trimmed"
+  "lufs": -14.0
  },
  {
   "id": "pressurized",
@@ -107,11 +131,15 @@
     "type": "audio/webm; codecs=\"opus\""
    }
   ],
+  "style": "techno",
+  "use": "drive",
+  "uses": [
+   "drive"
+  ],
+  "changes": "re-encoded, volume adjusted, silence trimmed",
   "seconds": 304.64,
   "bpm": 164.0,
-  "lufs": -14.0,
-  "use": "drive",
-  "changes": "re-encoded, volume adjusted, silence trimmed"
+  "lufs": -14.0
  },
  {
   "id": "rumbling-roof",
@@ -126,11 +154,15 @@
     "type": "audio/webm; codecs=\"opus\""
    }
   ],
+  "style": "techno",
+  "use": "drive",
+  "uses": [
+   "drive"
+  ],
+  "changes": "re-encoded, volume adjusted, silence trimmed",
   "seconds": 299.7,
   "bpm": 135.0,
-  "lufs": -14.0,
-  "use": "drive",
-  "changes": "re-encoded, volume adjusted, silence trimmed"
+  "lufs": -14.0
  },
  {
   "id": "beachclub",
@@ -145,11 +177,15 @@
     "type": "audio/webm; codecs=\"opus\""
    }
   ],
+  "style": "techno",
+  "use": "drive",
+  "uses": [
+   "drive"
+  ],
+  "changes": "re-encoded, volume adjusted, silence trimmed",
   "seconds": 191.18,
   "bpm": 130.0,
-  "lufs": -14.3,
-  "use": "drive",
-  "changes": "re-encoded, volume adjusted, silence trimmed"
+  "lufs": -14.3
  },
  {
   "id": "another-step-back",
@@ -164,11 +200,17 @@
     "type": "audio/webm; codecs=\"opus\""
    }
   ],
+  "style": "techno",
+  "use": "drive",
+  "uses": [
+   "drive",
+   "finish"
+  ],
+  "drop": 22.64,
+  "changes": "re-encoded, volume adjusted, silence trimmed",
   "seconds": 183.44,
   "bpm": 169.0,
-  "lufs": -14.0,
-  "use": "drive",
-  "changes": "re-encoded, volume adjusted, silence trimmed"
+  "lufs": -14.0
  },
  {
   "id": "crypt",
@@ -183,10 +225,271 @@
     "type": "audio/webm; codecs=\"opus\""
    }
   ],
+  "style": "techno",
+  "use": "drive",
+  "uses": [
+   "drive"
+  ],
+  "changes": "re-encoded, volume adjusted, silence trimmed",
   "seconds": 206.72,
   "bpm": 180.0,
-  "lufs": -14.0,
+  "lufs": -14.0
+ },
+ {
+  "id": "night-city",
+  "title": "Night City",
+  "artist": "JMHBM",
+  "licence": "CC BY 4.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by/4.0/",
+  "pageUrl": "https://freemusicarchive.org/music/beat-mekanik/single/night-city/",
+  "files": [
+   {
+    "src": "night-city.webm",
+    "type": "audio/webm; codecs=\"opus\""
+   }
+  ],
+  "style": "hiphop",
+  "use": "home",
+  "uses": [
+   "home"
+  ],
+  "changes": "re-encoded, volume adjusted, silence trimmed, quiet start shortened",
+  "seconds": 158.91,
+  "bpm": 90.0,
+  "lufs": -15.0
+ },
+ {
+  "id": "heavyweights",
+  "title": "Heavyweights",
+  "artist": "JMHBM",
+  "licence": "CC BY 4.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by/4.0/",
+  "pageUrl": "https://freemusicarchive.org/music/beat-mekanik/single/heavyweights/",
+  "files": [
+   {
+    "src": "heavyweights.webm",
+    "type": "audio/webm; codecs=\"opus\""
+   }
+  ],
+  "style": "hiphop",
+  "use": "home",
+  "uses": [
+   "home"
+  ],
+  "changes": "re-encoded, volume adjusted, silence trimmed",
+  "seconds": 198.7,
+  "bpm": 91.0,
+  "lufs": -14.0
+ },
+ {
+  "id": "unrighteous",
+  "title": "Unrighteous",
+  "artist": "JMHBM",
+  "licence": "CC BY 4.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by/4.0/",
+  "pageUrl": "https://freemusicarchive.org/music/beat-mekanik/single/unrighteous/",
+  "files": [
+   {
+    "src": "unrighteous.webm",
+    "type": "audio/webm; codecs=\"opus\""
+   }
+  ],
+  "style": "hiphop",
+  "use": "home",
+  "uses": [
+   "home",
+   "finish"
+  ],
+  "drop": 53.57,
+  "changes": "re-encoded, volume adjusted, silence trimmed",
+  "seconds": 148.56,
+  "bpm": 85.0,
+  "lufs": -14.0
+ },
+ {
+  "id": "broken-hustle",
+  "title": "Broken Hustle",
+  "artist": "HoliznaCC0",
+  "licence": "CC0 1.0",
+  "licenceUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "pageUrl": "https://freemusicarchive.org/music/holiznacc0/all-the-years-ive-haunted-part-3/broken-hustle/",
+  "files": [
+   {
+    "src": "broken-hustle.webm",
+    "type": "audio/webm; codecs=\"opus\""
+   }
+  ],
+  "style": "hiphop",
+  "use": "home",
+  "uses": [
+   "home"
+  ],
+  "changes": "re-encoded, volume adjusted, silence trimmed, quiet start shortened",
+  "seconds": 267.96,
+  "bpm": 84.0,
+  "lufs": -14.0
+ },
+ {
+  "id": "rogue",
+  "title": "Rogue",
+  "artist": "JMHBM",
+  "licence": "CC BY 4.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by/4.0/",
+  "pageUrl": "https://freemusicarchive.org/music/beat-mekanik/single/rogue-2/",
+  "files": [
+   {
+    "src": "rogue.webm",
+    "type": "audio/webm; codecs=\"opus\""
+   }
+  ],
+  "style": "hiphop",
   "use": "drive",
-  "changes": "re-encoded, volume adjusted, silence trimmed"
+  "uses": [
+   "drive"
+  ],
+  "changes": "re-encoded, volume adjusted, silence trimmed",
+  "seconds": 161.46,
+  "bpm": 150.0,
+  "lufs": -14.0
+ },
+ {
+  "id": "runnin",
+  "title": "Runnin'",
+  "artist": "JMHBM",
+  "licence": "CC BY 4.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by/4.0/",
+  "pageUrl": "https://freemusicarchive.org/music/beat-mekanik/single/runnin/",
+  "files": [
+   {
+    "src": "runnin.webm",
+    "type": "audio/webm; codecs=\"opus\""
+   }
+  ],
+  "style": "hiphop",
+  "use": "drive",
+  "uses": [
+   "drive"
+  ],
+  "changes": "re-encoded, volume adjusted, silence trimmed, quiet start shortened",
+  "seconds": 175.08,
+  "bpm": 145.0,
+  "lufs": -15.2
+ },
+ {
+  "id": "dope",
+  "title": "Dope",
+  "artist": "JMHBM",
+  "licence": "CC BY 4.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by/4.0/",
+  "pageUrl": "https://freemusicarchive.org/music/beat-mekanik/single/dope/",
+  "files": [
+   {
+    "src": "dope.webm",
+    "type": "audio/webm; codecs=\"opus\""
+   }
+  ],
+  "style": "hiphop",
+  "use": "drive",
+  "uses": [
+   "drive"
+  ],
+  "changes": "re-encoded, volume adjusted, silence trimmed",
+  "seconds": 216.84,
+  "bpm": 140.0,
+  "lufs": -15.0
+ },
+ {
+  "id": "slick-bypass",
+  "title": "Slick Bypass",
+  "artist": "ROZKOL",
+  "licence": "CC BY 4.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by/4.0/",
+  "pageUrl": "https://freemusicarchive.org/music/ROZKOL/demos-oneiron/slick-bypass/",
+  "files": [
+   {
+    "src": "slick-bypass.webm",
+    "type": "audio/webm; codecs=\"opus\""
+   }
+  ],
+  "style": "hiphop",
+  "use": "drive",
+  "uses": [
+   "drive"
+  ],
+  "changes": "re-encoded, volume adjusted, silence trimmed",
+  "seconds": 210.62,
+  "bpm": 154.0,
+  "lufs": -14.0
+ },
+ {
+  "id": "wolf",
+  "title": "WOLF",
+  "artist": "HoliznaCC0",
+  "licence": "CC0 1.0",
+  "licenceUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "pageUrl": "https://freemusicarchive.org/music/holiznacc0/after-dark/wolf-1/",
+  "files": [
+   {
+    "src": "wolf.webm",
+    "type": "audio/webm; codecs=\"opus\""
+   }
+  ],
+  "style": "hiphop",
+  "use": "drive",
+  "uses": [
+   "drive"
+  ],
+  "changes": "re-encoded, volume adjusted, silence trimmed, quiet start shortened",
+  "seconds": 166.28,
+  "bpm": 150.0,
+  "lufs": -14.1
+ },
+ {
+  "id": "invincible",
+  "title": "Invincible",
+  "artist": "JMHBM",
+  "licence": "CC BY 4.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by/4.0/",
+  "pageUrl": "https://freemusicarchive.org/music/beat-mekanik/single/invincible-1/",
+  "files": [
+   {
+    "src": "invincible.webm",
+    "type": "audio/webm; codecs=\"opus\""
+   }
+  ],
+  "style": "hiphop",
+  "use": "drive",
+  "uses": [
+   "finish"
+  ],
+  "drop": 52.86,
+  "changes": "re-encoded, volume adjusted, silence trimmed",
+  "seconds": 155.44,
+  "bpm": 140.0,
+  "lufs": -14.0
+ },
+ {
+  "id": "all-star",
+  "title": "All-Star",
+  "artist": "JMHBM",
+  "licence": "CC BY 4.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by/4.0/",
+  "pageUrl": "https://freemusicarchive.org/music/beat-mekanik/single/all-star/",
+  "files": [
+   {
+    "src": "all-star.webm",
+    "type": "audio/webm; codecs=\"opus\""
+   }
+  ],
+  "style": "hiphop",
+  "use": "drive",
+  "uses": [
+   "finish"
+  ],
+  "drop": 47.92,
+  "changes": "re-encoded, volume adjusted, silence trimmed",
+  "seconds": 150.76,
+  "bpm": 120.0,
+  "lufs": -14.0
  }
 ]

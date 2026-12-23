@@ -6,18 +6,29 @@ Fetched, levelled and encoded by `tools/assets/music.py`. What each licence page
 [docs/licences/music](docs/licences/music). CC BY songs must be named wherever the game is shown, with the lines below. The CC0 songs
 need no credit and get one all the same.
 
-| Song | By | Used for | BPM | Length | Licence |
-|---|---|---|---|---|---|
-| 256x Oversampling | sdacfn | Home and finish screen | 127 | 4:03 | CC0 1.0 |
-| Blue | Of Far Different Nature | Home and finish screen | 128 | 2:54 | CC BY 4.0 |
-| String Theory | Andre Jetson | Home and finish screen | 125 | 4:16 | CC BY 4.0 |
-| Storm Chase | Grumplefunk | Driving | 164 | 4:43 | CC BY 4.0 |
-| Dreique Le Mar | Grumplefunk | Driving | 148 | 4:06 | CC BY 4.0 |
-| Pressurized | Grumplefunk | Driving | 164 | 5:05 | CC BY 4.0 |
-| Rumbling Roof | Soft and Furious | Driving | 135 | 5:00 | CC0 1.0 |
-| Beachclub | Michett | Driving | 130 | 3:11 | CC BY 4.0 |
-| Another Step Back | Of Far Different Nature | Driving | 169 | 3:03 | CC BY 4.0 |
-| Crypt | Of Far Different Nature | Driving | 180 | 3:27 | CC BY 4.0 |
+| Song | By | Style | Used for | BPM | Length | Licence |
+|---|---|---|---|---|---|---|
+| 256x Oversampling | sdacfn | Techno | Home | 127 | 4:03 | CC0 1.0 |
+| Blue | Of Far Different Nature | Techno | Home | 128 | 2:54 | CC BY 4.0 |
+| String Theory | Andre Jetson | Techno | Home, Finish | 125 | 4:16 | CC BY 4.0 |
+| Storm Chase | Grumplefunk | Techno | Driving | 164 | 4:43 | CC BY 4.0 |
+| Dreique Le Mar | Grumplefunk | Techno | Driving, Finish | 148 | 4:06 | CC BY 4.0 |
+| Pressurized | Grumplefunk | Techno | Driving | 164 | 5:05 | CC BY 4.0 |
+| Rumbling Roof | Soft and Furious | Techno | Driving | 135 | 5:00 | CC0 1.0 |
+| Beachclub | Michett | Techno | Driving | 130 | 3:11 | CC BY 4.0 |
+| Another Step Back | Of Far Different Nature | Techno | Driving, Finish | 169 | 3:03 | CC BY 4.0 |
+| Crypt | Of Far Different Nature | Techno | Driving | 180 | 3:27 | CC BY 4.0 |
+| Night City | JMHBM | Hip-hop | Home | 90 | 2:39 | CC BY 4.0 |
+| Heavyweights | JMHBM | Hip-hop | Home | 91 | 3:19 | CC BY 4.0 |
+| Unrighteous | JMHBM | Hip-hop | Home, Finish | 85 | 2:29 | CC BY 4.0 |
+| Broken Hustle | HoliznaCC0 | Hip-hop | Home | 84 | 4:28 | CC0 1.0 |
+| Rogue | JMHBM | Hip-hop | Driving | 150 | 2:41 | CC BY 4.0 |
+| Runnin' | JMHBM | Hip-hop | Driving | 145 | 2:55 | CC BY 4.0 |
+| Dope | JMHBM | Hip-hop | Driving | 140 | 3:37 | CC BY 4.0 |
+| Slick Bypass | ROZKOL | Hip-hop | Driving | 154 | 3:31 | CC BY 4.0 |
+| WOLF | HoliznaCC0 | Hip-hop | Driving | 150 | 2:46 | CC0 1.0 |
+| Invincible | JMHBM | Hip-hop | Finish | 140 | 2:35 | CC BY 4.0 |
+| All-Star | JMHBM | Hip-hop | Finish | 120 | 2:31 | CC BY 4.0 |
 
 - "256x Oversampling" by sdacfn, licence [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/), from [Free Music Archive](https://freemusicarchive.org/music/sdacfn/single/256x-oversampling/). Changes: re-encoded, volume adjusted, silence trimmed.
 - "Blue" from the album Escape by Of Far Different Nature, licence [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), from [archive.org](https://archive.org/details/ofdn-escape). Changes: re-encoded, volume adjusted, silence trimmed, quiet start shortened.
@@ -29,6 +40,17 @@ need no credit and get one all the same.
 - "Beachclub" by Michett, licence [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), from [Free Music Archive](https://freemusicarchive.org/music/Michett/single/Beachclub/). Changes: re-encoded, volume adjusted, silence trimmed.
 - "Another Step Back" by Of Far Different Nature, licence [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), from [archive.org](https://archive.org/details/another-step-back). Changes: re-encoded, volume adjusted, silence trimmed.
 - "Crypt" by Of Far Different Nature, licence [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), from [archive.org](https://archive.org/details/another-step-back). Changes: re-encoded, volume adjusted, silence trimmed.
+- "Night City" by JMHBM (Johnathon M. Horner, Beat Mekanik), licence [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), from [Free Music Archive](https://freemusicarchive.org/music/beat-mekanik/single/night-city/). Changes: re-encoded, volume adjusted, silence trimmed, quiet start shortened.
+- "Heavyweights" by JMHBM (Johnathon M. Horner, Beat Mekanik), licence [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), from [Free Music Archive](https://freemusicarchive.org/music/beat-mekanik/single/heavyweights/). Changes: re-encoded, volume adjusted, silence trimmed.
+- "Unrighteous" by JMHBM (Johnathon M. Horner, Beat Mekanik), licence [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), from [Free Music Archive](https://freemusicarchive.org/music/beat-mekanik/single/unrighteous/). Changes: re-encoded, volume adjusted, silence trimmed.
+- "Broken Hustle" from the album All The Years I've Haunted (Part 3) by HoliznaCC0, licence [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/), from [Free Music Archive](https://freemusicarchive.org/music/holiznacc0/all-the-years-ive-haunted-part-3/broken-hustle/). Changes: re-encoded, volume adjusted, silence trimmed, quiet start shortened.
+- "Rogue" by JMHBM (Johnathon M. Horner, Beat Mekanik), licence [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), from [Free Music Archive](https://freemusicarchive.org/music/beat-mekanik/single/rogue-2/). Changes: re-encoded, volume adjusted, silence trimmed.
+- "Runnin'" by JMHBM (Johnathon M. Horner, Beat Mekanik), licence [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), from [Free Music Archive](https://freemusicarchive.org/music/beat-mekanik/single/runnin/). Changes: re-encoded, volume adjusted, silence trimmed, quiet start shortened.
+- "Dope" by JMHBM (Johnathon M. Horner, Beat Mekanik), licence [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), from [Free Music Archive](https://freemusicarchive.org/music/beat-mekanik/single/dope/). Changes: re-encoded, volume adjusted, silence trimmed.
+- "Slick Bypass" from the album Demos Oneiron by ROZKOL, licence [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), from [Free Music Archive](https://freemusicarchive.org/music/ROZKOL/demos-oneiron/slick-bypass/). Changes: re-encoded, volume adjusted, silence trimmed.
+- "WOLF" from the album After Dark by HoliznaCC0, licence [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/), from [Free Music Archive](https://freemusicarchive.org/music/holiznacc0/after-dark/wolf-1/). Changes: re-encoded, volume adjusted, silence trimmed, quiet start shortened.
+- "Invincible" by JMHBM (Johnathon M. Horner, Beat Mekanik), licence [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), from [Free Music Archive](https://freemusicarchive.org/music/beat-mekanik/single/invincible-1/). Changes: re-encoded, volume adjusted, silence trimmed.
+- "All-Star" by JMHBM (Johnathon M. Horner, Beat Mekanik), licence [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), from [Free Music Archive](https://freemusicarchive.org/music/beat-mekanik/single/all-star/). Changes: re-encoded, volume adjusted, silence trimmed.
 
 None of the artists has anything to do with this game or has endorsed it.
 
