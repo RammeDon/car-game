@@ -49,8 +49,9 @@ export class Mixer {
     s.buffer = b; const rate = v.rate * this.pace ** 0.6; s.playbackRate.value = rate; g.gain.value = v.gain; p.pan.value = v.pan; if (v.to !== undefined) { p.pan.setValueAtTime(v.pan, from); p.pan.linearRampToValueAtTime(v.to, from + long * 0.8); }
     let n: AudioNode = s; if (v.tone && v.tone < 18000) { const l = this.ctx.createBiquadFilter(); l.type = 'lowpass'; l.frequency.value = v.tone; l.Q.value = 0.3; n = s.connect(l); } n.connect(g).connect(p).connect(bus); s.start(from);
   }
-  frame(state: Record<string, unknown> & { volume: number }, synth: unknown[], clips: ClipEvent[], inside: boolean): void {
-    this.node?.port.postMessage({ s: state, e: synth }); this.seat(inside); const t = this.ctx.currentTime, vol = state.volume; this.bangs.gain.setTargetAtTime(vol * (inside ? 1.0 : 1.12), t, 0.01); this.hits.gain.setTargetAtTime(vol * 1.15, t, 0.01); if (!this.picker || vol <= 0) return;
+  private car = 'car17';
+  frame(state: Record<string, unknown> & { volume: number }, synth: unknown[], clips: ClipEvent[], inside: boolean, car = 'car17'): void {
+    this.node?.port.postMessage({ s: state, e: synth, ...(car !== this.car && this.node ? { car: this.car = car } : {}) }); this.seat(inside); const t = this.ctx.currentTime, vol = state.volume; this.bangs.gain.setTargetAtTime(vol * (inside ? 1.0 : 1.12), t, 0.01); this.hits.gain.setTargetAtTime(vol * 1.15, t, 0.01); if (!this.picker || vol <= 0) return;
     for (const e of clips) {
       const at = t + 0.004 + e.at, bang = e.type === 'bang', r = bang ? this.picker.bang(e.amount) : this.picker.hit(e.kind, e.speed, e.side, e); for (const v of r.voices) this.play(v, bang ? this.bangs : this.hits, at);
       // The engine steps back for a moment, as an ear or a microphone does after a shot
@@ -72,7 +73,7 @@ export class Sound {
   async start(): Promise<void> { if (this.ctx) { void this.ctx.resume(); return; } const c = this.ctx = new AudioContext({ latencyHint: 'interactive' }), m = new Mixer(c); this.out = m.side; await m.load(await this.files); this.mixer = m; }
   step(sim: Sim): void { this.feed.step(sim); }
   /** `level`: 0 silent, 1 as set by the player. */
-  frame(sim: Sim, inside: boolean, level = 1): void { const e = this.feed.take(), s = this.feed.state(sim, inside), p = this.pace; if (p < 1) { s.rpm = s.rpm! * p ** 0.6; s.speed = s.speed! * p ** 0.6; } this.mixer?.slow(p); this.mixer?.frame({ ...s, volume: level * this.volume }, e.synth, e.clips, inside); }
+  frame(sim: Sim, inside: boolean, level = 1): void { const e = this.feed.take(), s = this.feed.state(sim, inside), p = this.pace; if (p < 1) { s.rpm = s.rpm! * p ** 0.6; s.speed = s.speed! * p ** 0.6; } this.mixer?.slow(p); this.mixer?.frame({ ...s, volume: level * this.volume }, e.synth, e.clips, inside, sim.car.spec.id); }
   /** The menu answers: a tick when the choice moves, a slam when something is chosen, the same downwards on the way back. */
   click(kind: 'move' | 'ok' | 'back'): void {
     const c = this.ctx; if (!c || c.state !== 'running' || this.volume <= 0) return; const t = c.currentTime + 0.003, o = c.createGain(), long = kind === 'move' ? 0.05 : 0.26; o.gain.value = this.volume * (kind === 'move' ? 0.10 : 0.26); o.connect(c.destination);

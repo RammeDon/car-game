@@ -5,11 +5,11 @@ export type ClipKind = 'bangL' | 'bangM' | 'bangS'
   /* wood: a trunk cracks, a thin one breaks, branches, leaves along the car */ | 'wood' | 'snap' | 'twig' | 'brush'
   /* what comes down and comes to rest */ | 'rain' | 'trickle' | 'gravel' | 'rattle';
 export type Bank = Record<ClipKind, string[]>;
-export type HitKind = 'tree' | 'sapling' | 'rock' | 'ground' | 'land' | 'bottom';
+export type HitKind = 'tree' | 'sapling' | 'rock' | 'ground' | 'land' | 'bottom' | 'wall' | 'rail' | 'snow';
 /** One clip to play: gain, playback speed, left-right position (-1 to 1) and delay in seconds. `to`: where it has moved by its end. `tone`: nothing above this many Hz, so the same clip can sound duller. */
 export interface Voice { file: string; gain: number; rate: number; pan: number; delay: number; to?: number; tone?: number }
 /** More about a hit: `graze` 0 head-on to 1 along the surface, `pace` the speed of the car in m/s. */
-export interface HitMore { graze?: number; pace?: number }
+export interface HitMore { graze?: number; pace?: number; /** What the wheels stand on, for landings: loose ground if not given. */ on?: 'tar' | 'snow' }
 
 /** The blow itself always comes at full strength; everything around it varies freely. */
 const FIRM = new Set<ClipKind>(['thud', 'knock', 'crunch', 'crash', 'stone', 'snap']);
@@ -75,6 +75,20 @@ export class Picker {
         add('thud', 1.10 * a, 0, 0, { pan: p * 0.4 }); add(big ? 'crash' : 'crunch', (big ? 1.0 : 1.25) * a, 0.002, 0.008); drag(0.60 * a, 0.05, 0.11); after('trickle', 1.0 * late, 0.14, 0.32, p); if (s > 3.5) { groan((big ? 0.75 : 0.60) * a, 0.06, 0.18); add('crumple', 0.60 * a, 0.05, 0.12); }
         if (big) { swing(); add('plastic', 0.60 * a, 0.01, 0.04); after('trickle', 0.7 * late, 0.45, 0.8); if (huge) add('crumple', 0.55 * a, 0.25, 0.45); if (s > 8.5) add('glass', 0.65 * a, 0.03, 0.08); if (s > 9 || r() < 0.4) after('rattle', 0.50 * late, 0.4, 0.7); }
       }
+    } else if (kind === 'wall') { // mortared stone: heavy and dead, stones break out and roll away; along it the joints knock one after the other
+      const low = (k: ClipKind, gain: number, d0: number, d1: number, rate: number, tone: number, pan = p) => { add(k, gain, d0, d1, { pan, tone }); if (o.length) o[o.length - 1].rate *= rate; };
+      if (g > 0.6 && s < 7) { const e = Math.max(a, Math.min(0.85, pace / 32)); drag(1.60 * e, 0, 0.004); low('stone', 0.80 * e, 0, 0.01, 0.82, 5200); for (let k = 1; k <= 3; k++) low('stone', (0.62 - 0.12 * k) * e, k * 1.4 / Math.max(5, pace), k * 1.7 / Math.max(5, pace), 0.9 + 0.2 * r(), 6500, p * (1 - 0.35 * k)); add('dent', 0.60 * a, 0, 0.02); if (mid) add('crumple', 0.45 * a, 0.02, 0.07); after('trickle', 0.60 * late, 0.10, 0.3, p); }
+      else {
+        low('stone', 1.30 * a, 0, 0.002, 0.74, 4200); add('thud', 1.25 * a, 0, 0, { pan: p * 0.4, tone: 5000 }); if (!mid) { add('knock', 0.8 * a); after('trickle', 0.4 * a, 0.1, 0.3, p); }
+        else { add(big ? 'crash' : 'crunch', (big ? 1.05 : 1.25) * a, 0.002, 0.008); low('stone', 0.75 * a, 0.10, 0.20, 0.95, 7000, p * 0.5); low('stone', 0.55 * a, 0.26, 0.46, 1.1, 9000, -p * 0.3); after('trickle', 0.95 * late, 0.12, 0.3, p); add('plastic', 0.60 * a, 0.008, 0.035); if (s > 3.5) { groan(0.65 * a, 0.07, 0.2); add('crumple', 0.65 * a, 0.05, 0.12); } }
+        if (big) { swing(); low('stone', 0.6 * late, 0.5, 0.9, 1.05, 9000, between(-0.6, 0.6)); after('trickle', 0.7 * late, 0.5, 0.9); if (s > 8) add('glass', 0.65 * a, 0.03, 0.08); after('rattle', 0.45 * late, 0.4, 0.8); }
+      }
+    } else if (kind === 'rail') { // a long springy sheet: it booms, sings and shakes on its posts
+      const sing = (gain: number, d0: number, d1: number, rate: number) => { add('warp', gain, d0, d1, { near: between(0.5, 1), spread: 0.10, to: p * 0.2 }); if (o.length) o[o.length - 1].rate *= rate; }, sheet = (gain: number, d0: number, d1: number, rate: number) => { add('dent', gain, d0, d1); if (o.length) o[o.length - 1].rate *= rate; };
+      if (g > 0.6 && s < 7) { const e = Math.max(a, Math.min(0.9, pace / 30)); drag(1.75 * e, 0, 0.004); sheet(0.95 * e, 0, 0.006, 0.72); sing(0.50 * e, 0.02, 0.08, 1.35); for (let k = 1; k <= 3; k++) { add('knock', (0.65 - 0.12 * k) * e, k * 1.8 / Math.max(5, pace), k * 2.1 / Math.max(5, pace), { pan: p * (1 - 0.3 * k) }); } after('rattle', 0.45 * e, 0.12, 0.35, p); }
+      else { sheet(1.30 * a, 0, 0.003, 0.62); add('thud', 0.90 * a, 0, 0, { pan: p * 0.4 }); sing(0.80 * a, 0.02, 0.07, 1.30); after('rattle', 0.75 * late, 0.08, 0.2, p); if (!mid) add('knock', 0.7 * a); else { add(big ? 'crash' : 'crunch', (big ? 1.0 : 1.1) * a, 0.002, 0.010); add('crumple', 0.75 * a, 0.03, 0.10); drag(0.65 * a, 0.05, 0.12); add('plastic', 0.55 * a, 0.01, 0.04); sheet(0.6 * a, 0.16, 0.30, 0.8); } if (big) { swing(); sing(0.55 * a, 0.30, 0.55, 1.1); after('rattle', 0.55 * late, 0.5, 0.9); if (s > 8) add('glass', 0.6 * a, 0.03, 0.08); } }
+    } else if (kind === 'snow') { // everything is swallowed: a dull push and snow pouring over the bonnet
+      const soft = (k: ClipKind, gain: number, d0: number, d1: number, rate: number, tone: number, pan = p * 0.5) => { add(k, gain, d0, d1, { pan, tone }); if (o.length) o[o.length - 1].rate *= rate; }; soft('thud', 1.15 * a, 0, 0.004, 0.80, 900); soft('gravel', 1.05 * a, 0.004, 0.02, 0.62, 1900); soft('brush', 0.90 * a, 0.02, 0.06, 0.70, 2600, p); if (mid) { soft('gravel', 0.8 * late, 0.10, 0.22, 0.55, 1500, -p * 0.4); add('knock', 0.55 * a, 0.004, 0.02, { tone: 1800 }); } if (big) { add('dent', 0.55 * a, 0.01, 0.05, { tone: 3500 }); add('plastic', 0.45 * a, 0.02, 0.06, { tone: 5000 }); soft('gravel', 0.7 * late, 0.3, 0.6, 0.6, 1800, between(-0.5, 0.5)); }
     } else if (kind === 'ground') {
       add('gravel', 1.25 * a, 0, 0.008); if (!mid) { add('knock', 0.95 * a); if (g > 0.5) drag(0.60 * a, 0.01, 0.03); if (r() < 0.5) add('dent', 0.45 * a, 0.004, 0.03); after('trickle', 0.45 * a, 0.08, 0.25); }
       else {
@@ -82,8 +96,8 @@ export class Picker {
         if (big) { add('plastic', 0.55 * a, 0.01, 0.05); after('gravel', 0.65 * late, 0.10, 0.24, -p); if (s > 7.5) add('glass', 0.70 * a, 0.03, 0.09); if (r() < 0.6) after('rattle', 0.50 * late, 0.35, 0.7); }
       }
     } else if (kind === 'land') { // weight on the springs and gravel flying, no broken metal unless it is really hard
-      add('knock', 1.05 * a, 0, 0, { pan: -0.4 }); add('knock', 0.95 * a, 0.010, 0.030, { pan: 0.4 }); if (s > 0.9) add('thud', 1.45 * a, 0.002, 0.006, { pan: 0, tone: between(2500, 9000) }); add('gravel', 1.10 * a, 0.004, 0.02, { pan: -0.55 }); add('gravel', 0.95 * a, 0.02, 0.06, { pan: 0.55 });
-      if (mid) after('trickle', 0.55 * late, 0.10, 0.28); if (s > 3) add('knock', 0.55 * a, 0.09, 0.15, { pan: 0 }); if (s > 4.5) add('dent', 0.40 * a, 0.006, 0.02, { pan: 0 }); if (s > 7) { add('crumple', 0.45 * a, 0.03, 0.08, { pan: 0 }); after('rattle', 0.40 * late, 0.2, 0.4); }
+      add('knock', 1.05 * a, 0, 0, { pan: -0.4 }); add('knock', 0.95 * a, 0.010, 0.030, { pan: 0.4 }); if (s > 0.9) add('thud', 1.45 * a, 0.002, 0.006, { pan: 0, tone: between(2500, 9000) }); if (more.on === 'tar') { add('scrape', 0.55 * a, 0.004, 0.02, { pan: -0.4, near: 0 }); add('dent', 0.45 * a, 0.01, 0.03, { pan: 0.3 }); } else { const t = more.on === 'snow' ? 1800 : undefined; add('gravel', 1.10 * a, 0.004, 0.02, { pan: -0.55, tone: t }); add('gravel', 0.95 * a, 0.02, 0.06, { pan: 0.55, tone: t }); }
+      if (mid && !more.on) after('trickle', 0.55 * late, 0.10, 0.28); if (s > 3) add('knock', 0.55 * a, 0.09, 0.15, { pan: 0 }); if (s > 4.5) add('dent', 0.40 * a, 0.006, 0.02, { pan: 0 }); if (s > 7) { add('crumple', 0.45 * a, 0.03, 0.08, { pan: 0 }); after('rattle', 0.40 * late, 0.2, 0.4); }
     } else { add('knock', 0.85 * a); add('gravel', 0.40 * a, 0.004, 0.02); if (s > 3) add('thud', 0.80 * a, 0, 0.004, { tone: between(1500, 5000) }); if (s > 6) add('dent', 0.35 * a, 0.002, 0.012); }
     return { voices: o, duck: kind === 'sapling' ? Math.min(0.35, 0.15 + s * 0.08) : kind === 'land' || kind === 'bottom' ? Math.min(0.5, Math.max(0, (s - 2) * 0.09)) : Math.min(0.55, Math.max(0, (s - 1) * 0.09)) };
   }

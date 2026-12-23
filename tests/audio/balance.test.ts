@@ -1,8 +1,8 @@
 /** Balance between the parts, as loud as ears hear them. Plain level says too little: wind sits where ears are most sensitive. */
 import { expect, it } from 'vitest';
-import { CarSynth, defaultState, Limiter, type SoundState } from '../../src/audio/synth.ts';
+import { CarSynth, defaultState, Limiter, type SoundState, VOICES } from '../../src/audio/synth.ts';
 import { FEEL, rush } from '../../src/game/speedfeel.ts';
-import { loudness, spectrum, SR } from './analyse.ts';
+import { level, loudness, spectrum, SR } from './analyse.ts';
 import { SoundFeed } from '../../src/audio/feed.ts';
 import { Engine } from '../../src/physics/engine.ts';
 import { DT, Sim } from '../../src/physics/sim.ts';
@@ -45,3 +45,12 @@ it('S18 the limiter keeps the ceiling, leaves everything below it alone, and nev
   const q = new Limiter(SR, 0.5), n = SR, a = new Float32Array(n).map((_, i) => (i > SR * 0.4 && i < SR * 0.45 ? 1.6 : 0.3) * Math.sin(i * 0.31)), L = a.slice(), R = a.map(v => v * 0.5); let jump = 0, was = 1; for (let i = 0; i < n; i++) { q.run(L, R, i); jump = Math.max(jump, Math.abs(q.gain - was)); was = q.gain; }
   const wait = Math.round(SR * 0.004); expect(Math.max(...L.map(Math.abs))).toBeLessThanOrEqual(0.5001); expect(jump).toBeLessThan(0.02); for (let i = wait; i < SR * 0.39; i++) expect(Math.abs(L[i] - a[i - wait])).toBeLessThan(1e-6);
 });
+it('S19 tarmac, ice and snow each have their own sound, and none drowns the engine', () => {
+  const still = { rpm: 900, load: 0, contact: 1, rough: 0.25, loose: 0 }, on = { gravel: { loose: 0.45 }, tar: { tar: 1 }, ice: { ice: 1 }, snow: { snow: 1, loose: 0.3 } } as Record<string, Partial<SoundState>>; for (const inside of [0, 1]) { const engine = drive({ ...GAS, contact: 0, inside }).lufs; for (const kmh of [60, 140]) { const at = (k: string, slip: number) => drive({ ...still, ...on[k], speed: kmh / 3.6, slipL: slip, slipR: slip, inside }); const R = Object.fromEntries(Object.keys(on).map(k => [k, [at(k, 0.6), at(k, 8)]])); for (const k of Object.keys(on)) { expect(engine - R[k][0].lufs, `${k} rolling at ${kmh}`).toBeGreaterThan(5); expect(engine - R[k][1].lufs, `${k} sliding at ${kmh}`).toBeGreaterThan(3); expect(R[k][1].lufs, `${k} sliding is heard`).toBeGreaterThan(R[k][0].lufs + 1.5); }
+    expect(R.tar[1].lufs - R.tar[0].lufs, 'tyres cry on tarmac').toBeGreaterThan(6); expect(R.ice[1].lufs, 'ice is quiet').toBeLessThan(R.tar[1].lufs - 2); const c = (k: string) => { const P = spectrum(R[k][1].L.slice(SR / 2)); let a = 0, b = 0; P.forEach((v, i) => { a += v * i; b += v; }); return a / b * SR / 8192; }; expect(c('ice')).toBeGreaterThan(c('snow') * 1.5); } }
+}, 60_000);
+it('S20 three engines: 17 beats unevenly, 30 and 6 fire evenly and higher, all about equally loud and none silent off the throttle', () => {
+  const N2 = Math.floor(SR * 1.6 / 128), play2 = (id: string, st: Partial<SoundState>) => { const y = new CarSynth(SR, VOICES[id]), L = new Float32Array(N2 * 128), R = new Float32Array(N2 * 128); y.set({ ...defaultState(), ...st }); for (let i = 0; i < N2; i++) y.render(L.subarray(i * 128, i * 128 + 128), R.subarray(i * 128, i * 128 + 128)); return { L, l: loudness(L, R) }; }, dB = (v: number) => 10 * Math.log10(v + 1e-20), top: Record<string, number> = { car17: 7000, car30: 8400, car6: 9000 }, loud: number[] = [], beat: Record<string, number> = {};
+  for (const id of Object.keys(VOICES)) for (const f of [0.72, 0.95]) { const rpm = top[id] * f, a = play2(id, { rpm, load: 1, throttle: 1, contact: 1, turbo: id === 'car17' ? 0.9 : 0 }), b = play2(id, { rpm, load: 0, contact: 1, turbo: 0 }), x = a.L.slice(SR / 2), P = (o: number) => dB(level(x, rpm / 60 * o)); loud.push(a.l); beat[id] = Math.max(beat[id] ?? -99, Math.max(P(0.5), P(1.5)) - Math.max(P(2), P(4))); expect(a.l - b.l, id).toBeGreaterThan(4); expect(a.l - b.l, id).toBeLessThan(11); }
+  expect(Math.max(...loud) - Math.min(...loud)).toBeLessThan(3); expect(beat.car17).toBeGreaterThan(-12); expect(beat.car30).toBeLessThan(beat.car17 - 8); expect(beat.car6).toBeLessThan(beat.car17 - 8);
+}, 60_000);

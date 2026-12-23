@@ -5,12 +5,12 @@ import { CAR17, type CarPhysics, Vehicle } from './vehicle.ts';
 export const DT = 1 / 120;
 
 /** What a car can hit. */
-export type HitThing = 'tree' | 'rock' | 'ground' | 'wall' | 'rail';
+export type HitThing = 'tree' | 'rock' | 'ground' | 'wall' | 'rail' | 'snow';
 /**
  * Solid unless it has a number: those are small trees that break. A round post, or with `box` a block of half sizes along its own axes,
  * turned by `yaw`; `r` then reaches to its corners.
  */
-export interface Obstacle { x: number; y: number; z: number; r: number; h: number; id?: number; kind?: Exclude<HitThing, 'ground'>; box?: { hx: number; hy: number; hz: number; yaw: number } }
+export interface Obstacle { x: number; y: number; z: number; r: number; h: number; id?: number; kind?: 'tree' | 'rock' | 'wall' | 'rail'; box?: { hx: number; hy: number; hz: number; yaw: number } }
 /** Metres from a place to the outside of an obstacle, seen from above, and the closest point of it. */
 function nearest(o: Obstacle, x: number, z: number): { d: number; x: number; z: number } {
   const dx = x - o.x, dz = z - o.z; if (!o.box) return { d: Math.hypot(dx, dz) - o.r, x: o.x, z: o.z }; const c = Math.cos(o.box.yaw), s = Math.sin(o.box.yaw), a = Math.max(-o.box.hx, Math.min(o.box.hx, dx * c - dz * s)), b = Math.max(-o.box.hz, Math.min(o.box.hz, dx * s + dz * c)), px = o.x + a * c + b * s, pz = o.z - a * s + b * c; return { d: Math.hypot(x - px, z - pz), x: px, z: pz };
@@ -107,7 +107,7 @@ export class Sim {
     this.lastImpact = null; if (dv > 0.35) {
       // Only trees and rocks are solid objects, so the nearest one is what we hit
       let at: { x: number; z: number } = hit, kind: Impact['kind'] = 'ground'; if (!ground) { let best = 1e9; for (const o of this.live.keys()) { const q = nearest(o, t.x, t.z); if (q.d < best) { best = q.d; at = q; kind = o.kind ?? (o.h > 2 ? 'tree' : 'rock'); } } }
-      const x = at.x - t.x, z = at.z - t.z, right = -(x * c.L[0] + z * c.L[2]); if (ground) { const u = this.under; c.ground.sample(hit.x, hit.z, u); push[0] = u.nx; push[1] = u.ny; push[2] = u.nz; if (u.kind === KIND.rock) kind = 'rock'; } // the ground pushes along its slope
+      const x = at.x - t.x, z = at.z - t.z, right = -(x * c.L[0] + z * c.L[2]); if (ground) { const u = this.under; c.ground.sample(hit.x, hit.z, u); push[0] = u.nx; push[1] = u.ny; push[2] = u.nz; if (u.kind === KIND.rock) kind = 'rock'; else if (u.kind === KIND.deep || u.kind === KIND.snow) kind = 'snow'; } // the ground pushes along its slope
       this.lastImpact = { speed: dv, x: t.x, y: t.y, z: t.z, kind, side: Math.max(-1, Math.min(1, right / 1.1)), graze: grazing(v, push[0], push[1], push[2]) };
     }
     this.mow();
