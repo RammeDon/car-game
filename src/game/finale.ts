@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import type { Stage } from './stage.ts';
+import type { Way } from './stage.ts';
 
 /** Seconds on the player's clock: until the slow motion is there, until time starts to stop, until the result shows, until the picture stands still. */
 export const TAKE = { slow: 0.22, hold: 4.3, result: 5.0, still: 9 };
@@ -38,7 +38,7 @@ export const SHOTS: Record<string, Shot> = {
   /** From straight above, turning. */
   top: (s, k, d) => ({ eye: around(s, 180 - d * mix(4, 38, k), 2.6, mix(7.6, 6.0, k)), at: off(s, 0.4, 0, 0), fov: 46, tilt: 0 }),
   /** Long lens from the front corner: flat and heavy. */
-  lens: (s, k, d) => ({ eye: around(s, d * mix(34, 22, k), 13.5, mix(0.35, 0.60, k)), at: off(s, mix(0.4, 0, k), 0, 0.12), fov: mix(21, 17.5, ease(k)), tilt: d * -0.03 }),
+  lens: (s, k, d) => ({ eye: around(s, d * mix(34, 22, k), 13.5, mix(1.0, 1.25, k)), at: off(s, mix(0.4, 0, k), 0, 0.12), fov: mix(21, 17.5, ease(k)), tilt: d * -0.03 }),
 };
 
 /**
@@ -49,7 +49,7 @@ export class Finale {
   /** Seconds since the line on the player's clock. */ t = 0; name = ''; private side = 1; private slowest: number; private static last: string[] = []; private F = new THREE.Vector3(0, 0, 1); private skipped = false;
   private gate: Scene['gate'];
   /** `room`: metres of road behind the line. `clear`: distance to the next tree or post at a place, less than 0 inside it. */
-  constructor(private stage: Stage, finishS: number, speed: number, room: number, private clear: (x: number, z: number) => number, forced = '', random: () => number = Math.random) {
+  constructor(private stage: Way, finishS: number, speed: number, room: number, private clear: (x: number, z: number) => number, forced = '', random: () => number = Math.random) {
     const g = stage.place(finishS, 0), F = new THREE.Vector3(Math.sin(g.yaw), 0, Math.cos(g.yaw)); this.gate = { P: new THREE.Vector3(g.x, g.y, g.z), F, L: new THREE.Vector3(F.z, 0, -F.x), w: stage.at(stage.w, finishS) / 2 };
     // However fast the car is, it only gets a part of the road that is left
     this.slowest = Math.max(0.05, Math.min(0.20, Math.min(40, room * 0.62) / Math.max(8, speed) / (TAKE.hold + 0.4))); this.F.copy(F); this.pick(finishS, speed, forced, random);

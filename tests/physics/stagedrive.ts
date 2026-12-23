@@ -5,12 +5,13 @@ import { Control } from '../../src/game/control.ts';
 import { Limits } from '../../src/game/limits.ts';
 import { Stage } from '../../src/game/stage.ts';
 import { DT, Sim } from '../../src/physics/sim.ts';
+import { CAR_PHYSICS } from '../../src/physics/vehicle.ts';
 
 export type StageName = 'stage' | 'fast';
 export const loadStage = (name: StageName = (process.env.STAGE as StageName) || 'stage') => new Stage(JSON.parse(readFileSync(`public/assets/stage/${name}.json`, 'utf8')));
 
 export async function drive(kind: 'ideal' | 'keyboard' | 'pad' | 'skilled', pace: number, limit = 420, trace = false, tune: Partial<Control['tune']> = {}, lead?: number, aids?: Partial<Aids>) {
-  const stage = loadStage(), sim = await Sim.create(stage), car = sim.car;
+  const stage = loadStage(), sim = await Sim.create(stage, { car: CAR_PHYSICS[process.env.CAR ?? 'car17'] }), car = sim.car;
   const p = stage.place(stage.data.startS, 0); car.reset(p.x, p.z, p.yaw);
   const ctl = new Control(); Object.assign(ctl.tune, tune); const bot = kind === 'ideal' ? new AutoDriver(stage, car, pace) : kind === 'pad' ? new PadBot(stage, car, pace) : kind === 'skilled' ? new SkilledBot(stage, car, pace, a => ctl.handsFor(car, a)) : new KeyboardBot(stage, car, pace, () => ctl.intent);
   if (aids) Object.assign(ctl.aids, aids);

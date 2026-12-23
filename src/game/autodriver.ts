@@ -1,14 +1,14 @@
 import type { Vehicle } from '../physics/vehicle.ts';
-import type { RoadPoint, Stage } from './stage.ts';
+import type { RoadPoint, Way } from './stage.ts';
 
 /** Drives the stage: used by the benchmark, the replay demo and the tests. */
 export class AutoDriver {
   readonly target: Float32Array;
   private rp: RoadPoint = { s: 0, d: 0, i: 0, dist: 0 };
   s = 0; offRoad = 0;
-  private slow = 0;
+  private slow = 0; private foot = 1;
 
-  constructor(private stage: Stage, private car: Vehicle, public pace = 1) {
+  constructor(private stage: Way, private car: Vehicle, public pace = 1) {
     const n = stage.n, v = this.target = new Float32Array(n);
     const aLat = 7.6 * pace, aBrake = 6.2 * pace, aAcc = 6.5;
     for (let i = 0; i < n; i++) {
@@ -49,6 +49,9 @@ export class AutoDriver {
     const slide = Math.abs(c.driftAngle);
     const wide = speed > v * 0.75 ? Math.max(0, Math.abs(eLat) - 1.1) : 0;
     inp.throttle = dv > -0.5 ? Math.min(1, (dv + 0.5) * 0.5) * (slide > 0.5 ? 0.6 : 1) / (1 + wide * 1.5) : 0;
+    if (c.p.frontShare === 0 || c.p.frontShare === 1) { // two driven wheels: as much throttle as they can hold, less while the tail is out
+      const a = c.p.frontShare === 1 ? 0 : 2; let spin = 0; for (const k of [a, a + 1]) spin = Math.max(spin, (c.drive.w[k] * c.tyre.radius - c.speedForward) / Math.max(5, speed)); const most = a ? 0.13 : 0.15; this.foot = Math.max(0.12, Math.min(1, this.foot + Math.max(-9, Math.min(3, (most - spin) * 30)) * dt)); inp.throttle *= this.foot * (a ? 1 / (1 + Math.max(0, slide - 0.10) * 5) : 1);
+    }
     inp.brake = dv < -0.5 ? Math.min(0.85, -dv * 0.28) : 0; inp.handbrake = 0;
     // Self recovery if stuck
     this.slow = speed < 1.2 && v > 3 ? this.slow + dt : 0;
@@ -57,7 +60,7 @@ export class AutoDriver {
 }
 
 /** Where a person looks: how hard to turn, -1 to 1, to reach a point ahead on the line, allowing for their own reaction time. */
-function aim(st: Stage, c: Vehicle, s: number, lead: number): number {
+function aim(st: Way, c: Vehicle, s: number, lead: number): number {
   const v = Math.max(4, c.speed), look = 5 + v * (0.72 + 0.028 * Math.max(0, v - 28)), /* the faster, the farther ahead */ sT = Math.min(st.n - 2, s + look + v * lead), yaw = st.at(st.hd, sT), off = st.at(st.line, sT);
   const tx = st.at(st.px, sT) + Math.cos(yaw) * off - c.px - c.vx * lead, tz = st.at(st.pz, sT) - Math.sin(yaw) * off - c.pz - c.vz * lead;
   const turning = c.speed > 4 ? (c.accelLat * Math.cos(c.driftAngle) - c.accelLong * Math.sin(c.driftAngle)) / c.speed : 0, vel = (c.speed > 2 ? Math.atan2(c.vx, c.vz) : c.yaw) + Math.max(-0.12, Math.min(0.12, turning * lead)), e = Math.atan2(tx, tz) - vel;
@@ -67,7 +70,7 @@ function aim(st: Stage, c: Vehicle, s: number, lead: number): number {
 /** A person with a gamepad: smooth input, 0.15 s late, slightly imprecise. */
 export class PadBot {
   steer = 0; throttle = 0; brake = 0; private ideal: AutoDriver; private queue: [number, number, number][] = []; private t = 0;
-  constructor(private stage: Stage, private car: Vehicle, pace: number) { this.ideal = new AutoDriver(stage, car, pace); }
+  constructor(private stage: Way, private car: Vehicle, pace: number) { this.ideal = new AutoDriver(stage, car, pace); }
   get s(): number { return this.ideal.s; } get offRoad(): number { return this.ideal.offRoad; } get stuck(): boolean { return this.ideal.stuck; }
   update(dt: number): void {
     const c = this.car, keep = { ...c.input }; this.ideal.update(dt); const w = { ...c.input }; Object.assign(c.input, keep); this.t += dt;
@@ -79,7 +82,7 @@ export class PadBot {
 /** A practised driver with every aid off: finds the opposite lock alone, 0.15 s late, through a stick that moves the wheel directly. */
 export class SkilledBot {
   steer = 0; throttle = 0; brake = 0; private ideal: AutoDriver; private queue: [number, number, number][] = [];
-  constructor(stage: Stage, private car: Vehicle, pace: number, private hands: (angle: number) => number, private delay = 0.15) { this.ideal = new AutoDriver(stage, car, pace); }
+  constructor(stage: Way, private car: Vehicle, pace: number, private hands: (angle: number) => number, private delay = 0.15) { this.ideal = new AutoDriver(stage, car, pace); }
   get s(): number { return this.ideal.s; } get offRoad(): number { return this.ideal.offRoad; } get stuck(): boolean { return this.ideal.stuck; }
   update(dt: number): void {
     const c = this.car, keep = { ...c.input }; this.ideal.update(dt); const w = { ...c.input }; Object.assign(c.input, keep);
@@ -96,7 +99,7 @@ export class KeyboardBot {
   left = false; right = false; up = false; down = false;
   private clock = 0; private delay = 0; private pending = [false, false, false, false];
   private ideal: AutoDriver; lead = 0.22;
-  constructor(private stage: Stage, private car: Vehicle, pace: number, private intent: () => number) { this.ideal = new AutoDriver(stage, car, pace); }
+  constructor(private stage: Way, private car: Vehicle, pace: number, private intent: () => number) { this.ideal = new AutoDriver(stage, car, pace); }
   get s(): number { return this.ideal.s; } get offRoad(): number { return this.ideal.offRoad; } get stuck(): boolean { return this.ideal.stuck; }
   update(dt: number): void {
     const c = this.car, keep = { ...c.input }; this.ideal.update(dt); const w = { ...c.input }; Object.assign(c.input, keep);

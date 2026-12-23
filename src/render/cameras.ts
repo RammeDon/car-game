@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { FEEL, rush } from '../game/speedfeel.ts';
-import type { Stage } from '../game/stage.ts';
+import type { Way } from '../game/stage.ts';
 import type { Vehicle } from '../physics/vehicle.ts';
 
 export type CameraMode = 'chase' | 'cockpit' | 'bonnet' | 'trackside';
@@ -16,7 +16,7 @@ export class Cameras {
   /** Looking around, radians: to the right and up. */
   lookYaw = 0; lookPitch = 0; private climb = 0;
   mode: CameraMode = 'chase'; private dir = new THREE.Vector3(0, 0, 1); private pos = new THREE.Vector3(); private look = new THREE.Vector3(); private fov = 58; private head = new THREE.Vector3(); private roll = 0; private init = false; private side = new THREE.Vector3(1e9, 0, 0); private kick = 0; private t = 0;
-  constructor(readonly cam: THREE.PerspectiveCamera, public stage: Stage, private clearance: (x: number, z: number) => number) {}
+  constructor(readonly cam: THREE.PerspectiveCamera, public stage: Way, private clearance: (x: number, z: number) => number) {}
   next(): void { this.mode = CAMERA_MODES[(CAMERA_MODES.indexOf(this.mode) + 1) % CAMERA_MODES.length]; this.init = false; }
   set(m: CameraMode): void { this.mode = m; this.init = false; }
   reset(): void { this.init = false; this.surge = this.lean = this.punch = 0; }

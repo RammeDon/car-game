@@ -1,4 +1,4 @@
-import type { RoadPoint, Stage } from './stage.ts';
+import type { RoadPoint, Way } from './stage.ts';
 
 /** Distances from the road edge to the middle of the car, in metres. Times in seconds. */
 export const LIMIT = { warn: 11, calm: 9, out: 15, roof: 3, shortcut: 30, penalty: 10 };
@@ -9,7 +9,7 @@ interface Body { px: number; pz: number; vx: number; vz: number; U: ArrayLike<nu
 export class Limits {
   /** Last place on the road: where a reset puts the car back. */
   s = 0; /** Distance along the stage right now, also beside the road. */ here = 0; edge = 0; private way = 0; private upside = 0; private warned = false; private p: RoadPoint = { s: 0, d: 0, i: 0, dist: 0 };
-  constructor(private stage: Stage) {}
+  constructor(private stage: Way) {}
   reset(s: number): void { this.s = this.here = s; this.edge = this.way = this.upside = 0; this.warned = false; }
 
   update(car: Body, dt: number): Verdict {

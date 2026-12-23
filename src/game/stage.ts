@@ -1,6 +1,14 @@
 import { type Ground, type GroundSample, mixSurface, roadRoughness, setSurface, SURFACES } from '../physics/surface.ts';
 import { baseHeight, setTerrain, type StageData, vnoise, WORLD } from './layout.ts';
 
+/** What drivers, cameras, limits and signs need to know about a road: everything along the way it is driven, whichever way round. */
+export interface Way {
+  /** Metres. */ readonly n: number; readonly data: Pick<StageData, 'seed' | 'notes' | 'startS' | 'finishS' | 'origin'>;
+  /** Per metre: place, heading, curvature (positive turns left), width, mud, driven line and banking. */
+  readonly px: ArrayLike<number>; readonly py: ArrayLike<number>; readonly pz: ArrayLike<number>; readonly hd: ArrayLike<number>; readonly kv: ArrayLike<number>; readonly w: ArrayLike<number>; readonly mud: ArrayLike<number>; readonly line: ArrayLike<number>;
+  at(a: ArrayLike<number>, s: number): number; project(x: number, z: number, out: RoadPoint): boolean; place(s: number, d: number): { x: number; z: number; yaw: number; y: number }; shape(x: number, z: number): number;
+}
+
 export interface RoadPoint { s: number; d: number; i: number; dist: number }
 
 const sstep = (a: number, b: number, x: number) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -9,7 +17,7 @@ const sstep = (a: number, b: number, x: number) => { const t = Math.max(0, Math.
  * The stage as one height and surface function. Physics, terrain rendering, plant
  * placement and tests all call this, so what is drawn is what the tyres feel.
  */
-export class Stage implements Ground {
+export class Stage implements Ground, Way {
   readonly n: number;
   readonly half = WORLD / 2;
   /** Nearest centreline sample per 2 m cell, -1 when farther than the corridor. */
