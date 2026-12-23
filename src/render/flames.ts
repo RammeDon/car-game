@@ -4,8 +4,6 @@ import { noiseAt } from './ground.ts';
 import { type N, noMotionMRT, U } from './shared.ts';
 import { attribute, cameraPosition, cameraViewMatrix, mix, mrt, positionGeometry, positionWorld, smoothstep, step, uv, varying, vec2, vec3, vec4 } from './tsl.ts';
 
-/** Middle of the tailpipe opening, in the car's own space. */
-export const TAILPIPE = new THREE.Vector3(-0.52, 0.275, -2.29);
 interface Burst { age: number; life: number; a: number; seed: number }
 const BALLS = 7, MOST = 7;
 /** A picture part that lives for a few frames only: tells the smoothing to take it as it is, see post.ts. */
@@ -13,7 +11,7 @@ const freshMRT = (mask: N): N => mrt({ velocity: vec4(9, 9, 0, mask) });
 
 /** Unburnt fuel going off behind the tailpipe: a short fireball on every bang, its light on road and bumper, a little smoke. */
 export class Flames {
-  readonly group = new THREE.Group(); private bursts: Burst[] = []; private balls: Pool; private light: Pool; private seed = 7;
+  readonly group = new THREE.Group(); /** Middle of the tailpipe opening, in the car's own space. */ readonly pipe = new THREE.Vector3(-0.52, 0.275, -2.29); private bursts: Burst[] = []; private balls: Pool; private light: Pool; private seed = 7;
   constructor(private ground: (x: number, z: number) => number, private smoke: (x: number, y: number, z: number, vx: number, vy: number, vz: number, a: number) => void) {
     const right = vec3(cameraViewMatrix[0].x, cameraViewMatrix[1].x, cameraViewMatrix[2].x), up = vec3(cameraViewMatrix[0].y, cameraViewMatrix[1].y, cameraViewMatrix[2].y), a = attribute('ia', 'vec4') as N, b = attribute('ib', 'vec4') as N, plane = new THREE.PlaneGeometry(2, 2);
     // Fireballs along the jet. Each is eaten away by its own moving noise, white-hot inside, orange at the rim
@@ -33,7 +31,7 @@ export class Flames {
   get count(): number { return this.bursts.length; }
 
   update(dt: number, body: THREE.Matrix4, v: THREE.Vector3): void {
-    let n = 0, k = 0; const tip = TAILPIPE.clone().applyMatrix4(body), e = body.elements, F = new THREE.Vector3(e[8], e[9], e[10]), Up = new THREE.Vector3(e[4], e[5], e[6]), L = new THREE.Vector3(e[0], e[1], e[2]), c = new THREE.Vector3(), speed = v.length();
+    let n = 0, k = 0; const tip = this.pipe.clone().applyMatrix4(body), e = body.elements, F = new THREE.Vector3(e[8], e[9], e[10]), Up = new THREE.Vector3(e[4], e[5], e[6]), L = new THREE.Vector3(e[0], e[1], e[2]), c = new THREE.Vector3(), speed = v.length();
     for (const q of this.bursts) {
       const fresh = q.age === 0, x = Math.min(1, q.age / q.life), glow = (x < 0.22 ? 0.55 + 0.45 * x / 0.22 : ((1 - x) / 0.78) ** 1.25) * (0.35 + 0.65 * q.a), len = (0.12 + 0.72 * q.a) * (0.45 + 0.55 * Math.min(1, x * 3.2)) * (1 + Math.min(0.35, speed * 0.008)), wide = 0.055 + 0.135 * q.a;
       // A jet that opens into a ball and curls up a little

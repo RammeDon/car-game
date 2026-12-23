@@ -1,0 +1,28 @@
+import { pack, type Run, type RunInfo, unpack } from './telemetry.ts';
+
+/** How many of the latest runs stay besides the best ones. */
+export const LATEST = 20;
+interface Row { id?: number; key: string; car: string; total: number; at: number; info: RunInfo; bytes: Uint8Array }
+/**
+ * Recorded runs in the browser's own database: the fastest of every stage, direction and car for good, and the latest twenty. When the
+ * browser gives no room, in a private window for instance, the game simply runs without a ghost.
+ */
+export class Vault {
+  private db: Promise<IDBDatabase | null>; /** The fastest runs of this visit, also when nothing can be stored. */ private here = new Map<string, Run>();
+  constructor(private factory: IDBFactory | null = typeof indexedDB === 'undefined' ? null : indexedDB) { this.db = this.open(); }
+  private open(): Promise<IDBDatabase | null> {
+    return new Promise(done => { if (!this.factory) { done(null); return; } try { const q = this.factory.open('grus', 1); q.onupgradeneeded = () => { const s = q.result.createObjectStore('runs', { keyPath: 'id', autoIncrement: true }); s.createIndex('key', 'key'); }; q.onsuccess = () => done(q.result); q.onerror = q.onblocked = () => done(null); } catch { done(null); } });
+  }
+  private async all(): Promise<Row[]> { const db = await this.db; if (!db) return []; return new Promise(done => { try { const q = db.transaction('runs').objectStore('runs').getAll(); q.onsuccess = () => done(q.result as Row[]); q.onerror = () => done([]); } catch { done([]); } }); }
+  private async change(f: (s: IDBObjectStore) => void): Promise<boolean> { const db = await this.db; if (!db) return false; return new Promise(done => { try { const t = db.transaction('runs', 'readwrite'); t.oncomplete = () => done(true); t.onerror = t.onabort = () => done(false); f(t.objectStore('runs')); } catch { done(false); } }); }
+  /** Keeps a run and lets go of what is neither among the latest nor the fastest of its kind. */
+  async keep(run: Run): Promise<boolean> {
+    const k = run.info.key, h = this.here.get(k); if (!h || run.info.total < h.info.total) this.here.set(k, run); let bytes: Uint8Array; try { bytes = await pack(run); } catch { return false; } if (!await this.change(s => { s.add({ key: k, car: run.info.car, total: run.info.total, at: run.info.at, info: run.info, bytes } satisfies Row); })) return false;
+    const rows = await this.all(), stay = new Set(rows.sort((a, b) => b.at - a.at || b.id! - a.id!).slice(0, LATEST).map(r => r.id)), best = new Map<string, Row>(); for (const r of rows) { const b = best.get(r.key); if (!b || r.total < b.total) best.set(r.key, r); } for (const r of best.values()) stay.add(r.id); const gone = rows.filter(r => !stay.has(r.id)); return gone.length ? this.change(s => { for (const r of gone) s.delete(r.id!); }) : true;
+  }
+  /** The fastest recording among these keys, or null. A damaged one is skipped. */
+  async best(keys: string[]): Promise<Run | null> {
+    const rows = (await this.all()).filter(r => keys.includes(r.key)).sort((a, b) => a.total - b.total); let from: Run | null = null; for (const k of keys) { const h = this.here.get(k); if (h && (!from || h.info.total < from.info.total)) from = h; }
+    for (const r of rows) { if (from && from.info.total <= r.total) break; try { return await unpack(r.bytes); } catch { /* damaged: the next one */ } } return from;
+  }
+}

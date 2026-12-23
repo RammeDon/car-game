@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { mirrorLight } from './mirror.ts';
 import type { Vehicle } from '../physics/vehicle.ts';
+import type { CarShape } from './carshape.ts';
 import { loadGLB, type SkyInfo, tex } from './assets.ts';
 import { noiseAt } from './ground.ts';
 import { carMRT, type N, noMotionMRT, toView, U } from './shared.ts';
@@ -42,6 +43,7 @@ function reflectionMap(sky: SkyInfo, imp: THREE.Texture): THREE.DataTexture {
 }
 
 export class CarModel {
+  constructor(readonly shape: CarShape) {}
   readonly root = new THREE.Group(); readonly body = new THREE.Group();
   private hubs: { pivot: THREE.Group; spin: THREE.Group; side: number }[] = []; private wheel = new THREE.Group(); private arms: { upper: THREE.Object3D; fore: THREE.Object3D; glove: THREE.Object3D; side: number }[] = []; private driverHead: THREE.Object3D[] = []; private pods: THREE.Object3D[] = [];
   private gauge!: CanvasRenderingContext2D; private gaugeTex!: THREE.CanvasTexture; private trip!: CanvasRenderingContext2D; private tripTex!: THREE.CanvasTexture; private gaugeClock = 0; private envAngle = 0;
@@ -55,9 +57,9 @@ export class CarModel {
     for (const i of order) { const x = p.getX(i); if (x - last > 0.05) done(); last = x; box.expandByPoint(new THREE.Vector3(x, p.getY(i), p.getZ(i))); } done();
   }
   async load(renderer: THREE.WebGPURenderer, sky: SkyInfo, imp: THREE.Texture, car: Vehicle): Promise<void> {
-    const [m, livery] = await Promise.all([loadGLB('car/car.glb'), tex('car/livery.webp', true, false)]); livery.flipY = false; livery.anisotropy = 16;
-    const p = car.p; this.offset.set(0, -p.cgHeight, p.wheelbase * (1 - p.frontWeight) - p.wheelbase / 2);
-    const pm = new THREE.PMREMGenerator(renderer as never), env = (pm as unknown as { fromEquirectangular(t: THREE.Texture): THREE.RenderTarget }).fromEquirectangular(reflectionMap(sky, imp)).texture;
+    const [m, livery] = await Promise.all([loadGLB(`car/${this.shape.id}.glb`), tex(`car/${this.shape.id}.webp`, true, false)]); livery.flipY = false; livery.anisotropy = 16;
+    const p = car.p; this.livery = livery; this.offset.set(0, -p.cgHeight, p.wheelbase * (1 - p.frontWeight) - p.wheelbase / 2);
+    const env = CarModel.around(renderer, sky, imp);
     const mats = this.materials(livery, env); this.root.add(this.body); this.body.position.copy(this.offset);
     // Static parts are merged per material to keep draw calls low
     const groups = new Map<string, THREE.BufferGeometry[]>();
@@ -76,17 +78,17 @@ export class CarModel {
       this.root.add(pivot); this.hubs.push({ pivot, spin, side });
     }
     for (const n of STEER) { const q = m.get(n)!, mesh = new THREE.Mesh(q.geometry, mats[(q.material as THREE.Material).name]); mesh.frustumCulled = false; this.wheel.add(mesh); }
-    const holder = new THREE.Group(); holder.position.set(0.37, 0.880, 0.330); holder.rotation.x = 0.38; holder.add(this.wheel); this.body.add(holder);
+    const holder = new THREE.Group(); holder.position.set(...this.shape.steering.at); holder.rotation.x = this.shape.steering.tilt; holder.add(this.wheel); this.body.add(holder);
     for (const side of [1, -1]) { const a = ARM.map(n => { const q = m.get(n)!, mesh = new THREE.Mesh(q.geometry, mats[(q.material as THREE.Material).name]); mesh.frustumCulled = false; mesh.receiveShadow = true; this.body.add(mesh); return mesh; }); this.arms.push({ upper: a[0], fore: a[1], glove: a[2], side }); }
   }
 
   private materials(livery: THREE.Texture, env: THREE.Texture): Record<string, THREE.Material> {
-    const L = U.carInv.mul(vec4(positionWorld, 1)).xyz, vc = vertexColor(), mrtN = carMRT();
+    const S = this.shape, L = U.carInv.mul(vec4(positionWorld, 1)).xyz, vc = vertexColor(), mrtN = carMRT();
     // Reflections turn with the car, so the gap in the trees stays along the road
     const surroundings = (gain: N = float(1)): N => new Surroundings(env, gain);
     // Dirt: thrown up behind the wheels and along the sills, settling on flat surfaces, caked at the tail
     const n1 = noiseAt(vec2(L.x.add(L.z), L.y).mul(0.55)), n2 = noiseAt(vec2(L.z.sub(L.x.mul(0.7)), L.y.mul(1.2)).mul(2.6)), arch = (z: number) => smoothstep(0.62, 0.30, vec2(L.z.sub(z), L.y.sub(0.80)).length()).mul(smoothstep(0.5, 0.75, L.x.abs()));
-    const low = smoothstep(0.78, 0.20, L.y).add(arch(1.05).mul(0.9)).add(arch(-1.55).mul(1.1)).add(smoothstep(-1.75, -2.25, L.z).mul(0.75)).add(smoothstep(0.55, 1, normalWorld.y).mul(0.30));
+    const low = smoothstep(0.78, 0.20, L.y).add(arch(S.arches.front - 0.22).mul(0.9)).add(arch(S.arches.rear - 0.28).mul(1.1)).add(smoothstep(0.48 - S.length / 2, -0.02 - S.length / 2, L.z).mul(0.75)).add(smoothstep(0.55, 1, normalWorld.y).mul(0.30));
     const amount = U.dirt.mul(low.mul(1.25).add(0.10)).toVar(), dirt = smoothstep(0.30, 0.95, amount.mul(n1.x.mul(0.9).add(0.45)).add(n2.y.mul(amount).mul(0.45))).mul(0.93).toVar(), mud = mix(vec3(0.255, 0.215, 0.160), vec3(0.130, 0.103, 0.072), U.wet).mul(n2.x.mul(0.5).add(0.75));
     const M: Record<string, any> = {};
     const std = (name: string, col: N, rough: N, metal = 0, o: { dirt?: number; side?: THREE.Side; coat?: number; emissive?: N } = {}) => {
@@ -110,7 +112,7 @@ export class CarModel {
     const PG = positionGeometry, fade = noiseAt(vec2(PG.x.add(PG.y).mul(2.3), PG.z.mul(1.1))).x; std('suit', vec3(0.021, 0.031, 0.088).mul(fade.mul(0.6).add(0.70)), 0.94, 0, { dirt: 0 });
     std('glove', mix(mix(vec3(0.040, 0.041, 0.045), vec3(0.115, 0.112, 0.108), smoothstep(0.010, 0.024, PG.z)), vec3(0.36, 0.028, 0.022), smoothstep(-0.124, -0.121, PG.z).mul(smoothstep(-0.104, -0.107, PG.z))), 0.80, 0, { dirt: 0 }); std('helmet', vec3(0.78, 0.79, 0.80), 0.18, 0, { dirt: 0, coat: 1 }); std('white', vec3(0.72), 0.7, 0, { dirt: 0 });
     // Tyres pick up the road colour on the tread, wheels get dusty
-    const tr = uv().y, tyreDust = smoothstep(0.70, 0.95, tr).mul(0.55).add(0.28).mul(U.dirt.mul(0.8).add(0.35)).min(0.9); const tw = std('rubber_w', mix(vec3(0.020, 0.019, 0.018), mud.mul(0.85), tyreDust.mul(n2.x.mul(0.6).add(0.55)).min(1)), 0.90, 0, { dirt: 0 }); void tw; const gd = U.dirt.mul(n2.x.mul(0.6).add(0.45)).min(0.85); std('gold_w', mix(vec3(0.62, 0.40, 0.13), mud, gd), mix(float(0.34), float(0.9), gd), 0.9, { dirt: 0 });
+    const tr = uv().y, tyreDust = smoothstep(0.70, 0.95, tr).mul(0.55).add(0.28).mul(U.dirt.mul(0.8).add(0.35)).min(0.9); const tw = std('rubber_w', mix(vec3(0.020, 0.019, 0.018), mud.mul(0.85), tyreDust.mul(n2.x.mul(0.6).add(0.55)).min(1)), 0.90, 0, { dirt: 0 }); void tw; const gd = U.dirt.mul(n2.x.mul(0.6).add(0.45)).min(0.85); std('gold_w', mix(vec3(0.62, 0.40, 0.13), mud, gd), mix(float(0.34), float(0.9), gd), 0.9, { dirt: 0 }); for (const [k, q] of Object.entries(S.materials)) { std(k, vec3(...q.color), q.roughness, q.metalness); std(`${k}_w`, mix(vec3(...q.color), mud, gd), mix(float(q.roughness), float(0.9), gd), q.metalness, { dirt: 0 }); }
     std('emit_head', vec3(1), 0.3, 0, { dirt: 0, emissive: vec3(1, 0.96, 0.86).mul(U.lamps.mul(9)) }); std('emit_tail', vec3(0.35, 0.01, 0.008), 0.35, 0, { dirt: 0, emissive: vec3(1, 0.030, 0.012).mul(U.lamps.mul(1.5)) }); std('emit_brake', vec3(0.35, 0.01, 0.008), 0.35, 0, { dirt: 0, emissive: vec3(1, 0.055, 0.025).mul(U.brake.mul(17)) });
     const glass = (name: string, tint: N, alpha: number, o: { inside?: number; dirt?: number } = {}) => {
       const m = new THREE.MeshStandardNodeMaterial({ transparent: true, side: THREE.DoubleSide, depthWrite: false }), nv = normalWorld, f = float(1).sub(abs(nv.dot(normalize(cameraPosition.sub(positionWorld))))).pow(5).mul(0.96).add(0.04), k = dirt.mul(o.dirt ?? 0.6).add(amount.mul(0.10)).min(0.8);
@@ -119,13 +121,18 @@ export class CarModel {
     };
     glass('glass', vec3(0.004), 0.42); const gf = glass('glass_front', vec3(0.006), 0.10, { dirt: 0.5 });
     // Windscreen: two clean fans left by the wipers, fine arcs inside them, dust and dried drops everywhere else
-    const fan = (x: number): N => vec2(L.x.sub(x), L.y.sub(0.955).mul(1.12)).length(), fa = fan(0.06), fb = fan(-0.56), wiped = max(smoothstep(0.545, 0.525, fa), smoothstep(0.545, 0.525, fb)), arcs = noiseAt(vec2(fa.min(fb).mul(5.5), 0.37)).x, drops = smoothstep(0.66, 0.80, noiseAt(vec2(L.x, L.y).mul(2.3)).y), film = noiseAt(vec2(L.x, L.y).mul(0.9)).x;
+    const fan = (w: number[]): N => vec2(L.x.sub(w[0]), L.y.sub(w[1]).mul(1.12)).length(), fa = fan(S.wipers[0]), fb = fan(S.wipers[1]), clean = (f: N, r: number): N => smoothstep(r + 0.01, r - 0.01, f), wiped = max(clean(fa, S.wipers[0][2]), clean(fb, S.wipers[1][2])), arcs = noiseAt(vec2(fa.min(fb).mul(5.5), 0.37)).x, drops = smoothstep(0.66, 0.80, noiseAt(vec2(L.x, L.y).mul(2.3)).y), film = noiseAt(vec2(L.x, L.y).mul(0.9)).x;
     const soil = mix(film.mul(0.26).add(0.10).add(drops.mul(0.30)), smoothstep(0.50, 0.85, arcs).mul(0.050).add(drops.mul(0.10)).add(0.012), wiped).mul(U.dirt.mul(1.6).add(0.35)).min(0.75), gc = gf.colorNode as N;
     gf.colorNode = vec4(mix(gc.xyz, mud, soil.div(gc.w.add(soil).max(0.001))), gc.w.add(soil).min(0.85)); gf.emissiveNode = U.haze.mul(vec3(0.62, 0.56, 0.47)).mul(soil.div(gc.w.add(soil).max(0.001))).mul(0.42); glass('lens', vec3(0.02), 0.10); const lr = glass('lens_red', vec3(0.16, 0.003, 0.003), 0.55); lr.emissiveNode = vec3(1, 0.012, 0.006).mul(U.brake.mul(0.10).add(U.lamps.mul(0.022))); glass('lens_orange', vec3(0.8, 0.22, 0.02), 0.7);
     const screen = (name: string, w: number, h: number): CanvasRenderingContext2D => { const c = document.createElement('canvas'); c.width = w; c.height = h; const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const m = std(name, vec3(0.01), 0.25, 0, { dirt: 0 }); m.emissiveNode = texture(t, vec2(uv().x, uv().y.oneMinus())).xyz.mul(1.1); if (name === 'gauge') this.gaugeTex = t; else this.tripTex = t; return c.getContext('2d')!; };
     this.gauge = screen('gauge', 512, 256); this.trip = screen('trip', 256, 96); void toView; return M;
   }
 
+  private livery: THREE.Texture | null = null; private static env: { sky: SkyInfo; map: THREE.Texture } | null = null;
+  /** What all cars reflect under one sky. */
+  private static around(renderer: THREE.WebGPURenderer, sky: SkyInfo, imp: THREE.Texture): THREE.Texture { if (this.env?.sky !== sky) { const m = reflectionMap(sky, imp); this.env = { sky, map: (new THREE.PMREMGenerator(renderer as never) as unknown as { fromEquirectangular(t: THREE.Texture): THREE.RenderTarget }).fromEquirectangular(m).texture }; m.dispose(); } return this.env.map; }
+  /** Takes the car off the graphics card. */
+  dispose(): void { this.root.removeFromParent(); this.root.traverse(o => { const m = o as THREE.Mesh; m.geometry?.dispose(); for (const q of Array.isArray(m.material) ? m.material : m.material ? [m.material] : []) q.dispose(); }); this.livery?.dispose(); this.gaugeTex?.dispose(); this.tripTex?.dispose(); }
   setView(inside: boolean): void { for (const o of this.driverHead) o.visible = !inside; }
   setPods(on: boolean): void { for (const o of this.pods) o.visible = on; }
 
@@ -141,25 +148,25 @@ export class CarModel {
     U.brake.value = car.input.brake > 0.05 ? 1 : 0; this.gaugeClock -= dt; if (this.gaugeClock <= 0) { this.gaugeClock = 0.05; this.drawGauges(car, info); }
   }
 
-  private v = Array.from({ length: 6 }, () => new THREE.Vector3());
+  private v = Array.from({ length: 6 }, () => new THREE.Vector3()); private hub = new THREE.Vector3();
   /** Two-bone arms: shoulder fixed, hand on the rim, re-gripping past a quarter turn. */
   private poseArms(): void {
-    const [S, H, E, D, P] = this.v; const a = this.steerShown;
+    const [S, H, E, D, P] = this.v, Q = this.shape; this.hub.set(...Q.steering.at); const a = this.steerShown;
     for (const arm of this.arms) {
       const base = arm.side > 0 ? 1.35 : -1.35; let ang = a; const lim = 1.75; ang = Math.abs(ang) > lim ? Math.sign(ang) * (lim - 0.35 * Math.sin((Math.abs(ang) - lim) * 1.6) ** 2) : ang; const th = base + ang;
-      H.set(Math.sin(th) * 0.168, Math.cos(th) * 0.168, -0.012).applyAxisAngle(new THREE.Vector3(1, 0, 0), 0.38).add(new THREE.Vector3(0.37, 0.880, 0.330)); S.set(0.37 + arm.side * 0.195, 0.945, -0.285); D.subVectors(H, S); const len = D.length(), u = 0.30, f = 0.285, m = Math.min(len, u + f - 0.004), k = (u * u - f * f + m * m) / (2 * m), hh = Math.sqrt(Math.max(0, u * u - k * k)); D.normalize(); P.set(arm.side * 0.55, -1, -0.1).addScaledVector(D, -P.set(arm.side * 0.55, -1, -0.1).dot(D)).normalize(); E.copy(S).addScaledVector(D, k).addScaledVector(P, hh);
+      H.set(Math.sin(th) * 0.168, Math.cos(th) * 0.168, -0.012).applyAxisAngle(new THREE.Vector3(1, 0, 0), Q.steering.tilt).add(this.hub); S.set(Q.steering.at[0] + arm.side * Q.shoulder[0], Q.shoulder[1], Q.shoulder[2]); D.subVectors(H, S); const len = D.length(), u = 0.30, f = 0.285, m = Math.min(len, u + f - 0.004), k = (u * u - f * f + m * m) / (2 * m), hh = Math.sqrt(Math.max(0, u * u - k * k)); D.normalize(); P.set(arm.side * 0.55, -1, -0.1).addScaledVector(D, -P.set(arm.side * 0.55, -1, -0.1).dot(D)).normalize(); E.copy(S).addScaledVector(D, k).addScaledVector(P, hh);
       this.aim(arm.upper, S, E); this.aim(arm.fore, E, D.subVectors(H, E).setLength(Math.max(0.05, D.length() - 0.118)).add(E)); arm.glove.position.copy(H);
       // Knuckles in line with the rim, thumb towards the top, back of the hand outwards. The left hand is the right one mirrored
-      const fz = new THREE.Vector3().subVectors(H, E).normalize(), fx = new THREE.Vector3(-arm.side * Math.cos(th), arm.side * Math.sin(th), 0).applyAxisAngle(new THREE.Vector3(1, 0, 0), 0.38); fx.addScaledVector(fz, -fx.dot(fz)).normalize(); if (arm.side > 0) fx.negate();
+      const fz = new THREE.Vector3().subVectors(H, E).normalize(), fx = new THREE.Vector3(-arm.side * Math.cos(th), arm.side * Math.sin(th), 0).applyAxisAngle(new THREE.Vector3(1, 0, 0), Q.steering.tilt); fx.addScaledVector(fz, -fx.dot(fz)).normalize(); if (arm.side > 0) fx.negate();
       arm.glove.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(fx, new THREE.Vector3().crossVectors(fz, fx), fz)); arm.glove.scale.x = arm.side > 0 ? -1 : 1;
     }
   }
   private aim(o: THREE.Object3D, a: THREE.Vector3, b: THREE.Vector3): void { o.position.copy(a); const d = new THREE.Vector3().subVectors(b, a); o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), d.clone().normalize()); o.scale.set(1, 1, d.length() * 1.03); }
 
   private drawGauges(car: Vehicle, info: { distance: number; time: number }): void {
-    const g = this.gauge, r = car.engine.rpm, W = 512, H = 256; g.fillStyle = '#05070a'; g.fillRect(0, 0, W, H);
-    for (let i = 0; i < 38; i++) { const v = i / 38 * 7800, on = v < r; g.fillStyle = on ? (v > 6900 ? '#ff2a18' : v > 6200 ? '#ffb31a' : '#e8f2ff') : '#1a222c'; g.fillRect(14 + i * 12.8, 14, 9.6, 34 + i * 0.7); }
-    g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = r > 7000 ? '#ff5038' : '#ffffff'; g.font = '700 150px sans-serif'; g.fillText(car.gear > 0 ? String(car.gear) : car.gear < 0 ? 'R' : 'N', W / 2, 166);
+    const g = this.gauge, r = car.engine.rpm, lim = car.engine.limiter, W = 512, H = 256; g.fillStyle = '#05070a'; g.fillRect(0, 0, W, H);
+    for (let i = 0; i < 38; i++) { const v = i / 38 * (lim + 400), on = v < r; g.fillStyle = on ? (v > lim - 500 ? '#ff2a18' : v > lim - 1200 ? '#ffb31a' : '#e8f2ff') : '#1a222c'; g.fillRect(14 + i * 12.8, 14, 9.6, 34 + i * 0.7); }
+    g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = r > lim - 400 ? '#ff5038' : '#ffffff'; g.font = '700 150px sans-serif'; g.fillText(car.gear > 0 ? String(car.gear) : car.gear < 0 ? 'R' : 'N', W / 2, 166);
     g.font = '600 64px sans-serif'; g.fillStyle = '#d6e2ee'; g.fillText(String(Math.round(Math.abs(car.speedForward) * 3.6)), 96, 150); g.font = '500 24px sans-serif'; g.fillStyle = '#7e90a2'; g.fillText('km/h', 96, 200); g.font = '600 48px sans-serif'; g.fillStyle = '#d6e2ee'; g.fillText(Math.max(0, car.engine.boost).toFixed(1), 416, 146); g.font = '500 24px sans-serif'; g.fillStyle = '#7e90a2'; g.fillText('bar', 416, 200); this.gaugeTex.needsUpdate = true;
     const t = this.trip; t.fillStyle = '#04140c'; t.fillRect(0, 0, 256, 96); t.fillStyle = '#63f0a4'; t.font = '700 44px monospace'; t.textAlign = 'right'; t.textBaseline = 'middle'; t.fillText((info.distance / 1000).toFixed(2), 244, 30); t.fillText(`${Math.floor(info.time / 60)}:${(info.time % 60).toFixed(1).padStart(4, '0')}`, 244, 72); this.tripTex.needsUpdate = true;
   }

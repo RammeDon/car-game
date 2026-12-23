@@ -4,16 +4,17 @@ import { rng } from '../game/layout.ts';
 import { type N, noMotionMRT, skyAt, U } from './shared.ts';
 import { attribute, cameraPosition, cross, Fn, mix, normalize, positionGeometry, positionWorld, smoothstep, step, uniform, varying, vec3, vec4 } from './tsl.ts';
 
-const SEG = 22, KEEP = 64, SPECKS = 900, BOX = [46, 7.5, 46];
+const LAMPS = 4, SEG = 22, KEEP = 64, SPECKS = 900, BOX = [46, 7.5, 46];
 
 /** What speed leaves in the air: light trails behind the tail lamps, and specks of dust and needles rushing past the lens. */
 export class Streaks {
-  readonly group = new THREE.Group(); private ribbon: THREE.Mesh; private pos: Float32Array; private lamps: THREE.Vector3[]; private past: { p: THREE.Vector3[] }[] = []; private power = uniform(0); private hot = uniform(0);
+  readonly group = new THREE.Group(); private ribbon: THREE.Mesh; private pos: Float32Array; private lamps: THREE.Vector3[] = []; private past: { p: THREE.Vector3[] }[] = []; private power = uniform(0); private hot = uniform(0);
   private specks: THREE.Mesh; private corner = uniform(new THREE.Vector3()); private rel = uniform(new THREE.Vector3(0, 0, 1)); private show = uniform(0); private eye = new THREE.Vector3(); private v = new THREE.Vector3(); warm = false;
 
-  /** `lamps`: centres of the rear lamps in the car's own space. */
-  constructor(lamps: THREE.Vector3[]) {
-    this.lamps = lamps; const n = lamps.length, g = new THREE.BufferGeometry(), pos = this.pos = new Float32Array(n * SEG * 6), at = new Float32Array(n * SEG * 4), idx: number[] = [];
+  /** Rear lamps of the car on show. Up to four leave a trail. */
+  setLamps(l: THREE.Vector3[]): void { this.lamps = l.slice(0, LAMPS); this.past.length = 0; this.pos.fill(0); }
+  constructor() {
+    const n = LAMPS, g = new THREE.BufferGeometry(), pos = this.pos = new Float32Array(n * SEG * 6), at = new Float32Array(n * SEG * 4), idx: number[] = [];
     for (let l = 0; l < n; l++) for (let i = 0; i < SEG; i++) { const o = (l * SEG + i) * 2; at.set([i / (SEG - 1), -1, i / (SEG - 1), 1], o * 2); if (i < SEG - 1) idx.push(o, o + 2, o + 1, o + 1, o + 2, o + 3); }
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage)); g.setAttribute('along', new THREE.BufferAttribute(at, 2)); g.setIndex(idx);
     const m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false }), a = varying(attribute('along', 'vec2')) as N, t = a.x, across = a.y.mul(a.y).oneMinus().max(0);

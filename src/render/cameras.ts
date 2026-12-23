@@ -9,6 +9,7 @@ export const CAMERA_MODES: CameraMode[] = ['chase', 'cockpit', 'bonnet', 'tracks
 export class Cameras {
   /** Another hand on the camera: the shots after the finish. */
   shot: ((p: THREE.Vector3, vx: number, vz: number, dt: number) => { eye: THREE.Vector3; at: THREE.Vector3; fov: number; tilt: number }) | null = null;
+  /** The driver's eyes and the place on the bonnet, from the model of the car. */ eye: [number, number, number] = [0.37, 1.150, -0.255]; bonnet: [number, number, number] = [0, 1.06, 1.22];
   /** The camera sits where the driver sits. */
   get cockpit(): boolean { return this.mode === 'cockpit' && !this.shot; }
   /** Strength of the speed effects, 0..1, and how much of it the current speed calls for. */
@@ -37,7 +38,7 @@ export class Cameras {
     } else if (this.mode === 'cockpit' || this.mode === 'bonnet') {
       const cock = this.mode === 'cockpit', acc = new THREE.Vector3(car.accelLat, car.accelVert - 9.81, car.accelLong); if (!this.init) this.head.set(0, 0, 0);
       // The head lags behind the car: leans out in corners, forward under braking, bobs over bumps
-      const tx = new THREE.Vector3(-acc.x * 0.0042, -acc.y * 0.0020, -acc.z * 0.0036).clampLength(0, 0.07); this.head.lerp(tx, 1 - Math.exp(-dt * 9)); const e = cock ? local(0.37 + this.head.x, 1.150 + this.head.y, -0.255 + this.head.z) : local(0, 1.06, 1.22); c.position.copy(e);
+      const tx = new THREE.Vector3(-acc.x * 0.0042, -acc.y * 0.0020, -acc.z * 0.0036).clampLength(0, 0.07); this.head.lerp(tx, 1 - Math.exp(-dt * 9)); const e = cock ? local(this.eye[0] + this.head.x, this.eye[1] + this.head.y, this.eye[2] + this.head.z) : local(...this.bonnet); c.position.copy(e);
       const steerLook = THREE.MathUtils.clamp(car.driftAngle * -0.35 + car.steerAngle * 0.25, -0.22, 0.22), yaw = (cock ? steerLook : 0) - this.lookYaw, d = new THREE.Vector3(Math.sin(yaw), (cock ? -0.085 : -0.06) + Math.tan(this.lookPitch), Math.cos(yaw)).applyQuaternion(q); this.roll += ((cock ? -car.accelLat * 0.0016 : 0) - this.roll) * (1 - Math.exp(-dt * 8)); c.up.copy(new THREE.Vector3(Math.sin(this.roll), Math.cos(this.roll), 0).applyQuaternion(q)); c.lookAt(e.clone().add(d)); fov = (cock ? 62 : 64) + FEEL.fov * (cock ? 0.7 : 0.9) * k; near = cock ? 0.045 : 0.1;
     } else {
       // A cameraman beside the road ahead, zooming to hold the car in frame

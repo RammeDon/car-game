@@ -10,7 +10,7 @@ const CSS = `
 .notes{position:absolute;top:1.5rem;left:50%;transform:translateX(-50%);display:flex;gap:1.625rem;align-items:flex-start}.note{text-align:center;opacity:.55;transform:scale(.72);transform-origin:top center;transition:transform .18s,opacity .18s}.note.now{opacity:1;transform:none}.note svg{width:4.625rem;height:4.625rem;display:block;margin:0 auto;filter:drop-shadow(0 1px 3px rgba(0,0,0,.6))}.note b{font-size:1.562rem;font-weight:600;display:block;line-height:1.05}.note span{font-size:1.125rem;opacity:.85}
 .msg{position:absolute;top:34%;left:0;right:0;text-align:center;font-size:7rem;line-height:1;font-weight:850;font-style:italic;font-stretch:112%}.msg small{display:block;font-size:1.625rem;font-weight:500;margin-top:0.375rem;opacity:.95}
 .warn{position:absolute;left:0;right:0;top:25%;text-align:center;font-size:2.75rem;font-weight:850;font-style:italic;font-stretch:108%;color:#ffab0f;opacity:0}.warn.on{opacity:1}.pen{color:#ff8a6b}.fade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none}
-.fps{position:absolute;right:2.125rem;top:1.625rem;font:500 0.875rem ui-monospace,monospace;text-align:right;white-space:pre;opacity:.85}.assist{position:absolute;left:2.125rem;bottom:2.625rem;font-size:1.125rem;opacity:.82;line-height:1.45}
+.gap{position:absolute;left:17rem;top:1.9rem;font-size:1.9rem;font-weight:700;font-variant-numeric:tabular-nums}.fps{position:absolute;right:2.125rem;top:1.625rem;font:500 0.875rem ui-monospace,monospace;text-align:right;white-space:pre;opacity:.85}.assist{position:absolute;left:2.125rem;bottom:2.625rem;font-size:1.125rem;opacity:.82;line-height:1.45}
 .prog b{position:absolute;top:-3px;width:2px;height:0.5625rem;background:rgba(255,255,255,.65)}
 .secs{position:absolute;left:2.125rem;top:7.625rem;display:grid;grid-template-columns:auto auto auto;gap:3px 0.875rem;font-size:1.188rem;line-height:1.2}.secs div{display:contents}.secs span{opacity:.78}.secs .done span,.secs .now span{opacity:1}.secs .now span:first-child{color:#ffab0f;opacity:1}
 .cross{position:absolute;top:17%;left:0;right:0;text-align:center;font-size:1.688rem;font-weight:600}.cross b{display:block;font-size:3.375rem;font-weight:700;line-height:1.05}.gain,.secs .gain{color:#7fe08a}.loss,.secs .loss{color:#ff8a6b}`;
@@ -27,7 +27,7 @@ export class Hud {
   private q = <T extends HTMLElement>(s: string) => document.querySelector<T>(s)!; private noteKey = ''; private secKey = '';
   constructor() {
     const st = document.createElement('style'); st.textContent = CSS; document.head.append(st);
-    document.body.insertAdjacentHTML('beforeend', `<div class="fade"></div><div class="hud" hidden><div class="time">0:00.00<small></small><small class="pen"></small></div><div class="secs"></div><div class="notes"></div><div class="dialbox">${dialArt()}</div><div class="prog"><i></i>${[1, 2, 3].map(k => `<b style="left:${k * 25}%"></b>`).join('')}</div><div class="msg"></div><div class="cross"></div><div class="warn"></div><div class="fps"></div><div class="assist"></div></div>`); this.dial = new Dial(this.q('.dialbox'));
+    document.body.insertAdjacentHTML('beforeend', `<div class="fade"></div><div class="hud" hidden><div class="time">0:00.00<small></small><small class="pen"></small></div><div class="gap"></div><div class="secs"></div><div class="notes"></div><div class="dialbox">${dialArt()}</div><div class="prog"><i></i>${[1, 2, 3].map(k => `<b style="left:${k * 25}%"></b>`).join('')}</div><div class="msg"></div><div class="cross"></div><div class="warn"></div><div class="fps"></div><div class="assist"></div></div>`); this.dial = new Dial(this.q('.dialbox'));
   }
   private dial!: Dial;
   show(on: boolean): void { this.q('.hud').hidden = !on; }
@@ -47,6 +47,8 @@ export class Hud {
   flash(t: string, sub: string, sec: number): void { this.message(t, sub); const k = ++this.until; setTimeout(() => { if (k === this.until) this.message(''); }, sec * 1000); }
   private dark = -1; fade(v: number): void { if (v !== this.dark) { this.dark = v; this.q('.fade').style.opacity = v.toFixed(3); } }
   warn(t: string): void { const w = this.q('.warn'); if (t) w.textContent = t; w.classList.toggle('on', !!t); }
+  private lead = ''; /** Seconds behind (+) or ahead of (−) the ghost, null without one. */
+  gap(v: number | null): void { const t = v === null ? '' : signed(Math.round(v * 20) / 20).slice(0, -1); if (t === this.lead) return; this.lead = t; const e = this.q('.gap'); e.textContent = t; e.className = `gap ${v === null ? '' : v < 0 ? 'gain' : 'loss'}`; }
   fps(t: string): void { this.q('.fps').textContent = t; }
   update(o: { time: number; kmh: number; gear: number; rpm: number; boost: number; throttle: number; brake: number; progress: number; s: number; notes: Note[]; assist: string; best: number; penalty: number }): void {
     const t = this.q('.time'); t.firstChild!.textContent = clock(o.time); t.querySelector('small')!.textContent = o.best ? `Best ${clock(o.best)}` : ''; t.querySelector('.pen')!.textContent = o.penalty ? `Includes ${o.penalty} s penalty` : ''; this.dial.update(o.rpm, o.gear, o.kmh, o.boost, o.throttle, o.brake, performance.now() / 1000); this.q<HTMLElement>('.prog i').style.width = `${o.progress * 100}%`; this.q('.assist').textContent = o.assist;

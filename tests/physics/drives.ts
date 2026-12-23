@@ -1,7 +1,7 @@
 /** Scripted drives. Each returns plain numbers so tests and the metrics report share them. */
 import { DT, Sim } from '../../src/physics/sim.ts';
 import { TestGround } from '../../src/physics/surface.ts';
-import type { Vehicle } from '../../src/physics/vehicle.ts';
+import { CAR17, type CarPhysics, type Vehicle } from '../../src/physics/vehicle.ts';
 import { Control } from '../../src/game/control.ts';
 import { frictionCurve, GRAVEL_TYRE, tyreForce } from '../../src/physics/tyre.ts';
 import { makeSample, setSurface } from '../../src/physics/surface.ts';
@@ -11,13 +11,14 @@ export const flat = (surface = 0, rough = 1) => new TestGround(surface, rough);
 
 export async function settle(sim: Sim, t = 1): Promise<void> { for (let i = 0; i < t / DT; i++) sim.step(); }
 
-export async function accel(surface = 0): Promise<{ t100: number; t60: number; dist: number; shifts: number; peakG: number; maxSpin: number }> {
-  const sim = await Sim.create(flat(surface)); const c = sim.car;
+export async function accel(surface = 0, car: CarPhysics = CAR17): Promise<{ t100: number; t60: number; dist: number; shifts: number; peakG: number; maxSpin: number }> {
+  const sim = await Sim.create(flat(surface), { car }); const c = sim.car;
   c.reset(0, 0, 0); await settle(sim);
   c.input.handbrake = 1; c.input.throttle = 1; await settle(sim, 1.6);
   c.input.handbrake = 0; const z0 = c.pz;
   let t = 0, t60 = 0, peakG = 0, maxSpin = 0;
   while (c.speedForward * KMH < 100 && t < 15) {
+    if (car !== CAR17) c.input.steer = Math.max(-1, Math.min(1, (c.driftAngle * 1.4 - c.yawRate * 0.15 - c.yaw * 0.5) / c.p.maxSteer)); // two driven wheels want a hand on the wheel
     sim.step(); t += DT; peakG = Math.max(peakG, c.accelLong / 9.81);
     maxSpin = Math.max(maxSpin, c.drive.w[0] * c.tyre.radius / Math.max(2, c.speedForward));
     if (!t60 && c.speedForward * KMH >= 60) t60 = t;
@@ -25,8 +26,8 @@ export async function accel(surface = 0): Promise<{ t100: number; t60: number; d
   return { t100: t, t60, dist: c.pz - z0, shifts: c.shiftCount, peakG, maxSpin };
 }
 
-export async function brake(surface = 0, pedal = 1): Promise<{ dist: number; time: number; yaw: number }> {
-  const sim = await Sim.create(flat(surface)); const c = sim.car;
+export async function brake(surface = 0, pedal = 1, car: CarPhysics = CAR17): Promise<{ dist: number; time: number; yaw: number }> {
+  const sim = await Sim.create(flat(surface), { car }); const c = sim.car;
   c.reset(0, 0, 0, 100 / KMH, 3); await settle(sim, 0.5);
   while (c.speedForward * KMH < 100) { c.input.throttle = 1; sim.step(); }
   c.input.throttle = 0; c.input.brake = pedal;
