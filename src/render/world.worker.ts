@@ -48,7 +48,7 @@ function raster(stage: Stage, r0: number, r1: number): void {
 
 /** Road strip with along / across coordinates in the vertices. */
 function strip(stage: Stage): void {
-  const across = [-1.35, -0.75, -0.30, 0.0, 0.12, 0.22, 0.32, 0.42, 0.5, 0.58, 0.68, 0.78, 0.88, 1.0, 1.30, 1.75, 2.35], nA = across.length, ds = 0.5, nS = Math.floor((stage.n - 3) / ds);
+  const across = [-2.4, -1.6, -1.05, -0.65, -0.30, 0.0, 0.12, 0.22, 0.32, 0.42, 0.5, 0.58, 0.68, 0.78, 0.88, 1.0, 1.30, 1.65, 2.05, 2.6, 3.4], nA = across.length, ds = 0.5, nS = Math.floor((stage.n - 3) / ds);
   const pos = new Float32Array(nS * nA * 3), road = new Float32Array(nS * nA * 4), nor = new Float32Array(nS * nA * 3), p = { s: 0, d: 0, i: 0, dist: 0 };
   for (let j = 0; j < nS; j++) for (let a = 0; a < nA; a++) {
     const s = 1 + j * ds, w = stage.at(stage.w, s) / 2, u = across[a], d = u <= 0 ? w * -1 + u : u >= 1 ? w + (u - 1) : -w + 2 * w * u;

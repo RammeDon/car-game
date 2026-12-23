@@ -42,6 +42,9 @@ function wild(p: N, nMap: N, grassW: N, extra?: { stones: N }): { a: N; b: N; ro
   return { a: a.toVar(), b: b.toVar(), rough: b.z.mul(0.35).add(0.62) };
 }
 
+/** Stones spilled over the road edge. The same on both sides of the seam between road strip and terrain. */
+const verge = (road: N): N => smoothstep(0.0, 0.7, road).mul(0.5);
+
 /** Rings of terrain around the camera, finer near it. Vertices read the height map. */
 export class Terrain {
   readonly group = new THREE.Group(); private rings: { mesh: THREE.Mesh; cell: number }[] = [];
@@ -51,11 +54,11 @@ export class Terrain {
       const g = positionGeometry.toVar(), d = max(g.x.abs(), g.z.abs()).div(half), t = smoothstep(0.72, 0.94, d), odd = fract(vec2(g.x, g.z).mul(0.5)).mul(2), q = vec2(g.x, g.z).sub(odd.mul(t).mul(vec2(g.x, g.z).sign())).toVar(), cell = modelWorldMatrix[0].x;
       const w = modelWorldMatrix.mul(vec4(q.x, 0, q.y, 1)).xyz.toVar(), road = texture(W.surfTex, mapUV(w.xz)).level(cell.max(0.5).log2().add(1)).y;
       // Tuck the terrain under the road strip
-      const sink = smoothstep(0.55, 0.95, road).mul(cell.mul(0.22).add(0.22)).add(smoothstep(0.02, 0.5, road).mul(cell.mul(0.10)).mul(smoothstep(0.4, 1.0, cell)));
+      const sink = mix(smoothstep(0.30, 0.80, road), smoothstep(0.01, 0.18, road), smoothstep(0.3, 0.9, cell)).mul(cell.mul(0.24).add(0.20));
       return vec3(q.x, heightAt(w.xz).sub(sink), q.y);
     });
     m.positionNode = wp();
-    const p = positionWorld.xz, nMap = mapNormal(p).toVar(), sf = texture(W.surfTex, mapUV(p)).toVar(), w = wild(p, nMap, sf.w), cav = texture(W.normalTex, mapUV(p)).z;
+    const p = positionWorld.xz, nMap = mapNormal(p).toVar(), sf = texture(W.surfTex, mapUV(p)).toVar(), w = wild(p, nMap, sf.w, { stones: verge(sf.y) }), cav = texture(W.normalTex, mapUV(p)).z;
     finish(m, { color: w.a, normal: nrm(nMap, w.b, float(0.9)), rough: w.rough, ao: w.b.w.mul(cav.mul(0.9).add(0.55).min(1)) }, p, carShade(positionWorld));
     for (let l = 0; l < levels; l++) {
       const mesh = new THREE.Mesh(this.ring(l === 0 ? 0 : half / 2 - 3), m), cell = 0.25 * 2 ** l; mesh.scale.set(cell, 1, cell); mesh.frustumCulled = false; mesh.receiveShadow = true; mesh.castShadow = false; this.group.add(mesh); this.rings.push({ mesh, cell });
@@ -82,7 +85,7 @@ export class Road {
     // Wheel lines swept clean by traffic, streaky along the road
     const lines = g(0.80, 0.50).add(g(-0.80, 0.50)).add(g(0, 1.55).mul(0.32)).clamp(0, 1).mul(n2.y.mul(0.85).add(0.60)).clamp(0, 1).toVar();
     const edge = smoothstep(-0.35, 0.55, e.add(n3.x.sub(0.5).mul(0.9))).toVar(), mud = sf.z.mul(edge.oneMinus()).toVar();
-    const pk = layer(0, p, 2.3, true), lo = layer(1, p, 2.0, true), sn = layer(2, p, 1.7, false), mu = layer(3, p, 2.6, false), vg = wild(p, nMap, sf.w.max(0.55), { stones: smoothstep(0.9, 0.1, e).mul(0.55) });
+    const pk = layer(0, p, 2.3, true), lo = layer(1, p, 2.0, true), sn = layer(2, p, 1.7, false), mu = layer(3, p, 2.6, false), vg = wild(p, nMap, sf.w, { stones: verge(sf.y) });
     const berm = smoothstep(0.62, 0.18, e.abs()).add(smoothstep(0.34, 0.10, x.add(wob).abs()).mul(0.6)).mul(n2.x.add(0.35)).clamp(0, 1).toVar();
     const mudW = smoothstep(0.30, 0.75, mud.add(n3.y.sub(0.5).mul(0.5))).toVar(), road = edge.oneMinus().toVar();
     const wp = hblend(lines.mul(mudW.oneMinus()).mul(road), pk.a.w, 0.5), wl = hblend(lines.oneMinus().mul(berm.mul(0.75).oneMinus()).mul(mudW.oneMinus()).mul(road), lo.a.w, 0.6), wn = hblend(berm.mul(lines.oneMinus()).mul(mudW.oneMinus()).mul(road), sn.a.w, 0.7), wm = hblend(mudW.mul(road), mu.a.w, 0.4), wv = hblend(edge, vg.b.w, 0.3), t = wp.add(wl).add(wn).add(wm).add(wv).max(1e-3);

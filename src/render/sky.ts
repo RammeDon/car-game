@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { Fn, float, min, positionWorld, shadow, smoothstep, uniform, vec4, mix } from './tsl.ts';
+import { Fn, float, min, mix, positionWorld, shadow, smoothstep, step, texture, uniform, vec2, vec4 } from './tsl.ts';
 import type { N } from './shared.ts';
 
 class LwLight extends THREE.Object3D { target = new THREE.Object3D(); shadow!: THREE.DirectionalLightShadow; castShadow = true; }
@@ -41,6 +41,11 @@ export class StageShadowNode extends (THREE as unknown as { ShadowBaseNode: new 
     this.last.copy(c); this.centre.value.copy(c); this.place(1, c, 130); this.maps[1].light.shadow.needsUpdate = true; return true;
   }
   get nearCentre(): THREE.Vector3 { return this.last; }
+  /** Share of sunlight reaching a point in the air, 0 or 1 softened by the map filter. Usable once the maps have been drawn. */
+  airLight(p: N): N {
+    const at = (i: number, bias: number) => { const s = this.maps[i].light.shadow, c = uniform(s.matrix).mul(vec4(p, 1)); return { uv: vec2(c.x, c.y.oneMinus()), z: c.z.sub(bias), map: (s.map as unknown as { depthTexture: THREE.DepthTexture }).depthTexture }; };
+    const a = at(1, 0.002), b = at(2, 0.0012), near = texture(a.map, a.uv).compare(a.z), far = texture(b.map, b.uv).compare(b.z); return mix(near, far, step(this.nearHalf * 0.85, p.sub(this.centre).length()));
+  }
   setup(builder: N): N {
     if (this.maps[0].node === null) for (const m of this.maps) m.node = (shadow as N)(m.light, m.light.shadow);
     const [car, near, far] = this.maps.map(m => m.node);

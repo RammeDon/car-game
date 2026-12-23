@@ -73,5 +73,6 @@ class Game {
 }
 
 const game = new Game(); (window as unknown as { game: Game }).game = game;
-game.load().then(() => { game.state = 'ready'; game.hud.ready('Five kilometres of gravel through the forest. Hold the throttle during the countdown for a launch start.'); if (!game.manualLoop) game.run(); if (params.has('bench')) game.startBench(); (window as unknown as { ready: boolean }).ready = true; }).catch(e => { console.error(e); game.hud.progress(0, `Could not start: ${e instanceof Error ? e.message : e}`); (window as unknown as { failed: string }).failed = String(e?.stack ?? e); });
+game.load().then(async () => { if (!game.manualLoop) for (let i = 0; i < 4; i++) { game.tick(1 / 60); await new Promise(r => requestAnimationFrame(r)); }
+  game.state = 'ready'; game.hud.ready('Five kilometres of gravel through the forest. Hold the throttle during the countdown for a launch start.'); if (!game.manualLoop) game.run(); if (params.has('bench')) game.startBench(); (window as unknown as { ready: boolean }).ready = true; }).catch(e => { console.error(e); game.hud.progress(0, `Could not start: ${e instanceof Error ? e.message : e}`); (window as unknown as { failed: string }).failed = String(e?.stack ?? e); });
 export type { Game };

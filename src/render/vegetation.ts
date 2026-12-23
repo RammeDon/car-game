@@ -24,7 +24,9 @@ class Copies {
     if (this.count >= this.cap) return; const k = this.count++ * 4, a = this.a.array as Float32Array, b = this.b.array as Float32Array;
     a[k] = d[o]; a[k + 1] = d[o + 1]; a[k + 2] = d[o + 2]; a[k + 3] = d[o + 3]; b[k] = Math.cos(d[o + 4]); b[k + 1] = Math.sin(d[o + 4]); b[k + 2] = d[o + 6]; b[k + 3] = d[o + 5];
   }
-  end(): void { this.geo.instanceCount = this.count; this.mesh.visible = this.count > 0; if (!this.count) return; for (const q of [this.a, this.b]) { q.clearUpdateRanges(); q.addUpdateRange(0, this.count * 4); q.needsUpdate = true; } }
+  /** While set, every kind is drawn at least once so that all shaders are ready before the drive. */
+  static warm = false;
+  end(): void { this.geo.instanceCount = Copies.warm ? Math.max(1, this.count) : this.count; this.mesh.visible = this.count > 0 || Copies.warm; if (!this.count) return; for (const q of [this.a, this.b]) { q.clearUpdateRanges(); q.addUpdateRange(0, this.count * 4); q.needsUpdate = true; } }
 }
 
 const ia = (): N => attribute('ia', 'vec4'), ib = (): N => attribute('ib', 'vec4');
@@ -53,7 +55,7 @@ function treeMaterials(kind: 'fir' | 'spruce', t: Record<string, THREE.Texture>,
   const wn = worldNormal(), moss = smoothstep(0.45, 0.75, noiseAt(wp.xz.mul(0.31).add(wp.y.mul(0.23))).x.add(wn.z.mul(-0.12))).mul(smoothstep(4.5, 0.2, wp.y.sub(varying(ia().y)))).mul(0.75);
   wood.colorNode = vec4(mix(bark.xyz.mul(vec3(0.92, 0.86, 0.78)), vec3(0.075, 0.095, 0.022), moss), 1); wood.normalNode = toView(wn); wood.roughnessNode = float(0.9); wood.aoNode = vc.x.mul(skyAt(wp.xz)).mul(U.ambient); if (fade) wood.maskNode = cut;
   leaf.positionNode = place(vc.y, 0.34); const c = texture(t[kind + '_twig'], uv()), tint = varying(ib().z), wl = varying(place(vc.y, 0)), age = vc.z;
-  const col = c.xyz.mul(mix(vec3(0.80, 0.92, 0.70), vec3(1.16, 1.06, 0.66), tint)).mul(kind === 'fir' ? 1.05 : 0.95).mul(mix(float(0.75), float(1.12), age)).toVar();
+  const col = c.xyz.mul(mix(vec3(0.66, 0.80, 0.66), vec3(1.02, 0.97, 0.62), tint)).mul(kind === 'fir' ? 1.05 : 0.95).mul(mix(float(0.75), float(1.12), age)).toVar();
   leaf.colorNode = vec4(col, c.w); leaf.alphaTest = 0.42; leaf.normalNode = toView(normalize(worldNormal())); leaf.roughnessNode = float(0.72); leaf.aoNode = vc.x.mul(skyAt(wl.xz).mul(0.65).add(0.35)).mul(U.ambient); leaf.emissiveNode = through(col, wl, 0.85).mul(vc.x); if (fade) leaf.maskNode = cut;
   return { wood, leaf };
 }
@@ -75,7 +77,7 @@ function impostorMaterial(alb: THREE.Texture, nor: THREE.Texture, meta: Record<s
   m.positionNode = pos; const u = varying(vec2(view.add(positionGeometry.x.add(0.5).mul(0.996).add(0.002)).div(8), kind.add(positionGeometry.y.oneMinus().mul(0.996).add(0.002)).div(rows))), c = texture(alb, u);
   if (forShadow) { m.colorNode = vec4(0, 0, 0, c.w); m.alphaTest = 0.4; return m; }
   const n = texture(nor, u).xyz.toVar(), nx = n.x.sub(0.5).mul(2), ny = n.y.sub(0.5).mul(2), nz = float(1).sub(nx.mul(nx)).sub(ny.mul(ny)).max(0.05).sqrt(), vr = varying(right), vf = varying(flat), wn = vr.mul(nx).add(vec3(0, ny, 0)).add(vf.mul(nz));
-  const tint = varying(b.z), wp = varying(pos), col = c.xyz.mul(mix(vec3(0.80, 0.92, 0.70), vec3(1.16, 1.06, 0.66), tint)).toVar(), vd = varying(d);
+  const tint = varying(b.z), wp = varying(pos), col = c.xyz.mul(mix(vec3(0.66, 0.80, 0.66), vec3(1.02, 0.97, 0.62), tint)).toVar(), vd = varying(d);
   // Mip levels shrink thin branches, so the cut-off drops with distance
   m.colorNode = vec4(col, c.w); m.alphaTest = 0.30; m.maskNode = dither().lessThan(smoothstep(FADE0, FADE1, vd)); m.normalNode = toView(normalize(wn)); m.roughnessNode = float(0.8); m.aoNode = n.z.mul(skyAt(wp.xz).mul(0.65).add(0.35)).mul(U.ambient); m.emissiveNode = through(col, wp, 0.8).mul(n.z); return m;
 }
@@ -114,6 +116,7 @@ export class Vegetation {
   private near: { L0: [Copies, Copies]; L1: [Copies, Copies]; S: [Copies, Copies] }[] = []; private plants: Copies[] = []; private cards!: Copies; private cardData = new Float32Array(STRIDE);
   private frustum = new THREE.Frustum(); private box = new THREE.Box3(); stats = { trees: 0, plants: 0 };
 
+  set warm(on: boolean) { Copies.warm = on; }
   async load(): Promise<void> {
     const names = ['trees/bark.jpg', 'trees/fir_twig.webp', 'trees/spruce_twig.webp', 'props/fern.jpg', 'props/shrub.jpg', 'props/rock1.jpg', 'props/rock2.jpg', 'props/stump1.jpg', 'props/stump2.jpg', 'props/log1.jpg', 'props/log2.jpg', 'props/branch.jpg'];
     const [fir, spruce, props, meta, imp, impN, cards, cardsN, ...maps] = await Promise.all([loadGLB('trees/fir.glb'), loadGLB('trees/spruce.glb'), loadGLB('props/props.glb'), fetch(BASE + 'trees/imp.json').then(r => r.json()), tex('trees/imp.webp', true, false), tex('trees/imp_n.webp', false, false), tex('props/cards.webp', true, false), tex('props/cards_n.webp', false, false), ...names.map(n => tex(n, true))]);
@@ -152,7 +155,7 @@ export class Vegetation {
     const pr = 33, cr = 136, D = this.cardData;
     this.chunks(e, cr, true, q => { for (let i = plantStart[q]; i < plantStart[q + 1]; i++) {
       const o = i * STRIDE, k = plants[o + 5], d = Math.hypot(plants[o] - e.x, plants[o + 2] - e.z);
-      if (k < 12) { if (d < pr) { this.plants[k].push(plants, o); np++; } if (d > 25 && d < cr && (i % 5 < 2 || k > 3)) { const v = CARD_OF[k][i & 1]; for (let j = 0; j < STRIDE; j++) D[j] = plants[o + j]; D[3] *= CARD_W[v] * (k > 3 ? 0.95 : 1.0); D[5] = v; this.cards.push(D, 0); } }
+      if (k < 12) { if (d < pr) { this.plants[k].push(plants, o); np++; } if (d > 25 && d < cr && (i % 5 < 2 || k > 3)) { const v = CARD_OF[k][i & 1]; for (let j = 0; j < STRIDE; j++) D[j] = plants[o + j]; D[3] *= CARD_W[v] * (k === 3 ? 0.42 : k > 3 ? 0.95 : 0.9); D[5] = v; this.cards.push(D, 0); } }
       else if (d < (plants[o + 3] > 0.3 ? cr : 60)) { this.plants[k].push(plants, o); np++; }
     } });
     for (const t of this.near) for (const c of [...t.L0, ...t.L1]) c.end(); for (const c of this.plants) c.end(); this.cards.end(); this.stats.trees = nt; this.stats.plants = np;

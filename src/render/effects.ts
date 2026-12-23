@@ -23,7 +23,8 @@ class Pool {
     this.a = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4).setUsage(THREE.DynamicDrawUsage); this.b = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4).setUsage(THREE.DynamicDrawUsage); g.setAttribute('ia', this.a); g.setAttribute('ib', this.b); g.instanceCount = 0; this.mesh = new THREE.Mesh(g, mat); this.mesh.frustumCulled = false; this.mesh.visible = false;
   }
   put(i: number, x: number, y: number, z: number, s: number, p: number, q: number, r: number, t: number): void { const a = this.a.array as Float32Array, b = this.b.array as Float32Array; i *= 4; a[i] = x; a[i + 1] = y; a[i + 2] = z; a[i + 3] = s; b[i] = p; b[i + 1] = q; b[i + 2] = r; b[i + 3] = t; }
-  flush(n: number): void { this.geo.instanceCount = n; this.mesh.visible = n > 0; if (n) for (const q of [this.a, this.b]) { q.clearUpdateRanges(); q.addUpdateRange(0, n * 4); q.needsUpdate = true; } }
+  static warm = false;
+  flush(n: number): void { this.geo.instanceCount = Pool.warm ? Math.max(1, n) : n; this.mesh.visible = n > 0 || Pool.warm; if (n) for (const q of [this.a, this.b]) { q.clearUpdateRanges(); q.addUpdateRange(0, n * 4); q.needsUpdate = true; } }
 }
 
 interface P { x: number; y: number; z: number; vx: number; vy: number; vz: number; age: number; life: number; s0: number; s1: number; rot: number; vr: number; a: number; f: number; wet: number }
@@ -39,8 +40,9 @@ export class Effects {
     const right = vec3(cameraViewMatrix[0].x, cameraViewMatrix[1].x, cameraViewMatrix[2].x), up = vec3(cameraViewMatrix[0].y, cameraViewMatrix[1].y, cameraViewMatrix[2].y); m.positionNode = a.xyz.add(right.mul(r.x).add(up.mul(r.y)).mul(a.w));
     const f = varying(b.z), t = texture(puffTexture(), vec2(f.mod(2), f.div(2).floor()).add(vec2(uv().x, uv().y.oneMinus()).mul(0.984).add(0.008)).mul(0.5)), wet = varying(b.w), v = normalize(positionWorld.sub(cameraPosition)), cs = v.dot(U.sunDir), g = float(0.62), hg = float(1).sub(g.mul(g)).div(float(1).add(g.mul(g)).sub(g.mul(cs).mul(2)).pow(1.5)).mul(0.25);
     // Lit by the open sky and, against the sun, glowing through
-    const sky = skyAt(positionWorld.xz), body = mix(vec3(0.56, 0.485, 0.385), vec3(0.34, 0.30, 0.25), wet), light = U.haze.mul(sky.mul(0.80)).mul(t.y.mul(0.45).add(0.55)).add(U.sunColor.mul(sky.pow(1.6)).mul(hg.mul(1.15).add(0.16)).mul(t.y));
-    const near = smoothstep(0.5, 2.4, positionWorld.sub(cameraPosition).length()); m.colorNode = vec4(body.mul(light), t.x.mul(varying(b.y)).mul(near)); m.fog = true; (m as unknown as { mrtNode: N }).mrtNode = noMotionMRT();
+    const sky = skyAt(positionWorld.xz), body = mix(vec3(0.70, 0.625, 0.515), vec3(0.34, 0.30, 0.25), wet), light = U.haze.mul(sky.mul(0.85).add(0.10)).mul(t.y.mul(0.42).add(0.58)).add(U.sunColor.mul(sky.pow(1.6)).mul(hg.mul(1.25).add(0.30)).mul(t.y));
+    // Thin out in front of the lens, so a slide never hides the car from the chase camera
+    const near = smoothstep(1.2, 8.5, positionWorld.sub(cameraPosition).length()).mul(0.96).add(0.04); m.colorNode = vec4(body.mul(light), t.x.mul(varying(b.y)).mul(near)); m.fog = true; (m as unknown as { mrtNode: N }).mrtNode = noMotionMRT();
     const plane = new THREE.PlaneGeometry(1, 1); this.dust = new Pool(plane, m, this.maxPuffs); this.dust.mesh.renderOrder = 10; this.group.add(this.dust.mesh);
     const sm = new THREE.MeshStandardNodeMaterial({ roughness: 0.9 }); sm.positionNode = Fn(() => { const p = positionGeometry, an = b.x, y = p.y.mul(an.cos()).sub(p.z.mul(an.sin())), z = p.y.mul(an.sin()).add(p.z.mul(an.cos())); return vec3(p.x, y, z).mul(a.w).mul(vec3(1.25, 0.75, 1)).add(a.xyz); })(); sm.colorNode = vec4(vec3(0.33, 0.31, 0.27).mul(varying(b.y)), 1); sm.aoNode = skyAt(positionWorld.xz); this.rocks = new Pool(new THREE.IcosahedronGeometry(1, 0), sm, 260); this.rocks.mesh.receiveShadow = true; this.group.add(this.rocks.mesh);
     // Tyre marks: a ribbon behind each wheel that darkens and streaks the road
@@ -50,6 +52,7 @@ export class Effects {
       const mesh = new THREE.Mesh(g2, tm); mesh.frustumCulled = false; mesh.receiveShadow = true; mesh.renderOrder = 1; this.group.add(mesh); this.trail.push({ mesh, pos, col, head: 0, last: new THREE.Vector3(1e9, 0, 0), on: [] });
     }
   }
+  set warm(on: boolean) { Pool.warm = on; }
   private R(): number { this.seed = (this.seed * 48271) % 2147483647; return this.seed / 2147483647; }
 
   clear(): void { this.puffs.length = this.stones.length = 0; for (const t of this.trail) { t.pos.fill(0); t.col.fill(0); t.mesh.geometry.attributes.position.needsUpdate = true; t.mesh.geometry.attributes.mark.needsUpdate = true; t.last.set(1e9, 0, 0); } }
@@ -59,11 +62,11 @@ export class Effects {
     const R = () => this.R(), sp = car.speed;
     for (let i = 0; i < 4; i++) {
       const w = car.wheels[i]; if (!w.contact) { this.trail[i].last.set(1e9, 0, 0); continue; }
-      const g = w.ground, wet = g.kind === 2 ? 1 : 0, slip = w.force.slipSpeed, dry = g.loose * (1 - wet * 0.8), rear = i > 1 ? 1 : 0.55, rate = dry * rear * (Math.min(1, sp / 24) * 40 + Math.min(1, slip / 9) * 60 + (sp > 6 ? 6 : 0));
+      const g = w.ground, wet = g.kind === 2 ? 1 : 0, slip = w.force.slipSpeed, dry = Math.min(1, 0.30 + g.loose) * (1 - wet * 0.85), rear = i > 1 ? 1 : 0.55, rate = dry * rear * (Math.min(1, sp / 24) * 40 + Math.min(1, slip / 9) * 60 + (sp > 6 ? 6 : 0));
       this.acc[i] += rate * DT;
       while (this.acc[i] > 1) {
         this.acc[i] -= 1; if (this.puffs.length >= this.maxPuffs) this.puffs.shift(); const h = Math.min(1, slip / 10), k = 0.10 + 0.14 * R(), up = 0.45 + R() * (0.7 + h * 1.1);
-        this.puffs.push({ x: w.px + (R() - 0.5) * 0.35 - car.F[0] * 0.25, y: w.py + 0.14 + R() * 0.12, z: w.pz + (R() - 0.5) * 0.35 - car.F[2] * 0.25, vx: car.vx * k + w.slipX * -0.16 + (R() - 0.5) * 1.5, vy: up, vz: car.vz * k + w.slipZ * -0.16 + (R() - 0.5) * 1.5, age: 0, life: 2.6 + R() * 3.4, s0: 0.60 + R() * 0.45, s1: 3.4 + R() * 3.2 + h * 1.2, rot: R() * 6.28, vr: (R() - 0.5) * 0.7, a: (0.30 + 0.34 * R()) * (0.62 + 0.38 * h) * Math.min(1, dry * 1.25) * (0.45 + 0.55 * Math.min(1, sp / 18)), f: Math.floor(R() * 4), wet });
+        this.puffs.push({ x: w.px + (R() - 0.5) * 0.35 - car.F[0] * 0.25, y: w.py + 0.14 + R() * 0.12, z: w.pz + (R() - 0.5) * 0.35 - car.F[2] * 0.25, vx: car.vx * k + w.slipX * -0.16 + (R() - 0.5) * 1.5, vy: up, vz: car.vz * k + w.slipZ * -0.16 + (R() - 0.5) * 1.5, age: 0, life: 2.6 + R() * 3.4, s0: 0.60 + R() * 0.45, s1: 3.4 + R() * 3.2 + h * 1.2, rot: R() * 6.28, vr: (R() - 0.5) * 0.7, a: (0.42 + 0.40 * R()) * (0.66 + 0.34 * h) * dry * (0.45 + 0.55 * Math.min(1, sp / 18)), f: Math.floor(R() * 4), wet });
       }
       this.sacc[i] += g.loose * (Math.min(1, slip / 8) * 40 + (sp > 12 ? 3 : 0)) * DT;
       while (this.sacc[i] > 1) { this.sacc[i] -= 1; if (this.stones.length > 250) this.stones.shift(); const v = 1.5 + slip * 0.55 * R() + sp * 0.12, l = Math.hypot(w.slipX, w.slipZ) || 1; this.stones.push({ x: w.px, y: w.py + 0.05, z: w.pz, vx: car.vx * 0.35 - w.slipX / l * v + (R() - 0.5) * 2.4, vy: 1.2 + R() * (1.6 + slip * 0.22), vz: car.vz * 0.35 - w.slipZ / l * v + (R() - 0.5) * 2.4, age: 0, s: 0.006 + R() * R() * 0.017, r: R() * 6, vr: (R() - 0.5) * 40 }); }

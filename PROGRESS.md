@@ -27,3 +27,8 @@
 - Physics cost on the real stage was 5 ms per frame because 6,355 tree colliders were always active. Now only nearby ones: 0.6 ms.
 - Keyboard player: 0 resets at 70 and 75 % pace, 6 in total over six paces up to 95 % (before: 3-13 per run).
 - Scripted driver: 0 m off the road at 90 % pace (before: up to 12 m).
+
+## Round 2: visuals
+- Sunbeams through the mist (half resolution), real stones on loose gravel near the camera, denser and brighter dust that thins in front of the lens,
+  darker and cooler conifers, road strip widened past the ditch so its edge no longer steps.
+- Dynamic resolution rewritten and tested against simulated graphics cards. All shaders are prepared behind the loading screen.

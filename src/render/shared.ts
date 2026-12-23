@@ -14,7 +14,7 @@ export const U = {
   /** World to car and back for reflections, contact shade and motion. */
   carInv: uniform(new THREE.Matrix4()), carPrev: uniform(new THREE.Matrix4()), carOn: uniform(1),
   viewProj: uniform(new THREE.Matrix4()), prevViewProj: uniform(new THREE.Matrix4()),
-  eye: uniform(new THREE.Vector3()), dirt: uniform(0), wet: uniform(0), brake: uniform(0), lamps: uniform(1),
+  invViewProj: uniform(new THREE.Matrix4()), eye: uniform(new THREE.Vector3()), dirt: uniform(0), wet: uniform(0), brake: uniform(0), lamps: uniform(1),
 };
 
 export let W!: World;
@@ -46,7 +46,7 @@ export const noMotionMRT = (): N => mrt({ velocity: vec4(0, 0, 0, 0) });
 export const dither = (): N => fract(vec3(0.06711056, 0.00583715, 52.9829189).x.mul(screenCoordinate.x).add(float(0.00583715).mul(screenCoordinate.y)).fract().mul(52.9829189).add(U.time.mul(7.13)));
 
 /** Haze: thicker low down, brighter towards the sun. */
-export const hazeColor = (dir: N): N => { const s = dir.dot(U.sunDir).max(0).toVar(); return mix(U.haze, U.glow, s.pow(5).mul(0.85)).mul(mix(float(1), float(0.86), smoothstep(0.02, 0.45, dir.y))); };
+export const hazeColor = (dir: N): N => { const s = dir.dot(U.sunDir).max(0).toVar(); return mix(U.haze, U.glow, s.pow(5).mul(0.62)).mul(mix(float(1), float(0.86), smoothstep(0.02, 0.45, dir.y))); };
 export const hazeAmount = (p: N): N => Fn(([w]: [N]) => {
   const d = w.sub(cameraPosition).toVar(), l = d.length().toVar(), k = float(0.030), h0 = cameraPosition.y.sub(U.fogHeight).max(-10).toVar(), dy = d.y.mul(k).toVar();
   const slope = dy.abs().greaterThan(1e-3).select(float(1).sub(dy.negate().exp()).div(dy), float(1)); // height falloff integrated along the ray
