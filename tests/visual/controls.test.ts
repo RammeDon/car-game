@@ -11,8 +11,8 @@ beforeEach(() => { now = null; keys = {}; vi.stubGlobal('addEventListener', (n: 
 const press = (i: Input, b: number[], id?: string) => { now = pad([], undefined, id); i.poll(); now = pad(b, undefined, id); i.poll(); };
 describe('controllers', () => {
   it('C1 knows the make', () => { for (const [k, id] of Object.entries(IDS)) expect(padKind(id)).toBe(k); expect(padKind('054c-0ce6-Wireless Controller')).toBe('playstation'); expect(padKind('045e-02ea-Microsoft X-Box One S pad')).toBe('xbox'); });
-  it('C2 same places on every make: right = gear up, left = gear down, bottom = handbrake, top = camera, cross up = lamps', () => {
-    for (const id of Object.values(IDS)) { const got: string[] = [], i = new Input(a => got.push(a)); i.menu = false; for (const b of [1, 2, 3, 12, 9, 8, 5, 4]) press(i, [b], id); expect(got).toEqual(['up', 'down', 'camera', 'lamps', 'pause', 'reset', 'up', 'down']); expect(i.raw.handbrake).toBe(0); now = { ...pad([0, 7], [0.5, 0, 0, 0], id) }; i.poll(); expect(i.raw.handbrake).toBe(1); expect(i.raw.throttle).toBe(1); expect(i.raw.steer).toBeLessThan(-0.4); expect(got.length).toBe(8); }
+  it('C2 same places on every make: right = gear up, left = gear down, left shoulder = clutch, bottom = handbrake, top = camera, cross up = lamps', () => {
+    for (const id of Object.values(IDS)) { const got: string[] = [], i = new Input(a => got.push(a)); i.menu = false; for (const b of [1, 2, 3, 12, 9, 8, 5, 4]) press(i, [b], id); expect(got).toEqual(['up', 'down', 'camera', 'lamps', 'pause', 'reset', 'up']); expect(i.raw.clutch).toBe(1); expect(i.raw.handbrake).toBe(0); now = { ...pad([0, 7], [0.5, 0, 0, 0], id) }; i.poll(); expect(i.raw.handbrake).toBe(1); expect(i.raw.throttle).toBe(1); expect(i.raw.steer).toBeLessThan(-0.4); expect(got.length).toBe(7); }
   });
   it('C3 a PlayStation controller the browser does not sort still has everything in place', () => {
     const raw = (on: number[], axes: number[]) => readPad(pad(on, axes, '054c-05c4-Wireless Controller', '')), rest = [0, 0, 0, -1, -1, 0, 0, 0, 0, 3.28]; expect(raw([1], rest).b[0]).toBe(1); expect(raw([2], rest).b[1]).toBe(1); expect(raw([0], rest).b[2]).toBe(1); expect(raw([3], rest).b[3]).toBe(1); expect(raw([], rest).b.every(v => v === 0)).toBe(true);
@@ -26,7 +26,7 @@ describe('controllers', () => {
     got.length = 0; i.menu = false; i.poll(); expect(got).toEqual([]);
   });
   it('C5 keys held when a menu opens are let go', () => { const i = new Input(() => undefined); i.menu = false; keys.keydown({ code: 'ArrowUp', repeat: false, preventDefault() {} }); i.poll(); expect(i.raw.up).toBe(1); i.menu = true; i.release(); expect(i.raw.up).toBe(0); i.menu = false; i.poll(); expect(i.raw.up).toBe(0); });
-  it('C6 every make has its own drawing with everything on it', () => { const words = ['Throttle', 'Brake', 'Steer', 'Gear up', 'Gear down', 'Handbrake', 'Camera', 'Lamps', 'Look around', 'Pause', 'Back to the road']; const seen = new Set<string>(); for (const k of ['xbox', 'playstation', 'nintendo', 'other'] as const) { const a = padArt(k); for (const w of words) expect(a).toContain(w); seen.add(a); } expect(seen.size).toBe(4); });
+  it('C6 every make has its own drawing with everything on it', () => { const words = ['Throttle', 'Brake', 'Steer', 'Gear up', 'Gear down', 'Clutch', 'Handbrake', 'Camera', 'Lamps', 'Look around', 'Pause', 'Back to the road']; const seen = new Set<string>(); for (const k of ['xbox', 'playstation', 'nintendo', 'other'] as const) { const a = padArt(k); for (const w of words) expect(a).toContain(w); seen.add(a); } expect(seen.size).toBe(4); });
 });
 describe('looking around', () => {
   const idle = () => ({ x: 0, y: 0, mouseX: 0, mouseY: 0 });

@@ -59,7 +59,7 @@ export class Sim {
     const body = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setGravityScale(0).setCanSleep(false).setCcdEnabled(true)
       .setAdditionalMassProperties(p.mass, { x: 0, y: 0, z: 0 }, { x: p.inertia[0], y: p.inertia[1], z: p.inertia[2] }, { x: 0, y: 0, z: 0, w: 1 }));
     // Chassis shape relative to the centre of gravity
-    const g = p.cgHeight, cz = (p.wheelbase * (1 - p.frontWeight)) - p.wheelbase / 2;
+    const g = p.cgHeight - (p.ride ?? 0), cz = (p.wheelbase * (1 - p.frontWeight)) - p.wheelbase / 2;
     const hull = (pts: number[][], fr: number) => {
       const a = new Float32Array(pts.flatMap(([x, y, z]) => [x, y - g, z + cz]));
       const d = RAPIER.ColliderDesc.convexHull(a)!.setDensity(0).setFriction(fr).setRestitution(0.05).setFrictionCombineRule(RAPIER.CoefficientCombineRule.Min);

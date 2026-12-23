@@ -29,7 +29,7 @@ export class Cameras {
     if (this.shot) { const f = this.shot(p, car.vx, car.vz, dt), c = this.cam; c.position.copy(f.eye); c.up.set(0, 1, 0); c.lookAt(f.at); c.rotateZ(f.tilt); c.fov = this.fov = f.fov; c.near = 0.08; c.updateProjectionMatrix(); c.updateMatrixWorld(true); this.amount = this.kick = 0; this.init = false; return; }
     const c = this.cam, F = new THREE.Vector3(0, 0, 1).applyQuaternion(q), Up = new THREE.Vector3(0, 1, 0), v = new THREE.Vector3(car.vx, car.vy, car.vz), sp = v.length(); this.t += dt; this.kick *= Math.exp(-dt * 5); let fov = 58, near = 0.12;
     const k = this.amount = this.mode === 'trackside' ? 0 : rush(sp, this.level), ease = (r: number) => this.init ? 1 - Math.exp(-dt * r) : 1; this.punch *= Math.exp(-dt * 9); this.surge += (THREE.MathUtils.clamp(car.accelLong, -11, 8) * FEEL.spring * Math.min(1, k * 1.6) - this.surge) * ease(4.5); this.lean += (THREE.MathUtils.clamp(car.accelLat, -9, 9) * FEEL.lean * k - this.lean) * ease(4);
-    const zOff = car.p.wheelbase * (1 - car.p.frontWeight) - car.p.wheelbase / 2, local = (x: number, y: number, z: number) => new THREE.Vector3(x, y - car.p.cgHeight, z + zOff).applyQuaternion(q).add(p);
+    const zOff = car.p.wheelbase * (1 - car.p.frontWeight) - car.p.wheelbase / 2, local = (x: number, y: number, z: number) => new THREE.Vector3(x, y + (car.p.ride ?? 0) - car.p.cgHeight, z + zOff).applyQuaternion(q).add(p);
     if (this.mode === 'chase') {
       // Look along the direction of travel, blended with the heading, so slides show the car side-on
       const want = sp > 3 ? v.clone().setY(v.y * 0.6).normalize().multiplyScalar(0.62).addScaledVector(F, 0.38).normalize() : F.clone(); if (!this.init) this.dir.copy(want); this.dir.lerp(want, 1 - Math.exp(-dt * 5.5)).normalize();

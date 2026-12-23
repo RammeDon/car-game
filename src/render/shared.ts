@@ -24,7 +24,7 @@ export const U = {
   carInv: uniform(new THREE.Matrix4()), carPrev: uniform(new THREE.Matrix4()), carNow: uniform(new THREE.Matrix4()), carPrevInv: uniform(new THREE.Matrix4()), carOn: uniform(1), /** Half the car's width and length, for its shade. */ carHalf: uniform(new THREE.Vector2(0.78, 2.10)),
   viewProj: uniform(new THREE.Matrix4()), prevViewProj: uniform(new THREE.Matrix4()),
   invViewProj: uniform(new THREE.Matrix4()), eye: uniform(new THREE.Vector3()), dirt: uniform(0), wet: uniform(0), brake: uniform(0), lamps: uniform(1),
-  /** Winter: snow on what grows, below and above the snow line (metres). Zero in the forests. */ frost: uniform(new THREE.Vector2(0, 0)), snowline: uniform(1e4), peaks: uniform(0), /** The car's lamps at night: 0 by day or switched off. */ beam: uniform(0), /** What sticks to the car: 0 earth, 1 the grey film of salt and slush. */ salt: uniform(0),
+  /** Winter: snow on what grows, below and above the snow line (metres). Zero in the forests. */ frost: uniform(new THREE.Vector2(0, 0)), snowline: uniform(1e4), peaks: uniform(0), /** The car's lamps at night: 0 by day or switched off. */ beam: uniform(0), /** What sticks to the car: 0 earth, 1 the grey film of salt and slush. */ salt: uniform(0), /** How much of the sky reaches the car, 1 in the open. */ canopy: uniform(1),
 };
 
 export let W!: World;

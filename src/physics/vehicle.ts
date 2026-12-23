@@ -1,6 +1,6 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
 import { Drivetrain, type DrivetrainParams, FRONT_DRIVE, RALLY_DRIVETRAIN, REAR_DRIVE } from './drivetrain.ts';
-import { BOXER, Engine, type EngineParams, HOWLER, SCREAMER } from './engine.ts';
+import { BOXER, Engine, type EngineParams, HOWLER, revsFor, SCREAMER } from './engine.ts';
 import { type CornerParams, strutForce } from './suspension.ts';
 import { type Ground, type GroundSample, KIND, makeSample, SURFACES } from './surface.ts';
 import { GRAVEL_TYRE, type TyreForce, type TyreParams, type TyreState, tyreForce } from './tyre.ts';
@@ -37,6 +37,7 @@ export interface VehicleParams {
   frontShare: number;
   dragArea: number; liftF: number; liftR: number;
   centreLock: { power: number; coast: number; brake: number };
+  /** Set in the workshop, all missing in a car from the factory: ride height (m more or less), steps of tyre pressure and radians of wheel tilt, front and rear. */ ride?: number; press?: [number, number]; tilt?: [number, number];
 }
 
 export const RALLY_CAR: VehicleParams = {
@@ -128,7 +129,7 @@ export class Vehicle {
   /** Steering moment felt at the rack, used for self-steer and rumble. */
   rackMoment = 0;
   gear = 1; targetGear = 1; shiftTimer = 0; autoShift = true; clutchEngage = 0;
-  shiftCount = 0; launchArmed = false;
+  shiftCount = 0; /** On the start line, handbrake on: the clutch is open and the throttle sets the revs. */ launchArmed = false; /** The driver's own foot on the clutch, 0-1. */ clutchPedal = 0; private kicked = 0; /** Seconds since the handbrake let the car go on the start line. */ private going = 9;
   sinceShift = 1;
   /** Body-frame acceleration, filtered, in m/s2. */
   accelLong = 0; accelLat = 0; accelVert = 0;
@@ -146,7 +147,8 @@ export class Vehicle {
   p: VehicleParams;
 
   constructor(public body: RAPIER.RigidBody | null, public ground: Ground, readonly spec: CarPhysics = CAR17) {
-    const p = this.p = { ...spec.vehicle, centreLock: { ...spec.vehicle.centreLock } }; this.engine = new Engine(spec.engine); this.drive = new Drivetrain({ ...spec.drive, frontShare: p.frontShare }); this.hull = spec.body.touch; this.tyre = { ...GRAVEL_TYRE, radius: p.tyreRadius }; this.rearTyre = { ...this.tyre, grip: p.rearGrip };
+    const p = this.p = { ...spec.vehicle, centreLock: { ...spec.vehicle.centreLock } }; this.engine = new Engine(spec.engine); this.drive = new Drivetrain({ ...spec.drive, frontShare: p.frontShare }); this.hull = spec.body.touch; this.tyre = { ...GRAVEL_TYRE, radius: p.tyreRadius }; this.rearTyre = { ...this.tyre, grip: p.rearGrip }; const ride = p.ride ?? 0;
+    if (p.press || p.tilt) for (const [t, i] of [[this.tyre, 0], [this.rearTyre, 1]] as const) { const n = p.press?.[i] ?? 0, k = p.tilt?.[i] ?? 0; t.press = n; t.kz *= 1 + 0.018 * n; t.relaxLat *= 1 - 0.022 * n; t.relaxLong *= 1 - 0.015 * n; t.lat = 1 - 0.9 * k; t.long = 1 + 1.15 * k; } // a tilt below zero leans the wheel in
     const a = p.wheelbase * (1 - p.frontWeight), b = p.wheelbase * p.frontWeight;
     const unsprung = p.unsprung;
     const corner = (front: boolean, left: boolean): CornerParams => {
@@ -156,10 +158,10 @@ export class Vehicle {
         spring: (front ? 36_000 : 32_000) * springs, springProg: 70_000, preload: (load - unsprung) * G,
         bumpLow: (front ? 3500 : 3150) * dampers, bumpHigh: 1300 * dampers, bumpKnee: 0.32,
         reboundLow: (front ? 5900 : 5300) * dampers, reboundHigh: 2300 * dampers, reboundKnee: 0.28,
-        bumpTravel: 0.145, droopTravel: 0.125,
+        bumpTravel: 0.145 + ride * 0.8, droopTravel: 0.125 - ride * 0.5,
         arb: front ? p.arbF : p.arbR,
         rollCentre: front ? 0.07 : 0.13, anti: front ? 0.12 : 0.16,
-        camber: front ? -0.035 : -0.022, camberGain: -0.55, toeGain: front ? -0.03 : 0.05,
+        camber: (front ? -0.035 : -0.022) + (p.tilt?.[front ? 0 : 1] ?? 0), camberGain: -0.55, toeGain: front ? -0.03 : 0.05,
         unsprung,
       };
     };
@@ -269,7 +271,7 @@ export class Vehicle {
 
   /** Which body points could reach the ground within this step. Usually none. */
   private findContacts(dt: number): void {
-    this.axes(); const t = this.touching, { L, U, F } = this, oz = this.p.wheelbase * (1 - this.p.frontWeight) - this.p.wheelbase / 2, oy = this.p.cgHeight, reach = this.speed * dt + 0.04; t.length = 0; this.groundHit.dv = 0;
+    this.axes(); const t = this.touching, { L, U, F } = this, oz = this.p.wheelbase * (1 - this.p.frontWeight) - this.p.wheelbase / 2, oy = this.p.cgHeight - (this.p.ride ?? 0), reach = this.speed * dt + 0.04; t.length = 0; this.groundHit.dv = 0;
     const H = this.hull; for (let i = 0; i < H.length; i++) { const q = H[i], a = q[0], b = q[1] - oy, c = q[2] + oz; if (this.py + L[1] * a + U[1] * b + F[1] * c - reach < this.ground.height(this.px + L[0] * a + U[0] * b + F[0] * c, this.pz + L[2] * a + U[2] * b + F[2] * c)) t.push(i); }
   }
 
@@ -283,7 +285,7 @@ export class Vehicle {
     if (this.shiftTimer > 0) {
       this.shiftTimer -= dt;
       if (this.shiftTimer <= 0) { this.gear = this.targetGear; d.gear = this.gear; }
-    } else if (this.autoShift && this.gear > 0) {
+    } else if (this.autoShift && this.gear > 0 && this.clutchPedal < 0.5) {
       const rpmRoad = this.speedForward / this.tyre.radius * d.ratio(this.gear) * 30 / Math.PI;
       const sliding = Math.abs(this.driftAngle) > 0.35;
       const S = e.p.shift, hold = S.hold ?? 0, braking = inp.brake > 0.2; this.wish = hold ? Math.max(inp.throttle, this.wish - dt / 0.9) : inp.throttle; /* a foot that only blinks does not ask for another gear */ const up = S.up[0] + S.up[1] * this.wish, fresh = this.sinceShift < hold;
@@ -294,10 +296,12 @@ export class Vehicle {
         if (lower < (braking ? S.brake[0] : S.roll[0]) && rpmRoad < (braking ? S.brake[1] : S.roll[1] + S.roll[2] * inp.throttle) && !(hold && sliding) && !(fresh && this.lastShift > 0 && !braking && rpmRoad > S.roll[1] * 0.7)) { this.shift(-1); this.lastShift = -1; }
       }
     }
-    // Launch: hold the handbrake and full throttle to arm, release to go.
+    // Start: with the handbrake on the throttle sets the revs. Let the handbrake go and the clutch bites with exactly those.
     const slow = Math.abs(this.speedForward) < 2.5;
-    this.launchArmed = slow && inp.handbrake > 0.5 && inp.throttle > 0.6 && this.gear === 1;
-    e.launchLimit = this.launchArmed ? e.p.launch : 0;
+    this.launchArmed = slow && inp.handbrake > 0.5 && this.gear === 1; const open = this.launchArmed || this.gear === 0 || this.clutchPedal > 0.5;
+    e.request = open && this.shiftTimer <= 0 && inp.throttle > 0.02 ? revsFor(inp.throttle, e.p) : 0;
+    // Engine braking gives way before the driven wheels lock, as in any car with electronic throttle: it must not cost steering
+    { const f = this.p.frontShare, a = f === 0 ? 2 : 0, b = f === 1 ? 2 : 4, v = Math.max(3, Math.abs(this.speedForward)); let q = 0, n = 1; for (let k = a; k < b; k++) { const w = this.wheels[k]; q += (1 - d.w[k] * this.tyre.radius / v) * w.fz; n += w.fz; } const want = Math.max(0, Math.min(1, (q / n - 0.07) / 0.08)); e.relief += (want - e.relief) * Math.min(1, dt / 0.03); }
     // Automatic clutch
     let want: number;
     // With driven rear wheels the handbrake needs the clutch as well, or it stalls the engine and the engine keeps the wheels turning
@@ -307,8 +311,10 @@ export class Vehicle {
       if (inRpm > C[2] || (inRpm > C[3] && this.clutchEngage > 0.9)) want = 1;
       else want = Math.max(0, Math.min(1, (e.rpm - C[0]) / C[1])) * (inp.throttle > 0.03 ? 1 : 0);
     }
-    want *= 1 - inp.clutch;
-    const rate = want > this.clutchEngage ? (this.sinceShift < 0.4 ? 14 : 4.5) : 40;
+    // Away from the line the clutch closes at once, whatever the revs: too few and the engine bogs down, too many and the wheels spin
+    this.going = this.launchArmed ? 0 : this.going + dt; const off = this.going > 0 && this.going < 1.1 && this.gear === 1 && this.shiftTimer <= 0 && inp.throttle > 0.03; if (off) want = Math.max(0, Math.min(1, (e.rpm - e.p.idle * 0.95) / (e.p.idle * 0.7)));
+    want *= 1 - Math.max(inp.clutch, this.clutchPedal); this.kicked = this.clutchPedal > 0.5 ? 0.35 : Math.max(0, this.kicked - dt);
+    const rate = want > this.clutchEngage ? (this.kicked > 0 ? 26 /* a foot that lets go lets go at once: that is what kicks the tail out */ : off ? 9 : this.sinceShift < 0.4 ? 14 : 4.5) : 40;
     this.clutchEngage += Math.max(-rate * dt, Math.min(rate * dt, want - this.clutchEngage));
   }
 
@@ -453,7 +459,7 @@ export class Vehicle {
 
     // Bodywork on the ground: a stiff, well-damped push along the slope, with sliding friction
     if (this.touching.length) {
-      const oz = p.wheelbase * (1 - p.frontWeight) - p.wheelbase / 2, oy = p.cgHeight, hs = this.hs; let taken = 0;
+      const oz = p.wheelbase * (1 - p.frontWeight) - p.wheelbase / 2, oy = p.cgHeight - (p.ride ?? 0), hs = this.hs; let taken = 0;
       for (const i of this.touching) {
         const q = this.hull[i], a = q[0], b = q[1] - oy, c = q[2] + oz, rx = L[0] * a + U[0] * b + F[0] * c, ry = L[1] * a + U[1] * b + F[1] * c, rz = L[2] * a + U[2] * b + F[2] * c; this.ground.sample(this.px + rx, this.pz + rz, hs); const pen = (hs.height - this.py - ry) * hs.ny; if (pen <= 0) continue;
         const ux = this.vx + this.wy * rz - this.wz * ry, uy = this.vy + this.wz * rx - this.wx * rz, uz = this.vz + this.wx * ry - this.wy * rx, un = ux * hs.nx + uy * hs.ny + uz * hs.nz, soft = hs.kind === KIND.deep /* a snow bank is pressed down and pushed aside, it does not lift the car off its wheels */, fn = Math.min(45_000, Math.max(0, (soft ? BANK.lift * Math.min(pen, 0.32) + 95_000 * Math.min(Math.max(0, pen - 0.32), 0.40) : 95_000 * Math.min(pen, 0.40)) - (soft && pen < 0.32 ? 700 : un < 0 ? 5_200 : 3_600) * un)); if (fn <= 0) continue;

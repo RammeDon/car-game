@@ -2,6 +2,7 @@ import type { Obstacle } from '../physics/sim.ts';
 import { solidEdges } from './edges.ts';
 import { baseHeight, rng, vnoise, WORLD } from './layout.ts';
 import { openSky, type Scatter, SMALL, SOLID, sortChunks, TREE_HEIGHT } from './scatter.ts';
+import { roadWorld } from './roadworld.ts';
 import type { RoadPoint, Stage } from './stage.ts';
 
 const sst = (a: number, b: number, x: number) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -34,6 +35,6 @@ export function alpScatter(stage: Stage): Scatter {
     // Stones: small ones fallen onto the verge, larger ones farther out
     put(0.30, 0.15, 1.5, (x, z, y) => plant(x, z, y - 0.01, 12 + Math.floor(R() * 13), 0.035 + R() * R() * 0.09)); put(0.10, 3, 18, (x, z, y) => plant(x, z, y - 0.05, 12 + Math.floor(R() * 13), 0.2 + R() * R() * 0.9));
   }
-  const sky = openSky(trees), t = sortChunks(trees), q = sortChunks(plants); return { trees: t.data, treeStart: t.start, plants: q.data, plantStart: q.start, obstacles, sky };
+  const sky = openSky(trees), t = sortChunks(trees), q = sortChunks(plants); const out = { trees: t.data, treeStart: t.start, plants: q.data, plantStart: q.start, obstacles, sky }; obstacles.push(...roadWorld(stage, out).solid); return out;
 }
 const at = (st: Stage, s: number, d: number): [number, number] => { const q = st.place(s, d); return [q.x, q.z]; };

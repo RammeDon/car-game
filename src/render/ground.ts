@@ -34,13 +34,13 @@ export function finish(m: RoughMaterial, s: Surface, p: N, extraAO: N, shine: N 
 export const nrm = (base: N, d: N, k: N): N => normalize(vec3(base.x.add(d.x.sub(0.5).mul(2).mul(k)), base.y, base.z.sub(d.y.sub(0.5).mul(2).mul(k))));
 
 /** Verge, ditch and forest floor. Shared by the terrain and the edge of the road strip. */
-function wild(p: N, nMap: N, grassW: N, extra?: { stones: N }): { a: N; b: N; rough: N } {
+function wild(p: N, nMap: N, grassW: N, extra?: { stones: N; lane?: N }): { a: N; b: N; rough: N } {
   const st = layer(2, p, 2.7, false), gr = layer(4, p, 3.1, true), fo = layer(5, p, 3.4, true), big = noiseAt(p.mul(0.0061)), mid = noiseAt(p.mul(0.037));
   const steep = smoothstep(0.90, 0.72, nMap.y).toVar(), sw = max(steep.mul(0.95), extra ? extra.stones : float(0)).mul(mid.y.add(0.55).min(1)).toVar();
   const gw = grassW.mul(mid.x.mul(1.3).add(0.35)).clamp(0, 1).mul(sw.oneMinus()).toVar(), fw = gw.oneMinus().mul(sw.oneMinus()).toVar();
   const ws = hblend(sw, st.a.w), wg = hblend(gw, gr.a.w), wf = hblend(fw, fo.a.w), t = ws.add(wg).add(wf).max(1e-3);
   // Late-summer palette: tired green and straw, brown needles and moss
-  const cs = st.a.xyz.mul(vec3(1.0, 0.94, 0.86)).mul(1.15), cg = mix(gr.a.xyz.mul(vec3(0.54, 0.60, 0.40)), lum(gr.a.xyz).mul(vec3(0.70, 0.62, 0.44)), big.y.mul(0.8)).mul(0.85), cf = mix(fo.a.xyz.mul(vec3(0.55, 0.52, 0.38)), lum(fo.a.xyz).mul(vec3(0.42, 0.52, 0.18)), smoothstep(0.45, 0.8, big.x.add(mid.z.mul(0.3)).sub(0.15))).mul(0.80);
+  const cs = mix(st.a.xyz.mul(vec3(1.0, 0.94, 0.86)).mul(1.15), /* a side road: driven gravel, greyer and lighter */ mix(st.a.xyz, lum(st.a.xyz).mul(vec3(1.0, 0.98, 0.93)), 0.6).mul(1.42), extra?.lane ?? float(0)), cg = mix(gr.a.xyz.mul(vec3(0.54, 0.60, 0.40)), lum(gr.a.xyz).mul(vec3(0.70, 0.62, 0.44)), big.y.mul(0.8)).mul(0.85), cf = mix(fo.a.xyz.mul(vec3(0.55, 0.52, 0.38)), lum(fo.a.xyz).mul(vec3(0.42, 0.52, 0.18)), smoothstep(0.45, 0.8, big.x.add(mid.z.mul(0.3)).sub(0.15))).mul(0.80);
   const a = cs.mul(ws).add(cg.mul(wg)).add(cf.mul(wf)).div(t).mul(big.z.mul(0.5).add(0.75)), b = st.b.mul(ws).add(gr.b.mul(wg)).add(fo.b.mul(wf)).div(t);
   return { a: a.toVar(), b: b.toVar(), rough: b.z.mul(0.35).add(0.62) };
 }
@@ -61,7 +61,7 @@ export class Terrain {
       return vec3(q.x, heightAt(w.xz).sub(sink), q.y);
     });
     this.corner = wp; m.positionNode = wp();
-    const p = positionWorld.xz, nMap = mapNormal(p).toVar(), sf = texture(W.surfTex, mapUV(p)).toVar(), w = wild(p, nMap, sf.w, { stones: verge(sf.y) }), cav = texture(W.normalTex, mapUV(p)).z;
+    const p = positionWorld.xz, nMap = mapNormal(p).toVar(), sf = texture(W.surfTex, mapUV(p)).toVar(), w = wild(p, nMap, sf.w, { stones: max(verge(sf.y), sf.x), lane: sf.x }), cav = texture(W.normalTex, mapUV(p)).z;
     finish(m, { color: w.a, normal: nrm(nMap, w.b, float(0.9)), rough: w.rough, ao: w.b.w.mul(cav.mul(0.9).add(0.55).min(1)) }, p, carShade(positionWorld));
     // Quarters, so the part behind the camera is skipped
     for (let l = 0; l < levels; l++) for (const [qx, qz] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
@@ -91,7 +91,7 @@ export class Road {
     // Wheel lines swept clean by traffic, streaky along the road
     const lines = g(0.80, 0.50).add(g(-0.80, 0.50)).add(g(0, 1.55).mul(0.32)).clamp(0, 1).mul(n2.y.mul(0.50).add(0.80)).clamp(0, 1).toVar();
     const edge = smoothstep(-0.35, 0.55, e.add(n3.x.sub(0.5).mul(1.5)).add(n2.w.sub(0.5).mul(0.5))).toVar(), mud = sf.z.mul(edge.oneMinus()).toVar();
-    const pk = layer(0, p, 2.3, true), lo = layer(1, p, 2.0, true), sn = layer(2, p, 1.7, false), mu = layer(3, p, 2.6, false), vg = wild(p, nMap, sf.w, { stones: verge(sf.y) });
+    const pk = layer(0, p, 2.3, true), lo = layer(1, p, 2.0, true), sn = layer(2, p, 1.7, false), mu = layer(3, p, 2.6, false), vl = sf.x.mul(smoothstep(0.1, 0.7, e)).toVar(), vg = wild(p, nMap, sf.w, { stones: max(verge(sf.y), vl), lane: vl });
     const berm = smoothstep(0.62, 0.18, e.abs()).add(smoothstep(0.34, 0.10, x.add(wob).abs()).mul(0.6)).mul(n2.x.add(0.35)).clamp(0, 1).toVar();
     const mudW = smoothstep(0.30, 0.75, mud.add(n3.y.sub(0.5).mul(0.5))).toVar(), road = edge.oneMinus().toVar();
     const wp = hblend(lines.mul(mudW.oneMinus()).mul(road), pk.a.w, 0.5), wl = hblend(lines.oneMinus().mul(berm.mul(0.75).oneMinus()).mul(mudW.oneMinus()).mul(road), lo.a.w, 0.6), wn = hblend(berm.mul(lines.oneMinus()).mul(mudW.oneMinus()).mul(road), sn.a.w, 0.7), wm = hblend(mudW.mul(road), mu.a.w, 0.4), wv = hblend(edge, vg.b.w, 0.3), t = wp.add(wl).add(wn).add(wm).add(wv).max(1e-3);

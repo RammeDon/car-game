@@ -1,9 +1,10 @@
 import type { Vehicle } from '../physics/vehicle.ts';
+import { pedalFor } from '../physics/engine.ts';
 import { type Aids, PRESETS } from './aids.ts';
 
 export interface RawInput {
   /** Digital keys, 0/1. */
-  left: number; right: number; up: number; down: number; handbrake: number;
+  left: number; right: number; up: number; down: number; handbrake: number; /** Clutch pedal, 0 or 1. */ clutch?: number;
   /** Analogue pad, used when `analogue` is true. steer: 1 = left. */
   analogue: boolean; steer: number; throttle: number; brake: number;
 }
@@ -59,7 +60,7 @@ export class Control {
     const kappa = u * kMax * kGrip / Math.hypot(kMax, kGrip);
     const fade = Math.min(1, Math.max(0, (v - 3) / 6)) * (car.speedForward > 0 ? 1 : 0);
     // Caster pulls the front wheels towards the direction of travel in any car. Steering into the corner holds a slide against that pull, up to the allowed angle.
-    const allowed = -u * A.angle, slide = car.driftAngle, into = slide * allowed > 0;
+    const wary = car.p.frontShare === 0 ? A.brake * Math.min(1, Math.max(0, 0.55 - this.slick) * 6) : 0, /* on ice a driven tail cannot be fetched back from far out: catch it earlier */ allowed = -u * A.angle * (1 - 0.65 * wary), slide = car.driftAngle, into = slide * allowed > 0;
     const excess = into ? Math.sign(slide) * Math.max(0, Math.abs(slide) - Math.abs(allowed)) : slide;
     const grip = Math.atan(L * kappa) + T.lock * kappa * v * v, base = grip * A.limit + this.range(car, u, v, kGrip, peak) * (1 - A.limit); let want: number;
     if (A.angle > 0.4 && A.counter > 0) {
@@ -93,8 +94,10 @@ export class Control {
     // anti-lock brakes on, the same help feathers the throttle there, and only there
     const share = car.p.frontShare, first = share === 0 ? 2 : 0, last = share === 1 ? 2 : 4, two = share === 0 || share === 1; let worst = 1; for (let k = first; k < last; k++) if (car.wheels[k].contact) worst = Math.min(worst, car.wheels[k].ground.mu / 0.96); if (!two) worst = this.mu; this.slick += (worst - this.slick) * Math.min(1, dt / (worst < this.slick ? 0.03 : 0.25)); // with two driven wheels, one of them on ice is enough
     const icy = A.brake * Math.min(1, Math.max(0, 0.55 - this.slick) * 6), feather = Math.max(A.traction, 0.9 * icy);
-    { let q = 0, n = 1; for (let k = first; k < last; k++) { const w = car.wheels[k]; q += (car.drive.w[k] * car.tyre.radius - car.speedForward) / Math.max(4, Math.abs(car.speedForward)) * w.fz; n += w.fz; } const spin = q / n; /* off the throttle the engine drags the driven wheels, on ice until they nearly stand: the clutch lets them roll */ this.free += ((this.throttle < 0.05 && v > 4 && two ? icy * Math.max(0, Math.min(1, (-spin - 0.035) * 16)) : 0) - this.free) * Math.min(1, dt * 14); this.ease = Math.max(0.25, Math.min(1, this.ease + Math.max(-9, Math.min(3.5, (0.13 - spin) * 45)) * dt)); if (feather === 0 || this.throttle < 0.05) this.ease = 1; }
-    const i = car.input; i.steer = this.steer; i.handbrake = raw.handbrake; i.clutch = this.free;
+    { let q = 0, n = 1; for (let k = first; k < last; k++) { const w = car.wheels[k]; q += (car.drive.w[k] * car.tyre.radius - car.speedForward) / Math.max(4, Math.abs(car.speedForward)) * w.fz; n += w.fz; } const spin = q / n; /* off the throttle the engine drags the driven wheels, on ice until they nearly stand: the clutch lets them roll */ this.free += ((this.throttle < 0.05 && v > 4 && two ? icy * Math.max(0, Math.min(1, (-spin - 0.035) * 16)) : 0) - this.free) * Math.min(1, dt * 14); const swing = two ? icy * Math.max(0, Math.min(1, (Math.abs(car.driftAngle) - 0.10) / 0.14)) : 0; /* on ice and already sideways: hardly any wheelspin, and quickly */ this.ease = Math.max(0.25 - 0.22 * swing, Math.min(1, this.ease + Math.max(-9 - 16 * swing, Math.min(3.5 - (two ? 2 * icy : 0), (0.13 - 0.09 * swing - spin) * (45 + 60 * swing))) * dt)); if (feather === 0) this.ease = 1; else if (this.throttle < 0.05) this.ease = two ? 1 - 0.5 * icy : 1; /* on ice the foot comes down with care */ }
+    const i = car.input; i.steer = this.steer; i.handbrake = raw.handbrake; i.clutch = this.free; car.clutchPedal = raw.clutch ?? 0;
+    // A key is all or nothing: on the start line both pedals together hold the revs of the quickest start
+    if (car.launchArmed && !raw.analogue && raw.up && raw.down) { i.throttle = pedalFor(car.engine.p.launch, car.engine.p); i.brake = 0; return; }
     // Reverse: brake pedal at standstill selects reverse, as players expect with an automatic gearbox
     if (car.autoShift) {
       const f = car.speedForward;
