@@ -61,7 +61,7 @@ export class CarModel {
   }
   async load(renderer: THREE.WebGPURenderer, sky: SkyInfo, imp: THREE.Texture, car: Vehicle, land: Land): Promise<void> {
     const [m, livery] = await Promise.all([loadGLB(`car/${this.shape.id}.glb`), tex(`car/${this.shape.id}.webp`, true, false)]); livery.flipY = false; livery.anisotropy = 16;
-    const p = car.p; this.livery = livery; this.offset.set(0, -p.cgHeight, p.wheelbase * (1 - p.frontWeight) - p.wheelbase / 2);
+    const p = car.p; this.livery = livery; this.offset.set(0, (p.ride ?? 0) - p.cgHeight, p.wheelbase * (1 - p.frontWeight) - p.wheelbase / 2);
     const env = CarModel.around(renderer, sky, imp, land);
     const mats = this.materials(livery, env); this.root.add(this.body); this.body.position.copy(this.offset);
     // Static parts are merged per material to keep draw calls low

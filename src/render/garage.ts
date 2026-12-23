@@ -11,6 +11,7 @@ export const ANGLES: Record<string, Angle> = {
   title: { turn: 17, lift: 6.5, far: 6.6, at: [0, -0.12, 0], fov: 41, aside: 0 }, home: { turn: 27, lift: 4, far: 6.9, at: [0, 1.0, 0], fov: 38, aside: 1.55 },
   plan: { turn: -38, lift: 5, far: 6.7, at: [0, 0.88, 0], fov: 38, aside: 1.6 }, car: { turn: 56, lift: 1.5, far: 6.3, at: [0, 0.80, -0.1], fov: 36, aside: 1.65 },
   music: { turn: 211, lift: 5, far: 6.8, at: [0, 0.88, 0], fov: 38, aside: 2.15 }, options: { turn: 52, lift: 1.5, far: 3.5, at: [0.7, 0.42, 1.25], fov: 36, aside: 1.0 },
+  tune: { turn: 47, lift: 2.5, far: 6.6, at: [0, 0.72, 0], fov: 38, aside: 0.35 }, setups: { turn: 47, lift: 2.5, far: 6.6, at: [0, 0.72, 0], fov: 38, aside: 0.35 }, name: { turn: 47, lift: 2.5, far: 6.6, at: [0, 0.72, 0], fov: 38, aside: 0.35 },
   stages: { turn: -24, lift: 7, far: 8.2, at: [0, 0.6, 0], fov: 42, aside: 0 }, records: { turn: 112, lift: 6, far: 7.0, at: [0, 0.8, 0], fov: 42, aside: 0 }, controls: { turn: -128, lift: 9, far: 7.0, at: [0, 0.6, 0], fov: 40, aside: 1.9 }, credits: { turn: 3, lift: 3, far: 7.4, at: [0, 1.35, -1], fov: 40, aside: 0 }, loading: { turn: 8, lift: 1.5, far: 4.6, at: [0, 0.75, 0], fov: 34, aside: 0 },
 };
 

@@ -1,5 +1,5 @@
 import { CARS, type CarInfo } from './cars.ts';
-import { Dial, dialArt } from './dial.ts';
+import { Dial } from './dial.ts';
 import type { Note } from './layout.ts';
 import { type Crossing, signed } from './sectors.ts';
 
@@ -7,7 +7,7 @@ const CSS = `
 .hud{font-stretch:62%;position:fixed;inset:0;pointer-events:none;text-shadow:0 0 2px rgba(0,0,0,.65),0 1px .3rem rgba(0,0,0,.6),0 0 1rem rgba(0,0,0,.35);font-variant-numeric:tabular-nums}
 .time{position:absolute;left:2.2rem;top:1.5rem;font-size:4.1rem;font-weight:600;font-stretch:50%;line-height:.95}.time small{display:block;font-size:1.3rem;font-weight:500;font-stretch:68%;opacity:.85;margin-top:.4rem}.time small:empty{display:none}
 .prog{position:absolute;left:2.2rem;right:2.2rem;bottom:1.4rem;height:2px;background:rgba(236,239,241,.25)}.prog i{display:block;height:100%;width:0;background:var(--neon);box-shadow:0 0 .3rem var(--neon),0 0 .9rem var(--neon)}
-.dialbox{position:absolute;right:1.6rem;bottom:2.2rem;width:clamp(12.5rem,18.5vw,19.4rem);text-shadow:none}.dial{display:block;width:100%;height:auto;font-family:inherit;font-stretch:54%;overflow:visible}.glow{filter:drop-shadow(0 0 3px var(--neon)) drop-shadow(0 0 9px var(--neon))}
+.dialbox{position:absolute;right:1.4rem;bottom:2rem;width:clamp(15rem,22vw,24.5rem);aspect-ratio:1;text-shadow:none}.dial{display:block;width:100%;height:100%}
 .notes{position:absolute;top:1.4rem;left:50%;transform:translateX(-50%);display:flex;gap:1.6rem;align-items:flex-start}.note{text-align:center;opacity:.55;transform:scale(.72);transform-origin:top center;transition:transform .18s,opacity .18s}.note.now{opacity:1;transform:none}.note svg{width:4.6rem;height:4.6rem;display:block;margin:0 auto;filter:drop-shadow(0 1px 3px rgba(0,0,0,.7))}.note b{font-size:1.75rem;font-weight:600;display:block;line-height:1.05}.note span{font-size:1.25rem;opacity:.85}.note em{display:block;font-style:normal;font-weight:600;font-size:1.35rem;line-height:1.1;color:#a9e4ff}
 .msg{position:absolute;top:33%;left:0;right:0;text-align:center;font-size:9rem;line-height:.95;font-weight:600;font-stretch:50%}.msg small{display:block;font-size:1.8rem;font-weight:500;font-stretch:70%;margin-top:.5rem;opacity:.95}
 .warn{position:absolute;left:0;right:0;top:24%;text-align:center;font-size:3.6rem;font-weight:650;font-stretch:52%;text-transform:uppercase;color:#ff5a48;opacity:0}.warn.on{opacity:1}.pen{color:#ff7d66}.fade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none}
@@ -30,9 +30,9 @@ export class Hud {
     const st = document.createElement('style'); st.textContent = CSS; document.head.append(st);
     document.body.insertAdjacentHTML('beforeend', `<div class="fade"></div><div class="hud" hidden><div class="time">0:00.00<small></small><small class="pen"></small></div><div class="gap"></div><div class="secs"></div><div class="notes"></div><div class="dialbox"></div><div class="prog"><i></i>${[1, 2, 3].map(k => `<b style="left:${k * 25}%"></b>`).join('')}</div><div class="msg"></div><div class="cross"></div><div class="warn"></div><div class="fps"></div><div class="assist"></div></div>`); this.car(CARS[0]);
   }
-  private dial!: Dial; private shown = '';
+  dial!: Dial; private shown = '';
   /** The rev counter of the car that is driven. */
-  car(c: CarInfo): void { if (this.shown === c.id) return; this.shown = c.id; const b = this.q('.dialbox'); b.innerHTML = dialArt(c.gauge); this.dial = new Dial(b, c.gauge); }
+  car(c: CarInfo): void { if (this.shown === c.id) return; this.shown = c.id; this.dial = new Dial(this.q('.dialbox'), c.gauge, c.neon); }
   show(on: boolean): void { this.q('.hud').hidden = !on; }
   /** The list under the clock: driven sectors with gain or loss, then what there is to beat. */
   sectors(done: { time: number; gain: number | null }[], rival: number[] | null, count: number): void {
@@ -53,8 +53,8 @@ export class Hud {
   private lead = ''; /** Seconds behind (+) or ahead of (−) the ghost, null without one. */
   gap(v: number | null): void { const t = v === null ? '' : signed(Math.round(v * 20) / 20).slice(0, -1); if (t === this.lead) return; this.lead = t; const e = this.q('.gap'); e.textContent = t; e.className = `gap ${v === null ? '' : v < 0 ? 'gain' : 'loss'}`; }
   fps(t: string): void { this.q('.fps').textContent = t; }
-  update(o: { time: number; kmh: number; gear: number; rpm: number; boost: number; throttle: number; brake: number; progress: number; s: number; notes: Note[]; assist: string; best: number; penalty: number }): void {
-    const t = this.q('.time'); t.firstChild!.textContent = clock(o.time); t.querySelector('small')!.textContent = o.best ? `Best ${clock(o.best)}` : ''; t.querySelector('.pen')!.textContent = o.penalty ? `Includes ${o.penalty} s penalty` : ''; this.dial.update(o.rpm, o.gear, o.kmh, o.boost, o.throttle, o.brake, performance.now() / 1000); this.q<HTMLElement>('.prog i').style.width = `${o.progress * 100}%`; this.q('.assist').textContent = o.assist;
+  update(o: { time: number; kmh: number; gear: number; rpm: number; boost: number; throttle: number; brake: number; clutch: boolean; launch: [number, number] | null; dt: number; progress: number; s: number; notes: Note[]; assist: string; best: number; penalty: number }): void {
+    const t = this.q('.time'); t.firstChild!.textContent = clock(o.time); t.querySelector('small')!.textContent = o.best ? `Best ${clock(o.best)}` : ''; t.querySelector('.pen')!.textContent = o.penalty ? `Includes ${o.penalty} s penalty` : ''; this.dial.update({ rpm: o.rpm, gear: o.gear, kmh: o.kmh, boost: o.boost, throttle: o.throttle, brake: o.brake, clutch: o.clutch, launch: o.launch }, o.dt); this.q<HTMLElement>('.prog i').style.width = `${o.progress * 100}%`; this.q('.assist').textContent = o.assist;
     const next = o.notes.filter(n => n.s > o.s - 6).slice(0, 3), key = next.map(n => n.s).join(); const box = this.q('.notes'); if (key !== this.noteKey) { this.noteKey = key; box.innerHTML = next.map((n, i) => `<div class="note${i === 0 ? ' now' : ''}">${arrow(n)}<b>${label(n)}</b>${(n.ice ?? 0) > 0.25 ? '<em>Ice</em>' : ''}<span></span></div>`).join(''); }
     [...box.children].forEach((e, i) => { const d = next[i].s - o.s; e.lastElementChild!.textContent = d > 15 ? `${Math.round(d / 10) * 10} m` : ''; });
   }

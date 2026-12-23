@@ -1,38 +1,91 @@
 import type { Gauge } from './cars.ts';
 
-/** Rev counter with gear, speed and, in the car that has a turbo, boost. Drawn once per car and then only moved. */
-const A0 = -215, A1 = 35; // degrees, clockwise from three o'clock: starts lower left, ends lower right
-const deg = (r: number) => A0 + (A1 - A0) * Math.max(0, Math.min(1, r)), at = (a: number, r: number) => [130 + r * Math.cos(a * Math.PI / 180), 130 + r * Math.sin(a * Math.PI / 180)].map(v => v.toFixed(1)).join(' ');
-const arc = (a: number, b: number, r: number) => `M${at(a, r)}A${r} ${r} 0 ${b - a > 180 ? 1 : 0} 1 ${at(b, r)}`, arcBack = (a: number, b: number, r: number) => `M${at(a, r)}A${r} ${r} 0 0 0 ${at(b, r)}`;
-/** Boost sits in the gap at the bottom, from left to right. */
-const B0 = 128, B1 = 52;
-/** Pedals outside the dial, as in the car: brake on the left, throttle on the right, filling upwards. */
-const THROTTLE = [30, -62], BRAKE = [150, 242], pedal = (p: number[]): string => p[1] < p[0] ? arcBack(p[0], p[1], 126) : arc(p[0], p[1], 126);
-const INK = '#eceff1', RED = '#ff3b30';
+/** What the driver sees at the lower right, all of it. `launch`: the best revs for the start, only while the car stands on the line. */
+export interface Reading { rpm: number; gear: number; kmh: number; boost: number; throttle: number; brake: number; clutch: boolean; launch: [number, number] | null }
+/** Look of the instrument. Every make has its own later on. */
+export interface Face { /** Number of light bars from 0 to the end of the scale. */ bars: number; /** Length of a bar at the start and at the end, as a share of the radius. */ from: number; to: number; /** Lean of the bars, radians. */ lean: number; /** Width of a bar against its share of the circle. */ fill: number }
+export const FACE: Face = { bars: 72, from: 0.10, to: 0.20, lean: 0.16, fill: 0.62 };
 
-export function dialArt(G: Gauge): string {
-  let ticks = ''; for (let k = 0; k <= G.top / 500; k++) { const v = k * 500, a = deg(v / G.top), big = v % 1000 === 0, c = v >= G.red ? RED : INK; ticks += `<path d="M${at(a, big ? 96 : 103)}L${at(a, 109)}" stroke="${c}" stroke-width="${big ? 2.2 : 1.1}" opacity="${big ? 1 : 0.6}"/>`; if (big) { const [x, y] = at(a, 82).split(' '); ticks += `<text x="${x}" y="${Number(y) + 6}" text-anchor="middle" font-size="18" font-weight="500" fill="${c}">${v / 1000}</text>`; } }
-  const boost = G.boost ? `<path d="${arcBack(B0, B1, 114)}" stroke="rgba(236,239,241,.2)" stroke-width="3" fill="none"/><path class="boost" d="${arcBack(B0, B1, 114)}" pathLength="100" stroke-dasharray="0 200" stroke="${INK}" stroke-width="3.5" fill="none"/><text class="b" x="130" y="263" text-anchor="middle" font-size="14" font-weight="500" fill="${INK}" opacity=".85">0.0 bar</text>` : '';
-  return `<svg class="dial" viewBox="0 0 260 270" role="img" aria-label="Rev counter"><defs><radialGradient id="pit"><stop offset=".55" stop-color="#050607" stop-opacity=".74"/><stop offset="1" stop-color="#050607" stop-opacity=".34"/></radialGradient></defs>
-  <circle cx="130" cy="130" r="121" fill="url(#pit)"/><path d="${arc(A0, A1, 114)}" stroke="rgba(236,239,241,.2)" stroke-width="2.5" fill="none"/><path d="${arc(deg(G.red / G.top), A1, 114)}" stroke="${RED}" stroke-width="3.5" fill="none"/>
-  <g class="glow"><path class="revs" d="${arc(A0, A1, 114)}" pathLength="100" stroke-dasharray="0 200" stroke="var(--neon)" stroke-width="4.5" fill="none"/></g>${ticks}${boost}
-  ${[['throttle', THROTTLE, '#6fe39a'], ['stop', BRAKE, RED]].map(([k, a, c]) => `<path d="${pedal(a as number[])}" stroke="rgba(236,239,241,.14)" stroke-width="3.5" fill="none"/><path class="${k}" d="${pedal(a as number[])}" pathLength="100" stroke-dasharray="0 200" stroke="${c}" stroke-width="3.5" fill="none"/>`).join('')}
-  <g class="needle"><path d="M184 128.800L240 129.500V130.500L184 131.200Z" fill="#fff"/></g><circle class="lamp" cx="130" cy="130" r="50" fill="${RED}" opacity="0"/>
-  <text class="g" x="130" y="156" text-anchor="middle" font-size="82" font-weight="600" fill="${INK}">1</text>
-  <text class="v" x="130" y="207" text-anchor="middle" font-size="38" font-weight="600" fill="${INK}">0</text><text x="130" y="223" text-anchor="middle" font-size="12.5" fill="${INK}" opacity=".7">km/h</text></svg>`;
-}
+const SIZE = 338, C = 176, R = 138, A0 = 140 * Math.PI / 180, A1 = 385 * Math.PI / 180, INK = '#eceff1', RED = '#ff2f2a', TAU = Math.PI * 2;
+/** Boost sits lower left, half behind the big one. */
+const BX = 50, BY = 276, BR = 42, B0 = 135 * Math.PI / 180, B1 = 405 * Math.PI / 180;
+type G2 = CanvasRenderingContext2D;
+const mix = (a: number[], b: number[], t: number): number[] => a.map((v, i) => v + (b[i] - v) * t), css = (c: number[], a = 1): string => `rgba(${c.map(v => Math.round(v)).join(',')},${a})`;
+function rgb(c: string): number[] { const n = parseInt(c.replace('#', ''), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; }
 
-/** Moves needle, arcs and numbers. Touches the page only where something has changed. */
+/**
+ * Rev counter: a band of light that grows with the revs, gets longer, whiter and at last red, a needle that leaves a trace, shift lights along
+ * the top, a gear that snaps over, boost and pedals beside it. Everything that never changes is painted once; every picture only copies a slice
+ * of it, so it costs next to nothing.
+ */
 export class Dial {
-  private e: Record<string, Element | null> = {}; private last: Record<string, string> = {}; private needle = 0;
-  constructor(root: Element, private G: Gauge) { for (const k of ['revs', 'boost', 'needle', 'g', 'v', 'b', 'lamp', 'throttle', 'stop']) this.e[k] = root.querySelector(`.${k}`); }
-  private set(k: string, name: string, v: string): void { const q = `${k}.${name}`, e = this.e[k]; if (!e || this.last[q] === v) return; this.last[q] = v; if (name === 'text') e.textContent = v; else e.setAttribute(name, v); }
-  update(rpm: number, gear: number, kmh: number, boost: number, throttle: number, brake: number, blink: number, dt = 1 / 60): void {
-    const G = this.G; this.set('throttle', 'stroke-dasharray', `${(throttle * 100).toFixed(0)} 200`); this.set('stop', 'stroke-dasharray', `${(brake * 100).toFixed(0)} 200`);
-    this.needle += (rpm - this.needle) * Math.min(1, dt * 28); const r = Math.max(0, Math.min(1, this.needle / G.top)), b = G.boost ? Math.max(0, Math.min(1, boost / G.boost)) : 0;
-    this.set('needle', 'transform', `rotate(${deg(r).toFixed(1)} 130 130)`); this.set('revs', 'stroke-dasharray', `${(r * 100).toFixed(1)} 200`); this.set('revs', 'stroke', rpm > G.red ? RED : 'var(--neon)'); this.set('boost', 'stroke-dasharray', `${(b * 100).toFixed(1)} 200`);
-    this.set('g', 'text', gear > 0 ? String(gear) : gear < 0 ? 'R' : 'N'); this.set('v', 'text', String(Math.round(kmh))); this.set('b', 'text', `${Math.max(0, boost).toFixed(1)} bar`);
-    // The middle lights up when it is time to shift, blinking in the red
-    const on = rpm > G.shift && gear > 0 && gear < 6 && (rpm < G.red || blink % 0.16 < 0.08); this.set('lamp', 'opacity', on ? '0.92' : '0');
+  readonly canvas = document.createElement('canvas'); private g: G2; private dim!: HTMLCanvasElement; private lit!: HTMLCanvasElement; private hot!: HTMLCanvasElement; private small!: HTMLCanvasElement; private k = 2; private shown = 0; private peak = 0; private hold = 0; private trail: number[] = []; private gear = 0; private snap = 0; private up = 1; private boost = 0; private most = 0; private clutch = 0; private t = 0; private neon: number[]; private key = '';
+  /** What is on the display right now, for tests and for screen readers. */ readonly now: Reading = { rpm: 0, gear: 1, kmh: 0, boost: 0, throttle: 0, brake: 0, clutch: false, launch: null };
+  constructor(root: Element, private G: Gauge, neon: string, private face: Face = FACE) { this.neon = rgb(neon); this.g = this.canvas.getContext('2d')!; this.canvas.className = 'dial'; this.canvas.setAttribute('role', 'img'); this.canvas.setAttribute('aria-label', 'Rev counter'); root.replaceChildren(this.canvas); this.fit(); }
+  private at(v: number): number { return A0 + (A1 - A0) * Math.max(0, Math.min(1, v / this.G.top)); }
+  /** Paint for the size it has on this screen. */
+  private fit(): void {
+    const w = Math.max(120, this.canvas.clientWidth || 300) * Math.min(3, devicePixelRatio || 1), k = w / SIZE; if (Math.abs(k - this.k) < 0.01 && this.canvas.width) return; this.k = k; this.canvas.width = this.canvas.height = Math.round(w);
+    const layer = (f: (g: G2) => void): HTMLCanvasElement => { const c = document.createElement('canvas'); c.width = c.height = this.canvas.width; const g = c.getContext('2d')!; g.scale(k, k); f(g); return c; };
+    this.dim = layer(g => this.paintBase(g)); this.lit = layer(g => this.paintBars(g, 1)); this.hot = layer(g => this.paintBars(g, 2)); this.small = layer(g => this.paintBoost(g)); this.key = '';
+  }
+  private font(g: G2, px: number, weight = 600, stretch: CanvasFontStretch = 'ultra-condensed'): void { g.font = `${weight} ${px}px Saira, "Arial Narrow", sans-serif`; g.fontStretch = stretch; }
+  /** One light bar, leaning into the turn, a little longer the higher it stands. */
+  private bar(g: G2, i: number, grow = 0): void {
+    const F = this.face, a = A0 + (A1 - A0) * (i + 0.5) / F.bars, w = (A1 - A0) / F.bars * F.fill / 2, len = R * (F.from + (F.to - F.from) * (i / F.bars) ** 1.4), ro = R + grow, ri = R - len - grow, l = F.lean * len / R; g.moveTo(C + Math.cos(a - w) * ro, C + Math.sin(a - w) * ro); g.arc(C, C, ro, a - w, a + w); g.lineTo(C + Math.cos(a + w * 0.8 - l) * ri, C + Math.sin(a + w * 0.8 - l) * ri); g.lineTo(C + Math.cos(a - w * 0.8 - l) * ri, C + Math.sin(a - w * 0.8 - l) * ri); g.closePath();
+  }
+  private paintBase(g: G2): void {
+    const G = this.G, F = this.face; let q = g.createRadialGradient(C, C, 20, C, C, R + 13); q.addColorStop(0, 'rgba(5,6,8,.86)'); q.addColorStop(0.72, 'rgba(5,6,8,.72)'); q.addColorStop(1, 'rgba(5,6,8,.46)'); g.fillStyle = q; g.beginPath(); g.arc(C, C, R + 13, 0, TAU); g.fill();
+    // Dark glass: a rim that catches light above, a second ring where the bars end, a faint sheen
+    q = g.createLinearGradient(C - 90, C - R, C + 60, C + R) as unknown as CanvasGradient; q.addColorStop(0, 'rgba(255,255,255,.55)'); q.addColorStop(0.35, 'rgba(255,255,255,.12)'); q.addColorStop(0.7, 'rgba(255,255,255,.05)'); q.addColorStop(1, 'rgba(255,255,255,.26)'); g.strokeStyle = q; g.lineWidth = 1.6; g.beginPath(); g.arc(C, C, R + 12, 0, TAU); g.stroke();
+    g.strokeStyle = 'rgba(236,239,241,.16)'; g.lineWidth = 1; g.beginPath(); g.arc(C, C, R * 0.60, A0 - 0.02, A1 + 0.02); g.stroke(); q = g.createLinearGradient(0, C - R, 0, C); q.addColorStop(0, 'rgba(255,255,255,.075)'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.beginPath(); g.arc(C, C, R + 9, Math.PI, TAU); g.quadraticCurveTo(C, C - 52, C - R - 9, C); g.fill();
+    for (let i = 0; i < F.bars; i++) { const v = (i + 0.5) / F.bars * G.top; g.fillStyle = v >= G.red ? 'rgba(255,47,42,.30)' : 'rgba(236,239,241,.13)'; g.beginPath(); this.bar(g, i); g.fill(); }
+    g.textAlign = 'center'; g.textBaseline = 'middle'; for (let v = 0; v <= G.top; v += 1000) { const a = this.at(v), r = R * 0.70; this.font(g, 17, 600); g.fillStyle = v >= G.red ? RED : 'rgba(236,239,241,.88)'; g.fillText(String(v / 1000), C + Math.cos(a) * r, C + Math.sin(a) * r + 1); }
+    this.font(g, 11, 500, 'condensed'); g.fillStyle = 'rgba(236,239,241,.6)'; g.fillText('km/h', C, C + 84);
+    for (const [a, b] of [[-0.62, 0.62], [Math.PI + 0.62, Math.PI - 0.62]]) { g.strokeStyle = 'rgba(236,239,241,.13)'; g.lineWidth = 3.4; g.beginPath(); g.arc(C, C, R + 19, a, b, a > b); g.stroke(); }
+  }
+  /** The boost gauge lies over the big one. */
+  private paintBoost(g: G2): void {
+    const G = this.G; g.textAlign = 'center'; g.textBaseline = 'middle'; if (G.boost) { const q = g.createRadialGradient(BX, BY, 6, BX, BY, BR + 5); q.addColorStop(0, 'rgba(5,6,8,.97)'); q.addColorStop(1, 'rgba(5,6,8,.93)'); g.fillStyle = q; g.beginPath(); g.arc(BX, BY, BR + 5, 0, TAU); g.fill(); g.strokeStyle = 'rgba(255,255,255,.28)'; g.lineWidth = 1.2; g.stroke(); for (let i = 0; i <= 10; i++) { const a = B0 + (B1 - B0) * i / 10, big = i % 5 === 0; g.strokeStyle = i >= 9 ? RED : `rgba(236,239,241,${big ? 0.9 : 0.4})`; g.lineWidth = big ? 1.8 : 1; g.beginPath(); g.moveTo(BX + Math.cos(a) * (BR - (big ? 8 : 5)), BY + Math.sin(a) * (BR - (big ? 8 : 5))); g.lineTo(BX + Math.cos(a) * BR, BY + Math.sin(a) * BR); g.stroke(); } this.font(g, 9.5, 500, 'condensed'); g.fillStyle = 'rgba(236,239,241,.6)'; g.fillText('bar', BX, BY + 32); }
+  }
+  /** All bars lit, with their glow: `level` 1 as they stay behind the needle, 2 the bright edge where the needle is. */
+  private paintBars(g: G2, level: number): void {
+    const F = this.face, G = this.G, white = [255, 255, 255]; for (let pass = 0; pass < 2; pass++) for (let i = 0; i < F.bars; i++) {
+      const v = (i + 0.5) / F.bars, red = v * G.top >= G.red, base = red ? rgb(RED) : mix(this.neon, white, 0.10 + 0.55 * Math.max(0, v * G.top / G.red - 0.55) / 0.45), c = level === 2 ? mix(base, white, 0.72) : base; g.save(); if (!pass) { g.shadowColor = css(red ? rgb(RED) : this.neon, level === 2 ? 1 : 0.85); g.shadowBlur = (level === 2 ? 17 : 9 + 7 * v) * this.k; } g.fillStyle = css(c, pass ? 1 : 0.55); g.beginPath(); this.bar(g, i, level === 2 ? 1.6 : 0); g.fill(); g.restore();
+    }
+  }
+  /** A slice of a painted layer. */
+  private slice(layer: HTMLCanvasElement, a: number, b: number, alpha: number): void { if (b <= a || alpha <= 0.01) return; const g = this.g; g.save(); g.beginPath(); g.moveTo(C, C); g.arc(C, C, R + 34, a, b); g.closePath(); g.clip(); g.globalAlpha = alpha; g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(layer, 0, 0); g.restore(); }
+  update(o: Reading, dt = 1 / 60): void {
+    Object.assign(this.now, o); this.t += dt; if (Math.floor(this.t * 2) !== Math.floor((this.t - dt) * 2)) this.fit(); const G = this.G, k = Math.min(1, dt * 26); this.shown += (o.rpm - this.shown) * k; const v = Math.max(0, this.shown);
+    // The highest point stays for a moment and then falls back
+    if (v >= this.peak) { this.peak = v; this.hold = 0.35; } else if ((this.hold -= dt) < 0) this.peak = Math.max(v, this.peak - dt * G.top * 0.9);
+    if (o.gear !== this.gear) { this.up = o.gear > this.gear ? 1 : -1; this.gear = o.gear; this.snap = 1; } this.snap = Math.max(0, this.snap - dt / 0.17); this.boost += (Math.max(0, o.boost) - this.boost) * Math.min(1, dt * 16); this.most = Math.max(this.boost, this.most - dt * 0.35); this.clutch += ((o.clutch ? 1 : 0) - this.clutch) * Math.min(1, dt * 22);
+    // Nothing moved: leave the picture as it is
+    const key = `${v.toFixed(0)}|${this.peak.toFixed(0)}|${o.gear}|${Math.round(o.kmh)}|${this.boost.toFixed(2)}|${this.most.toFixed(2)}|${o.throttle.toFixed(2)}|${o.brake.toFixed(2)}|${this.snap.toFixed(2)}|${this.clutch.toFixed(2)}|${o.launch?.join()}|${this.trail.length ? this.trail[0].toFixed(0) : ''}|${o.rpm > G.red ? this.t.toFixed(2) : ''}`; if (key === this.key) return; this.key = key; this.draw(o, v);
+    this.trail.unshift(v); if (this.trail.length > 7) this.trail.pop();
+  }
+  private draw(o: Reading, v: number): void {
+    const g = this.g, G = this.G, k = this.k, step = (A1 - A0) / this.face.bars, snapTo = (a: number) => A0 + Math.round((a - A0) / step) * step, a = this.at(v), edge = snapTo(a), over = o.rpm > G.red, beat = over ? 0.5 + 0.5 * Math.cos(this.t * 46) : 0;
+    g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, this.canvas.width, this.canvas.height); g.drawImage(this.dim, 0, 0); g.setTransform(k, 0, 0, k, 0, 0);
+    if (over) { g.strokeStyle = css(rgb(RED), 0.35 + 0.65 * beat); g.lineWidth = 3; g.shadowColor = RED; g.shadowBlur = 16 * k; g.beginPath(); g.arc(C, C, R + 12, 0, TAU); g.stroke(); g.shadowBlur = 0; }
+    this.slice(this.lit, edge, snapTo(this.at(this.peak)), 0.30); this.slice(this.lit, A0 - 0.03, edge, 1); this.slice(this.hot, Math.max(A0, edge - step * 3), edge, 0.95);
+    // Where to hold the revs for the start
+    if (o.launch) { const [p, q] = o.launch, good = o.rpm >= p && o.rpm <= q, c = good ? '#7dffa8' : 'rgba(125,255,168,.6)'; g.strokeStyle = c; g.lineWidth = good ? 5 : 3; g.shadowColor = '#4dff8c'; g.shadowBlur = (good ? 14 : 5) * k; g.beginPath(); g.arc(C, C, R + 6, this.at(p), this.at(q)); g.stroke(); g.shadowBlur = 0; }
+    // The needle, and where it has just been
+    const needle = (b: number, alpha: number, wide: number): void => { g.save(); g.translate(C, C); g.rotate(b); g.globalAlpha = alpha; g.beginPath(); g.moveTo(R * 0.52, -wide); g.lineTo(R * 1.03, -0.5); g.lineTo(R * 1.03, 0.5); g.lineTo(R * 0.52, wide); g.closePath(); g.fill(); g.restore(); };
+    g.fillStyle = over ? RED : css(this.neon); this.trail.forEach((q, i) => { if (Math.abs(q - v) > G.top * 0.004) needle(this.at(q), 0.30 * (1 - i / 7), 2.4); }); g.shadowColor = over ? RED : css(this.neon); g.shadowBlur = 11 * k; g.fillStyle = '#ffffff'; needle(a, 1, 2.0); g.shadowBlur = 0;
+    // Shift lights: they close in from both sides and flash together when it is time
+    const lo = G.shift * 0.80, n = 10, part = Math.max(0, Math.min(1, (o.rpm - lo) / (G.shift - lo))), now = o.rpm >= G.shift && o.gear > 0, on = now ? this.t * 13 % 1 < 0.55 : true; for (let i = 0; i < n; i++) { const pair = Math.min(i, n - 1 - i) / (n / 2 - 0.5), b = -Math.PI / 2 + (i - (n - 1) / 2) * 0.088, x = C + Math.cos(b) * (R + 21), y = C + Math.sin(b) * (R + 21), lit = o.gear > 0 && part > pair * 0.92 + 0.02 && on, c = now ? '#ffffff' : pair < 0.34 ? css(this.neon) : pair < 0.7 ? '#ffd36a' : RED; g.fillStyle = lit ? c : 'rgba(236,239,241,.15)'; if (lit) { g.shadowColor = now ? css(this.neon) : c; g.shadowBlur = 12 * k; } g.beginPath(); g.arc(x, y, lit ? 4 : 3.2, 0, TAU); g.fill(); g.shadowBlur = 0; }
+    // Gear: comes in from the side it was shifted from, large, and settles
+    g.textAlign = 'center'; g.textBaseline = 'alphabetic'; const s = this.snap, name = o.gear > 0 ? String(o.gear) : o.gear < 0 ? 'R' : 'N'; g.save(); g.translate(C, C + 26 + this.up * s * s * 15); const big = 1 + 0.28 * s * s; g.scale(big, big); this.font(g, 104, 650); g.fillStyle = s > 0.01 ? css(mix([236, 239, 241], mix(this.neon, [255, 255, 255], 0.45), s)) : INK; if (s > 0.01) { g.shadowColor = css(this.neon); g.shadowBlur = 26 * s * k; } g.globalAlpha = 1 - 0.35 * s; g.fillText(name, 0, 0); g.restore();
+    this.font(g, 44, 600); g.fillStyle = INK; g.fillText(String(Math.round(o.kmh)), C, C + 68);
+    if (this.clutch > 0.02) { g.globalAlpha = this.clutch; g.fillStyle = '#ffd36a'; g.shadowColor = '#ffb020'; g.shadowBlur = 9 * k; this.font(g, 12.5, 650, 'condensed'); g.fillText('CLUTCH', C, C - 62); g.shadowBlur = 0; g.globalAlpha = 1; }
+    // Pedals: brake on the left, throttle on the right, filling upwards
+    const pedal = (x: number, from: number, to: number, c: string): void => { if (x < 0.01) return; g.strokeStyle = c; g.shadowColor = c; g.shadowBlur = 7 * k; g.lineWidth = 3.4; g.beginPath(); const b = from + (to - from) * x; g.arc(C, C, R + 19, from, b, b < from); g.stroke(); g.shadowBlur = 0; }; pedal(o.throttle, 0.62, -0.62, '#6fe39a'); pedal(o.brake, Math.PI - 0.62, Math.PI + 0.62, '#ff5a48');
+    if (G.boost) {
+      g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(this.small, 0, 0); g.restore(); const f = (x: number) => B0 + (B1 - B0) * Math.max(0, Math.min(1.04, x / G.boost)), b = f(this.boost), c = css(this.neon); g.strokeStyle = c; g.lineWidth = 3; g.shadowColor = c; g.shadowBlur = 8 * k; g.beginPath(); g.arc(BX, BY, BR - 12, B0, Math.max(B0 + 0.01, b)); g.stroke(); g.shadowBlur = 0; g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = 1.6; const m = f(this.most); g.beginPath(); g.moveTo(BX + Math.cos(m) * (BR - 9), BY + Math.sin(m) * (BR - 9)); g.lineTo(BX + Math.cos(m) * BR, BY + Math.sin(m) * BR); g.stroke();
+      g.strokeStyle = '#fff'; g.lineWidth = 2; g.lineCap = 'round'; g.beginPath(); g.moveTo(BX + Math.cos(b) * 15, BY + Math.sin(b) * 15); g.lineTo(BX + Math.cos(b) * (BR - 4), BY + Math.sin(b) * (BR - 4)); g.stroke(); g.lineCap = 'butt'; g.textBaseline = 'middle'; this.font(g, 17, 600); g.fillStyle = INK; g.fillText(this.boost.toFixed(1), BX, BY + 1); g.textBaseline = 'alphabetic';
+    }
   }
 }

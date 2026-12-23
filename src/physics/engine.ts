@@ -11,6 +11,7 @@ export interface EngineParams {
   /** Automatic gearbox. `up`: change up at this speed, plus this much more at full throttle. `brake`, `roll`: change down if the lower gear stays below the first figure and the engine has fallen below the second (`roll`: plus the third at full throttle). */
   shift: { up: [number, number]; brake: [number, number]; roll: [number, number, number]; /** Seconds in which a shift is not taken back, unless the engine really asks for it. Without it the gearbox answers every blink of the throttle. */ hold?: number };
   /** Engine speed for the quickest start. Clutch: where it begins to bite, over how many rpm it closes, and the speeds at which it stays closed. */ launch: number; clutch: [number, number, number, number];
+  /** Set in the workshop: how sluggish the turbo is, how the pedal opens (below 1: more at once), and engine braking. 1 or missing: from the factory. */ spool?: number; pedal?: number; braking?: number;
 }
 
 const RPM = [0, 800, 1500, 2000, 2500, 3000, 3500, 4000, 4500, 5000, 5500, 6000, 6500, 7000, 7500, 8000];
@@ -72,7 +73,7 @@ export class Engine {
    */
   spin = 0.1;
   antiLag = true;
-  /** With the clutch open the pedal asks for revs instead of torque, and the electronics hold them. 0: the clutch is closed. */ request = 0; /** Engine braking as set in the workshop, 1 = from the factory. */ braking = 1;
+  /** With the clutch open the pedal asks for revs instead of torque, and the electronics hold them. 0: the clutch is closed. */ request = 0; /** Engine braking as set in the workshop, 1 = from the factory. */ private braking = 1;
   /** 0-1: the driven wheels are about to lock, so the electronics take the engine braking back. */ relief = 0;
   cut = false; /** On the rev limiter: only some of the ignitions are dropped, so it roars and stutters. */ limiting = false;
   torque = 0;
@@ -82,10 +83,10 @@ export class Engine {
   private limiterTimer = 0;
   /** Shots on their way (seconds until each fires, strength), how much fuel went through lately, and time off the throttle. */
   private shots: { t: number; a: number }[] = []; private fuel = 0; private lifted = 9; private wasCut = false; private limitClock = 0;
-  private lastThrottle = 0; private vent = 0; private wasShift = false; private lastRpm = 0;
+  private lastThrottle = 0; private vent = 0; private wasShift = false; private lastRpm = 0; private readonly lazy: number;
   private seed = 1234567;
 
-  constructor(readonly p: EngineParams = BOXER) { this.inertia = p.inertia; this.limiter = p.limiter; this.idle = p.idle; this.omega = p.idle * Math.PI / 30; this.turbocharged = p.press !== null; if (!p.press) this.turbo = this.spin = 0; }
+  constructor(readonly p: EngineParams = BOXER) { this.lazy = 1.55 * (p.spool ?? 1); this.braking = p.braking ?? 1; this.inertia = p.inertia; this.limiter = p.limiter; this.idle = p.idle; this.omega = p.idle * Math.PI / 30; this.turbocharged = p.press !== null; if (!p.press) this.turbo = this.spin = 0; }
   get rpm(): number { return this.omega * 30 / Math.PI; }
   get boost(): number { return this.charge - 1; }
 
@@ -121,7 +122,7 @@ export class Engine {
     const pt = 2.95 * Math.pow(exhaust, 1.12) * (1 - 0.94 * wastegate);
     const n = this.turbo;
     const pc = 1.15 * Math.max(flow, 0.14) * n * n + 0.30 * n * n * n + 0.012;
-    this.turbo = Math.min(1.12, Math.sqrt(Math.max(0.0025, n * n + 2 * (pt - pc) * h / 1.55)));
+    this.turbo = Math.min(1.12, Math.sqrt(Math.max(0.0025, n * n + 2 * (pt - pc) * h / this.lazy)));
     this.charge += (1 + 2.05 * this.turbo * this.turbo - this.charge) * Math.min(1, h / 0.035);
   }
 
@@ -145,7 +146,7 @@ export class Engine {
     // Throttle body and manifold filling
     // The pedal asks for a share of the torque this engine speed can give, as the electronics of a rally car do it: half the pedal is half
     // the pull. The first bit only covers the engine's own friction. The share is taken of the air that is there, so the turbo keeps its lag
-    const pedal = Math.min(1, throttle), fric = this.p.friction[0] + this.p.friction[1] * rpm, full = lerpTable(this.p.rpm, this.p.torque, rpm) + fric, ask = (fric * Math.min(1, pedal / 0.08) + (full - fric) * pedal) / full, over = this.turbocharged ? 0.08 : 0, air = Math.min(this.charge, target + over), most = target + over;
+    const pedal = this.p.pedal && !this.request ? Math.min(1, throttle) ** this.p.pedal : Math.min(1, throttle), fric = this.p.friction[0] + this.p.friction[1] * rpm, full = lerpTable(this.p.rpm, this.p.torque, rpm) + fric, ask = (fric * Math.min(1, pedal / 0.08) + (full - fric) * pedal) / full, over = this.turbocharged ? 0.08 : 0, air = Math.min(this.charge, target + over), most = target + over;
     const pm = Math.max(0.28, Math.min(air, 0.15 + (air + (most - air) * PULL - 0.15) * ask));
     this.manifold += (pm - this.manifold) * Math.min(1, h / this.p.fill);
 

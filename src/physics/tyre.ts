@@ -20,6 +20,12 @@ export interface TyreParams {
   /** Vertical stiffness and damping. */
   kz: number;
   cz: number;
+  /** Set in the workshop. Pressure in steps from the factory's: more helps on hard ground, less on loose. Wheel tilt: more grip across against less along. */
+  press?: number; lat?: number; long?: number;
+}
+/** What `n` steps of pressure do to the grip on this ground. */
+export function pressed(n: number, g: Pick<GroundSample, 'mu' | 'loose'>): number {
+  const t = Math.max(0, Math.min(1, (g.mu - 0.82) / 0.2)), hard = (-0.35 - 0.65 * g.loose) * (1 - t) + (1 - 2.4 * g.loose) * t; return 1 + 0.0040 * n * hard - 0.00015 * n * n;
 }
 
 export const GRAVEL_TYRE: TyreParams = {
@@ -74,7 +80,7 @@ export function tyreForce(
   // Gravel gives way under extreme load: past about twice the normal wheel load the ground shears off instead of holding. Without this a
   // wheel landing sideways in a ditch holds with 5 g and trips the car over
   const load = fz / p.fz0, held = load > 1.9 ? 1.9 + 0.8 * (1 - Math.exp((1.9 - load) / 0.8)) : load, fh = held * p.fz0;
-  const mu = g.mu * p.grip * (1 - p.loadSens * Math.log2(Math.max(held, 0.15)));
+  const mu = g.mu * p.grip * (p.press ? pressed(p.press, g) : 1) * (1 - p.loadSens * Math.log2(Math.max(held, 0.15)));
   let fx = 0, fy = 0;
   if (s > 1e-6) {
     const f = mu * fh * frictionCurve(s, g.residual);
@@ -95,6 +101,7 @@ export function tyreForce(
     const pf = g.plow * fh * amount * Math.sqrt(Math.max(held, 0.2)) / slipSpeed;
     fx += pf * svx * 0.7; fy += pf * svy;
   }
+  if (p.lat !== undefined) { fx *= p.long!; fy *= p.lat; }
   // Damping for a calm standstill.
   const slow = Math.max(0, 1 - Math.hypot(vx, vy) / 1.5);
   if (slow > 0) {

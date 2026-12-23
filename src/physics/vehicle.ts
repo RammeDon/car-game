@@ -37,6 +37,7 @@ export interface VehicleParams {
   frontShare: number;
   dragArea: number; liftF: number; liftR: number;
   centreLock: { power: number; coast: number; brake: number };
+  /** Set in the workshop, all missing in a car from the factory: ride height (m more or less), steps of tyre pressure and radians of wheel tilt, front and rear. */ ride?: number; press?: [number, number]; tilt?: [number, number];
 }
 
 export const RALLY_CAR: VehicleParams = {
@@ -146,7 +147,8 @@ export class Vehicle {
   p: VehicleParams;
 
   constructor(public body: RAPIER.RigidBody | null, public ground: Ground, readonly spec: CarPhysics = CAR17) {
-    const p = this.p = { ...spec.vehicle, centreLock: { ...spec.vehicle.centreLock } }; this.engine = new Engine(spec.engine); this.drive = new Drivetrain({ ...spec.drive, frontShare: p.frontShare }); this.hull = spec.body.touch; this.tyre = { ...GRAVEL_TYRE, radius: p.tyreRadius }; this.rearTyre = { ...this.tyre, grip: p.rearGrip };
+    const p = this.p = { ...spec.vehicle, centreLock: { ...spec.vehicle.centreLock } }; this.engine = new Engine(spec.engine); this.drive = new Drivetrain({ ...spec.drive, frontShare: p.frontShare }); this.hull = spec.body.touch; this.tyre = { ...GRAVEL_TYRE, radius: p.tyreRadius }; this.rearTyre = { ...this.tyre, grip: p.rearGrip }; const ride = p.ride ?? 0;
+    if (p.press || p.tilt) for (const [t, i] of [[this.tyre, 0], [this.rearTyre, 1]] as const) { const n = p.press?.[i] ?? 0, k = p.tilt?.[i] ?? 0; t.press = n; t.kz *= 1 + 0.018 * n; t.relaxLat *= 1 - 0.022 * n; t.relaxLong *= 1 - 0.015 * n; t.lat = 1 - 0.9 * k; t.long = 1 + 1.15 * k; } // a tilt below zero leans the wheel in
     const a = p.wheelbase * (1 - p.frontWeight), b = p.wheelbase * p.frontWeight;
     const unsprung = p.unsprung;
     const corner = (front: boolean, left: boolean): CornerParams => {
@@ -156,10 +158,10 @@ export class Vehicle {
         spring: (front ? 36_000 : 32_000) * springs, springProg: 70_000, preload: (load - unsprung) * G,
         bumpLow: (front ? 3500 : 3150) * dampers, bumpHigh: 1300 * dampers, bumpKnee: 0.32,
         reboundLow: (front ? 5900 : 5300) * dampers, reboundHigh: 2300 * dampers, reboundKnee: 0.28,
-        bumpTravel: 0.145, droopTravel: 0.125,
+        bumpTravel: 0.145 + ride * 0.8, droopTravel: 0.125 - ride * 0.5,
         arb: front ? p.arbF : p.arbR,
         rollCentre: front ? 0.07 : 0.13, anti: front ? 0.12 : 0.16,
-        camber: front ? -0.035 : -0.022, camberGain: -0.55, toeGain: front ? -0.03 : 0.05,
+        camber: (front ? -0.035 : -0.022) + (p.tilt?.[front ? 0 : 1] ?? 0), camberGain: -0.55, toeGain: front ? -0.03 : 0.05,
         unsprung,
       };
     };
@@ -269,7 +271,7 @@ export class Vehicle {
 
   /** Which body points could reach the ground within this step. Usually none. */
   private findContacts(dt: number): void {
-    this.axes(); const t = this.touching, { L, U, F } = this, oz = this.p.wheelbase * (1 - this.p.frontWeight) - this.p.wheelbase / 2, oy = this.p.cgHeight, reach = this.speed * dt + 0.04; t.length = 0; this.groundHit.dv = 0;
+    this.axes(); const t = this.touching, { L, U, F } = this, oz = this.p.wheelbase * (1 - this.p.frontWeight) - this.p.wheelbase / 2, oy = this.p.cgHeight - (this.p.ride ?? 0), reach = this.speed * dt + 0.04; t.length = 0; this.groundHit.dv = 0;
     const H = this.hull; for (let i = 0; i < H.length; i++) { const q = H[i], a = q[0], b = q[1] - oy, c = q[2] + oz; if (this.py + L[1] * a + U[1] * b + F[1] * c - reach < this.ground.height(this.px + L[0] * a + U[0] * b + F[0] * c, this.pz + L[2] * a + U[2] * b + F[2] * c)) t.push(i); }
   }
 
@@ -457,7 +459,7 @@ export class Vehicle {
 
     // Bodywork on the ground: a stiff, well-damped push along the slope, with sliding friction
     if (this.touching.length) {
-      const oz = p.wheelbase * (1 - p.frontWeight) - p.wheelbase / 2, oy = p.cgHeight, hs = this.hs; let taken = 0;
+      const oz = p.wheelbase * (1 - p.frontWeight) - p.wheelbase / 2, oy = p.cgHeight - (p.ride ?? 0), hs = this.hs; let taken = 0;
       for (const i of this.touching) {
         const q = this.hull[i], a = q[0], b = q[1] - oy, c = q[2] + oz, rx = L[0] * a + U[0] * b + F[0] * c, ry = L[1] * a + U[1] * b + F[1] * c, rz = L[2] * a + U[2] * b + F[2] * c; this.ground.sample(this.px + rx, this.pz + rz, hs); const pen = (hs.height - this.py - ry) * hs.ny; if (pen <= 0) continue;
         const ux = this.vx + this.wy * rz - this.wz * ry, uy = this.vy + this.wz * rx - this.wx * rz, uz = this.vz + this.wx * ry - this.wy * rx, un = ux * hs.nx + uy * hs.ny + uz * hs.nz, soft = hs.kind === KIND.deep /* a snow bank is pressed down and pushed aside, it does not lift the car off its wheels */, fn = Math.min(45_000, Math.max(0, (soft ? BANK.lift * Math.min(pen, 0.32) + 95_000 * Math.min(Math.max(0, pen - 0.32), 0.40) : 95_000 * Math.min(pen, 0.40)) - (soft && pen < 0.32 ? 700 : un < 0 ? 5_200 : 3_600) * un)); if (fn <= 0) continue;

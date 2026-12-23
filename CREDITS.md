@@ -90,12 +90,13 @@ repacked by `tools/blender/trees.py`, `tools/blender/props.py`, `tools/blender/c
 
 ## Sounds
 
-Bangs and collisions are cut and layered from these recordings by `tools/assets/sounds.py` and `tools/assets/crashes.py`. All are CC0, checked on each
+Bangs, collisions and gear changes are cut and layered from these recordings by `tools/assets/sounds.py` and `tools/assets/crashes.py`. All are CC0, checked on each
 recording's own page. Buckling sheet metal, part of the groans and part of the scraping are put together from hundreds of small pieces of them.
 
 | Recording | By | Used for |
 |---|---|---|
 | [The Free Firearm Sound Library](https://archive.org/details/the-free-firearm-sound-effects-library-by-still-north-media): Mossberg, Model 12, Nova, Mosin Nagant, Tikka, CD | Still North Media | Exhaust bangs |
+| SSE Library, University of Southern California: [car gear shift lever](https://archive.org/details/SSE_Library_VEHICLES), [rifle bolts and levers](https://archive.org/details/SSE_Library_GUNS) | USC, SSE Library | Gear changes |
 | Freesound [475221](https://freesound.org/s/475221/), [476121](https://freesound.org/s/476121/) | Sheyvan | Sheet metal |
 | Freesound [569406](https://freesound.org/s/569406/), [569407](https://freesound.org/s/569407/), [569408](https://freesound.org/s/569408/), [569409](https://freesound.org/s/569409/), [569411](https://freesound.org/s/569411/), [569413](https://freesound.org/s/569413/) | Sheyvan | Weight |
 | Freesound [569470](https://freesound.org/s/569470/), [569474](https://freesound.org/s/569474/), [569482](https://freesound.org/s/569482/), [569485](https://freesound.org/s/569485/), [830873](https://freesound.org/s/830873/) | Sheyvan | Leaves and needles |
