@@ -1,0 +1,51 @@
+import { finish, hblend, type Layer, layer, lum, noiseAt, nrm, type Surface } from './ground.ts';
+import { carShade, mapNormal, mapUV, type N, RoughMaterial, W } from './shared.ts';
+import { attribute, cameraPosition, float, max, mix, normalize, positionWorld, smoothstep, texture, varying, vec2, vec3 } from './tsl.ts';
+
+/** Layers of the winter mountain, in the order of ALPS_LAYERS in assets.ts. */
+const TAR = 0, SNOW = 1, ROCK = 2, ICE = 3, GRASS = 4, SCREE = 5;
+
+interface Ground extends Surface { shine: N }
+/** Snow: bright, faintly blue in the shade, with single crystals that catch the sun up close. */
+function snowy(p: N): { l: Layer; color: N; glint: N } {
+  const l = layer(SNOW, p, 3.6, true), big = noiseAt(p.mul(0.013)), near = smoothstep(16, 3, positionWorld.sub(cameraPosition).length()), spark = smoothstep(0.80, 0.86, noiseAt(p.mul(7.3)).x.mul(0.55).add(noiseAt(p.yx.mul(9.1)).z.mul(0.45))).mul(near);
+  return { l, color: l.a.xyz.mul(mix(vec3(0.93, 0.96, 1.0), vec3(1.0, 0.995, 0.98), big.x)).mul(big.y.mul(0.10).add(0.93)), glint: spark };
+}
+/** Everything beside the road: rock where it is steep, dry grass and stones where it is not, and snow on whatever faces up. */
+function wild(p: N, nMap: N, sf: N): Ground {
+  const P = positionWorld, wx = nMap.x.abs().pow(3).toVar(), wz = nMap.z.abs().pow(3).toVar(), side = wx.div(wx.add(wz).max(1e-4)).toVar(), mid = noiseAt(p.mul(0.037)).toVar(), big = noiseAt(p.mul(0.0061));
+  // Rock is seen from the side, so its picture hangs on the wall instead of being stretched down it
+  const r1 = layer(ROCK, vec2(P.z.add(P.x.mul(0.25)), P.y), 5.2, false), r2 = layer(ROCK, vec2(P.x.add(P.z.mul(0.25)), P.y), 5.2, false), ra = mix(r2.a, r1.a, side).toVar(), rb = mix(r2.b, r1.b, side).toVar(), gr = layer(GRASS, p, 2.8, true), sc = layer(SCREE, p, 2.3, true), sn = snowy(p);
+  const steep = smoothstep(0.80, 0.60, nMap.y.add(mid.x.sub(0.5).mul(0.16))).toVar(), stones = max(sf.w.mul(0.85), smoothstep(0.93, 0.80, nMap.y).mul(0.7)).mul(mid.y.add(0.5).min(1)).mul(steep.oneMinus()).toVar();
+  const d = rb.xy.sub(0.5).mul(2), rockN = normalize(nMap.add(vec3(d.x.mul(side.oneMinus()), d.y.mul(0.8), d.x.mul(side)).mul(1.1))).toVar();
+  const wr = hblend(steep, ra.w), ws = hblend(stones, sc.a.w), wg = hblend(steep.oneMinus().mul(stones.oneMinus()), gr.a.w), t = wr.add(ws).add(wg).max(1e-3);
+  const strata = noiseAt(vec2(P.y.mul(0.21).add(mid.z.mul(0.5)), 0.31)).x, cr = ra.xyz.mul(mix(vec3(0.78, 0.80, 0.84), vec3(1.12, 1.06, 0.97), strata)).mul(big.z.mul(0.4).add(0.8)), cg = mix(gr.a.xyz, lum(gr.a.xyz).mul(vec3(1.12, 0.92, 0.55)), 0.4).mul(big.y.mul(0.5).add(0.68)), cs = sc.a.xyz.mul(0.92);
+  const c0 = cr.mul(wr).add(cs.mul(ws)).add(cg.mul(wg)).div(t), b0 = rb.mul(wr).add(sc.b.mul(ws)).add(gr.b.mul(wg)).div(t), n0 = normalize(mix(nrm(nMap, sc.b.mul(ws).add(gr.b.mul(wg)).div(ws.add(wg).max(1e-3)), float(1.0)), rockN, wr.div(t))).toVar();
+  // Snow: the map says how much, height and slope say where. On rock it lies on the ledges
+  const lie = smoothstep(0.50, 0.80, n0.y.add(mid.w.sub(0.5).mul(0.2))), cover = smoothstep(0.30, 0.70, sf.z.add(mid.x.sub(0.5).mul(0.35)).sub(gr.a.w.mul(wg.div(t)).mul(0.22)).add(0.05)).mul(mix(float(1), lie, steep.mul(0.85).add(0.15))).toVar();
+  return { color: mix(c0, sn.color, cover), normal: normalize(mix(n0, nrm(nMap, sn.l.b, float(0.75)), cover)), rough: mix(b0.z.mul(0.35).add(0.60), sn.l.b.z.mul(0.35).add(0.42).sub(sn.glint.mul(0.35)), cover), ao: mix(b0.w, float(1), cover.mul(0.8)), shine: mix(float(0.22), float(0.42).add(sn.glint.mul(2.2)), cover) };
+}
+
+/** The mountain itself. */
+export function mountainMaterial(): RoughMaterial {
+  const m = new RoughMaterial(), p = positionWorld.xz, nMap = mapNormal(p).toVar(), sf = texture(W.surfTex, mapUV(p)).toVar(), cav = texture(W.normalTex, mapUV(p)).z, w = wild(p, nMap, sf);
+  finish(m, { ...w, ao: w.ao.mul(cav.mul(0.7).add(0.65).min(1)) }, p, carShade(positionWorld), w.shine); return m;
+}
+
+/** Old mountain tarmac: worn wheel lines, patches of ice that can be read from the driver's seat, and snow driven smooth. */
+export function tarmacMaterial(): RoughMaterial {
+  const m = new RoughMaterial(), r = varying(attribute('road', 'vec4')), p = positionWorld.xz, s = r.x, x = r.y, w = r.w, e = r.z.abs().sub(w).toVar(), sf = texture(W.surfTex, mapUV(p)).toVar(), nMap = mapNormal(p).toVar(), n1 = noiseAt(vec2(s.mul(0.013), x.mul(0.55))), n2 = noiseAt(vec2(s.mul(0.045), x.mul(1.9))), n3 = noiseAt(p.mul(0.09)), n4 = noiseAt(p.mul(0.011)), fine = noiseAt(p.mul(0.61));
+  const g = (c: number, wd: number) => x.sub(c).div(wd).pow(2).pow(1.6).negate().exp(), lines = g(0.78, 0.42).add(g(-0.78, 0.42)).clamp(0, 1).mul(n2.y.mul(0.5).add(0.75)).clamp(0, 1).toVar(), tar = layer(TAR, p, 2.9, true), ic = layer(ICE, p, 2.1, true), sn = snowy(p), sc = layer(SCREE, p, 1.6, false), vg = wild(p, nMap, sf);
+  // Edge of the tarmac: broken, with grit washed against it
+  const edge = smoothstep(-0.10, 0.16, e.add(n2.w.sub(0.5).mul(0.30)).add(fine.x.sub(0.5).mul(0.16))).toVar(), grit = smoothstep(-0.95, 0.05, e.add(n1.x.sub(0.5).mul(0.9))).mul(smoothstep(0.35, 0.8, n3.w.add(sc.a.w.mul(0.35)))).mul(edge.oneMinus()).mul(0.75).toVar();
+  // Repairs: darker rectangles laid over the years
+  const lot = vec2(s.div(7.3), x.div(2.6).add(0.5)).toVar(), id = lot.floor(), f = lot.fract(), rnd = noiseAt(id.mul(vec2(0.137, 0.311)).add(0.07)).x, mend = smoothstep(0.66, 0.67, rnd).mul(smoothstep(0.02, 0.035, f.x)).mul(smoothstep(0.98, 0.965, f.x)).mul(smoothstep(0.05, 0.08, f.y)).mul(smoothstep(0.95, 0.92, f.y)).toVar();
+  const damp = smoothstep(0.42, 0.78, n4.x.add(n1.z.mul(0.25)).add(sf.x.mul(0.25))).mul(0.55).toVar(), dry = tar.a.xyz.mul(n4.y.mul(0.30).add(0.86)).mul(mix(float(1), float(0.86), lines)).mul(mix(float(1), float(0.62), mend)).mul(n2.z.mul(0.16).add(0.92)).mul(mix(float(1), float(0.62), damp)).toVar();
+  // Ice: the map gives the patch to half a metre, noise its ragged rim. White frost along the rim, dark and glassy inside
+  const raw = sf.x.add(fine.y.sub(0.5).mul(0.30)).add(ic.a.w.sub(0.5).mul(0.22)).toVar(), ice = smoothstep(0.34, 0.54, raw).toVar(), rim = smoothstep(0.20, 0.44, raw).mul(smoothstep(0.92, 0.52, raw)).toVar(), clear = smoothstep(0.35, 0.75, n3.x.mul(0.6).add(n1.y.mul(0.4))).mul(0.55);
+  const iceC = mix(ic.a.xyz.mul(vec3(0.86, 0.96, 1.05)).mul(0.92), dry.mul(0.50).add(vec3(0.020, 0.030, 0.038)), clear.mul(rim.oneMinus())).toVar(), snow = smoothstep(0.32, 0.66, sf.z.add(fine.z.sub(0.5).mul(0.35)).add(sn.l.a.w.sub(0.5).mul(0.20))).mul(edge.oneMinus()).toVar(), packed = lines.mul(0.62).add(0.10).toVar();
+  const c1 = mix(mix(mix(dry, sc.a.xyz.mul(0.8), grit), iceC, ice), vec3(0.62, 0.68, 0.74), rim.mul(0.42)), snowC = mix(sn.color, vec3(0.56, 0.64, 0.72), packed), c2 = mix(c1, snowC, snow), color = mix(c2, vg.color, edge);
+  const nt = nrm(nMap, mix(tar.b, sc.b, grit), mix(float(0.95), float(0.55), damp)), ni = nrm(nMap, ic.b, float(0.30)), ns = nrm(nMap, sn.l.b, packed.oneMinus().mul(0.9).add(0.15)), normal = normalize(mix(mix(mix(nt, ni, ice), ns, snow), vg.normal, edge));
+  const rt = mix(tar.b.z.mul(0.35).add(0.58).sub(lines.mul(0.10)), float(0.34), damp), ri = mix(ic.b.z.mul(0.5).add(0.07), float(0.055), clear), rs = mix(sn.l.b.z.mul(0.35).add(0.45), float(0.24), packed), rough = mix(mix(mix(rt, ri, ice), rs, snow), vg.rough, edge);
+  finish(m, { color, normal, rough, ao: mix(mix(mix(tar.b.w, float(1), ice), float(1), snow), vg.ao, edge) }, p, carShade(positionWorld), mix(mix(mix(float(0.42).add(damp.mul(0.45)), float(1), ice), float(0.55), snow), vg.shine, edge)); return m;
+}

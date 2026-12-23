@@ -10,9 +10,9 @@ export function setGround(g: GroundTextures): void { G = g; }
 export function setNoise(n: THREE.Texture): void { noise = n; }
 export const noiseAt = (p: N): N => texture(noise, p);
 
-interface Layer { a: N; b: N }
+export interface Layer { a: N; b: N }
 /** One ground layer. `free` breaks up the tiling by blending two random offsets. */
-function layer(i: number, p: N, scale: number, free: boolean): Layer {
+export function layer(i: number, p: N, scale: number, free: boolean): Layer {
   const q = p.mul(1 / scale).toVar();
   if (!free) return { a: texture(G.a, q).depth(i), b: texture(G.b, q).depth(i) };
   const k = noiseAt(p.mul(0.021 + i * 0.0017)).x.mul(9).toVar(), f = fract(k), ia = floor(k), off = (n: N) => vec2(n.mul(3.17).sin(), n.mul(7.31).sin()).mul(0.5).add(n.mul(0.37));
@@ -20,18 +20,18 @@ function layer(i: number, p: N, scale: number, free: boolean): Layer {
   const s = (tx: THREE.Texture, u: N) => texture(tx, u).depth(i).grad(dx, dy);
   return { a: mix(s(G.a, oa), s(G.a, ob), t).toVar(), b: mix(s(G.b, oa), s(G.b, ob), t).toVar() };
 }
-const lum = (c: N): N => dot(c, vec3(0.299, 0.587, 0.114));
+export const lum = (c: N): N => dot(c, vec3(0.299, 0.587, 0.114));
 /** Weight layers by their height so stones stick out of dirt instead of cross-fading. */
-const hblend = (w: N, h: N, k = 0.45): N => max(0, w.add(h.sub(0.5).mul(k)).mul(smoothstep(0, 0.06, w)));
+export const hblend = (w: N, h: N, k = 0.45): N => max(0, w.add(h.sub(0.5).mul(k)).mul(smoothstep(0, 0.06, w)));
 
-interface Surface { color: N; normal: N; rough: N; ao: N }
-function finish(m: RoughMaterial, s: Surface, p: N, extraAO: N, shine: N = 0.25): void {
+export interface Surface { color: N; normal: N; rough: N; ao: N }
+export function finish(m: RoughMaterial, s: Surface, p: N, extraAO: N, shine: N = 0.25): void {
   m.shine = shine;
   // Right under the car even the low sun hardly gets in
   m.colorNode = vec4(s.color.mul(extraAO.mul(0.62).add(0.38)), 1); m.normalNode = toView(s.normal); m.roughnessNode = s.rough; m.metalnessNode = float(0);
   m.aoNode = s.ao.mul(skyAt(p)).mul(extraAO).mul(U.ambient); m.envMapIntensity = 1;
 }
-const nrm = (base: N, d: N, k: N): N => normalize(vec3(base.x.add(d.x.sub(0.5).mul(2).mul(k)), base.y, base.z.sub(d.y.sub(0.5).mul(2).mul(k))));
+export const nrm = (base: N, d: N, k: N): N => normalize(vec3(base.x.add(d.x.sub(0.5).mul(2).mul(k)), base.y, base.z.sub(d.y.sub(0.5).mul(2).mul(k))));
 
 /** Verge, ditch and forest floor. Shared by the terrain and the edge of the road strip. */
 function wild(p: N, nMap: N, grassW: N, extra?: { stones: N }): { a: N; b: N; rough: N } {
@@ -50,9 +50,9 @@ const verge = (road: N): N => smoothstep(0.0, 0.7, road).mul(0.5);
 
 /** Rings of terrain around the camera, finer near it. Vertices read the height map. */
 export class Terrain {
-  readonly group = new THREE.Group(); private rings: { mesh: THREE.Mesh; cell: number; qx: number; qz: number }[] = []; private box = new THREE.Box3();
+  readonly group = new THREE.Group(); private rings: { mesh: THREE.Mesh; cell: number; qx: number; qz: number }[] = []; private box = new THREE.Box3(); private forest: RoughMaterial; /** Where a corner of the net lies: for every material that is laid over the hills. */ private corner: N; /** Lowest and highest ground, to skip what is out of view. */ private low = -70; private high = 80;
   constructor(levels = 8, private half = 64) {
-    const m = new RoughMaterial();
+    const m = this.forest = new RoughMaterial();
     const wp = Fn(() => {
       const g = positionGeometry.toVar(), d = max(g.x.abs(), g.z.abs()).div(half), t = smoothstep(0.72, 0.94, d), odd = fract(vec2(g.x, g.z).mul(0.5)).mul(2), q = vec2(g.x, g.z).sub(odd.mul(t).mul(vec2(g.x, g.z).sign())).toVar(), cell = modelWorldMatrix[0].x;
       const w = modelWorldMatrix.mul(vec4(q.x, 0, q.y, 1)).xyz.toVar(), road = texture(W.surfTex, mapUV(w.xz)).level(cell.max(0.5).log2().add(1)).y;
@@ -60,7 +60,7 @@ export class Terrain {
       const sink = mix(smoothstep(0.30, 0.80, road), smoothstep(0.01, 0.18, road), smoothstep(0.3, 0.9, cell)).mul(cell.mul(0.24).add(0.20));
       return vec3(q.x, heightAt(w.xz).sub(sink), q.y);
     });
-    m.positionNode = wp();
+    this.corner = wp; m.positionNode = wp();
     const p = positionWorld.xz, nMap = mapNormal(p).toVar(), sf = texture(W.surfTex, mapUV(p)).toVar(), w = wild(p, nMap, sf.w, { stones: verge(sf.y) }), cav = texture(W.normalTex, mapUV(p)).z;
     finish(m, { color: w.a, normal: nrm(nMap, w.b, float(0.9)), rough: w.rough, ao: w.b.w.mul(cav.mul(0.9).add(0.55).min(1)) }, p, carShade(positionWorld));
     // Quarters, so the part behind the camera is skipped
@@ -68,13 +68,15 @@ export class Terrain {
       const mesh = new THREE.Mesh(this.ring(l === 0 ? 0 : half / 2 - 3, qx, qz), m), cell = 0.25 * 2 ** l; mesh.scale.set(cell, 1, cell); mesh.renderOrder = 2; mesh.frustumCulled = false; mesh.receiveShadow = true; mesh.castShadow = false; this.group.add(mesh); this.rings.push({ mesh, cell, qx, qz });
     }
   }
+  /** Cover the hills with another material, null for the forest floor. `low`, `high`: how far they reach. */
+  wear(m: RoughMaterial | null, low = -70, high = 80): void { if (m && !m.positionNode) m.positionNode = this.corner(); for (const r of this.rings) r.mesh.material = m ?? this.forest; this.low = low; this.high = high; }
   private ring(hole: number, qx: number, qz: number): THREE.BufferGeometry {
     const h = this.half, n = 2 * h + 1, pos = new Float32Array(n * n * 3), idx: number[] = [];
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { pos[(j * n + i) * 3] = i - h; pos[(j * n + i) * 3 + 2] = j - h; }
     for (let j = qz * h; j < h + qz * h; j++) for (let i = qx * h; i < h + qx * h; i++) { if (hole && Math.abs(i - h + 0.5) < hole && Math.abs(j - h + 0.5) < hole) continue; const a = j * n + i; if ((i + j) & 1) idx.push(a, a + n, a + 1, a + 1, a + n, a + n + 1); else idx.push(a, a + n, a + n + 1, a, a + n + 1, a + 1); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(pos.length).map((_, i) => i % 3 === 1 ? 1 : 0), 3)); g.setIndex(idx); return g;
   }
-  update(cam: THREE.Vector3, view: THREE.Frustum): void { const h = this.half; for (const { mesh, cell, qx, qz } of this.rings) { const s = cell * 2, x = Math.round(cam.x / s) * s, z = Math.round(cam.z / s) * s; mesh.position.set(x, 0, z); this.box.min.set(x + (qx - 1) * h * cell, -70, z + (qz - 1) * h * cell); this.box.max.set(x + qx * h * cell, 80, z + qz * h * cell); mesh.visible = view.intersectsBox(this.box); } }
+  update(cam: THREE.Vector3, view: THREE.Frustum): void { const h = this.half; for (const { mesh, cell, qx, qz } of this.rings) { const s = cell * 2, x = Math.round(cam.x / s) * s, z = Math.round(cam.z / s) * s; mesh.position.set(x, 0, z); this.box.min.set(x + (qx - 1) * h * cell, this.low, z + (qz - 1) * h * cell); this.box.max.set(x + qx * h * cell, this.high, z + qz * h * cell); mesh.visible = view.intersectsBox(this.box); } }
 }
 
 /** The road itself, with coordinates along and across, so wheel lines, loose ridges and puddles stay sharp. */
@@ -104,9 +106,9 @@ export class Road {
     const rough = mix(mix(b.z.mul(0.30).add(0.66), mix(float(0.40), float(0.52), mudW), mudW.mul(0.8).add(damp.mul(1.1)).add(lines.mul(0.28)).min(1)), float(0.10), pud);
     finish(m, { color: mix(c, vec3(0.030, 0.026, 0.020), pud.mul(0.85)), normal: nrm(mix(nMap, vec3(0, 1, 0), pud.mul(0.8)), b, pud.oneMinus().mul(mix(float(1.45), float(2.0), wn.div(t))).mul(mix(float(1), n2.y.mul(0.35).add(0.16), mudW))), rough, ao: mix(b.w, float(1), pud) }, p, carShade(positionWorld), max(mix(lines.mul(0.42).add(damp.mul(0.5)).add(0.26), float(0.42), mudW), pud.mul(0.8)));
   }
-  /** Lay the road of a stage, in place of the one before. */
-  lay(d: StripData): void {
-    for (const q of this.parts) { this.group.remove(q.mesh); q.mesh.geometry.dispose(); } this.parts.length = 0; const m = this.material, { nA, nS } = d, seg = 128;
+  /** Lay the road of a stage, in place of the one before. `over`: another material than gravel. */
+  lay(d: StripData, over: THREE.Material | null = null): void {
+    for (const q of this.parts) { this.group.remove(q.mesh); q.mesh.geometry.dispose(); } this.parts.length = 0; const m = over ?? this.material, { nA, nS } = d, seg = 128;
     for (let j0 = 0; j0 < nS - 1; j0 += seg) {
       const j1 = Math.min(nS - 1, j0 + seg), rows = j1 - j0 + 1, a = j0 * nA, z = (j1 + 1) * nA, geo = new THREE.BufferGeometry(), idx: number[] = [];
       geo.setAttribute('position', new THREE.BufferAttribute(d.pos.slice(a * 3, z * 3), 3)); geo.setAttribute('normal', new THREE.BufferAttribute(d.nor.slice(a * 3, z * 3), 3)); geo.setAttribute('road', new THREE.BufferAttribute(d.road.slice(a * 4, z * 4), 4));

@@ -1,5 +1,5 @@
 import RAPIER from '@dimforge/rapier3d-compat';
-import { type Ground, makeSample } from './surface.ts';
+import { type Ground, KIND, makeSample } from './surface.ts';
 import { CAR17, type CarPhysics, Vehicle } from './vehicle.ts';
 
 export const DT = 1 / 120;
@@ -107,7 +107,7 @@ export class Sim {
     this.lastImpact = null; if (dv > 0.35) {
       // Only trees and rocks are solid objects, so the nearest one is what we hit
       let at: { x: number; z: number } = hit, kind: Impact['kind'] = 'ground'; if (!ground) { let best = 1e9; for (const o of this.live.keys()) { const q = nearest(o, t.x, t.z); if (q.d < best) { best = q.d; at = q; kind = o.kind ?? (o.h > 2 ? 'tree' : 'rock'); } } }
-      const x = at.x - t.x, z = at.z - t.z, right = -(x * c.L[0] + z * c.L[2]); if (ground) { const u = this.under; c.ground.sample(hit.x, hit.z, u); push[0] = u.nx; push[1] = u.ny; push[2] = u.nz; } // the ground pushes along its slope
+      const x = at.x - t.x, z = at.z - t.z, right = -(x * c.L[0] + z * c.L[2]); if (ground) { const u = this.under; c.ground.sample(hit.x, hit.z, u); push[0] = u.nx; push[1] = u.ny; push[2] = u.nz; if (u.kind === KIND.rock) kind = 'rock'; } // the ground pushes along its slope
       this.lastImpact = { speed: dv, x: t.x, y: t.y, z: t.z, kind, side: Math.max(-1, Math.min(1, right / 1.1)), graze: grazing(v, push[0], push[1], push[2]) };
     }
     this.mow();

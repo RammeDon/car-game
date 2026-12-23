@@ -70,10 +70,11 @@ const data: StageData = { seed: 700000 + P.origin * 1000 + seed % 1000, length: 
   // ---- Edges: rock in front of rock; walls, rails and gaps over the drops; snow banks elsewhere ----
   const E = rng(P.origin * 77 + 3), add = (from: number, to: number, side: 1 | -1, kind: EdgeKind) => { if (to - from > 3) alps.edges.push({ from: Math.round(from), to: Math.round(to), side, kind }); };
   for (const k of [0, 1] as const) {
-    const sd = (k ? -1 : 1) as 1 | -1; let i = 8; while (i < n - 8) {
-      const a = alps.rise[k][i], town = i > P.village[0] && i < P.village[1], fast = Math.abs(curve[i]) < 1 / 90, out = curve[i] * sd < -1 / 45; let kind: EdgeKind = 'bank', len = 24 + E() * 60;
-      if (town) { kind = E() < 0.5 ? 'wall' : 'bank'; len = 14 + E() * 22; } else if (a > 1.5) { kind = 'rock'; let j = i; while (j < n - 8 && alps.rise[k][j] > 1.1) j++; len = j - i; } else if (a < -1.2 || out) { const r = E(); kind = out ? (r < 0.72 ? 'wall' : 'rail') : r < 0.46 ? 'wall' : r < 0.70 ? (fast ? 'rail' : 'wall') : 'bank'; len = 18 + E() * 58; let j = i; while (j < i + len && j < n - 8 && !(alps.rise[k][j] > 1.5)) j++; len = j - i; } else { let j = i; while (j < i + len && j < n - 8 && !(alps.rise[k][j] > 1.5)) j++; len = j - i; }
-      len = Math.max(4, Math.round(len)); add(i, i + len, sd, kind); i += len + (kind === 'wall' && !out && E() < 0.45 ? 4 + Math.round(E() * 7) : 1);
+    const sd = (k ? -1 : 1) as 1 | -1, must = new Uint8Array(n); for (let j = 0; j < n; j++) if (Q.k[j] * sd < -1 / 42) for (let q = Math.max(0, j - 12); q <= Math.min(n - 1, j + 12); q++) must[q] = 1; // round the outside of every tight bend something solid, without a gap
+    let i = 8; while (i < n - 8) {
+      const a = alps.rise[k][i], town = i > P.village[0] && i < P.village[1], fast = Math.abs(curve[i]) < 1 / 90, out = must[i] === 1; let kind: EdgeKind = 'bank', len = 24 + E() * 60;
+      if (out && a <= 1.5) { kind = E() < 0.7 ? 'wall' : 'rail'; let j = i; while (j < n - 8 && must[j] && alps.rise[k][j] <= 1.5) j++; len = j - i; } else if (town) { kind = E() < 0.5 ? 'wall' : 'bank'; len = 14 + E() * 22; } else if (a > 1.5) { kind = 'rock'; let j = i; while (j < n - 8 && alps.rise[k][j] > 1.1) j++; len = j - i; } else if (a < -1.2 || out) { const r = E(); kind = out ? (r < 0.72 ? 'wall' : 'rail') : r < 0.46 ? 'wall' : r < 0.70 ? (fast ? 'rail' : 'wall') : 'bank'; len = 18 + E() * 58; let j = i; while (j < i + len && j < n - 8 && !(alps.rise[k][j] > 1.5)) j++; len = j - i; } else { let j = i; while (j < i + len && j < n - 8 && !(alps.rise[k][j] > 1.5)) j++; len = j - i; }
+      if (!out) { let j = i; while (j < i + len && j < n - 8 && !(must[j] && alps.rise[k][j] <= 1.5)) j++; len = j - i; } len = Math.max(4, Math.round(len)); add(i, i + len, sd, kind); i += len + (kind === 'wall' && !out && E() < 0.45 ? 4 + Math.round(E() * 7) : 1);
     }
   }
   // ---- The village: houses with their gable to the road, a lamp every 26 m on changing sides ----

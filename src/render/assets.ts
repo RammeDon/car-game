@@ -4,6 +4,7 @@ import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import { WORLD } from '../game/layout.ts';
 import type { StageData } from '../game/layout.ts';
 import type { Scatter } from '../game/scatter.ts';
+import type { Land } from './lands.ts';
 
 export const BASE = `${import.meta.env.BASE_URL}assets/`;
 export const MAP_N = 4096;
@@ -60,16 +61,17 @@ async function pixels(url: string, size: number): Promise<Uint8ClampedArray> {
   const b = await createImageBitmap(await (await fetch(BASE + url)).blob(), { colorSpaceConversion: 'none' }), c = new OffscreenCanvas(size, size), g = c.getContext('2d', { willReadFrequently: true })!; g.drawImage(b, 0, 0, size, size); b.close(); return g.getImageData(0, 0, size, size).data;
 }
 
-export const GROUND_LAYERS = ['packed', 'loose', 'stones', 'mud', 'grass', 'forest'];
 export interface GroundTextures { a: THREE.DataArrayTexture; b: THREE.DataArrayTexture }
 /** Layer arrays. a = colour + height, b = normal.xy + roughness + occlusion. */
-export async function loadGround(size: number, progress: Progress): Promise<GroundTextures> {
-  const n = GROUND_LAYERS.length, A = new Uint8Array(size * size * 4 * n), B = new Uint8Array(size * size * 4 * n); let done = 0;
-  await Promise.all(GROUND_LAYERS.map(async (k, l) => {
+/** `into`: write another landscape into the textures that are already there. */
+export async function loadGround(size: number, progress: Progress, layers: string[], into?: GroundTextures): Promise<GroundTextures> {
+  const n = layers.length, A = into ? into.a.image.data as unknown as Uint8Array : new Uint8Array(size * size * 4 * n), B = into ? into.b.image.data as unknown as Uint8Array : new Uint8Array(size * size * 4 * n); let done = 0;
+  await Promise.all(layers.map(async (k, l) => {
     const [c, m, h] = await Promise.all([pixels(`ground/${k}.webp`, size), pixels(`ground/${k}_n.webp`, size), pixels(`ground/${k}_h.webp`, size)]), o = l * size * size * 4;
     for (let i = 0; i < c.length; i += 4) { A[o + i] = c[i]; A[o + i + 1] = c[i + 1]; A[o + i + 2] = c[i + 2]; A[o + i + 3] = h[i]; B[o + i] = m[i]; B[o + i + 1] = m[i + 1]; B[o + i + 2] = m[i + 2]; B[o + i + 3] = h[i + 1]; }
     progress('ground', ++done / n);
   }));
+  if (into) { into.a.needsUpdate = into.b.needsUpdate = true; return into; }
   const mk = (d: Uint8Array, srgb: boolean, name: string) => { const t = new THREE.DataArrayTexture(d as never, size, size, n); t.name = name; t.format = THREE.RGBAFormat; t.type = THREE.UnsignedByteType; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; return t; };
   return { a: mk(A, true, 'ground-a'), b: mk(B, false, 'ground-b') };
 }
@@ -94,8 +96,8 @@ export const loadGLB = async (url: string): Promise<Map<string, THREE.Mesh>> => 
 
 export interface SkyInfo { texture: THREE.DataTexture; sun: THREE.Vector3; sunColor: THREE.Color; haze: THREE.Color; glow: THREE.Color; zenith: THREE.Color }
 /** Loads the sky, measures the sun and haze, and swaps the mirrored lower half for ground light. */
-export async function loadSky(): Promise<SkyInfo> {
-  const t = await new HDRLoader().setDataType(THREE.FloatType).loadAsync(BASE + 'sky/sky.hdr') as THREE.DataTexture, d = t.image.data as Float32Array, w = t.image.width, h = t.image.height, ch = d.length / (w * h);
+export async function loadSky(land: Land): Promise<SkyInfo> {
+  const t = await new HDRLoader().setDataType(THREE.FloatType).loadAsync(BASE + land.sky) as THREE.DataTexture, d = t.image.data as Float32Array, w = t.image.width, h = t.image.height, ch = d.length / (w * h); if (land.gain !== 1) for (let i = 0; i < d.length; i++) if (ch < 4 || i % 4 < 3) d[i] *= land.gain;
   let best = 0, bx = 0, by = 0; for (let y = 0; y < h / 2; y++) for (let x = 0; x < w; x++) { const i = (y * w + x) * ch, l = d[i] + d[i + 1] + d[i + 2]; if (l > best) { best = l; bx = x; by = y; } }
   const dir = (x: number, y: number) => { const u = (x + 0.5) / w, v = 1 - (y + 0.5) / h, th = (u - 0.5) * 2 * Math.PI, ph = (v - 0.5) * Math.PI; return new THREE.Vector3(Math.cos(ph) * Math.cos(th), Math.sin(ph), Math.cos(ph) * Math.sin(th)); };
   const sun = dir(bx, by).normalize(), haze = [0, 0, 0], glow = [0, 0, 0], zen = [0, 0, 0]; let nh = 0, ng = 0, nz = 0;
@@ -104,5 +106,5 @@ export async function loadSky(): Promise<SkyInfo> {
   // Tame the sun disc (the directional light supplies it) and fill the ground half with dim bounced light
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = (y * w + x) * ch; if (y < h * 0.5) { const m = Math.max(d[i], d[i + 1], d[i + 2]), lim = 14; if (m > lim) for (let k = 0; k < 3; k++) d[i + k] *= lim / m; } else { const f = Math.min(1, (y / h - 0.5) / 0.06), g = [0.20 * H.r, 0.19 * H.g, 0.13 * H.b], src = (Math.floor(h * 0.5) - 1) * w + x; for (let k = 0; k < 3; k++) d[i + k] = d[src * ch + k] * (1 - f) + g[k] * f; } }
   t.mapping = THREE.EquirectangularReflectionMapping; t.colorSpace = THREE.LinearSRGBColorSpace; t.needsUpdate = true; t.minFilter = t.magFilter = THREE.LinearFilter; t.generateMipmaps = false;
-  return { texture: t, sun, sunColor: new THREE.Color(1, 0.95, 0.875), haze: H, glow: C(glow, ng), zenith: C(zen, nz) };
+  return { texture: t, sun, sunColor: new THREE.Color(...land.sunColor), haze: H, glow: C(glow, ng), zenith: C(zen, nz) };
 }

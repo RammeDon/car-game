@@ -1,3 +1,4 @@
+import { alpScatter } from './alpscatter.ts';
 import { baseHeight, rng, vnoise, WORLD } from './layout.ts';
 import type { Obstacle } from '../physics/sim.ts';
 import type { RoadPoint, Stage } from './stage.ts';
@@ -25,7 +26,7 @@ export interface Scatter {
   sky: Uint8Array;
 }
 
-function sortChunks(items: number[]): { data: Float32Array; start: Uint32Array } {
+export function sortChunks(items: number[]): { data: Float32Array; start: Uint32Array } {
   const n = items.length / STRIDE, key = new Uint32Array(n), start = new Uint32Array(CHUNKS * CHUNKS + 1);
   for (let i = 0; i < n; i++) { const c = Math.floor((items[i * STRIDE] + WORLD / 2) / CHUNK), r = Math.floor((items[i * STRIDE + 2] + WORLD / 2) / CHUNK); key[i] = Math.max(0, Math.min(CHUNKS - 1, r)) * CHUNKS + Math.max(0, Math.min(CHUNKS - 1, c)); start[key[i] + 1]++; }
   for (let i = 0; i < CHUNKS * CHUNKS; i++) start[i + 1] += start[i];
@@ -40,7 +41,28 @@ export function forestDensity(x: number, z: number): number {
   return Math.max(0, Math.min(1, 0.80 + 0.95 * a + 0.30 * b));
 }
 
+/** Open sky over every place: less under crowns and beside walls of trees. */
+export function openSky(trees: number[]): Uint8Array {
+  const half = WORLD / 2;
+  // Canopy density to open-sky fraction, two blur radii: the crowns overhead and the walls of trees beside
+  const gn = WORLD / 2, dens = new Float32Array(gn * gn);
+  for (let i = 0; i < trees.length; i += STRIDE) {
+    const h = TREE_HEIGHT[trees[i + 5]] * trees[i + 3], rad = Math.max(1, Math.round(h * 0.11)), cx = Math.floor((trees[i] + half) / 2), cz = Math.floor((trees[i + 2] + half) / 2), amt = Math.min(1, h / 15) * 1.1 / (rad * rad + 1);
+    for (let b = -rad; b <= rad; b++) for (let a = -rad; a <= rad; a++) { const x = cx + a, z = cz + b; if (x >= 0 && z >= 0 && x < gn && z < gn && a * a + b * b <= rad * rad) dens[z * gn + x] += amt; }
+  }
+  const blur = (src: Float32Array, r: number) => {
+    const t = new Float32Array(src.length), o = new Float32Array(src.length), n = 2 * r + 1;
+    for (let z = 0; z < gn; z++) { let s = 0; for (let x = -r; x < gn; x++) { if (x + r < gn) s += src[z * gn + x + r]; if (x - r - 1 >= 0) s -= src[z * gn + x - r - 1]; if (x >= 0) t[z * gn + x] = s / n; } }
+    for (let x = 0; x < gn; x++) { let s = 0; for (let z = -r; z < gn; z++) { if (z + r < gn) s += t[(z + r) * gn + x]; if (z - r - 1 >= 0) s -= t[(z - r - 1) * gn + x]; if (z >= 0) o[z * gn + x] = s / n; } }
+    return o;
+  };
+  const b1 = blur(blur(dens, 1), 2), b2 = blur(blur(dens, 5), 5), sky = new Uint8Array(gn * gn);
+  for (let i = 0; i < sky.length; i++) sky[i] = Math.round(255 * Math.max(0.10, Math.min(1, Math.exp(-0.9 * b1[i]) * (0.35 + 0.65 * Math.exp(-1.6 * b2[i])))));
+  return sky;
+}
+
 export function buildScatter(stage: Stage): Scatter {
+  if (stage.alps) return alpScatter(stage);
   const R = rng(stage.data.seed + 99), half = WORLD / 2, trees: number[] = [], plants: number[] = [], obstacles: Obstacle[] = [];
   const p: RoadPoint = { s: 0, d: 0, i: 0, dist: 0 };
   // Coarse distance to the road for the hills beyond the corridor
@@ -131,20 +153,7 @@ export function buildScatter(stage: Stage): Scatter {
       const kind = u < 0.80 ? (vnoise(q.x / 23, q.z / 23, 53) + (Y() - 0.5) > 0 ? 2 : 1) : u < 0.90 ? 4 + Math.floor(Y() * 4) : u < 0.95 ? 8 + Math.floor(Y() * 4) : 29 + Math.floor(Y() * 3); plants.push(q.x, stage.shape(q.x, q.z) - 0.02, q.z, kind < 3 ? 0.95 + Y() * 0.45 : kind < 8 ? 0.7 + Y() * 0.5 : 0.35 + Y() * 0.4, Y() * 6.2832, kind, Y(), 0);
     }
   }
-  // Canopy density to open-sky fraction, two blur radii: the crowns overhead and the walls of trees beside
-  const gn = WORLD / 2, dens = new Float32Array(gn * gn);
-  for (let i = 0; i < trees.length; i += STRIDE) {
-    const h = TREE_HEIGHT[trees[i + 5]] * trees[i + 3], rad = Math.max(1, Math.round(h * 0.11)), cx = Math.floor((trees[i] + half) / 2), cz = Math.floor((trees[i + 2] + half) / 2), amt = Math.min(1, h / 15) * 1.1 / (rad * rad + 1);
-    for (let b = -rad; b <= rad; b++) for (let a = -rad; a <= rad; a++) { const x = cx + a, z = cz + b; if (x >= 0 && z >= 0 && x < gn && z < gn && a * a + b * b <= rad * rad) dens[z * gn + x] += amt; }
-  }
-  const blur = (src: Float32Array, r: number) => {
-    const t = new Float32Array(src.length), o = new Float32Array(src.length), n = 2 * r + 1;
-    for (let z = 0; z < gn; z++) { let s = 0; for (let x = -r; x < gn; x++) { if (x + r < gn) s += src[z * gn + x + r]; if (x - r - 1 >= 0) s -= src[z * gn + x - r - 1]; if (x >= 0) t[z * gn + x] = s / n; } }
-    for (let x = 0; x < gn; x++) { let s = 0; for (let z = -r; z < gn; z++) { if (z + r < gn) s += t[(z + r) * gn + x]; if (z - r - 1 >= 0) s -= t[(z - r - 1) * gn + x]; if (z >= 0) o[z * gn + x] = s / n; } }
-    return o;
-  };
-  const b1 = blur(blur(dens, 1), 2), b2 = blur(blur(dens, 5), 5), sky = new Uint8Array(gn * gn);
-  for (let i = 0; i < sky.length; i++) sky[i] = Math.round(255 * Math.max(0.10, Math.min(1, Math.exp(-0.9 * b1[i]) * (0.35 + 0.65 * Math.exp(-1.6 * b2[i])))));
+  const sky = openSky(trees);
   const t = sortChunks(trees), q = sortChunks(plants);
   return { trees: t.data, treeStart: t.start, plants: q.data, plantStart: q.start, obstacles, sky };
 }

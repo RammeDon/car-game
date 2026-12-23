@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import type { Vehicle } from '../physics/vehicle.ts';
 import { DT } from '../physics/sim.ts';
+import { KIND } from '../physics/surface.ts';
 import { type N, noMotionMRT, skyAt, U } from './shared.ts';
 import { attribute, cameraPosition, cameraViewMatrix, float, Fn, mix, normalize, positionGeometry, positionWorld, smoothstep, texture, uv, varying, vec2, vec3, vec4 } from './tsl.ts';
 import { FEEL } from '../game/speedfeel.ts';
@@ -30,7 +31,7 @@ export class Pool {
 
 interface P { x: number; y: number; z: number; vx: number; vy: number; vz: number; age: number; life: number; s0: number; s1: number; rot: number; vr: number; a: number; f: number; wet: number }
 interface Leaf { x: number; y: number; z: number; vx: number; vy: number; vz: number; age: number; life: number; s: number; r: number; vr: number; t: number }
-interface Stone { x: number; y: number; z: number; vx: number; vy: number; vz: number; age: number; s: number; r: number; vr: number }
+interface Stone { x: number; y: number; z: number; vx: number; vy: number; vz: number; age: number; s: number; r: number; vr: number; /** Snow or ice. */ white?: boolean }
 
 export class Effects {
   readonly group = new THREE.Group(); private puffs: P[] = []; private stones: Stone[] = []; private leaves: Leaf[] = []; private leafAcc = 0; private litter: Pool; private readonly maxLeaves = 300; /** Speed effects, 0..1. */ amount = 0; private dust: Pool; private rocks: Pool; private acc = [0, 0, 0, 0]; private sacc = [0, 0, 0, 0]; private seed = 3;
@@ -43,7 +44,8 @@ export class Effects {
     const f = varying(b.z), t = texture(puffTexture(), vec2(f.mod(2), f.div(2).floor()).add(vec2(uv().x, uv().y.oneMinus()).mul(0.984).add(0.008)).mul(0.5)), wet = varying(b.w), v = normalize(positionWorld.sub(cameraPosition)), cs = v.dot(U.sunDir), g = float(0.62), hg = float(1).sub(g.mul(g)).div(float(1).add(g.mul(g)).sub(g.mul(cs).mul(2)).pow(1.5)).mul(0.25);
     // Lit by the open sky and, against the sun, glowing through
     const pw = positionWorld, bil = noiseAt(vec2(pw.x.add(pw.z.mul(0.6)).mul(0.13), pw.y.mul(0.19).sub(U.time.mul(0.018)))).x, fine = noiseAt(vec2(pw.z.sub(pw.x.mul(0.7)).mul(0.41), pw.y.mul(0.52).sub(U.time.mul(0.05)))).y, puffy = bil.mul(0.65).add(fine.mul(0.35)).toVar();
-    const sky = skyAt(positionWorld.xz), body = mix(vec3(0.70, 0.625, 0.515), vec3(0.34, 0.30, 0.25), wet), light = U.haze.mul(sky.mul(0.85).add(0.10)).mul(t.y.mul(0.50).add(0.50)).mul(puffy.mul(1.25).add(0.38)).add(U.sunColor.mul(sky.pow(1.6)).mul(hg.mul(1.25).add(0.30)).mul(t.y));
+    const sky = skyAt(positionWorld.xz), body = mix(mix(vec3(0.70, 0.625, 0.515), vec3(0.34, 0.30, 0.25), wet.min(1)), vec3(0.92, 0.95, 1.0), wet.sub(1).clamp(0, 1)), // dust, mud, snow and tyre smoke
+    light = U.haze.mul(sky.mul(0.85).add(0.10)).mul(t.y.mul(0.50).add(0.50)).mul(puffy.mul(1.25).add(0.38)).add(U.sunColor.mul(sky.pow(1.6)).mul(hg.mul(1.25).add(0.30)).mul(t.y));
     // Every puff is eaten away from its edge inwards by its own noise, so the cloud ends in wisps instead of a dome
     const own = vec2(uv().x.add(f.mul(0.31)), uv().y.add(varying(b.x).mul(0.17))), eat = noiseAt(own.mul(0.55)).x.mul(0.6).add(noiseAt(own.mul(1.7)).y.mul(0.4)), dens = smoothstep(0.0, 0.62, t.x.sub(eat.oneMinus().mul(0.62)).add(0.06));
     // Thin out in front of the lens, so a slide never hides the car from the chase camera
@@ -53,7 +55,7 @@ export class Effects {
     // Leaves, needles and grass whirled up behind the car: small tumbling flakes
     const lm = new THREE.MeshStandardNodeMaterial({ roughness: 0.85, side: THREE.DoubleSide }); lm.positionNode = Fn(() => { const p = positionGeometry, u = b.x, w = b.x.mul(0.73).add(b.y.mul(6.3)), y1 = p.y.mul(u.cos()), z1 = p.y.mul(u.sin()); return vec3(p.x.mul(w.cos()).add(z1.mul(w.sin())), y1, z1.mul(w.cos()).sub(p.x.mul(w.sin()))).mul(a.w).add(a.xyz); })(); const lt = varying(b.y); lm.colorNode = vec4(mix(mix(vec3(0.26, 0.17, 0.05), vec3(0.16, 0.075, 0.03), smoothstep(0.35, 0.45, lt)), vec3(0.10, 0.13, 0.04), smoothstep(0.70, 0.78, lt)), 1); lm.aoNode = skyAt(positionWorld.xz); const flake = new THREE.PlaneGeometry(1, 0.55, 2, 1); { const p = flake.attributes.position; for (let i = 0; i < p.count; i++) { p.setZ(i, Math.abs(p.getX(i)) * 0.35); if (Math.abs(p.getX(i)) > 0.4) p.setY(i, p.getY(i) * 0.25); } flake.computeVertexNormals(); } this.litter = new Pool(flake, lm, this.maxLeaves); this.group.add(this.litter.mesh);
     // Tyre marks: a ribbon behind each wheel that darkens and streaks the road
-    const tm = new THREE.MeshStandardNodeMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }), k = attribute('mark', 'vec4'), kv = varying(k), n = noiseAt(vec2(kv.y.mul(0.8), kv.x.mul(0.4))), rib = smoothstep(0.05, 0.35, kv.x.abs().oneMinus()).mul(n.x.mul(1.1).add(0.25)); tm.colorNode = vec4(mix(vec3(0.105, 0.092, 0.072), vec3(0.060, 0.048, 0.034), kv.w), rib.mul(kv.z).clamp(0, 0.85)); tm.roughnessNode = mix(float(0.92), float(0.5), kv.w); tm.aoNode = skyAt(positionWorld.xz); tm.normalNode = cameraViewMatrix.mul(vec4(0, 1, 0, 0)).xyz;
+    const tm = new THREE.MeshStandardNodeMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }), k = attribute('mark', 'vec4'), kv = varying(k), n = noiseAt(vec2(kv.y.mul(0.8), kv.x.mul(0.4))), rib = smoothstep(0.05, 0.35, kv.x.abs().oneMinus()).mul(n.x.mul(1.1).add(0.25)); tm.colorNode = vec4(mix(mix(mix(vec3(0.105, 0.092, 0.072), vec3(0.060, 0.048, 0.034), kv.w.min(1)), vec3(0.016, 0.016, 0.017), kv.w.sub(1).clamp(0, 1)), vec3(0.42, 0.50, 0.59), kv.w.sub(2).clamp(0, 1)), rib.mul(kv.z).clamp(0, 0.85)); /* dust, mud, rubber, pressed snow */ tm.roughnessNode = mix(float(0.92), float(0.5), kv.w.min(1)); tm.aoNode = skyAt(positionWorld.xz); tm.normalNode = cameraViewMatrix.mul(vec4(0, 1, 0, 0)).xyz;
     for (let i = 0; i < 4; i++) {
       const S = this.SEG, g2 = new THREE.BufferGeometry(), pos = new Float32Array(S * 6), col = new Float32Array(S * 8), idx: number[] = []; for (let j = 0; j < S - 1; j++) idx.push(j * 2, j * 2 + 2, j * 2 + 1, j * 2 + 1, j * 2 + 2, j * 2 + 3); g2.setAttribute('position', new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage)); g2.setAttribute('mark', new THREE.BufferAttribute(col, 4).setUsage(THREE.DynamicDrawUsage)); g2.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(S * 6).map((_, q2) => q2 % 3 === 1 ? 1 : 0), 3)); g2.setIndex(idx);
       const mesh = new THREE.Mesh(g2, tm); mesh.frustumCulled = false; mesh.receiveShadow = true; mesh.renderOrder = 1; this.group.add(mesh); this.trail.push({ mesh, pos, col, head: 0, last: new THREE.Vector3(1e9, 0, 0), on: [] });
@@ -74,11 +76,12 @@ export class Effects {
   emit(car: Vehicle): void {
     const R = () => this.R(), sp = car.speed;
     if (this.amount > 0 && car.wheels.some(w => w.contact)) {
-      const off = car.wheels.filter(w => w.contact && w.ground.kind > 2).length / 4; this.leafAcc += FEEL.leaves * this.amount * (0.45 + 1.6 * off) * DT;
+      const off = car.wheels.filter(w => w.contact && w.ground.kind > 2 && w.ground.kind < KIND.asphalt).length / 4, bare = car.wheels.filter(w => w.ground.kind >= KIND.asphalt).length / 4; this.leafAcc += FEEL.leaves * this.amount * (0.45 + 1.6 * off) * (1 - bare) * DT;
       while (this.leafAcc > 1) { this.leafAcc -= 1; if (this.leaves.length >= this.maxLeaves - 5) this.leaves.shift(); const w = car.wheels[2 + (R() < 0.5 ? 0 : 1)], k = 0.42 + R() * 0.3; this.leaves.push({ x: w.px + (R() - 0.5) * 0.9 - car.F[0] * 0.5, y: w.py + 0.08 + R() * 0.25, z: w.pz + (R() - 0.5) * 0.9 - car.F[2] * 0.5, vx: car.vx * k + (R() - 0.5) * 3.2, vy: 1.4 + R() * 2.6, vz: car.vz * k + (R() - 0.5) * 3.2, age: 0, life: 1.3 + R() * 1.3, s: off > 0.2 && R() < 0.6 ? 0.025 + R() * 0.035 : 0.018 + R() * 0.030, r: R() * 6.28, vr: (R() - 0.5) * 26, t: off > 0.2 ? 0.45 + R() * 0.55 : R() * 0.8 }); }
     }
     for (let i = 0; i < 4; i++) {
       const w = car.wheels[i]; if (!w.contact) { this.trail[i].last.set(1e9, 0, 0); continue; }
+      if (w.ground.kind >= KIND.asphalt) { this.winter(car, i); continue; }
       const g = w.ground, wet = g.kind === 2 ? 1 : 0, slip = w.force.slipSpeed, dry = Math.min(1, 0.30 + g.loose) * (1 - wet * 0.85), rear = i > 1 ? 1 : 0.55, rate = dry * rear * (Math.min(1, sp / 24) * 40 + Math.min(1, slip / 9) * 60 + (sp > 6 ? 6 : 0));
       this.acc[i] += rate * DT;
       while (this.acc[i] > 1) {
@@ -97,6 +100,19 @@ export class Effects {
     }
   }
 
+  /** On the mountain: smoke from sliding tyres on tarmac, splinters from ice, clouds and lumps from snow. */
+  private winter(car: Vehicle, i: number): void {
+    const R = () => this.R(), w = car.wheels[i], g = w.ground, slip = w.force.slipSpeed, sp = car.speed, k = g.kind, soft = k === KIND.snow || k === KIND.deep, rear = i > 1 ? 1 : 0.55, F = car.F;
+    this.acc[i] += (soft ? rear * (Math.min(1, sp / 24) * (k === KIND.deep ? 70 : 34) + Math.min(1, slip / 9) * 60) : k === KIND.ice ? Math.max(0, Math.min(1, (slip - 2) / 8)) * 14 : k === KIND.rock ? 0 : Math.max(0, Math.min(1, (slip - 4.5) / 9)) * 46) * DT;
+    while (this.acc[i] > 1) { this.acc[i] -= 1; if (this.puffs.length >= this.maxPuffs) this.puffs.shift(); const h = Math.min(1, slip / 10), q = 0.10 + 0.16 * R(), smoke = !soft && k !== KIND.ice; this.puffs.push({ x: w.px + (R() - 0.5) * 0.32 - F[0] * 0.25, y: w.py + 0.10 + R() * 0.12, z: w.pz + (R() - 0.5) * 0.32 - F[2] * 0.25, vx: car.vx * q + w.slipX * -0.18 + (R() - 0.5) * 1.3, vy: smoke ? 0.5 + R() * 0.6 : 0.5 + R() * (0.8 + h * 1.6), vz: car.vz * q + w.slipZ * -0.18 + (R() - 0.5) * 1.3, age: 0, life: smoke ? 1.3 + R() * 1.6 : soft ? 0.9 + R() * 1.5 : 0.5 + R() * 0.5, s0: smoke ? 0.35 + R() * 0.2 : 0.45 + R() * 0.4, s1: smoke ? 1.5 + R() * 1.6 : 1.4 + R() * 1.7, rot: R() * 6.28, vr: (R() - 0.5) * 0.7, a: smoke ? 0.10 + 0.22 * h : soft ? 0.34 + 0.40 * R() : 0.20, f: Math.floor(R() * 4), wet: 2 }); }
+    this.sacc[i] += (soft ? Math.min(1, slip / 7) * 46 + (sp > 10 ? (k === KIND.deep ? 22 : 5) : 0) : k === KIND.ice ? Math.min(1, slip / 9) * 7 : k === KIND.rock ? Math.min(1, slip / 8) * 22 : 0) * DT;
+    while (this.sacc[i] > 1) { this.sacc[i] -= 1; if (this.stones.length > 250) this.stones.shift(); const v = 1.2 + slip * 0.5 * R() + sp * 0.10, l = Math.hypot(w.slipX, w.slipZ) || 1, white = k !== KIND.rock; this.stones.push({ x: w.px, y: w.py + 0.05, z: w.pz, vx: car.vx * 0.35 - w.slipX / l * v + (R() - 0.5) * 2.2, vy: 1.1 + R() * (1.5 + slip * 0.2), vz: car.vz * 0.35 - w.slipZ / l * v + (R() - 0.5) * 2.2, age: 0, s: (white ? 0.008 : 0.005) + R() ** 3 * (white ? 0.034 : 0.018), r: R() * 6.28, vr: (R() - 0.5) * 30, white }); }
+    // Black lines from locked and spinning wheels on tarmac, pressed tracks in snow, scratches in ice
+    const t = this.trail[i], d = Math.hypot(w.px - t.last.x, w.pz - t.last.z); if (d <= 0.22) return; const fresh = d > 3, dx = fresh ? F[0] : (w.px - t.last.x) / d, dz = fresh ? F[2] : (w.pz - t.last.z) / d, half = 0.09 + Math.min(0.03, slip * 0.003), h = t.head, S = this.SEG, str = soft ? 0.30 + Math.min(0.25, slip * 0.04) : k === KIND.ice ? Math.min(0.12, slip * 0.012) : Math.max(0, Math.min(0.85, (slip - 2.5) * 0.13)), lx = dz * half, lz = -dx * half;
+    for (const sd of [1, -1]) { const q = h * 2 + (sd > 0 ? 0 : 1); t.pos[q * 3] = w.px + lx * sd; t.pos[q * 3 + 1] = this.ground(w.px + lx * sd, w.pz + lz * sd) + 0.018; t.pos[q * 3 + 2] = w.pz + lz * sd; t.col[q * 4] = sd; t.col[q * 4 + 1] = (t.col[(((h + S - 1) % S) * 2) * 4 + 1] || 0) % 4000 + d % 3; t.col[q * 4 + 2] = fresh ? 0 : str; t.col[q * 4 + 3] = soft ? 3 : 2; }
+    const nx = (h + 1) % S; for (const q of [nx * 2, nx * 2 + 1]) { t.pos[q * 3] = w.px; t.pos[q * 3 + 1] = w.py; t.pos[q * 3 + 2] = w.pz; t.col[q * 4 + 2] = 0; } t.head = nx; t.last.set(w.px, 0, w.pz); t.mesh.geometry.attributes.position.needsUpdate = true; t.mesh.geometry.attributes.mark.needsUpdate = true;
+  }
+
   update(dt: number, cam: THREE.Vector3): void {
     const D = this.drift; let n = 0;
     for (const p of this.puffs) {
@@ -105,7 +121,7 @@ export class Effects {
     this.puffs = this.puffs.filter(p => p.age < p.life); const o = this.order; o.length = this.puffs.length; for (let i = 0; i < o.length; i++) o[i] = i; const dist = (p: P) => (p.x - cam.x) ** 2 + (p.y - cam.y) ** 2 + (p.z - cam.z) ** 2; o.sort((a, b) => dist(this.puffs[b]) - dist(this.puffs[a]));
     for (const i of o) { const p = this.puffs[i], t = p.age / p.life, s = p.s0 + (p.s1 - p.s0) * (1 - Math.exp(-p.age * 1.7)), al = p.a * Math.min(1, p.age * 9) * (1 - t) ** 2.1; this.dust.put(n++, p.x, p.y + s * 0.08, p.z, s, p.rot, al, p.f, p.wet); } this.dust.flush(n); n = 0;
     for (const q of this.stones) { q.age += dt; q.vy -= 9.81 * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt; q.r += q.vr * dt; if (q.vy < 0) { const h = this.ground(q.x, q.z) + q.s * 0.6; if (q.y < h) { q.y = h; q.vy *= -0.32; q.vx *= 0.55; q.vz *= 0.55; q.vr *= 0.5; } } }
-    this.stones = this.stones.filter(q => q.age < 2.2); for (const q of this.stones) this.rocks.put(n++, q.x, q.y, q.z, q.s, q.r, 0.7 + (q.s * 731 % 0.6), 0, 0); this.rocks.flush(n); n = 0;
+    this.stones = this.stones.filter(q => q.age < 2.2); for (const q of this.stones) this.rocks.put(n++, q.x, q.y, q.z, q.s, q.r, q.white ? 4.2 : 0.7 + (q.s * 731 % 0.6), 0, 0); this.rocks.flush(n); n = 0;
     // Flakes slow down quickly and then flutter to the ground
     for (const q of this.leaves) { q.age += dt; const h = Math.exp(-dt * 2.4); q.vx = D.x + (q.vx - D.x) * h; q.vz = D.z + (q.vz - D.z) * h; q.vy += (-9.81 - q.vy * 7) * dt; const fl = Math.min(1, q.age * 2) * 0.7; q.x += (q.vx + Math.sin(q.age * 9 + q.r) * fl) * dt; q.y += q.vy * dt; q.z += (q.vz + Math.cos(q.age * 8 + q.t * 9) * fl) * dt; q.r += q.vr * dt * Math.exp(-q.age * 0.6); const g = this.ground(q.x, q.z) + 0.012; if (q.y < g) { q.y = g; q.vx *= 0.8; q.vz *= 0.8; q.vy = 0; q.vr *= 0.7; } }
     this.leaves = this.leaves.filter(q => q.age < q.life); for (const q of this.leaves) this.litter.put(n++, q.x, q.y, q.z, q.s * Math.min(1, (q.life - q.age) * 5), q.r, q.t, 0, 0); this.litter.flush(n);

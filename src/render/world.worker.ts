@@ -1,12 +1,13 @@
 import { baseHeight, vnoise, WORLD } from '../game/layout.ts';
 import { buildScatter, forestDensity } from '../game/scatter.ts';
-import { type RoadPoint, Stage } from '../game/stage.ts';
+import { type Cover, type RoadPoint, Stage, WALL } from '../game/stage.ts';
 
 /** Turns the stage into GPU data: height, normal and surface maps, plants, the road strip. */
 const N = 4096, CELL = WORLD / N, half = WORLD / 2;
 const post = (m: unknown, t: Transferable[]) => (self as unknown as { postMessage(m: unknown, t: Transferable[]): void }).postMessage(m, t);
 const sst = (a: number, b: number, x: number) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
+const cov: Cover = { ice: 0, snow: 0 }, BANKED = 1.9;
 function raster(stage: Stage, r0: number, r1: number): void {
   const rows = r1 - r0, g0 = Math.max(0, r0 - 1), g1 = Math.min(N, r1 + 1), gr = g1 - g0;
   const H = new Float32Array(gr * N), S = new Uint8Array(rows * N * 4), p: RoadPoint = { s: 0, d: 0, i: 0, dist: 0 };
@@ -25,6 +26,13 @@ function raster(stage: Stage, r0: number, r1: number): void {
       H[j * N + i] = h;
       const r = zi - r0; if (r < 0 || r >= rows) continue;
       const k = (r * N + i) * 4; let packed = 0, road = 0, mud = 0, grass = 0.12;
+      if (stage.alps) { // the mountain: ice, tarmac, snow (on the road and beside it), loose stones
+        let ice = 0, tar = 0, snow = 0, stones = 0; if (done) {
+          const w = stage.at(stage.w, p.s) / 2, e = p.dist - w; tar = 1 - sst(-0.10, 0.22, e + 0.10 * vnoise(x / 0.9, z / 0.9, 61)); if (e < 0.6) { stage.cover(p, x, z, cov); ice = cov.ice; snow = cov.snow; } const b = stage.at(stage.banks[p.d >= 0 ? 0 : 1], p.s);
+          if (e > -0.3) snow = Math.max(snow * (1 - sst(0, 0.5, e)), sst(-0.1, 0.35, e) * Math.max(sst(0.08, 0.3, b) * (1 - sst(BANKED, BANKED + 0.8, e)), stage.white(x, z, h), stage.at(stage.snow, p.s))); stones = sst(0, 0.5, e) * (1 - sst(WALL + 1.5, WALL + 6, e));
+        } else snow = stage.white(x, z, h);
+        S[k] = ice * 255; S[k + 1] = tar * 255; S[k + 2] = snow * 255; S[k + 3] = stones * 255; continue;
+      }
       if (done) {
         const w = stage.at(stage.w, p.s) / 2, e = p.dist - w; packed = e < 0.5 ? stage.packed(p) : 0; road = 1 - sst(-0.05, 0.75, e + 0.25 * vnoise(x / 1.1, z / 1.1, 61)); mud = stage.at(stage.mud, p.s) * (1 - sst(0.5, 2.5, e));
         grass = (1 - sst(3.0, 9.0, e + 2.0 * vnoise(x / 6, z / 6, 62))) * 0.95 + 0.05;

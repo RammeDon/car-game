@@ -61,6 +61,9 @@ const cutoff = (u: N, size: N): N => {
 };
 /** Conifers are greyer and more olive than the scans. */
 const olive = (c: N): N => mix(c, vec3(c.dot(vec3(0.3, 0.6, 0.1))).mul(vec3(1.0, 1.04, 0.80)), 0.30);
+/** Winter: how much snow lies on something that faces `up` (1 = straight up) at a place. Always 0 in the forests. */
+const SNOW = vec3(0.76, 0.82, 0.90);
+const snowOn = (up: N, wp: N): N => mix(U.frost.x, U.frost.y, smoothstep(U.snowline.sub(80), U.snowline.add(30), wp.y)).mul(smoothstep(-0.10, 0.62, up.add(noiseAt(wp.xz.mul(0.23).add(wp.y.mul(0.31))).x.sub(0.5).mul(1.1)))).clamp(0, 1);
 /** Light that shines through leaves and needles when looking towards the sun. */
 function through(color: N, wp: N, amount: number): N {
   const v = normalize(wp.sub(cameraPosition)), f = v.dot(U.sunDir).max(0).pow(3); return color.mul(U.sunColor).mul(f.mul(amount * 0.42)).mul(skyAt(wp.xz).pow(1.4)).min(vec3(1.4));
@@ -72,10 +75,10 @@ function treeMaterials(kind: 'fir' | 'spruce', t: Record<string, THREE.Texture>,
   wood.positionNode = place(vc.y.mul(0.5), 0.20); const bark = texture(t.bark, uv()), wp = varying(place(vc.y.mul(0.5), 0));
   // Moss creeps up the shady side
   const wn = worldNormal(), moss = smoothstep(0.45, 0.75, noiseAt(wp.xz.mul(0.31).add(wp.y.mul(0.23))).x.add(wn.z.mul(-0.12))).mul(smoothstep(4.5, 0.2, wp.y.sub(varying(ia().y)))).mul(0.75);
-  wood.colorNode = vec4(mix(bark.xyz.mul(vec3(0.92, 0.86, 0.78)), vec3(0.075, 0.095, 0.022), moss), 1); wood.normalNode = toView(wn); wood.roughnessNode = float(0.9); wood.aoNode = vc.x.mul(skyAt(wp.xz)).mul(U.ambient); if (fade) wood.maskNode = cut;
+  wood.colorNode = vec4(mix(mix(bark.xyz.mul(vec3(0.92, 0.86, 0.78)), vec3(0.075, 0.095, 0.022), moss), SNOW, snowOn(wn.y.sub(0.45), wp).mul(0.9)), 1); wood.normalNode = toView(wn); wood.roughnessNode = float(0.9); wood.aoNode = vc.x.mul(skyAt(wp.xz)).mul(U.ambient); if (fade) wood.maskNode = cut;
   leaf.positionNode = place(vc.y, 0.34); const c = texture(t[kind + '_twig'], uv()), tint = varying(ib().z), wl = varying(place(vc.y, 0)), age = vc.z;
   const full = c.xyz.mul(mix(vec3(0.36, 0.45, 0.44), vec3(0.54, 0.55, 0.42), tint)).mul(kind === 'fir' ? 1.05 : 0.95).mul(mix(float(0.75), float(1.12), age)).mul(vc.x.mul(0.62).add(0.38)), dapple = smoothstep(0.36, 0.62, noiseAt(vec2(wl.x.add(wl.z.mul(0.6)).mul(0.83), wl.y.add(wl.z.mul(0.35)).mul(0.71))).x).mul(0.62).add(0.46), col = olive(full).mul(dapple).toVar();
-  leaf.colorNode = vec4(col, 1);  leaf.normalNode = toView(normalize(worldNormal())); leaf.roughnessNode = float(0.72); leaf.aoNode = vc.x.mul(vc.x.mul(0.6).add(0.4)).mul(skyAt(wl.xz).pow(1.35).mul(0.80).add(0.08)).mul(U.ambient); leaf.emissiveNode = through(col, wl, 0.60).mul(vc.x); leaf.maskNode = cut.and(c.w.greaterThan(cutoff(uv(), vec2(2048, 2048))));
+  const white = snowOn(worldNormal().y.abs().mul(0.9).sub(0.12), wl).toVar(); leaf.colorNode = vec4(mix(col, SNOW, white), 1);  leaf.normalNode = toView(normalize(worldNormal())); leaf.roughnessNode = float(0.72); leaf.aoNode = vc.x.mul(vc.x.mul(0.6).add(0.4)).mul(skyAt(wl.xz).pow(1.35).mul(0.80).add(0.08)).mul(U.ambient); leaf.emissiveNode = through(col, wl, 0.60).mul(vc.x).mul(white.oneMinus()); leaf.maskNode = cut.and(c.w.greaterThan(cutoff(uv(), vec2(2048, 2048))));
   return { wood, leaf };
 }
 
@@ -98,7 +101,7 @@ function impostorMaterial(alb: THREE.Texture, nor: THREE.Texture, meta: Record<s
   const n = texture(nor, u).xyz.toVar(), nx = n.x.sub(0.5).mul(2), ny = n.y.sub(0.5).mul(2), nz = float(1).sub(nx.mul(nx)).sub(ny.mul(ny)).max(0.05).sqrt(), vr = varying(right), vf = varying(flat), wn = vr.mul(nx).add(vec3(0, ny, 0)).add(vf.mul(nz));
   const tint = varying(b.z), wp = varying(pos), col = c.xyz.mul(mix(vec3(0.36, 0.45, 0.44), vec3(0.54, 0.55, 0.42), tint)).toVar(), vd = varying(d);
   // The cut-off varies with noise fixed to the tree, which breaks up solid outlines. Noise fixed to the screen would leave dots against the sky
-  m.colorNode = vec4(olive(col).mul(smoothstep(0.02, 0.42, n.z).mul(0.62).add(0.38)), 1); m.maskNode = dither().lessThan(smoothstep(fadeU.x, fadeU.y, vd)).and(c.w.greaterThan(cutoff(u, vec2(2048, 6144)))); m.normalNode = toView(normalize(wn)); m.roughnessNode = float(0.8); m.aoNode = n.z.mul(skyAt(wp.xz).pow(1.35).mul(0.80).add(0.08)).mul(U.ambient); m.emissiveNode = through(col, wp, 0.58).mul(n.z); return m;
+  const white = snowOn(wn.y.sub(0.02), wp).mul(n.z.mul(0.5).add(0.5)).toVar(); m.colorNode = vec4(mix(olive(col), SNOW, white).mul(smoothstep(0.02, 0.42, n.z).mul(0.62).add(0.38)), 1); m.maskNode = dither().lessThan(smoothstep(fadeU.x, fadeU.y, vd)).and(c.w.greaterThan(cutoff(u, vec2(2048, 6144)))); m.normalNode = toView(normalize(wn)); m.roughnessNode = float(0.8); m.aoNode = n.z.mul(skyAt(wp.xz).pow(1.35).mul(0.80).add(0.08)).mul(U.ambient); m.emissiveNode = through(col, wp, 0.58).mul(n.z).mul(white.oneMinus()); return m;
 }
 
 function cardMaterial(alb: THREE.Texture, nor: THREE.Texture): THREE.MeshStandardNodeMaterial {
@@ -110,7 +113,8 @@ function cardMaterial(alb: THREE.Texture, nor: THREE.Texture): THREE.MeshStandar
 
 function grassMaterial(): THREE.MeshStandardNodeMaterial {
   const m = new RoughMaterial({ side: THREE.DoubleSide }), vc = vertexColor(), b = ib(), wp = varying(place(vc.w, 0)), d = varying(ia().xyz.sub(cameraPosition).length()); m.positionNode = place(vc.w, 0.13);
-  const col = vc.xyz.mul(mix(vec3(0.55, 0.60, 0.50), vec3(0.77, 0.70, 0.58), varying(b.z))).toVar(); m.colorNode = vec4(col, 1); m.maskNode = dither().greaterThan(smoothstep(23.5, 25.5, d)); m.normalNode = toView(normalize(worldNormal().mul(vec3(0.7, 1, 0.7)).add(vec3(0, 0.6, 0)))); m.roughnessNode = float(0.62); m.aoNode = vc.w.mul(0.75).add(0.25).mul(skyAt(wp.xz)).mul(U.ambient); m.emissiveNode = through(col, wp, 0.9).mul(vc.w); return m;
+  const green = vc.xyz.mul(mix(vec3(0.55, 0.60, 0.50), vec3(0.77, 0.70, 0.58), varying(b.z))), col = mix(green, vec3(green.dot(vec3(0.3, 0.6, 0.1))).mul(vec3(1.55, 1.18, 0.66)), U.frost.y.min(1).mul(0.85)).toVar(); // dead and yellow in winter
+  m.colorNode = vec4(col, 1); m.maskNode = dither().greaterThan(smoothstep(23.5, 25.5, d)); m.normalNode = toView(normalize(worldNormal().mul(vec3(0.7, 1, 0.7)).add(vec3(0, 0.6, 0)))); m.roughnessNode = float(0.62); m.aoNode = vc.w.mul(0.75).add(0.25).mul(skyAt(wp.xz)).mul(U.ambient); m.emissiveNode = through(col, wp, 0.9).mul(vc.w); return m;
 }
 function leafyMaterial(map: THREE.Texture, tint: N, flex: number): THREE.MeshStandardNodeMaterial {
   const m = new RoughMaterial({ side: THREE.DoubleSide }), vc = vertexColor(), wp = varying(place(vc.y, 0)), c = texture(map, uv()).xyz.mul(tint).toVar(), d = varying(ia().xyz.sub(cameraPosition).length()); m.positionNode = place(vc.y, flex);
@@ -118,7 +122,7 @@ function leafyMaterial(map: THREE.Texture, tint: N, flex: number): THREE.MeshSta
 }
 function solidMaterial(map: THREE.Texture, mossy: number): THREE.MeshStandardNodeMaterial {
   const m = new RoughMaterial(), vc = vertexColor(), wp = varying(place(float(0), 0)), wn = worldNormal(); m.positionNode = place(float(0), 0);
-  const moss = smoothstep(0.45, 0.72, wn.y.mul(0.55).add(noiseAt(wp.xz.mul(0.55)).x.mul(0.6)).sub(0.12)).mul(mossy); m.colorNode = vec4(mix(texture(map, uv()).xyz, vec3(0.085, 0.10, 0.025).mul(noiseAt(wp.xz.mul(2.1)).y.add(0.5)), moss), 1); m.normalNode = toView(normalize(wn)); m.roughnessNode = float(0.88); m.aoNode = vc.x.mul(skyAt(wp.xz)).mul(U.ambient); return m;
+  const moss = smoothstep(0.45, 0.72, wn.y.mul(0.55).add(noiseAt(wp.xz.mul(0.55)).x.mul(0.6)).sub(0.12)).mul(mossy); const winter = U.frost.y.min(1); m.colorNode = vec4(mix(mix(texture(map, uv()).xyz, vec3(0.085, 0.10, 0.025).mul(noiseAt(wp.xz.mul(2.1)).y.add(0.5)), moss.mul(winter.oneMinus())), SNOW, snowOn(wn.y.sub(0.35), wp)), 1); m.normalNode = toView(normalize(wn)); m.roughnessNode = float(0.88); m.aoNode = vc.x.mul(skyAt(wp.xz)).mul(U.ambient); return m;
 }
 
 function quad(crossed: number, w = 1): THREE.BufferGeometry {

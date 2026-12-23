@@ -1,0 +1,4 @@
+/** neiges, forward: all three cars, driven like a person with a controller and like a machine, without leaving the road. */
+import { expect, it } from 'vitest';
+import { drive } from './stagedrive.ts';
+for (const car of ['car17', 'car30', 'car6']) for (const [kind, pace] of [['ideal', 0.85], ['pad', 0.78]] as const) it(`${car} ${kind}`, async () => { Object.assign(process.env, { STAGE: 'neiges', DIR: 'forward', CAR: car }); const r = await drive(kind, pace, 420); expect(r.finished).toBe(true); expect(r.resets).toBe(0); expect(r.sent).toBe(0); expect(r.spins).toBe(0); }, 90_000);

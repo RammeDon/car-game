@@ -4,6 +4,7 @@ import { mirrorLight } from './mirror.ts';
 import type { Vehicle } from '../physics/vehicle.ts';
 import type { CarShape } from './carshape.ts';
 import { loadGLB, type SkyInfo, tex } from './assets.ts';
+import { type Land, LANDS } from './lands.ts';
 import { noiseAt } from './ground.ts';
 import { carMRT, type N, noMotionMRT, toView, U } from './shared.ts';
 import { LAYER_CAR } from './sky.ts';
@@ -21,14 +22,14 @@ const CABIN = new Set(['carbon', 'cage', 'suit', 'glove', 'dash', 'lining', 'fab
 class Surroundings extends (THREE as unknown as { TempNode: new (type: string) => any }).TempNode {
   constructor(private env: THREE.Texture, private gain: N) { super('vec3'); }
   /** A scene may bring its own surroundings: the garage does. The shader is built for each scene on its own. */
-  setup(b: { scene?: THREE.Scene; context: { getUV(n: unknown, b: unknown): N; getTextureLevel(n: unknown): N } }): N { const hall = b.scene?.userData.hall as { map: THREE.Texture; gain: N } | undefined, l = pmremTexture(hall?.map ?? this.env, U.carInv.mul(vec4(b.context.getUV(this, b), 0)).xyz, b.context.getTextureLevel(this)).mul(this.gain); return hall ? l.mul(hall.gain) : l; }
+  setup(b: { scene?: THREE.Scene; context: { getUV(n: unknown, b: unknown): N; getTextureLevel(n: unknown): N } }): N { const hall = b.scene?.userData.hall as { map: THREE.Texture; gain: N } | undefined, look = pmremTexture(hall?.map ?? this.env, U.carInv.mul(vec4(b.context.getUV(this, b), 0)).xyz, b.context.getTextureLevel(this)), l = look.mul(this.gain); if (!hall) CarModel.looks.add(look as unknown as { value: THREE.Texture }); return hall ? l.mul(hall.gain) : l; }
 }
 
 /** What the car reflects: sky above a wall of trees with a gap along the road, gravel below. */
-function reflectionMap(sky: SkyInfo, imp: THREE.Texture): THREE.DataTexture {
+function reflectionMap(sky: SkyInfo, imp: THREE.Texture, land: Land): THREE.DataTexture {
   const w = 1024, h = 512, src = sky.texture.image.data as unknown as Float32Array, sw = sky.texture.image.width, sh = sky.texture.image.height, sc = src.length / (sw * sh), out = new Float32Array(w * h * 4), c = new OffscreenCanvas(w, h), g = c.getContext('2d', { willReadFrequently: true })!; let seed = 5; const R = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
   const im = imp.image as ImageBitmap, el = (y: number) => (0.5 - y / h) * Math.PI;
-  for (const [n, d0, d1] of [[260, 40, 90], [170, 16, 40], [70, 8, 16]]) for (let i = 0; i < n; i++) {
+  for (const [n, d0, d1] of [[260, 40, 90], [170, 16, 40], [70, 8, 16]]) for (let i = 0; i < n * land.mirror.trees; i++) {
     const az = R() * 2 * Math.PI, dist = d0 + (d1 - d0) * R(), gap = Math.abs(Math.sin(az - Math.PI / 2)) ; // the road runs along the car's Z axis
     if (Math.abs(dist * Math.cos(az)) < 5.5 && gap > 0.2) continue;
     const row = Math.floor(R() * 6), H = row < 3 ? 15 : 12, top = Math.atan((H - 1) / dist), bot = Math.atan(-1 / dist), y0 = (0.5 - top / Math.PI) * h, y1 = (0.5 - bot / Math.PI) * h, ph = y1 - y0, pw = Math.max(ph * 0.5 , Math.atan(H * 0.25 / dist) / Math.PI * w * 0.5), x = az / (2 * Math.PI) * w, br = 0.20 + 0.30 * dist / 90;
@@ -37,7 +38,7 @@ function reflectionMap(sky: SkyInfo, imp: THREE.Texture): THREE.DataTexture {
   const px = g.getImageData(0, 0, w, h).data, hz = sky.haze;
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     const i = (y * w + x) * 4, s = (Math.min(sh - 1, Math.floor(y / h * sh)) * sw + Math.floor(x / w * sw)) * sc, a = px[i + 3] / 255, e = el(y);
-    for (let k = 0; k < 3; k++) { const H = [hz.r, hz.g, hz.b][k]; let v = src[s + k]; if (e < 0.0) v = H * [0.30, 0.285, 0.245][k] * (0.55 + 0.45 * Math.min(1, -e * 2.5)); const t = (px[i + k] / 255) ** 2.2 * H * 0.85 + H * 0.02; out[i + k] = v * (1 - a) + t * a; } out[i + 3] = 1;
+    for (let k = 0; k < 3; k++) { const H = [hz.r, hz.g, hz.b][k]; let v = src[s + k]; if (e < 0.0) v = H * land.mirror.ground[k] * (0.55 + 0.45 * Math.min(1, -e * 2.5)); const t = (px[i + k] / 255) ** 2.2 * H * 0.85 + H * 0.02; out[i + k] = v * (1 - a) + t * a; } out[i + 3] = 1;
   }
   const t = new THREE.DataTexture(out as never, w, h, THREE.RGBAFormat, THREE.FloatType); t.mapping = THREE.EquirectangularReflectionMapping; t.colorSpace = THREE.LinearSRGBColorSpace; t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t;
 }
@@ -56,10 +57,10 @@ export class CarModel {
     const p = g.attributes.position, order = Array.from({ length: p.count }, (_, i) => i).sort((a, b) => p.getX(a) - p.getX(b)); let box = new THREE.Box3(), last = -1e9; const done = () => { if (!box.isEmpty()) this.tailLamps.push(box.getCenter(new THREE.Vector3())); box = new THREE.Box3(); };
     for (const i of order) { const x = p.getX(i); if (x - last > 0.05) done(); last = x; box.expandByPoint(new THREE.Vector3(x, p.getY(i), p.getZ(i))); } done();
   }
-  async load(renderer: THREE.WebGPURenderer, sky: SkyInfo, imp: THREE.Texture, car: Vehicle): Promise<void> {
+  async load(renderer: THREE.WebGPURenderer, sky: SkyInfo, imp: THREE.Texture, car: Vehicle, land: Land): Promise<void> {
     const [m, livery] = await Promise.all([loadGLB(`car/${this.shape.id}.glb`), tex(`car/${this.shape.id}.webp`, true, false)]); livery.flipY = false; livery.anisotropy = 16;
     const p = car.p; this.livery = livery; this.offset.set(0, -p.cgHeight, p.wheelbase * (1 - p.frontWeight) - p.wheelbase / 2);
-    const env = CarModel.around(renderer, sky, imp);
+    const env = CarModel.around(renderer, sky, imp, land);
     const mats = this.materials(livery, env); this.root.add(this.body); this.body.position.copy(this.offset);
     // Static parts are merged per material to keep draw calls low
     const groups = new Map<string, THREE.BufferGeometry[]>();
@@ -129,8 +130,11 @@ export class CarModel {
   }
 
   private livery: THREE.Texture | null = null; private static env: { sky: SkyInfo; map: THREE.Texture } | null = null;
+  /** The lookups into the surroundings in every car material, to be pointed at another sky. */ static readonly looks = new Set<{ value: THREE.Texture }>();
+  /** Another landscape: all cars mirror it from now on. */
+  static surround(renderer: THREE.WebGPURenderer, sky: SkyInfo, imp: THREE.Texture, land: Land): void { const was = this.env?.map; this.env = null; const map = this.around(renderer, sky, imp, land); for (const q of this.looks) q.value = map; was?.dispose(); }
   /** What all cars reflect under one sky. */
-  private static around(renderer: THREE.WebGPURenderer, sky: SkyInfo, imp: THREE.Texture): THREE.Texture { if (this.env?.sky !== sky) { const m = reflectionMap(sky, imp); this.env = { sky, map: (new THREE.PMREMGenerator(renderer as never) as unknown as { fromEquirectangular(t: THREE.Texture): THREE.RenderTarget }).fromEquirectangular(m).texture }; m.dispose(); } return this.env.map; }
+  private static around(renderer: THREE.WebGPURenderer, sky: SkyInfo, imp: THREE.Texture, land: Land = LANDS.forest): THREE.Texture { if (this.env?.sky !== sky) { const m = reflectionMap(sky, imp, land); this.env = { sky, map: (new THREE.PMREMGenerator(renderer as never) as unknown as { fromEquirectangular(t: THREE.Texture): THREE.RenderTarget }).fromEquirectangular(m).texture }; m.dispose(); } return this.env.map; }
   /** Takes the car off the graphics card. */
   dispose(): void { this.root.removeFromParent(); this.root.traverse(o => { const m = o as THREE.Mesh; m.geometry?.dispose(); for (const q of Array.isArray(m.material) ? m.material : m.material ? [m.material] : []) q.dispose(); }); this.livery?.dispose(); this.gaugeTex?.dispose(); this.tripTex?.dispose(); }
   setView(inside: boolean): void { for (const o of this.driverHead) o.visible = !inside; }
