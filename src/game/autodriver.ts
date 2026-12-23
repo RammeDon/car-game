@@ -62,7 +62,7 @@ export class AutoDriver {
 export class KeyboardBot {
   left = false; right = false; up = false; down = false;
   private clock = 0; private delay = 0; private pending = [false, false, false, false];
-  private ideal: AutoDriver;
+  private ideal: AutoDriver; lead = 0.22;
   constructor(private stage: Stage, private car: Vehicle, pace: number, private intent: () => number) { this.ideal = new AutoDriver(stage, car, pace); }
   get s(): number { return this.ideal.s; } get offRoad(): number { return this.ideal.offRoad; } get stuck(): boolean { return this.ideal.stuck; }
   update(dt: number): void {
@@ -71,9 +71,10 @@ export class KeyboardBot {
     if (this.clock <= 0) {
       this.clock = 0.11; this.delay = 0.10;
       // Aim at a point on the line, like eyes on the road
-      const st = this.stage, v = Math.max(4, c.speed), look = 5 + v * 0.72, sT = Math.min(st.n - 2, this.s + look), yaw = st.at(st.hd, sT), off = st.at(st.line, sT);
-      const tx = st.at(st.px, sT) + Math.cos(yaw) * off - c.px, tz = st.at(st.pz, sT) - Math.sin(yaw) * off - c.pz;
-      const vel = c.speed > 2 ? Math.atan2(c.vx, c.vz) : c.yaw, e = Math.atan2(tx, tz) - vel;
+      const st = this.stage, v = Math.max(4, c.speed), look = 5 + v * 0.72, ahead = this.lead, sT = Math.min(st.n - 2, this.s + look + v * ahead), yaw = st.at(st.hd, sT), off = st.at(st.line, sT);
+      const tx = st.at(st.px, sT) + Math.cos(yaw) * off - c.px - c.vx * ahead, tz = st.at(st.pz, sT) - Math.sin(yaw) * off - c.pz - c.vz * ahead;
+      // People steer for where the car will be, not where it is
+      const turning = c.speed > 4 ? (c.accelLat * Math.cos(c.driftAngle) - c.accelLong * Math.sin(c.driftAngle)) / c.speed : 0, vel = (c.speed > 2 ? Math.atan2(c.vx, c.vz) : c.yaw) + Math.max(-0.12, Math.min(0.12, turning * this.lead)), e = Math.atan2(tx, tz) - vel;
       const need = 2 * Math.sin(Math.atan2(Math.sin(e), Math.cos(e))) / Math.hypot(tx, tz) * v * v / 7.4, now = this.intent();
       this.pending = [need - now > 0.10, need - now < -0.10, w.throttle > 0.25, w.brake > 0.12];
     }

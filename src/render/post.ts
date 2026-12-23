@@ -8,7 +8,8 @@ import { convertToTexture, dot, float, Fn, fract, luminance, mix, mrt, output, p
 export class Post {
   readonly pipeline: THREE.RenderPipeline; private scenePass: N; private shutter = uniform(0.5); readonly exposure = uniform(1); private grain = uniform(0.5); scale = 1;
   constructor(renderer: THREE.WebGPURenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, opt: { taa: boolean; samples: number; scale: number }) {
-    const sp = this.scenePass = pass(scene, camera, { samples: 0 }); sp.setMRT(mrt({ output, velocity: staticVelocity() })); this.setScale(opt.scale);
+    const sp = this.scenePass = pass(scene, camera, { samples: 0 }); // Motion follows each material's own blending, so see-through dust can leave the motion behind it untouched
+    const targets = mrt({ output, velocity: vec4(staticVelocity(), 0, 1) }); targets.setBlendMode('velocity', new (THREE as unknown as { BlendMode: new (b: number) => object }).BlendMode((THREE as unknown as { MaterialBlending: number }).MaterialBlending)); sp.setMRT(targets); this.setScale(opt.scale);
     const col = sp.getTextureNode('output'), depth = sp.getTextureNode('depth'), vel = sp.getTextureNode('velocity');
     const aa: N = opt.taa ? (taau as unknown as (...a: N[]) => N)(col, depth, vel, camera) : col, src = opt.taa ? aa.getTextureNode() : col;
     // Motion blur: samples along the pixel's own motion, ignoring things that move much less (the car against the background)

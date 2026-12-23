@@ -39,7 +39,8 @@ export const toView = (n: N): N => normalize(cameraViewMatrix.mul(vec4(n, 0)).xy
 const motion = (prevWorld: N): N => { const a = U.viewProj.mul(vec4(positionWorld, 1)), b = U.prevViewProj.mul(vec4(prevWorld, 1)); return a.xy.div(a.w).sub(b.xy.div(b.w)); };
 export const staticVelocity = (): N => motion(positionWorld);
 export const carVelocity = (): N => motion(U.carPrev.mul(U.carInv).mul(vec4(positionWorld, 1)).xyz);
-export const carMRT = (): N => mrt({ velocity: carVelocity() });
+export const carMRT = (): N => mrt({ velocity: vec4(carVelocity(), 0, 1) });
+export const noMotionMRT = (): N => mrt({ velocity: vec4(0, 0, 0, 0) });
 
 /** Screen-door fade that temporal anti-aliasing turns into a smooth blend. */
 export const dither = (): N => fract(vec3(0.06711056, 0.00583715, 52.9829189).x.mul(screenCoordinate.x).add(float(0.00583715).mul(screenCoordinate.y)).fract().mul(52.9829189).add(U.time.mul(7.13)));

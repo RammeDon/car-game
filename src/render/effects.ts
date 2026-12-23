@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import type { Vehicle } from '../physics/vehicle.ts';
 import { DT } from '../physics/sim.ts';
-import { type N, skyAt, U } from './shared.ts';
+import { type N, noMotionMRT, skyAt, U } from './shared.ts';
 import { attribute, cameraPosition, cameraViewMatrix, float, Fn, mix, normalize, positionGeometry, positionWorld, smoothstep, texture, uv, varying, vec2, vec3, vec4 } from './tsl.ts';
 import { noiseAt } from './ground.ts';
 
@@ -40,7 +40,7 @@ export class Effects {
     const f = varying(b.z), t = texture(puffTexture(), vec2(f.mod(2), f.div(2).floor()).add(vec2(uv().x, uv().y.oneMinus()).mul(0.984).add(0.008)).mul(0.5)), wet = varying(b.w), v = normalize(positionWorld.sub(cameraPosition)), cs = v.dot(U.sunDir), g = float(0.62), hg = float(1).sub(g.mul(g)).div(float(1).add(g.mul(g)).sub(g.mul(cs).mul(2)).pow(1.5)).mul(0.25);
     // Lit by the open sky and, against the sun, glowing through
     const sky = skyAt(positionWorld.xz), body = mix(vec3(0.56, 0.485, 0.385), vec3(0.34, 0.30, 0.25), wet), light = U.haze.mul(sky.mul(0.80)).mul(t.y.mul(0.45).add(0.55)).add(U.sunColor.mul(sky.pow(1.6)).mul(hg.mul(1.15).add(0.16)).mul(t.y));
-    const near = smoothstep(0.5, 2.4, positionWorld.sub(cameraPosition).length()); m.colorNode = vec4(body.mul(light), t.x.mul(varying(b.y)).mul(near)); m.fog = true;
+    const near = smoothstep(0.5, 2.4, positionWorld.sub(cameraPosition).length()); m.colorNode = vec4(body.mul(light), t.x.mul(varying(b.y)).mul(near)); m.fog = true; (m as unknown as { mrtNode: N }).mrtNode = noMotionMRT();
     const plane = new THREE.PlaneGeometry(1, 1); this.dust = new Pool(plane, m, this.maxPuffs); this.dust.mesh.renderOrder = 10; this.group.add(this.dust.mesh);
     const sm = new THREE.MeshStandardNodeMaterial({ roughness: 0.9 }); sm.positionNode = Fn(() => { const p = positionGeometry, an = b.x, y = p.y.mul(an.cos()).sub(p.z.mul(an.sin())), z = p.y.mul(an.sin()).add(p.z.mul(an.cos())); return vec3(p.x, y, z).mul(a.w).mul(vec3(1.25, 0.75, 1)).add(a.xyz); })(); sm.colorNode = vec4(vec3(0.33, 0.31, 0.27).mul(varying(b.y)), 1); sm.aoNode = skyAt(positionWorld.xz); this.rocks = new Pool(new THREE.IcosahedronGeometry(1, 0), sm, 260); this.rocks.mesh.receiveShadow = true; this.group.add(this.rocks.mesh);
     // Tyre marks: a ribbon behind each wheel that darkens and streaks the road
