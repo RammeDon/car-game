@@ -65,7 +65,7 @@ None of the artists has anything to do with this game or has endorsed it.
 ## Assets
 
 All from [Poly Haven](https://polyhaven.com), licence CC0. Downloaded by `tools/assets/fetch.ts`, reduced and
-repacked by `tools/blender/trees.py`, `tools/blender/props.py`, `tools/blender/garage.py`, `tools/blender/alps.py`, `tools/assets/pack.py` and
+repacked by `tools/blender/trees.py`, `tools/blender/props.py`, `tools/blender/carpark.py`, `tools/blender/alps.py`, `tools/assets/pack.py` and
 `tools/assets/alps.py`.
 
 | Asset | Used for |
@@ -85,10 +85,8 @@ repacked by `tools/blender/trees.py`, `tools/blender/props.py`, `tools/blender/g
 | `corrugated_iron`, `plastered_wall_04`, `rusty_metal_02` | Guard rails, lamps, lighting masts |
 | `fir_sapling_medium` | Branches of the larches; their twigs are drawn by `tools/assets/alps.py` |
 | `kloofendal_28d_misty_puresky`, `syferfontein_18d_clear_puresky`, `snow_field_puresky`, `qwantani_night_puresky` | Skies and lighting, by day and at night |
-| `garage_floor`, `factory_brick`, `painted_worn_brick`, `corrugated_iron_02`, `concrete_wall_006`, `painted_metal_shutter`, `rusty_metal_02` | Walls, floor and doors of the garage |
-| `overhead_crane`, `metal_tool_chest`, `metal_toolbox`, `drawer_cabinet`, `metal_office_desk`, `metal_stool_01`, `industrial_storage_cart`, `power_box_01`, `modular_industrial_pipes_01`, `industrial_wall_lamp`, `ladder_sectioned_01`, `hand_truck` | Furniture of the garage |
-| `drill_press_01`, `bench_vice_01`, `Drill_01`, `pipe_wrench`, `ratchet_wrench`, `old_military_compressor`, `portable_generator`, `portable_welding_cart` | Tools and machines |
-| `metal_jerrycan`, `barrel_03`, `Barrel_01`, `propane_tank`, `oil_tin`, `lubricant_spray`, `cardboard_box_01`, `plastic_crate_01`, `metal_trash_can`, `korean_fire_extinguisher_01`, `garden_hose_wall_mounted_01`, `boombox` | Things lying about |
+| `concrete_layers_02`, `concrete`, `concrete_floor_worn_001` | Walls, ceiling and floor of the car park |
+| `metal_tool_chest`, `metal_toolbox`, `boombox`, `plastic_crate_03`, `spray_paint_bottles_02`, `cardboard_box_01`, `trashbag`, `covered_car`, `concrete_road_barrier_02`, `utility_box_01`, `power_box_01`, `korean_fire_extinguisher_01`, `security_camera_01`, `fire_alarm`, `barrel_03`, `metal_trash_can` | Things in the car park |
 
 ## Sounds
 

@@ -90,8 +90,8 @@ The options have a setting for the speed effects (strong, normal, off). Their st
 
 ## Putting it online
 
-`npm run build` writes the whole game into `dist`, about 135 MB. A first visit loads about 95 MB (garage first, the rest while the player looks around), then the songs one at a time, about
-4 MB each. The browser keeps them for the next visit. It is a static site, any host will do. 100 GB of traffic a month are about 900 first visits.
+`npm run build` writes the whole game into `dist`, about 240 MB. A first visit loads about 90 MB: 45 MB until the car park stands, the rest while the player looks around. Songs follow
+one at a time, about 4 MB each, the mountains (30 to 40 MB) and the other cars (10 MB each) when they are chosen. The browser keeps them for the next visit. It is a static site, any host will do. 100 GB of traffic a month are about 800 first visits.
 
 - **Cloudflare Pages:** `npx wrangler pages deploy dist`. Free plan: no file above 25 MB, which holds here.
 - **Vercel:** connect the repository, build command `npm run build`, output `dist`. An upload by command line stops at 100 MB on the free plan, and that plan is
