@@ -93,7 +93,7 @@ export class Road {
     const mudW = smoothstep(0.30, 0.75, mud.add(n3.y.sub(0.5).mul(0.5))).toVar(), road = edge.oneMinus().toVar();
     const wp = hblend(lines.mul(mudW.oneMinus()).mul(road), pk.a.w, 0.5), wl = hblend(lines.oneMinus().mul(berm.mul(0.75).oneMinus()).mul(mudW.oneMinus()).mul(road), lo.a.w, 0.6), wn = hblend(berm.mul(lines.oneMinus()).mul(mudW.oneMinus()).mul(road), sn.a.w, 0.7), wm = hblend(mudW.mul(road), mu.a.w, 0.4), wv = hblend(edge, vg.b.w, 0.3), t = wp.add(wl).add(wn).add(wm).add(wv).max(1e-3);
     const grey = (c: N, k: number, tint: N) => mix(c, lum(c).mul(tint), k);
-    const cp = grey(pk.a.xyz, 0.80, vec3(1.04, 1.0, 0.94)).mul(1.85), cl = grey(lo.a.xyz, 0.55, vec3(1.02, 0.98, 0.92)).mul(0.92), cn = grey(sn.a.xyz, 0.70, vec3(1.02, 1.0, 0.94)).mul(1.35), cm = mu.a.xyz.mul(vec3(0.80, 0.70, 0.58)).mul(0.85);
+    const cp = grey(pk.a.xyz, 0.80, vec3(1.0, 1.0, 0.98)).mul(1.52), cl = grey(lo.a.xyz, 0.55, vec3(1.02, 0.99, 0.94)).mul(0.86), cn = grey(sn.a.xyz, 0.70, vec3(1.02, 1.0, 0.94)).mul(1.35), cm = mu.a.xyz.mul(vec3(0.80, 0.70, 0.58)).mul(0.85);
     const damp = smoothstep(0.38, 0.78, n4.x.add(n1.z.mul(0.25))).mul(0.40).mul(road).toVar();
     let c: N = cp.mul(wp).add(cl.mul(wl)).add(cn.mul(wn)).add(cm.mul(wm)).add(vg.a.mul(wv)).div(t); const b = pk.b.mul(wp).add(lo.b.mul(wl)).add(sn.b.mul(wn)).add(mu.b.mul(wm)).add(vg.b.mul(wv)).div(t).toVar();
     c = c.mul(n4.y.mul(0.35).add(0.83)).mul(n2.z.mul(0.28).add(0.86)).mul(damp.oneMinus());
@@ -101,7 +101,7 @@ export class Road {
     const pud = smoothstep(0.71, 0.87, n3.z.mul(0.62).add(n1.y.mul(0.30)).add(mu.a.w.oneMinus().mul(0.20)).add(lines.mul(0.10))).mul(smoothstep(0.25, 0.6, mud)).toVar();
     // Morning damp gives the swept lines a sheen against the sky
     const rough = mix(mix(b.z.mul(0.30).add(0.66), mix(float(0.40), float(0.52), mudW), mudW.mul(0.8).add(damp.mul(1.1)).add(lines.mul(0.28)).min(1)), float(0.10), pud);
-    finish(m, { color: mix(c, vec3(0.030, 0.026, 0.020), pud.mul(0.85)), normal: nrm(mix(nMap, vec3(0, 1, 0), pud.mul(0.8)), b, pud.oneMinus().mul(mix(float(1.45), float(2.0), wn.div(t))).mul(mix(float(1), n2.y.mul(0.35).add(0.16), mudW))), rough, ao: mix(b.w, float(1), pud) }, p, carShade(positionWorld), max(mix(lines.mul(0.25).add(damp.mul(0.5)).add(0.30), float(0.42), mudW), pud.mul(0.8)));
+    finish(m, { color: mix(c, vec3(0.030, 0.026, 0.020), pud.mul(0.85)), normal: nrm(mix(nMap, vec3(0, 1, 0), pud.mul(0.8)), b, pud.oneMinus().mul(mix(float(1.45), float(2.0), wn.div(t))).mul(mix(float(1), n2.y.mul(0.35).add(0.16), mudW))), rough, ao: mix(b.w, float(1), pud) }, p, carShade(positionWorld), max(mix(lines.mul(0.42).add(damp.mul(0.5)).add(0.26), float(0.42), mudW), pud.mul(0.8)));
     const { nA, nS } = d, seg = 128;
     for (let j0 = 0; j0 < nS - 1; j0 += seg) {
       const j1 = Math.min(nS - 1, j0 + seg), rows = j1 - j0 + 1, a = j0 * nA, z = (j1 + 1) * nA, geo = new THREE.BufferGeometry(), idx: number[] = [];

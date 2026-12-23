@@ -48,7 +48,7 @@ const worldNormal = (): N => varying(rotY(normalGeometry, ib()));
  */
 const cutoff = (u: N, size: N): N => {
   const t = u.mul(size), dx = dFdx(t), dy = dFdy(t), lod = max(dx.dot(dx), dy.dot(dy)).max(1e-4).log2().mul(0.5), cell = floor(t.div(lod.max(0).ceil().exp2())), h = fract(cell.dot(vec2(12.9898, 78.233)).sin().mul(43758.5453));
-  return mix(float(0.42), h.mul(0.70).add(0.14), smoothstep(0.9, 2.6, lod));
+  return mix(float(0.42), h.mul(0.40).add(0.24), smoothstep(1.8, 3.6, lod));
 };
 /** Conifers are greyer and more olive than the scans. */
 const olive = (c: N): N => mix(c, vec3(c.dot(vec3(0.3, 0.6, 0.1))).mul(vec3(1.0, 1.04, 0.80)), 0.30);

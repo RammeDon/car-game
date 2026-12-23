@@ -91,3 +91,16 @@
 ## Round 9: cockpit
 - Sleeves with folds in the model instead of painted stripes, gloves with fingers and cuffs, display moved out from under the dash hood.
 - Paler and brighter sky, duller blue, softer edges on puddles, a little more film grain.
+- Seventh blind review (round 8 against round 9): new preferred for the cockpit (high), leaning new in the other three (low), which the reviewer
+  called nearly identical.
+
+## Round 10: hands, light
+- Hands grip the rim, thumbs on top, fingers round the inside. Darker roll cage.
+- Weaker, whiter sun through the mist, softer shadow edges, dappled light inside branches. Closer to the overcast light of the footage.
+- **Both dash displays were upside down** since they were built. The 3 for third gear looks the same either way, which hid it.
+- Eighth blind review (round 9 against round 10): new preferred in all 4 pairs (1 high for the cockpit, 1 low to medium, 2 low).
+
+## Round 11: small faults named in every review
+- **Speckle on the car's paint and a woven pattern on the road** came from the shadow filter of three.js. Its noise is fixed to the screen, and so is the
+  car, so it never averaged out. New filter with six samples whose pattern turns every frame.
+- Needles far away no longer merge into solid patches: the alpha cut-off varies per cell, fixed to the twig.

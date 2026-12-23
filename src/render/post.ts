@@ -11,7 +11,7 @@ import type { StageShadowNode } from './sky.ts';
  */
 function depthBefore(r: N, at: N, nf: N): N {
   const p = r.previousCameraWorldMatrix.mul(vec4(getViewPosition(at, projectionDepth(r.previousDepthNode.sample(at).r, nf.x, nf.y), r.previousCameraProjectionMatrixInverse), 1)).xyz.toVar(), q = U.carPrevInv.mul(vec4(p, 1)).xyz.toVar();
-  const inCar = q.x.abs().lessThan(1.15).and(q.y.greaterThan(0.09)).and(q.y.lessThan(1.95)).and(q.z.abs().lessThan(2.7)), now = inCar.select(U.carNow.mul(vec4(q, 1)).xyz, p);
+  const inCar = q.x.abs().lessThan(1.15).and(q.y.greaterThan(q.z.abs().sub(1.6).max(0).mul(0.16).add(0.10))).and(q.y.lessThan(1.95)).and(q.z.abs().lessThan(2.34)), now = inCar.select(U.carNow.mul(vec4(q, 1)).xyz, p);
   return viewZToPerspectiveDepth(r.cameraViewMatrix.mul(vec4(now, 1)).z, nf.x, nf.y);
 }
 
@@ -27,8 +27,8 @@ export class Post {
       const px = vec2(1).div(vec2(depth.size())), near = [[0, 0], [1, 1], [-1, 1], [1, -1], [-1, -1], [1, 0], [-1, 0], [0, 1], [0, -1]].map(([x, y]) => depth.sample(screenUV.add(px.mul(vec2(x, y)))).r as N).reduce((a, b) => a.min(b)), share = float(1).sub(near).toVar(); aa.depthThreshold = share.mul(0.009).add(2e-6); aa.edgeDepthDiff = share.mul(0.12).add(3e-6); aa.currentFrameWeight = this.blend; aa._reprojection.getPreviousDepth = (at: N, nf: N): N => depthBefore(aa._reprojection, at, nf); }
     // Motion blur: samples along the pixel's own motion, ignoring things that move much less (the car against the background)
     const n = opt.samples, blurred = Fn(() => {
-      const v0 = vel.sample(screenUV).xy.mul(vec2(0.5, -0.5)).mul(this.shutter).toVar(), l = v0.length().toVar(), v = v0.mul(l.min(0.055).div(l.max(1e-5))).toVar(), j = fract(dot(screenCoordinate.xy, vec2(0.7548, 0.5698)).add(U.time.mul(3.7))).sub(0.5).toVar(), len = v.length().toVar(), c = src.sample(screenUV).toVar(), sum = c.xyz.toVar(), wt = float(1).toVar();
-      for (let i = 0; i < n; i++) { const o = screenUV.add(v.mul(float((i + 0.5) / n - 0.5).add(j.div(n)))), w = smoothstep(0.25, 0.6, vel.sample(o).xy.mul(vec2(0.5, 0.5)).mul(this.shutter).length().min(0.055).div(len.max(1e-5))).mul(smoothstep(0.0004, 0.0012, len)); sum.addAssign(src.sample(o).xyz.mul(w)); wt.addAssign(w); }
+      const v0 = vel.sample(screenUV).xy.mul(vec2(0.5, -0.5)).mul(this.shutter).toVar(), l = v0.length().toVar(), v = v0.mul(l.min(0.055).div(l.max(1e-5))).toVar(), j = fract(dot(screenCoordinate.xy, vec2(0.7548, 0.5698)).add(U.time.mul(3.7))).sub(0.5).toVar(), len = v.length().toVar(), fast = smoothstep(0.005, 0.014, len).toVar(), /* strongly blurred parts read the plain picture: ground that was hidden a frame ago carries the upscaler's grid */ c = src.sample(screenUV).toVar(), sum = c.xyz.toVar(), wt = float(1).toVar();
+      for (let i = 0; i < n; i++) { const o = screenUV.add(v.mul(float((i + 0.5) / n - 0.5).add(j.div(n)))), w = smoothstep(0.25, 0.6, vel.sample(o).xy.mul(vec2(0.5, 0.5)).mul(this.shutter).length().min(0.055).div(len.max(1e-5))).mul(smoothstep(0.0004, 0.0012, len)); sum.addAssign(mix(src.sample(o).xyz, col.sample(o).xyz, fast).mul(w)); wt.addAssign(w); }
       return vec4(sum.div(wt), 1);
     })();
     const base: N = n > 0 ? convertToTexture(blurred) : src, glow = (bloom as unknown as (...a: N[]) => N)(base, 0.16, 0.55, 1.6);

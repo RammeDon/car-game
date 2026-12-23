@@ -101,7 +101,7 @@ def ball(x, y, z, r, n=14, m=8, sy=1.0, sz=1.0):
 
 def trim():
     # Mirrors
-    h = box(.43, .905, 1.010, .115, .215, .135, .048, 4); P = h.P.copy(); P[..., 0] += (P[..., 1] - .905) * -.22; P[..., 2] += (P[..., 1] - .905) * .10; h = Soup(P, h.N, h.U); add('mirrors', h.both(), 'paint', flat_uv); add('mirror_glass', box(.373, .905, 1.010, .004, .165, .092, .0018).rot('z', 0).both(), 'mirror'); add('mirror_arm', tube([(.47, .735, .955), (.45, .80, .965), (.435, .84, .985)], [.022, .018, .02], 8).both(), 'black_plastic')
+    h = box(.43, .905, 1.010, .115, .215, .135, .048, 4); P = h.P.copy(); P[..., 0] += (P[..., 1] - .905) * -.22; P[..., 2] += (P[..., 1] - .905) * .10; h = Soup(P, h.N, h.U); add('mirrors', h.both(), 'paint', flat_uv); gm = box(.3705, .905, 1.010, .004, .188, .108, .0018); P = gm.P.copy(); P[..., 0] += (P[..., 1] - .905) * -.22; P[..., 2] += (P[..., 1] - .905) * .10; add('mirror_glass', Soup(P, gm.N, gm.U).both(), 'mirror'); add('mirror_arm', tube([(.47, .735, .955), (.45, .80, .965), (.435, .84, .985)], [.022, .018, .02], 8).both(), 'black_plastic')
     # Door handles and side repeaters
     hd = []
     for x in (-.215, -.955): y = float(sidey(x, .805)); hd += [box(x, y + .010, .808, .165, .016, .024, .008), box(x, y + .0005, .808, .19, .004, .052, .0018)]
