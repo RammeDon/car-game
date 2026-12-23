@@ -1,0 +1,82 @@
+import type { Vehicle } from '../physics/vehicle.ts';
+import type { RoadPoint, Stage } from './stage.ts';
+
+/** Drives the stage: used by the benchmark, the replay demo and the tests. */
+export class AutoDriver {
+  readonly target: Float32Array;
+  private rp: RoadPoint = { s: 0, d: 0, i: 0, dist: 0 };
+  s = 0; offRoad = 0;
+  private slow = 0;
+
+  constructor(private stage: Stage, private car: Vehicle, public pace = 1) {
+    const n = stage.n, v = this.target = new Float32Array(n);
+    const aLat = 5.9 * pace, aBrake = 4.8 * pace, aAcc = 5.5;
+    for (let i = 0; i < n; i++) {
+      let k = 0; for (let j = -3; j <= 3; j++) k = Math.max(k, Math.abs(stage.kv[Math.max(0, Math.min(n - 1, i + j))]));
+      // Line cutting opens the corner a little
+      k *= 0.93;
+      // Crests unload the tyres, compressions load them
+      const a = Math.max(8, Math.min(n - 9, i)), kv = (stage.py[a + 8] - 2 * stage.py[a] + stage.py[a - 8]) / 64;
+      const mud = stage.mud[i]; const grip = aLat * (1 - 0.32 * mud);
+      let vm = Math.min(46 * pace, Math.sqrt(grip / Math.max(k + Math.max(0, -kv) * 0.35, 1e-4)));
+      if (kv < 0) vm = Math.min(vm, Math.sqrt(9.81 * 1.5 / -kv));
+      v[i] = vm;
+    }
+    for (let i = n - 2; i >= 0; i--) v[i] = Math.min(v[i], Math.sqrt(v[i + 1] ** 2 + 2 * aBrake));
+    for (let i = 1; i < n; i++) v[i] = Math.min(v[i], Math.sqrt(v[i - 1] ** 2 + 2 * aAcc) + 3);
+    for (let i = n - 60; i < n; i++) v[i] = Math.min(v[i], Math.max(0, (n - 25 - i)) * 0.6);
+  }
+
+  update(dt: number): void {
+    const c = this.car, st = this.stage, inp = c.input, p = this.rp;
+    if (!st.project(c.px, c.pz, p)) return;
+    this.s = p.s; this.offRoad = Math.max(0, p.dist - st.at(st.w, p.s) / 2);
+    const speed = c.speed, L = c.p.wheelbase;
+    // Path direction and curvature a little ahead, to allow for steering and tyre delay
+    const sA = Math.min(st.n - 2, p.s + 1.5 + speed * 0.20), sK = Math.min(st.n - 2, p.s + 2 + speed * 0.24);
+    const slope = (st.at(st.line, sA + 1) - st.at(st.line, sA - 1)) / 2;
+    const path = st.at(st.hd, sA) + slope, kappa = st.at(st.kv, sK);
+    const vel = speed > 2 ? Math.atan2(c.vx, c.vz) : c.yaw;
+    const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+    const eHead = wrap(path - vel), eLat = st.at(st.line, p.s) - p.d;
+    // Extra lock to generate slip at the front as cornering load rises
+    const ff = Math.atan(L * kappa) + 0.013 * kappa * speed * speed;
+    const steer = ff + eHead * 0.95 + Math.atan(eLat * 1.0 / (2.5 + speed * 0.55)) + c.driftAngle * 0.95 - (c.yawRate - kappa * speed) * 0.085;
+    inp.steer = Math.max(-1, Math.min(1, steer / c.p.maxSteer));
+
+    const v = st.at(this.target, Math.min(st.n - 2, p.s + speed * 0.12)), dv = v - speed;
+    const slide = Math.abs(c.driftAngle);
+    const wide = speed > v * 0.75 ? Math.max(0, Math.abs(eLat) - 1.1) : 0;
+    inp.throttle = dv > -0.5 ? Math.min(1, (dv + 0.5) * 0.5) * (slide > 0.5 ? 0.6 : 1) / (1 + wide * 1.5) : 0;
+    inp.brake = dv < -0.5 ? Math.min(0.85, -dv * 0.28) : 0; inp.handbrake = 0;
+    // Self recovery if stuck
+    this.slow = speed < 1.2 && v > 3 ? this.slow + dt : 0;
+  }
+  get stuck(): boolean { return this.slow > 3; }
+}
+
+/**
+ * A person on a keyboard: on/off keys, about 0.2 s reaction, nine decisions per second.
+ * Tests that the car is drivable without analogue control.
+ */
+export class KeyboardBot {
+  left = false; right = false; up = false; down = false;
+  private clock = 0; private delay = 0; private pending = [false, false, false, false];
+  private ideal: AutoDriver;
+  constructor(private stage: Stage, private car: Vehicle, pace: number, private intent: () => number) { this.ideal = new AutoDriver(stage, car, pace); }
+  get s(): number { return this.ideal.s; } get offRoad(): number { return this.ideal.offRoad; } get stuck(): boolean { return this.ideal.stuck; }
+  update(dt: number): void {
+    const c = this.car, keep = { ...c.input }; this.ideal.update(dt); const w = { ...c.input }; Object.assign(c.input, keep);
+    this.clock -= dt; this.delay -= dt;
+    if (this.clock <= 0) {
+      this.clock = 0.11; this.delay = 0.10;
+      // Aim at a point on the line, like eyes on the road
+      const st = this.stage, v = Math.max(4, c.speed), look = 5 + v * 0.72, sT = Math.min(st.n - 2, this.s + look), yaw = st.at(st.hd, sT), off = st.at(st.line, sT);
+      const tx = st.at(st.px, sT) + Math.cos(yaw) * off - c.px, tz = st.at(st.pz, sT) - Math.sin(yaw) * off - c.pz;
+      const vel = c.speed > 2 ? Math.atan2(c.vx, c.vz) : c.yaw, e = Math.atan2(tx, tz) - vel;
+      const need = 2 * Math.sin(Math.atan2(Math.sin(e), Math.cos(e))) / Math.hypot(tx, tz) * v * v / 7.4, now = this.intent();
+      this.pending = [need - now > 0.10, need - now < -0.10, w.throttle > 0.25, w.brake > 0.12];
+    }
+    if (this.delay <= 0) [this.left, this.right, this.up, this.down] = this.pending;
+  }
+}

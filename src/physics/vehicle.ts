@@ -32,7 +32,7 @@ export const RALLY_CAR: VehicleParams = {
   mass: 1390, inertia: [1720, 1880, 470],
   cgHeight: 0.50, wheelbase: 2.54, frontWeight: 0.54, trackF: 1.54, trackR: 1.54,
   maxSteer: 0.62, steerRate: 2.1, ackermann: 0.45,
-  brakeTorque: 4300, brakeBias: 0.60, handbrakeTorque: 2600,
+  brakeTorque: 4300, brakeBias: 0.66, handbrakeTorque: 2600,
   dragArea: 0.82, liftF: 0.10, liftR: 0.34,
   centreLock: { power: 0.35, coast: 0.10, brake: 0.05 },
 };
@@ -303,8 +303,10 @@ export class Vehicle {
       const vn = hvx * nx + hvy * ny + hvz * nz;
       w.contact = pen > 0;
       if (pen > 0) {
-        const deep = Math.max(0, pen - 0.05);
-        fz = Math.max(0, tyre.kz * pen * ny + 1_500_000 * deep * deep - tyre.cz * vn);
+        const deep = Math.min(0.12, Math.max(0, pen - 0.05));
+        // A wheel lying on its side in a bank must not act like a compressed spring.
+        const upright = Math.max(0, Math.min(1, (U[0] * nx + U[1] * ny + U[2] * nz - 0.25) / 0.3));
+        fz = Math.min(60_000, Math.max(0, tyre.kz * Math.min(pen, 0.17) * ny + 1_500_000 * deep * deep - tyre.cz * vn)) * upright;
       }
       w.fz = fz;
       // Tangent frame
