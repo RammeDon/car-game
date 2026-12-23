@@ -9,6 +9,7 @@ Every source is listed in CREDITS.md. Only the finished clips go into the game.
 """
 import json, os, subprocess, sys, time
 import numpy as np
+from urllib.parse import quote
 from scipy.signal import butter, fftconvolve, resample_poly, sosfilt, sosfiltfilt
 
 SR = 44100
@@ -22,6 +23,11 @@ SOURCES = {
     'guns/Nova_a.wav': GUNS + 'Nova%2FO_17P.wav', 'guns/Nova_b.wav': GUNS + 'Nova%2FO_21P.wav',
     'guns/Mosin_near.wav': GUNS + 'Mosin%20Nagant%2FM_21P.wav', 'guns/Mosin_mid.wav': GUNS + 'Mosin%20Nagant%2FM_26P.wav',
     'guns/Tikka_a.wav': GUNS + 'Tikka%2FW_24P.wav', 'guns/CD_a.wav': GUNS + 'CD%2FH_16P.wav',
+}
+SSE = lambda box, f: IA + 'SSE_Library_' + box + '/' + quote(f + '_CS_USC.wav')
+SOURCES |= {  # SSE Library (University of Southern California), CC0: a real gear lever, and the bolts and levers of rifles for the crisp part
+    'shift/lever.wav': SSE('VEHICLES', 'MISC/VEHMisc_Car gear shift lever'), 'shift/bolt.wav': SSE('GUNS', 'MECHANISM/GUNMech_Cocking bolt action rifle; indoors'),
+    'shift/cock.wav': SSE('GUNS', 'MECHANISM/GUNMech_Cock and fire empty rifle; many takes'), 'shift/winch.wav': SSE('GUNS', 'MECHANISM/GUNMech_Winchester rifle cocking lever; cocking'),
 }
 # Freesound, CC0, preview quality (the originals need an account)
 FREESOUND = {104351: 179538, 104361: 179538, 104365: 179538, 109357: 1868848, 157300: 2840087, 172411: 2915633, 179341: 544580, 183452: 418644,
@@ -92,11 +98,25 @@ def build(only=()):
     import crashes
     os.makedirs(OUT, exist_ok=True); p = OUT + 'bank.json'; bank = json.load(open(p)) if only and os.path.exists(p) else {}
     if not only or 'bang' in only: bangs(bank)
-    if [k for k in only if k != 'bang'] or not only: crashes.build(OUT, bank, only)
+    if not only or 'shift' in only: shifts(bank)
+    if [k for k in only if k not in ('bang', 'shift')] or not only: crashes.build(OUT, bank, only)
     json.dump(bank, open(p, 'w'), indent=0); have = {f for l in bank.values() for f in l} | {'bank.json'}
     for f in os.listdir(OUT):
         if f not in have: os.remove(OUT + f)
     n = [os.path.getsize(OUT + f) for f in os.listdir(OUT)]; print({k: len(v) for k, v in bank.items()}, len(n) - 1, 'clips', round(sum(n) / 1e6, 2), 'MB')
+def shifts(bank):
+    """A gear change in two halves, played at the moment they really happen: the lever leaves its notch, then the teeth of the next gear lock in."""
+    S = 'shift/'
+    def click(parts, dur, low):
+        def cut(f, at, k): x = speed(load(S + f)[int((at - .03) * SR):int((at + .03 + dur * 1.4) * SR)], k); x = hp(x, low, 3); q = int(np.argmax(np.abs(x[:int(.07 * SR)]))); y = unit(x[max(0, q - int(.0022 * SR)):]); y[:40] *= np.linspace(0, 1, 40); return y  # all parts strike at the same instant
+        n = int(dur * SR); y = sum(pad(cut(f, at, k), n) * g for f, at, k, g in parts); t = np.arange(n) / SR; return pad(fade(unit(y * np.exp(-t / (dur * .45))), dur * .4), n + int(.012 * SR))
+    lever = [('lever.wav', .30, 'cock.wav', .31), ('lever.wav', 15.62, 'cock.wav', .84), ('lever.wav', 19.29, 'cock.wav', 2.39), ('lever.wav', 3.05, 'cock.wav', 4.75), ('lever.wav', .30, 'cock.wav', 5.01), ('lever.wav', 19.29, 'cock.wav', .31)]
+    dog = [('bolt.wav', .24, .86, 'winch.wav', 7.58), ('bolt.wav', 2.71, .90, 'cock.wav', 2.63), ('bolt.wav', 2.58, .82, 'winch.wav', 17.36), ('bolt.wav', .68, .74, 'winch.wav', 22.82), ('bolt.wav', 2.71, .80, 'winch.wav', 15.23), ('bolt.wav', .24, .92, 'cock.wav', .48)]
+    bank['lever'] = []; bank['dog'] = []
+    for i, (a, at, b, bt) in enumerate(lever): save(bank, 'lever', click([(a, at, 1.15 + .06 * i, 1.0), (b, bt, .95 + .04 * i, .45)], .065, 620), -17)
+    for i, (a, at, k, b, bt) in enumerate(dog): save(bank, 'dog', click([(a, at, k, 1.0), (b, bt, .9, .55), ('lever.wav', 9.70, 1.3, .35)], .13, 330), -13)
+def save(bank, kind, y, rms):
+    n = f'{kind}{len(bank[kind])}.flac'; bank[kind].append(n); subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'f32le', '-ar', str(SR), '-ac', '1', '-i', '-', '-sample_fmt', 's16', '-compression_level', '12', '-map_metadata', '-1', OUT + n], input=np.clip(loud(y, rms), -1, 1).astype('<f4').tobytes(), check=True)
 def bangs(bank):
     for k in ('bangL', 'bangM', 'bangS'): bank[k] = []
     def put(kind, y):

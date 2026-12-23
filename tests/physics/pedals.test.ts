@@ -25,7 +25,7 @@ describe('pedals', () => {
     expect(early(0.25) / f).toBeLessThan(0.4); expect(early(0.5) / f).toBeGreaterThan(0.3); expect(early(0.5) / f).toBeLessThan(0.7); expect(early(0.75) / f).toBeLessThan(0.95);
   });
   it('P4 braking grows evenly with the pedal', async () => {
-    const g = async (b: number) => { const s = await Sim.create(new TestGround(0, 0)); keep.push(s); const c = s.car, k = new Control(); k.aids = { ...PRESETS.off }; c.reset(0, 0, 0, 27, 4); const run = (t: number, p: number) => { for (let i = 0; i < t / DT; i++) { k.update(c, raw(0, p), DT); s.step(); } }; run(0.3, 0); run(0.25, b); const v = c.speedForward; run(0.6, b); return (v - c.speedForward) / 0.6 / 9.81; };
+    const g = async (b: number) => { const s = await Sim.create(new TestGround(0, 0)); keep.push(s); const c = s.car, k = new Control(); k.aids = { ...PRESETS.off }; c.autoShift = false; /* the pedal alone, without the engine's help in a lower gear */ c.reset(0, 0, 0, 27, 4); const run = (t: number, p: number) => { for (let i = 0; i < t / DT; i++) { k.update(c, raw(0, p), DT); s.step(); } }; run(0.3, 0); run(0.25, b); const v = c.speedForward; run(0.6, b); return (v - c.speedForward) / 0.6 / 9.81; };
     const none = await g(0), full = await g(1) - none; for (const b of [0.25, 0.5, 0.75]) expect(Math.abs((await g(b) - none) / full - b), `pedal ${b}`).toBeLessThan(0.05); expect(full + none).toBeGreaterThan(0.95);
   });
   it('P5 the automatic gearbox holds a steady speed with a light foot, without hunting between gears', async () => {

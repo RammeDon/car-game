@@ -3,6 +3,7 @@ import { DT, Sim } from '../../src/physics/sim.ts';
 import { TestGround } from '../../src/physics/surface.ts';
 import { CAR17, type CarPhysics, type Vehicle } from '../../src/physics/vehicle.ts';
 import { Control } from '../../src/game/control.ts';
+import { pedalFor } from '../../src/physics/engine.ts';
 import { frictionCurve, GRAVEL_TYRE, tyreForce } from '../../src/physics/tyre.ts';
 import { makeSample, setSurface } from '../../src/physics/surface.ts';
 
@@ -14,8 +15,8 @@ export async function settle(sim: Sim, t = 1): Promise<void> { for (let i = 0; i
 export async function accel(surface = 0, car: CarPhysics = CAR17): Promise<{ t100: number; t60: number; dist: number; shifts: number; peakG: number; maxSpin: number }> {
   const sim = await Sim.create(flat(surface), { car }); const c = sim.car;
   c.reset(0, 0, 0); await settle(sim);
-  c.input.handbrake = 1; c.input.throttle = 1; await settle(sim, 1.6);
-  c.input.handbrake = 0; const z0 = c.pz;
+  c.input.handbrake = 1; c.input.throttle = pedalFor(car.engine.launch, car.engine); await settle(sim, 1.6);
+  c.input.handbrake = 0; c.input.throttle = 1; const z0 = c.pz;
   let t = 0, t60 = 0, peakG = 0, maxSpin = 0;
   while (c.speedForward * KMH < 100 && t < 15) {
     if (car !== CAR17) c.input.steer = Math.max(-1, Math.min(1, (c.driftAngle * 1.4 - c.yawRate * 0.15 - c.yaw * 0.5) / c.p.maxSteer)); // two driven wheels want a hand on the wheel

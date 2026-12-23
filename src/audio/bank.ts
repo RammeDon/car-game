@@ -3,7 +3,8 @@ export type ClipKind = 'bangL' | 'bangM' | 'bangS'
   /* the blow: weight, a dull bump, one panel, a real dent, the front folding up, rock */ | 'thud' | 'knock' | 'dent' | 'crunch' | 'crash' | 'stone'
   /* the damage: buckling sheet, groaning metal (short to long), the bumper, a window, dragging along */ | 'crumple' | 'warp' | 'plastic' | 'glass' | 'scrape'
   /* wood: a trunk cracks, a thin one breaks, branches, leaves along the car */ | 'wood' | 'snap' | 'twig' | 'brush'
-  /* what comes down and comes to rest */ | 'rain' | 'trickle' | 'gravel' | 'rattle';
+  /* what comes down and comes to rest */ | 'rain' | 'trickle' | 'gravel' | 'rattle'
+  /* a gear change: the lever leaves its notch, the teeth of the next gear lock in */ | 'lever' | 'dog';
 export type Bank = Record<ClipKind, string[]>;
 export type HitKind = 'tree' | 'sapling' | 'rock' | 'ground' | 'land' | 'bottom' | 'wall' | 'rail' | 'snow';
 /** One clip to play: gain, playback speed, left-right position (-1 to 1) and delay in seconds. `to`: where it has moved by its end. `tone`: nothing above this many Hz, so the same clip can sound duller. */
@@ -11,6 +12,8 @@ export interface Voice { file: string; gain: number; rate: number; pan: number; 
 /** More about a hit: `graze` 0 head-on to 1 along the surface, `pace` the speed of the car in m/s. */
 export interface HitMore { graze?: number; pace?: number; /** What the wheels stand on, for landings: loose ground if not given. */ on?: 'tar' | 'snow' }
 
+/** How each gearbox sounds: pitch and strength. A number can be missing, then it is an ordinary one. */
+export const BOXES: Record<string, [rate: number, gain: number]> = { car17: [0.92, 1.05], car30: [1.0, 1.0], car6: [1.13, 0.92] };
 /** The blow itself always comes at full strength; everything around it varies freely. */
 const FIRM = new Set<ClipKind>(['thud', 'knock', 'crunch', 'crash', 'stone', 'snap']);
 
@@ -31,6 +34,11 @@ export class Picker {
     if (a > 0.66) return { voices: [this.v('bangL', 0.80 + 0.35 * a, pan, 0, 0.09)], duck: 0.62 };
     if (a > 0.32) return { voices: [this.v('bangM', 0.42 + 0.62 * a, pan, 0, 0.10)], duck: 0.35 };
     return { voices: [this.v('bangS', 0.16 + 0.85 * a, pan, 0, 0.16)], duck: 0 };
+  }
+
+  /** A gear change, up or down. `gap`: seconds until the gear is in. The two halves are never the same pair twice in a row. */
+  shift(up: boolean, gap: number, car = ''): { voices: Voice[]; duck: number } {
+    const [rate, gain] = BOXES[car] ?? [1, 1], a = this.v('lever', (up ? 0.62 : 0.74) * gain, 0.06, 0, 0.05), b = this.v('dog', (up ? 1.0 : 0.86) * gain, 0.02, Math.max(0.03, gap - 0.004), 0.05); a.rate *= rate; b.rate *= rate * (up ? 1 : 0.95); return { voices: [a, b], duck: 0 };
   }
 
   /**

@@ -30,6 +30,8 @@ export const GRAVEL_TYRE: TyreParams = {
 export interface TyreState { sx: number; sy: number }
 export interface TyreForce { fx: number; fy: number; mz: number; slip: number; slipSpeed: number }
 
+/** Pull lost by a wheel that spins 14 m/s too fast. */
+const DIG = 0.10;
 /**
  * Normalised friction curve: 1 at s = 1, falls to `res` for large s.
  * Same shape as the magic formula with C and B solved from the peak and residual.
@@ -83,6 +85,8 @@ export function tyreForce(
     dx = dx * (1 - w) + (sx / m) * w; dy = dy * (1 - w) + (sy / m) * w;
     const n = Math.hypot(dx, dy) || 1;
     fx = f * dx / n; fy = f * dy / n;
+    // A wheel that spins much faster than the car moves digs in or smokes instead of pulling
+    const over = Math.abs(vt) - Math.abs(vx); if (over > 5 && vt * vx > -1) fx *= 1 - DIG * Math.min(1, (over - 5) / 9);
     if (svx * vx < 0) fx *= g.bite; // turning slower than the road goes by: braking
   }
   // Ploughing: a sliding tyre pushes a wedge of loose stone in front of it.

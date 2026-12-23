@@ -7,7 +7,7 @@ import type { Place } from './place.ts';
 import type { SoundEvent, SoundState } from './synth.ts';
 
 /** Short events for the recorded clips. `at` is the time inside the current frame, so quick shots keep their rhythm. */
-export type ClipEvent = { at: number } & ({ type: 'bang'; amount: number } | { type: 'hit'; kind: HitKind; speed: number; side: number; graze?: number; pace?: number; on?: 'tar' | 'snow' });
+export type ClipEvent = { at: number } & ({ type: 'bang'; amount: number } | { type: 'shift'; up: boolean; /** Seconds until the gear is in. */ gap: number } | { type: 'hit'; kind: HitKind; speed: number; side: number; graze?: number; pace?: number; on?: 'tar' | 'snow' });
 
 const STEP = 1 / 120;
 /** Turns physics into what the synthesiser and the clip player need. Shared by the game and the offline tests. */
@@ -31,7 +31,7 @@ export class SoundFeed {
   step(sim: Sim): void {
     const c = sim.car, e = c.engine.events, push = (type: SoundEvent['type'], amount: number) => { if (this.events.length < 12) this.events.push({ type, amount }); }, clip = (q: ClipEvent) => { if (this.clips.length < 16) this.clips.push(q); }, at = this.n++ * STEP;
     for (const a of e.bangs) clip({ at, type: 'bang', amount: a }); e.bangs.length = 0;
-    if (e.blowOff > 0) { push('blowoff', e.blowOff); e.blowOff = 0; } if (c.shiftCount !== this.lastShift) { this.lastShift = c.shiftCount; push('shift', 0.6); }
+    if (e.blowOff > 0) { push('blowoff', e.blowOff); e.blowOff = 0; } if (c.shiftCount !== this.lastShift) { this.lastShift = c.shiftCount; clip({ at, type: 'shift', up: c.targetGear > c.gear, gap: Math.max(0, c.shiftTimer) }); }
     if (c.wheels.every(w => !w.contact)) { this.air += STEP; this.fall = Math.max(this.fall, -c.vy); } else { if (this.air > 0.12 && this.fall > 0.3) this.hit('land', this.fall, 0); this.air = this.fall = 0; }
     for (let i = 0; i < 4; i++) { const w = c.wheels[i]; if (w.comp > 0.115 && w.compVel > 0.9) { this.hit('bottom', w.compVel, i % 2 ? 0.7 : -0.7); break; } }
     // Every small tree is heard on its own
@@ -48,7 +48,7 @@ export class SoundFeed {
     const k = rush(sim.car.speed, this.level); if (this.passing && k > 0) this.passing.update(sim.car);
     const c = sim.car, w = c.wheels, d = c.drive, con = w.filter(q => q.contact).length / 4, g = w.reduce((a, q) => a + q.ground.loose, 0) / 4, wet = w.filter(q => q.ground.kind === 2).length / 4, bump = w.reduce((a, q) => a + Math.abs(q.compVel), 0) / 4;
     const on = (kind: number) => w.filter(q => q.contact && q.ground.kind === kind).length / 4;
-    return { tar: on(KIND.asphalt), ice: on(KIND.ice), snow: on(KIND.snow) + on(KIND.deep), echo: this.echo, rpm: c.engine.rpm, load: c.engine.load, throttle: c.input.throttle, boost: c.engine.boost, turbo: c.engine.spin, cut: c.engine.cut ? 1 : 0, shaft: d.inputSpeed() / Math.max(1, Math.abs(d.ratio()) || 1) * 4.44, torque: d.clutchTorque / (0.78125 * c.engine.p.peak), ratio: Math.abs(d.ratio()) / 4.44, speed: c.speed, slipL: (w[0].force.slipSpeed + w[2].force.slipSpeed) / 2, slipR: (w[1].force.slipSpeed + w[3].force.slipSpeed) / 2, loose: g, wet, contact: con, rough: Math.min(1, bump * 1.4), inside: inside ? 1 : 0, gale: FEEL.wind * k, passL: (this.passing?.left ?? 0) * FEEL.pass * k, passR: (this.passing?.right ?? 0) * FEEL.pass * k };
+    return { tar: on(KIND.asphalt), ice: on(KIND.ice), snow: on(KIND.snow) + on(KIND.deep), echo: this.echo, rpm: c.engine.rpm, load: c.engine.load, throttle: c.input.throttle, boost: c.engine.boost, turbo: c.engine.spin, cut: c.engine.limiting && c.shiftTimer <= 0 ? 0.45 : c.engine.cut ? 1 : 0, shaft: d.inputSpeed() / Math.max(1, Math.abs(d.ratio()) || 1) * 4.44, torque: d.clutchTorque / (0.78125 * c.engine.p.peak), ratio: Math.abs(d.ratio()) / 4.44, speed: c.speed, slipL: (w[0].force.slipSpeed + w[2].force.slipSpeed) / 2, slipR: (w[1].force.slipSpeed + w[3].force.slipSpeed) / 2, loose: g, wet, contact: con, rough: Math.min(1, bump * 1.4), inside: inside ? 1 : 0, gale: FEEL.wind * k, passL: (this.passing?.left ?? 0) * FEEL.pass * k, passR: (this.passing?.right ?? 0) * FEEL.pass * k };
   }
   take(): { synth: SoundEvent[]; clips: ClipEvent[] } { const r = { synth: this.events, clips: this.clips }; this.events = []; this.clips = []; this.n = 0; return r; }
 }

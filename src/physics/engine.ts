@@ -4,13 +4,13 @@
 export interface EngineParams {
   /** Engine speeds, full-throttle torque at the crank in Nm, and for a turbo the manifold pressure (bar absolute) that goes with it. */
   rpm: number[]; torque: number[]; press: number[] | null;
-  inertia: number; limiter: number; idle: number; /** Drag of its own: Nm, and Nm per rpm. */ friction: [number, number];
+  inertia: number; limiter: number; idle: number; /** Drag of its own: Nm, and Nm per rpm. */ friction: [number, number]; /** Engine braking: what pumping against the closed throttle adds at the rev limit, Nm. */ brake: number;
   /** Seconds the manifold takes to fill. One throttle per cylinder is quicker. */ fill: number;
   /** Torque that counts as full load, for the sound. */ peak: number;
   /** How readily fuel goes off in the exhaust without a turbo, 0-1. With one it depends on boost. */ crackle: number;
   /** Automatic gearbox. `up`: change up at this speed, plus this much more at full throttle. `brake`, `roll`: change down if the lower gear stays below the first figure and the engine has fallen below the second (`roll`: plus the third at full throttle). */
   shift: { up: [number, number]; brake: [number, number]; roll: [number, number, number]; /** Seconds in which a shift is not taken back, unless the engine really asks for it. Without it the gearbox answers every blink of the throttle. */ hold?: number };
-  /** Rev limit at the start line. Clutch: where it begins to bite, over how many rpm it closes, and the speeds at which it stays closed. */ launch: number; clutch: [number, number, number, number];
+  /** Engine speed for the quickest start. Clutch: where it begins to bite, over how many rpm it closes, and the speeds at which it stays closed. */ launch: number; clutch: [number, number, number, number];
 }
 
 const RPM = [0, 800, 1500, 2000, 2500, 3000, 3500, 4000, 4500, 5000, 5500, 6000, 6500, 7000, 7500, 8000];
@@ -24,18 +24,18 @@ const PRESS = [1, 1.05, 1.15, 1.3, 1.55, 2.05, 2.6, 2.9, 2.85, 2.7, 2.55, 2.4, 2
 
 /** Two litres, four cylinders lying flat, one turbo: number 17. */
 export const BOXER: EngineParams = {
-  rpm: RPM, torque: TORQUE, press: PRESS, inertia: 0.17, limiter: 7400, idle: 1150, friction: [16, 0.0062], fill: 0.04, peak: 640, crackle: 0,
-  shift: { up: [5000, 1250], brake: [6100, 4900], roll: [5700, 3000, 1150] }, launch: 4600, clutch: [1450, 2300, 1900, 1500],
+  rpm: RPM, torque: TORQUE, press: PRESS, inertia: 0.17, limiter: 7400, idle: 1150, friction: [16, 0.0062], brake: 104, fill: 0.04, peak: 640, crackle: 0,
+  shift: { up: [5000, 1250], brake: [6900, 5900], roll: [5700, 3000, 1150], hold: 1.3 }, launch: 4700, clutch: [1450, 2300, 1900, 1500],
 };
 /** 2.3 litres, four in line, no turbo, a throttle for each cylinder: number 30. Pulls evenly and gives its best between 6000 and 8000. */
 export const HOWLER: EngineParams = {
-  rpm: [0, 1000, 2000, 3000, 4000, 5000, 6000, 6500, 7000, 7500, 8000, 8500, 9000], torque: [0, 112, 168, 212, 248, 276, 294, 300, 297, 284, 258, 210, 140], press: null, inertia: 0.135, limiter: 8300, idle: 1050, friction: [14, 0.0050], fill: 0.018, peak: 335, crackle: 0.55,
-  shift: { up: [5100, 2750], brake: [7250, 5600], roll: [6800, 3100, 2400], hold: 1.3 }, launch: 5000, clutch: [1700, 2900, 2450, 1900],
+  rpm: [0, 1000, 2000, 3000, 4000, 5000, 6000, 6500, 7000, 7500, 8000, 8500, 9000], torque: [0, 112, 168, 212, 248, 276, 294, 300, 297, 284, 258, 210, 140], press: null, inertia: 0.135, limiter: 8300, idle: 1050, friction: [14, 0.0050], brake: 84, fill: 0.018, peak: 335, crackle: 0.55,
+  shift: { up: [5100, 2750], brake: [7900, 6900], roll: [6800, 3100, 2400], hold: 1.3 }, launch: 3600, clutch: [1700, 2900, 2450, 1900],
 };
 /** 1.6 litres, four in line, no turbo: number 6. Hardly anything below 5500, then a scream up to 9600. */
 export const SCREAMER: EngineParams = {
-  rpm: [0, 1000, 2000, 3000, 4000, 5000, 6000, 7000, 7500, 8000, 8500, 9000, 9500, 10000], torque: [0, 56, 80, 102, 122, 142, 164, 180, 184, 184, 180, 171, 154, 120], press: null, inertia: 0.075, limiter: 9600, idle: 1700, friction: [10, 0.0034], fill: 0.015, peak: 204, crackle: 0.75,
-  shift: { up: [5900, 3400], brake: [8500, 6650], roll: [7900, 3850, 3050], hold: 1.3 }, launch: 7000, clutch: [2500, 3500, 3400, 2700],
+  rpm: [0, 1000, 2000, 3000, 4000, 5000, 6000, 7000, 7500, 8000, 8500, 9000, 9500, 10000], torque: [0, 56, 80, 102, 122, 142, 164, 180, 184, 184, 180, 171, 154, 120], press: null, inertia: 0.075, limiter: 9600, idle: 1700, friction: [10, 0.0034], brake: 56, fill: 0.015, peak: 204, crackle: 0.75,
+  shift: { up: [5900, 3400], brake: [9200, 8000], roll: [7900, 3850, 3050], hold: 1.3 }, launch: 4200, clutch: [2500, 3500, 3400, 2700],
 };
 
 export function lerpTable(xs: number[], ys: number[], x: number): number {
@@ -50,6 +50,11 @@ export function lerpTable(xs: number[], ys: number[], x: number): number {
 export const fullTorque = (rpm: number, p: EngineParams = BOXER) => lerpTable(p.rpm, p.torque, rpm);
 /** At part throttle the turbo makes less pressure. This much of the difference is made up for by opening further. */
 const PULL = 0.1;
+
+/** How far to press the throttle with the clutch open to hold an engine speed, and for the quickest start. */
+export const pedalFor = (rpm: number, p: EngineParams): number => Math.max(0, Math.min(1, (rpm - p.idle) / (p.limiter + 250 - p.idle))) * 0.97;
+/** The other way round: the engine speed a pedal asks for. Full throttle asks for more than the limiter allows. */
+export const revsFor = (pedal: number, p: EngineParams): number => p.idle + (p.limiter + 250 - p.idle) * Math.min(1, pedal / 0.97);
 
 /** `bangs`: strength 0-1 of every shot from the exhaust since the last look. */
 export interface EngineEvents { bangs: number[]; blowOff: number }
@@ -67,8 +72,9 @@ export class Engine {
    */
   spin = 0.1;
   antiLag = true;
-  launchLimit = 0;
-  cut = false;
+  /** With the clutch open the pedal asks for revs instead of torque, and the electronics hold them. 0: the clutch is closed. */ request = 0; /** Engine braking as set in the workshop, 1 = from the factory. */ braking = 1;
+  /** 0-1: the driven wheels are about to lock, so the electronics take the engine braking back. */ relief = 0;
+  cut = false; /** On the rev limiter: only some of the ignitions are dropped, so it roars and stutters. */ limiting = false;
   torque = 0;
   /** 0-1, current combustion load, used by sound. */
   load = 0;
@@ -76,7 +82,7 @@ export class Engine {
   private limiterTimer = 0;
   /** Shots on their way (seconds until each fires, strength), how much fuel went through lately, and time off the throttle. */
   private shots: { t: number; a: number }[] = []; private fuel = 0; private lifted = 9; private wasCut = false; private limitClock = 0;
-  private lastThrottle = 0; private vent = 0; private wasShift = false;
+  private lastThrottle = 0; private vent = 0; private wasShift = false; private lastRpm = 0;
   private seed = 1234567;
 
   constructor(readonly p: EngineParams = BOXER) { this.inertia = p.inertia; this.limiter = p.limiter; this.idle = p.idle; this.omega = p.idle * Math.PI / 30; this.turbocharged = p.press !== null; if (!p.press) this.turbo = this.spin = 0; }
@@ -102,7 +108,7 @@ export class Engine {
       this.lifted += h; if (overrun && this.antiLag && rpm > 2500 && this.lifted > 0.35 && r() < h * 5.5 * Math.exp(-(this.lifted - 0.35) / 0.75)) shots.push({ t: 0, a: (0.08 + 0.22 * r()) * heat });
     }
     this.fuel += (throttle - this.fuel) * Math.min(1, h / 0.28);
-    if (limiting) { this.limitClock -= h; if (this.limitClock <= 0) { this.limitClock = 0.055 + r() * 0.06; if (r() < 0.75) shots.push({ t: 0, a: (0.25 + 0.4 * r()) * Math.max(0.5, heat) }); } }
+    if (limiting) { this.limitClock -= h; if (this.limitClock <= 0) { this.limitClock = 0.055 + r() * 0.06; if (r() < (this.request ? 0.4 : 0.75)) shots.push({ t: 0, a: (this.request ? 0.10 + 0.22 * r() : 0.25 + 0.4 * r()) * Math.max(0.5, heat) }); } }
     for (let i = shots.length - 1; i >= 0; i--) if ((shots[i].t -= h) <= 0) { if (shots[i].a > 0.05 && this.events.bangs.length < 8) this.events.bangs.push(Math.min(1, shots[i].a)); shots.splice(i, 1); }
   }
 
@@ -110,7 +116,7 @@ export class Engine {
   private wind(h: number, rpm: number, overrun: boolean, cut: boolean): void {
     const flow = (rpm / 7000) * (this.manifold / 2.4), target = lerpTable(this.p.rpm, this.p.press!, rpm);
     let exhaust = flow;
-    if (this.antiLag && rpm > 2100 && (overrun || cut)) exhaust = Math.max(exhaust, 0.05 + 0.10 * (rpm / 7000));
+    if (this.antiLag && rpm > 2100 && (overrun || cut || this.request > 2500)) exhaust = Math.max(exhaust, 0.05 + 0.10 * (rpm / 7000));
     const wastegate = Math.min(1, Math.max(0, (this.charge - target + 0.02) * 9));
     const pt = 2.95 * Math.pow(exhaust, 1.12) * (1 - 0.94 * wastegate);
     const n = this.turbo;
@@ -123,14 +129,14 @@ export class Engine {
   update(h: number, throttleIn: number, cutIgnition: boolean): number {
     const rpm = Math.max(300, this.rpm);
     // Idle control
-    let throttle = throttleIn;
+    let throttle = throttleIn; const rise = (rpm - this.lastRpm) / h; this.lastRpm = rpm;
+    if (this.request > 0) throttle = Math.max(0, Math.min(1, 0.08 + (this.request - rpm - rise * (this.p.fill + 0.03)) / (this.limiter * 0.10)));
     const idleErr = (this.idle - rpm) / 400;
     if (throttle < 0.25 && idleErr > -0.5) throttle = Math.max(throttle, Math.min(0.53, 0.07 + 0.23 * (idleErr + 0.5))); // also what keeps nearly locked wheels turning under hard braking
 
-    const lim = this.launchLimit > 0 ? this.launchLimit : this.limiter;
-    if (rpm > lim) this.limiterTimer = 0.035;
+    if (rpm > this.limiter) this.limiterTimer = 0.035;
     this.limiterTimer -= h;
-    const limiting = this.limiterTimer > 0;
+    const limiting = this.limiting = this.limiterTimer > 0;
     const cut = cutIgnition || limiting;
     this.cut = cut;
     const overrun = throttleIn < 0.03 && rpm > 1700;
@@ -151,10 +157,12 @@ export class Engine {
 
     let ti = full * Math.max(0, (this.manifold - 0.15) / (target - 0.15));
     if (cut || overrun) ti = 0;
-    this.load = ti / this.p.peak;
+    // For the ear. Turning freely the engine makes next to no torque, but it still breathes and fires through an open throttle
+    this.load = limiting && !cutIgnition ? 0.80 * throttleIn : this.request > 0 && !cutIgnition ? Math.max(ti / this.p.peak, 0.24 + 0.46 * throttleIn) : ti / this.p.peak;
 
     this.bang(h, throttleIn, cutIgnition, limiting, overrun, rpm);
-    this.torque = ti - fric - (overrun ? 12 + rpm * 0.002 : 0);
+    const back = this.request > 0 && rpm > this.request + 60; // turning too fast for what the pedal asks: pump, or it would only drift down
+    this.torque = ti * (back ? 0.4 : 1) - fric - (overrun || back ? this.p.brake * this.braking * (0.2 + 0.8 * rpm / this.limiter) * (1 - 0.78 * this.relief) : 0);
     return this.torque;
   }
 }
