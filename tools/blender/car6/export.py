@@ -48,7 +48,7 @@ lower = pair([np.array(q, float) for q in [(1.72, .66, .20), (-1.60, .66, .24), 
 wz = [v.co for v in OBJ['glass_wind'].data.vertices]
 J = {'id': 'car6', 'wheelbase': round(2 * S.WB, 4), 'trackF': S.TF, 'trackR': S.TR, 'tyreRadius': S.RW, 'tyreWidth': .200, 'length': round(size(1), 3), 'width': round(size(0), 3), 'height': round(float(P[:, 2].max()), 3), 'heightWing': round(wing_top, 3),
      'steering': {'at': [interior.DY, interior.WHEEL[1], interior.WHEEL[0]], 'tilt': interior.WHEEL[2]}, 'shoulder': [.195, .945, -.285], 'eye': [interior.DY, 1.150, -.250], 'bonnetCam': [0, 1.055, 1.20],
-     'tailpipes': [[parts.TAILPIPE[1], parts.TAILPIPE[2], parts.TAILPIPE[0]]], 'headlamps': [game(np.array(body.HEADLAMPS[0]) * [1, s, 1] + [.060, 0, 0]) for s in (1, -1)], 'pods': [game(np.array(p) * [1, s, 1]) for p in parts.PODS for s in (1, -1)],
+     'tailpipes': body.EX.tailpipes(), 'headlamps': [game(np.array(body.HEADLAMPS[0]) * [1, s, 1] + [.060, 0, 0]) for s in (1, -1)], 'pods': [game(np.array(p) * [1, s, 1]) for p in parts.PODS for s in (1, -1)],
      'arches': {'front': S.WB, 'rear': -S.WB}, 'wipers': [r3(q) for q in parts.WIPERS], 'glass': {'wind': {'bottom': round(min(v.z for v in wz), 3), 'top': round(max(v.z for v in wz), 3)}},
      'touch': touch, 'lower': lower, 'cabin': cabin, 'materials': {'rim_white': {'color': [.62, .62, .60], 'roughness': .38, 'metalness': 0}}}
 with open(OUT + '/car6.json', 'w') as h: h.write('{\n' + ',\n'.join(f'  {json.dumps(k)}: {json.dumps(v)}' for k, v in J.items()) + '\n}\n')

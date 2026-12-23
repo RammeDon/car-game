@@ -3,12 +3,18 @@ import numpy as np, math
 from carlib import *
 from car_shape import *
 import car_shape as CS
+from exhaust import System, notched
+
+# One big pipe low on the right, through the dark valance
+EX = System(tips=[(-2.205, -.520, .290)], r=.050, slash=9, gap=.019, collar=.009, can=((-2.060, -.500, .300), (-1.740, -.470, .300), (.105, .077)),
+            run=[(-1.655, -.405, .284), (-1.570, -.270, .262), (-1.450, -.178, .250), (-1.200, -.165, .250), (-1.000, -.095, .247), (-.850, -.030, .245), (-.600, 0, .245), (-.250, 0, .245), (.100, 0, .245)], flange_at=.40,
+            hang=[((-2.020, -.425, .300), .412), ((-1.120, -.140, .280), .322)], shields=((.10, .30), (.44, .99)))
 
 LX, S0 = 4.55, 850 / 4096  # livery atlas: metres to uv
 def paint_uv(P, N, U):
     """Project every triangle onto the livery atlas: left, right, top, front, rear."""
     p = P.reshape(-1, 3, 3); n = N.reshape(-1, 3, 3).mean(1); r = np.empty((len(p), 3, 2)); a = np.abs(n)
-    side = (a[:, 1] > .62) & (a[:, 0] < .78); end = ~side & (a[:, 0] > .70) ; top = ~side & ~end
+    side = (a[:, 1] > .62) & (a[:, 0] < .78); end = ~side & (a[:, 0] > .70); low = ~side & ~end & (n[:, 2] < 0) & (p[..., 2].max(1) < .60); side |= low & (a[:, 1] > a[:, 0]); end |= low & ~side; top = ~side & ~end   # what faces the road keeps the colours of the side it belongs to
     X, Y, Z = p[..., 0], p[..., 1], p[..., 2]; L, R = side & (n[:, 1] > 0), side & (n[:, 1] <= 0); s = S0
     def put(m, u, v): r[m] = np.stack([u[m], v[m]], -1)
     put(L, (2.27 - X) * s + .004, 1 - ((1.45 - Z) * s + .002)); put(R, (2.27 + X) * s + .004, 1 - ((1.45 - Z) * s + .2645))
@@ -98,7 +104,7 @@ def build():
     a, body, w = opening(body, f_tail, vec=(.012, -.004, 0)); gloss.append(w); add('tail_lens', a.offset(-.0015).both(), 'lens_red'); e = a.offset(-.004).edges(); add('tail_house', cat(wall(e, vec=(.05, -.01, 0)).flip(), a.move(.055, -.01)).both(), 'chrome')
     a, body, w = opening(body, f_plate, vec=(.012, 0, 0)); dark.append(w); paint.append(a.move(.012))
     # Dark rear valance around the exhaust and a black splitter under the front
-    a, body, w = opening(body, lambda p: when(p[:, 0] < -1.9, poly_sdf(yz(p), [(-.66, .10), (.66, .10), (.60, .335), (.52, .372), (-.52, .372), (-.60, .335)], .03)), vec=(.02, 0, 0)); dark += [w, a.move(.02)]
+    a, body, w = opening(body, lambda p: when(p[:, 0] < -1.9, poly_sdf(yz(p), [(-.66, .10), (.66, .10), (.60, .335), (.52, .372), (-.52, .372), (-.60, .335)], .03)), vec=(.02, 0, 0)); a = a.move(.02); EX.around(a.both()); dark += [w, a, a.move(.004).flip()]
     a, body, w = opening(body, lambda p: np.where(p[:, 0] > 1.62, p[:, 2] - .222, big), vec=(0, 0, .001)); dark.append(a)
     # Panels
     for f in (f_doorF, f_doorR, f_bonnet, f_boot, f_bumpF, f_bumpR): a, body = panel(body, f); paint.append(a)
@@ -110,5 +116,5 @@ def build():
     bp, g = g.split(lambda p, u: when(p[:, 1] > .5, poly_sdf(xz(p), [(-.325, .93), (-.385, .93), (-.40, 1.316), (-.335, 1.316)]))); frit.append(bp.offset(-.001))  # B-pillar
     cowl, g = g.split(lambda p, u: np.where(p[:, 0] > .2, p[:, 2] - .962 + .02 * smooth(.5, .8, p[:, 1]), big)); dark.append(cowl); roof, pil = g.split(lambda p, u: 1.318 + .012 * smooth(.45, .2, p[:, 1]) - p[:, 2] + np.where((p[:, 0] < .10) & (p[:, 0] > -1.02), 0, .2)); add('pillars', cat(roof, pil).both(), 'paint', paint_uv)
     for k, v in glass.items(): add('glass_' + k, v.both(), 'glass_front' if k == 'wind' else 'glass')
-    add('surrounds', cat(*frit, *gloss).both(), 'black_gloss'); add('dark', cat(*dark, *BACKING).both(), 'black_plastic')
+    add('surrounds', cat(*frit, *gloss).both(), 'black_gloss'); add('dark', EX.pierce(cat(*dark, *BACKING).both()), 'black_plastic')
     return OBJ

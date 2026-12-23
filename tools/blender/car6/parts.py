@@ -7,7 +7,8 @@ from car_body import honey
 from car_parts import aerofoil, ball, fix_up, spring
 import body as B
 import shape as S
-from body import PLAIN, PLAIN2, charted
+from body import EX, PLAIN, PLAIN2, charted
+from exhaust import notched
 from shape import WB, RW, ARCH, FACE, TF
 from thin import add
 
@@ -113,7 +114,6 @@ def tilt(s, n):
     n = np.asarray(n, float) / np.linalg.norm(n); a = np.cross([0, 1, 0], n); a /= np.linalg.norm(a); b = np.cross(n, a); M = np.stack([a, b, n], 1); return Soup(s.P @ M.T, s.N @ M.T, s.U)
 
 PODS = []                             # middle of each lamp, just in front of its glass
-TAILPIPE = (-1.872, -.395, .318)      # middle of the opening
 WIPERS = ((.100, .960, .500), (-.500, .960, .500))
 def pods():
     """Four removable lamps on the front edge of the bonnet, each on its own bracket."""
@@ -151,19 +151,18 @@ def trim():
     for x0, y0, y1, dz in ((.812, .600, .884, .02), (-1.608, .600, .882, 0)):
         yy, zz = np.meshgrid(np.linspace(y0, y1, 9), np.linspace(.050, .360, 12), indexing='ij'); xx = x0 - .055 * smooth(.36, .05, zz) - .010 * np.sin((yy - y0) / (y1 - y0) * math.pi) - .012 * smooth(.20, .05, zz) * (yy - y0) / (y1 - y0); g = grid(np.stack([xx, yy, zz], -1)); g = fix(Soup(g.P, g.N * np.sign(g.N[..., :1] + 1e-9), g.U)); fl += [g, g.flip().move(-.004), box(x0 + .004, (y0 + y1) / 2, .345, .010, y1 - y0 - .01, .026, .003, 1)]
     add('mudflaps', cat(*fl).both(), 'black_plastic')
-    # Tow eyes, number plates, exhaust with a heat shield
+    # Tow eyes, number plates, exhaust
     hx = 2.018; hook = tube(curve([(hx - .10, 0, 0), (hx - .02, 0, 0), (hx + .030, 0, 0), (hx + .044, 0, .020), (hx + .030, 0, .040), (hx - .02, 0, .040), (hx - .10, 0, .040)], 30), .0075, 9); add('tow', cat(hook.move(0, .300, .262), hook.scale(-1, 1, 1).move(hx - 1.800, .335, .335)), 'red')
     q = lambda x, sg, y, z, w, h, v0, lean: grid(np.array([[[x + lean, y - sg * w / 2, z - h / 2], [x - lean, y - sg * w / 2, z + h / 2]], [[x + lean, y + sg * w / 2, z - h / 2], [x - lean, y + sg * w / 2, z + h / 2]]]), np.tile([float(sg), 0, .12], (2, 2, 1)), np.array([[[.780, v0], [.780, v0 + .026]], [[.985, v0], [.985, v0 + .026]]]))
     pb = C.back(0, .752)[0][0]; add('plates', cat(fix(q(pb + .010, -1, 0, .752, .46, .100, .022, -.0095)), fix(q(2.0425, 1, 0, .533, .40, .052, .022, 0))), 'paint'); add('plate_back', cat(box(2.0330, 0, .533, .012, .415, .064, .002), box(2.022, .12, .533, .020, .02, .03), box(2.022, -.12, .533, .020, .02, .03)), 'black_plastic')
-    _, ex, ez = TAILPIPE
-    pipe = lathe([(.0420, .190), (.0420, .0), (.0436, -.0035), (.0474, -.0035), (.0490, 0), (.0490, .0), (.0476, .012), (.0476, .200)], 40); inner_ = np.hypot(pipe.P[..., 0], pipe.P[..., 2]).max(1) < .0421; pipe = fix(Soup(pipe.P, np.where(inner_[:, None, None], -1, 1) * np.abs(1) * np.stack([pipe.P[..., 0], 0 * pipe.P[..., 0], pipe.P[..., 2]], -1) / np.hypot(pipe.P[..., 0], pipe.P[..., 2])[..., None] * (np.abs(pipe.N[..., 1:2]) < .5) + pipe.N * (np.abs(pipe.N[..., 1:2]) >= .5), pipe.U)).rot('z', -90).scale(1, 1, 1)
-    add('exhaust', cat(pipe.move(-1.868, ex, ez), tube(curve([(-1.70, ex, ez), (-1.62, ex, ez - .012), (-1.52, ex + .05, ez - .045), (-1.38, ex + .13, ez - .06)], 14), .040, 16), box(-1.60, ex - .010, ez - .030, .16, .15, .11, .045, 4)), 'steel'); add('exhaust_in', lathe([(0, 0), (.0419, 0)], 30).rot('z', 90).move(-1.735, ex, ez), 'black_plastic')
+    EX.build(add)
 
 def under():
     # Guard, floor and wheel boxes: nothing is hollow when the car is on its side
     guard = extrude([(1.915, .208), (1.80, .176), (1.02, .166), (1.02, .178), (1.79, .190), (1.91, .220)], -.40, .40, .002); add('guard', cat(guard, *[box(1.42, y, .1615, .70, .020, .008, .003) for y in (-.26, -.09, .09, .26)]), 'alu')
     strakes = [extrude([(-1.60, .205), (-1.800, .235), (-1.812, .345), (-1.60, .330)], y - .0035, y + .0035, 0) for y in (-.235, -.08, .08, .235, .39, -.55)]
-    add('floor', cat(box(0, 0, .213, 1.62, 1.46, .05), box(1.2225, 0, .37, .84, .66, .34), box(-1.2225, 0, .38, .80, .72, .34), box(1.71, 0, .31, .40, 1.10, .16), box(-1.66, 0, .33, .28, 1.02, .16), box(0, 0, .30, 1.62, 1.44, .14), *strakes), 'black_plastic')
+    add('floor', cat(notched(-.81, .120, -.73, .73, .188, .238, -.100, .100, .300), box(.465, 0, .213, .69, 1.46, .05), box(.126, 0, .270, .012, .24, .08), *[box(0, y, .30, 1.62, .10, .14) for y in (-.67, .67)], box(1.2225, 0, .37, .84, .66, .34), box(-1.2225, 0, .4435, .80, .72, .213), box(-1.2225, .080, .290, .30, .28, .11, .040), tube([(-1.2225, .21, .285), (-1.2225, .35, .295)], .040, 10), box(-.875, .190, .285, .06, .34, .07, .010), box(-.875, -.270, .285, .06, .18, .07, .010),
+        box(1.71, 0, .31, .40, 1.10, .16), box(-1.64, 0, .404, .24, 1.00, .012), box(-1.66, .135, .325, .28, .75, .15, .020), box(-1.66, -.524, .325, .26, .012, .15), *strakes), 'black_plastic')
     # Lip under the nose, following the bumper
     u = np.linspace(0, 6.1, 44); P, N = S.skin(u, np.full(44, 1.55)); N[:, 2] = 0; N /= np.linalg.norm(N, axis=1, keepdims=True); z = .214 + .010 * smooth(1.9, 1.6, P[:, 0]); o = smooth(6.1, 5.2, u) * .016 + .004; prof = [(-.030, .006), (0, .007), (1, .004), (1.1, 0), (1, -.004), (-.030, -.006)]; G = np.stack([np.stack([P[:, 0] + N[:, 0] * (o * max(k, 0) + min(k, 0)), P[:, 1] + N[:, 1] * (o * max(k, 0) + min(k, 0)), z + h], 1) for k, h in prof], 1); g = grid(G); c = (P + N * .0)[:, None]; s = np.sign((g.N[..., 0] * 1).mean()); add('splitter', fix(Soup(g.P, g.N * (s if s else 1), g.U)).both(), 'black_plastic')
 
