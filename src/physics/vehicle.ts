@@ -97,8 +97,8 @@ export const CAR30: CarPhysics = {
 export const CAR6: CarPhysics = {
   id: 'car6', engine: SCREAMER, drive: FRONT_DRIVE, body: { touch: fit(HULL, 0.97, 0.87, 0.99), lower: fit(LOWER, 0.98, 0.88, 0.99), cabin: fit(CABIN, 0.99, 0.92, 1.0) },
   vehicle: {
-    mass: 1160, inertia: [1290, 1380, 385], cgHeight: 0.45, wheelbase: 2.445, frontWeight: 0.625, trackF: 1.50, trackR: 1.49, maxSteer: 0.62, steerRate: 3.3, ackermann: 0.40,
-    brakeTorque: 3500, brakeBias: 0.735, handbrakeTorque: 2500, arbF: 6_000, arbR: 17_500, rearGrip: 1.02, frontShare: 1, springs: [0.92, 0.80], dampers: [0.90, 0.80], tyreRadius: 0.305, unsprung: 31, antiRoll: 20_000,
+    mass: 1160, inertia: [1290, 1250, 385], cgHeight: 0.49, wheelbase: 2.445, frontWeight: 0.625, trackF: 1.50, trackR: 1.49, maxSteer: 0.62, steerRate: 3.3, ackermann: 0.40,
+    brakeTorque: 3500, brakeBias: 0.735, handbrakeTorque: 2500, arbF: 6_000, arbR: 21_000, rearGrip: 0.87, frontShare: 1, springs: [0.92, 0.80], dampers: [0.90, 0.80], tyreRadius: 0.305, unsprung: 31, antiRoll: 20_000,
     dragArea: 0.72, liftF: 0.14, liftR: 0.16, centreLock: { power: 0, coast: 0, brake: 0 },
   },
 };
