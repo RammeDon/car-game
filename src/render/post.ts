@@ -11,7 +11,7 @@ import type { StageShadowNode } from './sky.ts';
  */
 function depthBefore(r: N, at: N, nf: N): N {
   const p = r.previousCameraWorldMatrix.mul(vec4(getViewPosition(at, projectionDepth(r.previousDepthNode.sample(at).r, nf.x, nf.y), r.previousCameraProjectionMatrixInverse), 1)).xyz.toVar(), q = U.carPrevInv.mul(vec4(p, 1)).xyz.toVar();
-  const inCar = q.x.abs().lessThan(1.15).and(q.y.greaterThan(0.03)).and(q.y.lessThan(1.95)).and(q.z.abs().lessThan(2.7)), now = inCar.select(U.carNow.mul(vec4(q, 1)).xyz, p);
+  const inCar = q.x.abs().lessThan(1.15).and(q.y.greaterThan(0.09)).and(q.y.lessThan(1.95)).and(q.z.abs().lessThan(2.7)), now = inCar.select(U.carNow.mul(vec4(q, 1)).xyz, p);
   return viewZToPerspectiveDepth(r.cameraViewMatrix.mul(vec4(now, 1)).z, nf.x, nf.y);
 }
 
@@ -24,7 +24,7 @@ export class Post {
     const col = sp.getTextureNode('output'), depth = sp.getTextureNode('depth'), vel = sp.getTextureNode('velocity');
     const aa: N = opt.taa ? (taau as unknown as (...a: N[]) => N)(col, depth, vel, camera) : col, src = opt.taa ? aa.getTextureNode() : col; if (opt.taa) { // A depth step counts relative to its distance. The fixed limits would take a tree 100 m away and the sky behind it for one surface
       // Taken from the nearest thing around the pixel, so that the gaps between branches keep their history too
-      const px = vec2(1).div(vec2(depth.size())), near = [[0, 0], [1, 1], [-1, 1], [1, -1], [-1, -1], [1, 0], [-1, 0], [0, 1], [0, -1]].map(([x, y]) => depth.sample(screenUV.add(px.mul(vec2(x, y)))).r as N).reduce((a, b) => a.min(b)), share = float(1).sub(near).toVar(); aa.depthThreshold = share.mul(0.07).add(2e-6); aa.edgeDepthDiff = share.mul(0.12).add(3e-6); aa.currentFrameWeight = this.blend; aa._reprojection.getPreviousDepth = (at: N, nf: N): N => depthBefore(aa._reprojection, at, nf); }
+      const px = vec2(1).div(vec2(depth.size())), near = [[0, 0], [1, 1], [-1, 1], [1, -1], [-1, -1], [1, 0], [-1, 0], [0, 1], [0, -1]].map(([x, y]) => depth.sample(screenUV.add(px.mul(vec2(x, y)))).r as N).reduce((a, b) => a.min(b)), share = float(1).sub(near).toVar(); aa.depthThreshold = share.mul(0.009).add(2e-6); aa.edgeDepthDiff = share.mul(0.12).add(3e-6); aa.currentFrameWeight = this.blend; aa._reprojection.getPreviousDepth = (at: N, nf: N): N => depthBefore(aa._reprojection, at, nf); }
     // Motion blur: samples along the pixel's own motion, ignoring things that move much less (the car against the background)
     const n = opt.samples, blurred = Fn(() => {
       const v0 = vel.sample(screenUV).xy.mul(vec2(0.5, -0.5)).mul(this.shutter).toVar(), l = v0.length().toVar(), v = v0.mul(l.min(0.055).div(l.max(1e-5))).toVar(), j = fract(dot(screenCoordinate.xy, vec2(0.7548, 0.5698)).add(U.time.mul(3.7))).sub(0.5).toVar(), len = v.length().toVar(), c = src.sample(screenUV).toVar(), sum = c.xyz.toVar(), wt = float(1).toVar();
@@ -39,7 +39,7 @@ export class Post {
       c.mulAssign(this.exposure.mul(float(1).sub(r2.mul(0.55))));
       const o = renderOutput(vec4(c, 1), THREE.AgXToneMapping, THREE.SRGBColorSpace).xyz.toVar();
       // Grade: deeper shadows, a little more colour, warm highlights
-      const g0 = o.sub(0.47).mul(1.41).add(0.466).clamp(0, 1).toVar(), g = g0.add(smoothstep(0.60, 0.92, luminance(g0)).mul(0.09)).min(1).toVar(), y = luminance(g), s = mix(vec3(y), g, 1.09).mul(mix(vec3(0.92, 1.0, 1.06), vec3(0.995, 1.0, 1.0), smoothstep(0.0, 0.6, y))).toVar();
+      const g0 = o.sub(0.47).mul(1.41).add(0.466).clamp(0, 1).toVar(), g = g0.add(smoothstep(0.60, 0.92, luminance(g0)).mul(0.09)).min(1).toVar(), y = luminance(g), s = mix(vec3(y), g, 0.98).mul(mix(vec3(0.91, 1.0, 1.07), vec3(0.985, 1.0, 1.01), smoothstep(0.0, 0.7, y))).toVar();
       const h = fract(vec3(screenCoordinate.xyx).mul(vec3(0.1031, 0.1030, 0.0973)).add(U.time.mul(vec3(1.7, 2.3, 3.1)))).toVar(), k = h.add(dot(h, h.yzx.add(33.33))), gn = fract(k.x.add(k.y).mul(k.z)).sub(0.5);
       return vec4(s.add(gn.mul(0.042).mul(this.grain).mul(y.oneMinus().mul(0.7).add(0.3))), 1);
     })();

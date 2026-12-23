@@ -42,6 +42,8 @@ function place(flex: N, amount: number): N {
 }
 const worldNormal = (): N => varying(rotY(normalGeometry, ib()));
 
+/** Conifers are greyer and more olive than the scans. */
+const olive = (c: N): N => mix(c, vec3(c.dot(vec3(0.3, 0.6, 0.1))).mul(vec3(1.0, 1.04, 0.80)), 0.30);
 /** Light that shines through leaves and needles when looking towards the sun. */
 function through(color: N, wp: N, amount: number): N {
   const v = normalize(wp.sub(cameraPosition)), f = v.dot(U.sunDir).max(0).pow(3); return color.mul(U.sunColor).mul(f.mul(amount * 0.42)).mul(skyAt(wp.xz).pow(1.4)).min(vec3(1.4));
@@ -55,7 +57,7 @@ function treeMaterials(kind: 'fir' | 'spruce', t: Record<string, THREE.Texture>,
   const wn = worldNormal(), moss = smoothstep(0.45, 0.75, noiseAt(wp.xz.mul(0.31).add(wp.y.mul(0.23))).x.add(wn.z.mul(-0.12))).mul(smoothstep(4.5, 0.2, wp.y.sub(varying(ia().y)))).mul(0.75);
   wood.colorNode = vec4(mix(bark.xyz.mul(vec3(0.92, 0.86, 0.78)), vec3(0.075, 0.095, 0.022), moss), 1); wood.normalNode = toView(wn); wood.roughnessNode = float(0.9); wood.aoNode = vc.x.mul(skyAt(wp.xz)).mul(U.ambient); if (fade) wood.maskNode = cut;
   leaf.positionNode = place(vc.y, 0.34); const c = texture(t[kind + '_twig'], uv()), tint = varying(ib().z), wl = varying(place(vc.y, 0)), age = vc.z;
-  const col = c.xyz.mul(mix(vec3(0.36, 0.45, 0.44), vec3(0.54, 0.55, 0.42), tint)).mul(kind === 'fir' ? 1.05 : 0.95).mul(mix(float(0.75), float(1.12), age)).toVar();
+  const full = c.xyz.mul(mix(vec3(0.36, 0.45, 0.44), vec3(0.54, 0.55, 0.42), tint)).mul(kind === 'fir' ? 1.05 : 0.95).mul(mix(float(0.75), float(1.12), age)).mul(vc.x.mul(0.62).add(0.38)), col = olive(full).toVar();
   leaf.colorNode = vec4(col, c.w); leaf.alphaTest = 0.42; leaf.normalNode = toView(normalize(worldNormal())); leaf.roughnessNode = float(0.72); leaf.aoNode = vc.x.mul(vc.x.mul(0.6).add(0.4)).mul(skyAt(wl.xz).pow(1.35).mul(0.80).add(0.08)).mul(U.ambient); leaf.emissiveNode = through(col, wl, 0.60).mul(vc.x); if (fade) leaf.maskNode = cut;
   return { wood, leaf };
 }
@@ -79,19 +81,19 @@ function impostorMaterial(alb: THREE.Texture, nor: THREE.Texture, meta: Record<s
   const n = texture(nor, u).xyz.toVar(), nx = n.x.sub(0.5).mul(2), ny = n.y.sub(0.5).mul(2), nz = float(1).sub(nx.mul(nx)).sub(ny.mul(ny)).max(0.05).sqrt(), vr = varying(right), vf = varying(flat), wn = vr.mul(nx).add(vec3(0, ny, 0)).add(vf.mul(nz));
   const tint = varying(b.z), wp = varying(pos), col = c.xyz.mul(mix(vec3(0.36, 0.45, 0.44), vec3(0.54, 0.55, 0.42), tint)).toVar(), vd = varying(d);
   // A plain cut-off: the upscaler softens it, while a noisy one leaves dots against the sky
-  m.colorNode = vec4(col.mul(smoothstep(0.02, 0.42, n.z).mul(0.62).add(0.38)), 1); m.maskNode = dither().lessThan(smoothstep(fadeU.x, fadeU.y, vd)).and(c.w.greaterThan(0.37)); m.normalNode = toView(normalize(wn)); m.roughnessNode = float(0.8); m.aoNode = n.z.mul(skyAt(wp.xz).pow(1.35).mul(0.80).add(0.08)).mul(U.ambient); m.emissiveNode = through(col, wp, 0.58).mul(n.z); return m;
+  m.colorNode = vec4(olive(col).mul(smoothstep(0.02, 0.42, n.z).mul(0.62).add(0.38)), 1); m.maskNode = dither().lessThan(smoothstep(fadeU.x, fadeU.y, vd)).and(c.w.greaterThan(0.37)); m.normalNode = toView(normalize(wn)); m.roughnessNode = float(0.8); m.aoNode = n.z.mul(skyAt(wp.xz).pow(1.35).mul(0.80).add(0.08)).mul(U.ambient); m.emissiveNode = through(col, wp, 0.58).mul(n.z); return m;
 }
 
 function cardMaterial(alb: THREE.Texture, nor: THREE.Texture): THREE.MeshStandardNodeMaterial {
   const m = new RoughMaterial({ side: THREE.DoubleSide }), b = ib(), k = b.w, cell = varying(vec2(k.mod(4), k.div(4).floor())), u = vec2(uv().x.mul(0.99).add(0.005), uv().y.oneMinus().mul(0.99).add(0.005)), c = texture(alb, cell.add(u).div(vec2(4, 2)));
   const h = uv().y, wp = varying(place(h, 0)), d = varying(ia().xyz.sub(cameraPosition).length()); m.positionNode = Fn(() => { const q = place(h, 0.12).toVar(); return vec3(q.x, q.y.add(heightAt(q.xz).sub(ia().y).sub(0.03)), q.z); })(); // the foot follows the slope
-  const n = texture(nor, cell.add(u).div(vec2(4, 2))), wn = varying(rotY(normalGeometry, b)); m.colorNode = vec4(c.xyz.mul(mix(vec3(0.85, 0.95, 0.75), vec3(1.15, 1.05, 0.8), varying(b.z))), c.w.mul(smoothstep(-0.02, 0.20, h.add(noiseAt(wp.xz.mul(0.7).add(uv().x.mul(0.35))).x.sub(0.5).mul(0.35))))); m.alphaTest = 0.35;
+  const n = texture(nor, cell.add(u).div(vec2(4, 2))), wn = varying(rotY(normalGeometry, b)); m.colorNode = vec4(c.xyz.mul(mix(vec3(0.71, 0.80, 0.67), vec3(0.96, 0.90, 0.74), varying(b.z))), c.w.mul(smoothstep(-0.02, 0.20, h.add(noiseAt(wp.xz.mul(0.7).add(uv().x.mul(0.35))).x.sub(0.5).mul(0.35))))); m.alphaTest = 0.35;
   m.maskNode = dither().lessThan(smoothstep(23.5, 25.5, d).mul(smoothstep(135, 122, d))); m.normalNode = toView(normalize(vec3(wn.x.mul(0.3).add(n.x.sub(0.5).mul(0.8)), 1, wn.z.mul(0.3)))); m.roughnessNode = float(0.85); m.aoNode = n.z.mul(skyAt(wp.xz)).mul(U.ambient); m.emissiveNode = through(c.xyz, wp, 0.7).mul(h); return m;
 }
 
 function grassMaterial(): THREE.MeshStandardNodeMaterial {
   const m = new RoughMaterial({ side: THREE.DoubleSide }), vc = vertexColor(), b = ib(), wp = varying(place(vc.w, 0)), d = varying(ia().xyz.sub(cameraPosition).length()); m.positionNode = place(vc.w, 0.13);
-  const col = vc.xyz.mul(mix(vec3(0.86, 0.95, 0.74), vec3(1.18, 1.05, 0.80), varying(b.z))).toVar(); m.colorNode = vec4(col, 1); m.maskNode = dither().greaterThan(smoothstep(23.5, 25.5, d)); m.normalNode = toView(normalize(worldNormal().mul(vec3(0.7, 1, 0.7)).add(vec3(0, 0.6, 0)))); m.roughnessNode = float(0.62); m.aoNode = vc.w.mul(0.75).add(0.25).mul(skyAt(wp.xz)).mul(U.ambient); m.emissiveNode = through(col, wp, 0.9).mul(vc.w); return m;
+  const col = vc.xyz.mul(mix(vec3(0.72, 0.80, 0.66), vec3(0.98, 0.90, 0.74), varying(b.z))).toVar(); m.colorNode = vec4(col, 1); m.maskNode = dither().greaterThan(smoothstep(23.5, 25.5, d)); m.normalNode = toView(normalize(worldNormal().mul(vec3(0.7, 1, 0.7)).add(vec3(0, 0.6, 0)))); m.roughnessNode = float(0.62); m.aoNode = vc.w.mul(0.75).add(0.25).mul(skyAt(wp.xz)).mul(U.ambient); m.emissiveNode = through(col, wp, 0.9).mul(vc.w); return m;
 }
 function leafyMaterial(map: THREE.Texture, tint: N, flex: number): THREE.MeshStandardNodeMaterial {
   const m = new RoughMaterial({ side: THREE.DoubleSide }), vc = vertexColor(), wp = varying(place(vc.y, 0)), c = texture(map, uv()).xyz.mul(tint).toVar(), d = varying(ia().xyz.sub(cameraPosition).length()); m.positionNode = place(vc.y, flex);
@@ -113,7 +115,7 @@ const CARD_OF = [[2, 2], [0, 1], [3, 0], [2, 2], [5, 5], [4, 4], [4, 5], [5, 5],
 
 export class Vegetation {
   readonly group = new THREE.Group();
-  private reach = 1; private near: { L0: [Copies, Copies]; L1: [Copies, Copies]; S: [Copies, Copies] }[] = []; private byKind: (typeof this.near)[number][] = []; private plants: Copies[] = []; private cards!: Copies; private shade!: Copies; private cardData = new Float32Array(STRIDE);
+  private reach = 1; private found: { d: number; o: number }[] = []; private near: { L0: [Copies, Copies]; L1: [Copies, Copies]; S: [Copies, Copies] }[] = []; private byKind: (typeof this.near)[number][] = []; private plants: Copies[] = []; private cards!: Copies; private shade!: Copies; private cardData = new Float32Array(STRIDE);
   private frustum = new THREE.Frustum(); private box = new THREE.Box3(); stats = { trees: 0, plants: 0 };
 
   set warm(on: boolean) { Copies.warm = on; }
@@ -129,15 +131,17 @@ export class Vegetation {
       }
     }
     // Every tree in the world as a picture, and once more facing the sun for the far shadow map
-    const all = W.scatter.trees, n = all.length / STRIDE, one = quad(1), far = new Copies(one, impostorMaterial(imp as THREE.Texture, impN as THREE.Texture, meta, false), n, false), sh = new Copies(one, impostorMaterial(imp as THREE.Texture, impN as THREE.Texture, meta, true), n, false);
-    for (let i = 0; i < n; i++) { far.push(all, i * STRIDE); sh.push(all, i * STRIDE); } far.end(); sh.end(); sh.mesh.layers.set(LAYER_FAR); sh.mesh.castShadow = true; sh.mesh.receiveShadow = false; this.group.add(far.mesh, sh.mesh); this.far = far.mesh;
+    const all = W.scatter.trees, n = all.length / STRIDE, one = quad(1), farMat = impostorMaterial(imp as THREE.Texture, impN as THREE.Texture, meta, false), sh = new Copies(one, impostorMaterial(imp as THREE.Texture, impN as THREE.Texture, meta, true), n, false);
+    for (let i = 0; i < n; i++) sh.push(all, i * STRIDE); sh.end();
+    // Eight copies of the list, each sorted along one compass direction. Drawn front to back, hidden trees cost next to nothing; in storage order the screen was shaded up to 15 times over
+    for (let k = 0; k < 8; k++) { const dx = Math.sin(k * Math.PI / 4), dz = Math.cos(k * Math.PI / 4), depth = new Float32Array(n), order = new Uint32Array(n); for (let i = 0; i < n; i++) { depth[i] = all[i * STRIDE] * dx + all[i * STRIDE + 2] * dz; order[i] = i; } order.sort((a, b) => depth[a] - depth[b]); const f = new Copies(one, farMat, n, false); for (const i of order) f.push(all, i * STRIDE); f.end(); f.mesh.renderOrder = 4; this.far.add(f.mesh); } sh.mesh.layers.set(LAYER_FAR); sh.mesh.castShadow = true; sh.mesh.receiveShadow = false; this.group.add(this.far, sh.mesh); this.face(0, 1);
     this.shade = new Copies(one, sh.mesh.material as THREE.Material, 1600); this.shade.mesh.layers.set(LAYER_NEAR); this.shade.mesh.castShadow = true; this.shade.mesh.receiveShadow = false; this.group.add(this.shade.mesh);
     const gm = grassMaterial(), fm = leafyMaterial(T.fern, vec3(0.95, 1.0, 0.62), 0.10), sm = leafyMaterial(T.shrub, mix(vec3(1.55, 0.80, 0.34), vec3(0.95, 0.98, 0.55), smoothstep(0.25, 0.75, varying(ib().z))), 0.05), solid: Record<string, THREE.Material> = {};
     for (const k of PLANT_KINDS) {
       const base = k.split('_')[0], m = base === 'grass' ? gm : base === 'fern' ? fm : base === 'shrub' ? sm : (solid[base] ??= solidMaterial(T[base], base.startsWith('rock') ? 0.85 : base === 'branch' ? 0.2 : 0.55)), c = new Copies(props.get(k)!.geometry, m, base === 'grass' ? 2600 : base === 'fern' ? 260 : 160); this.plants.push(c); this.group.add(c.mesh);
       if (!['grass', 'fern', 'shrub'].includes(base)) { c.mesh.castShadow = true; c.mesh.layers.enable(LAYER_NEAR); }
     }
-    this.cards = new Copies(quad(2), cardMaterial(cards as THREE.Texture, cardsN as THREE.Texture), 14000); this.group.add(this.cards.mesh);
+    this.cards = new Copies(quad(2), cardMaterial(cards as THREE.Texture, cardsN as THREE.Texture), 14000); this.cards.mesh.renderOrder = 3; this.group.add(this.cards.mesh);
   }
 
   private chunks(c: THREE.Vector3, r: number, cull: boolean, f: (chunk: number) => void): void {
@@ -151,12 +155,15 @@ export class Vegetation {
   /** The mirrors only draw trees as pictures, also close by. */
   picturesOnly(on: boolean): void { if (on) { this.keep.copy(fadeU.value); fadeU.value.set(2, 4); } else fadeU.value.copy(this.keep); }
   /** Everything a mirror shows of the forest. */
-  far!: THREE.Mesh; private keep = new THREE.Vector2();
+  readonly far = new THREE.Group(); private keep = new THREE.Vector2();
+  /** Use the list sorted for this viewing direction. */
+  face(x: number, z: number): void { const k = Math.round(Math.atan2(x, z) / (Math.PI / 4)) & 7; this.far.children.forEach((m, i) => { m.visible = i === k; }); }
   /** Pick what to draw this frame. `shadowAt` refreshes the casters of the near shadow map. */
   update(cam: THREE.PerspectiveCamera, viewProj: THREE.Matrix4, shadowAt: THREE.Vector3 | null, quality = 1): void {
-    this.frustum.setFromProjectionMatrix(viewProj); const e = cam.position, { trees, treeStart, plants, plantStart } = W.scatter, zoom = Math.max(1, Math.min(1.8, 0.55 / Math.tan(cam.fov * Math.PI / 360))) * this.reach, l0 = 16 * quality * zoom, end = FADE.to * zoom + 2; fadeU.value.set(FADE.from * zoom, FADE.to * zoom);
+    this.frustum.setFromProjectionMatrix(viewProj); this.face(-cam.matrixWorld.elements[8], -cam.matrixWorld.elements[10]); const e = cam.position, { trees, treeStart, plants, plantStart } = W.scatter, zoom = Math.max(1, Math.min(1.8, 0.55 / Math.tan(cam.fov * Math.PI / 360))) * this.reach, l0 = 16 * quality * zoom, end = FADE.to * zoom + 2; fadeU.value.set(FADE.from * zoom, FADE.to * zoom);
     for (const t of this.near) for (const c of [...t.L0, ...t.L1]) c.begin(); for (const c of this.plants) c.begin(); this.cards.begin(); let nt = 0, np = 0;
-    this.chunks(e, end, true, q => { for (let i = treeStart[q]; i < treeStart[q + 1]; i++) { const o = i * STRIDE, k = trees[o + 5]; if (!this.byKind[k]) continue; const d = Math.hypot(trees[o] - e.x, trees[o + 1] + 4 - e.y, trees[o + 2] - e.z); if (d > end) continue; const s = d < l0 ? this.byKind[k].L0 : this.byKind[k].L1; s[0].push(trees, o); s[1].push(trees, o); nt++; } });
+    this.chunks(e, end, true, q => { for (let i = treeStart[q]; i < treeStart[q + 1]; i++) { const o = i * STRIDE, k = trees[o + 5]; if (!this.byKind[k]) continue; const d = Math.hypot(trees[o] - e.x, trees[o + 1] + 4 - e.y, trees[o + 2] - e.z); if (d > end) continue; this.found[nt] ??= { d: 0, o: 0 }; this.found[nt].d = d; this.found[nt++].o = o; } });
+    const near = this.found.slice(0, nt).sort((a, b) => a.d - b.d); for (const { d, o } of near) { const q = this.byKind[trees[o + 5]], s = d < l0 ? q.L0 : q.L1; s[0].push(trees, o); s[1].push(trees, o); }
     const pr = 28, cr = 136, D = this.cardData;
     this.chunks(e, cr, true, q => { for (let i = plantStart[q]; i < plantStart[q + 1]; i++) {
       const o = i * STRIDE, k = plants[o + 5], d = Math.hypot(plants[o] - e.x, plants[o + 2] - e.z);

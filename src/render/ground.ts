@@ -39,7 +39,7 @@ function wild(p: N, nMap: N, grassW: N, extra?: { stones: N }): { a: N; b: N; ro
   const gw = grassW.mul(mid.x.mul(1.3).add(0.35)).clamp(0, 1).mul(sw.oneMinus()).toVar(), fw = gw.oneMinus().mul(sw.oneMinus()).toVar();
   const ws = hblend(sw, st.a.w), wg = hblend(gw, gr.a.w), wf = hblend(fw, fo.a.w), t = ws.add(wg).add(wf).max(1e-3);
   // Late-summer palette: tired green and straw, brown needles and moss
-  const cs = st.a.xyz.mul(vec3(1.0, 0.94, 0.86)).mul(1.15), cg = mix(gr.a.xyz.mul(vec3(0.62, 0.70, 0.42)), lum(gr.a.xyz).mul(vec3(0.95, 0.80, 0.46)), big.y.mul(0.8)).mul(0.85), cf = mix(fo.a.xyz.mul(vec3(0.55, 0.52, 0.38)), lum(fo.a.xyz).mul(vec3(0.42, 0.52, 0.18)), smoothstep(0.45, 0.8, big.x.add(mid.z.mul(0.3)).sub(0.15))).mul(0.80);
+  const cs = st.a.xyz.mul(vec3(1.0, 0.94, 0.86)).mul(1.15), cg = mix(gr.a.xyz.mul(vec3(0.62, 0.70, 0.42)), lum(gr.a.xyz).mul(vec3(0.86, 0.76, 0.50)), big.y.mul(0.8)).mul(0.85), cf = mix(fo.a.xyz.mul(vec3(0.55, 0.52, 0.38)), lum(fo.a.xyz).mul(vec3(0.42, 0.52, 0.18)), smoothstep(0.45, 0.8, big.x.add(mid.z.mul(0.3)).sub(0.15))).mul(0.80);
   const a = cs.mul(ws).add(cg.mul(wg)).add(cf.mul(wf)).div(t).mul(big.z.mul(0.5).add(0.75)), b = st.b.mul(ws).add(gr.b.mul(wg)).add(fo.b.mul(wf)).div(t);
   return { a: a.toVar(), b: b.toVar(), rough: b.z.mul(0.35).add(0.62) };
 }
@@ -64,7 +64,7 @@ export class Terrain {
     finish(m, { color: w.a, normal: nrm(nMap, w.b, float(0.9)), rough: w.rough, ao: w.b.w.mul(cav.mul(0.9).add(0.55).min(1)) }, p, carShade(positionWorld));
     // Quarters, so the part behind the camera is skipped
     for (let l = 0; l < levels; l++) for (const [qx, qz] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
-      const mesh = new THREE.Mesh(this.ring(l === 0 ? 0 : half / 2 - 3, qx, qz), m), cell = 0.25 * 2 ** l; mesh.scale.set(cell, 1, cell); mesh.frustumCulled = false; mesh.receiveShadow = true; mesh.castShadow = false; this.group.add(mesh); this.rings.push({ mesh, cell, qx, qz });
+      const mesh = new THREE.Mesh(this.ring(l === 0 ? 0 : half / 2 - 3, qx, qz), m), cell = 0.25 * 2 ** l; mesh.scale.set(cell, 1, cell); mesh.renderOrder = 2; mesh.frustumCulled = false; mesh.receiveShadow = true; mesh.castShadow = false; this.group.add(mesh); this.rings.push({ mesh, cell, qx, qz });
     }
   }
   private ring(hole: number, qx: number, qz: number): THREE.BufferGeometry {
@@ -86,14 +86,14 @@ export class Road {
     const wob = n1.x.sub(0.5).mul(0.35).add(n1.w.sub(0.5).mul(0.15)).toVar();
     const g = (c: number, wd: number) => x.sub(c).add(wob).div(wd).pow(2).pow(1.6).negate().exp();
     // Wheel lines swept clean by traffic, streaky along the road
-    const lines = g(0.80, 0.50).add(g(-0.80, 0.50)).add(g(0, 1.55).mul(0.32)).clamp(0, 1).mul(n2.y.mul(0.85).add(0.60)).clamp(0, 1).toVar();
+    const lines = g(0.80, 0.50).add(g(-0.80, 0.50)).add(g(0, 1.55).mul(0.32)).clamp(0, 1).mul(n2.y.mul(0.50).add(0.80)).clamp(0, 1).toVar();
     const edge = smoothstep(-0.35, 0.55, e.add(n3.x.sub(0.5).mul(1.5)).add(n2.w.sub(0.5).mul(0.5))).toVar(), mud = sf.z.mul(edge.oneMinus()).toVar();
     const pk = layer(0, p, 2.3, true), lo = layer(1, p, 2.0, true), sn = layer(2, p, 1.7, false), mu = layer(3, p, 2.6, false), vg = wild(p, nMap, sf.w, { stones: verge(sf.y) });
     const berm = smoothstep(0.62, 0.18, e.abs()).add(smoothstep(0.34, 0.10, x.add(wob).abs()).mul(0.6)).mul(n2.x.add(0.35)).clamp(0, 1).toVar();
     const mudW = smoothstep(0.30, 0.75, mud.add(n3.y.sub(0.5).mul(0.5))).toVar(), road = edge.oneMinus().toVar();
     const wp = hblend(lines.mul(mudW.oneMinus()).mul(road), pk.a.w, 0.5), wl = hblend(lines.oneMinus().mul(berm.mul(0.75).oneMinus()).mul(mudW.oneMinus()).mul(road), lo.a.w, 0.6), wn = hblend(berm.mul(lines.oneMinus()).mul(mudW.oneMinus()).mul(road), sn.a.w, 0.7), wm = hblend(mudW.mul(road), mu.a.w, 0.4), wv = hblend(edge, vg.b.w, 0.3), t = wp.add(wl).add(wn).add(wm).add(wv).max(1e-3);
     const grey = (c: N, k: number, tint: N) => mix(c, lum(c).mul(tint), k);
-    const cp = grey(pk.a.xyz, 0.80, vec3(1.06, 1.0, 0.91)).mul(2.25), cl = grey(lo.a.xyz, 0.55, vec3(1.02, 0.98, 0.90)).mul(0.80), cn = grey(sn.a.xyz, 0.70, vec3(1.02, 1.0, 0.94)).mul(1.35), cm = mu.a.xyz.mul(vec3(0.80, 0.70, 0.58)).mul(0.85);
+    const cp = grey(pk.a.xyz, 0.80, vec3(1.04, 1.0, 0.94)).mul(1.85), cl = grey(lo.a.xyz, 0.55, vec3(1.02, 0.98, 0.92)).mul(0.92), cn = grey(sn.a.xyz, 0.70, vec3(1.02, 1.0, 0.94)).mul(1.35), cm = mu.a.xyz.mul(vec3(0.80, 0.70, 0.58)).mul(0.85);
     const damp = smoothstep(0.38, 0.78, n4.x.add(n1.z.mul(0.25))).mul(0.40).mul(road).toVar();
     let c: N = cp.mul(wp).add(cl.mul(wl)).add(cn.mul(wn)).add(cm.mul(wm)).add(vg.a.mul(wv)).div(t); const b = pk.b.mul(wp).add(lo.b.mul(wl)).add(sn.b.mul(wn)).add(mu.b.mul(wm)).add(vg.b.mul(wv)).div(t).toVar();
     c = c.mul(n4.y.mul(0.35).add(0.83)).mul(n2.z.mul(0.28).add(0.86)).mul(damp.oneMinus());
@@ -107,7 +107,7 @@ export class Road {
       const j1 = Math.min(nS - 1, j0 + seg), rows = j1 - j0 + 1, a = j0 * nA, z = (j1 + 1) * nA, geo = new THREE.BufferGeometry(), idx: number[] = [];
       geo.setAttribute('position', new THREE.BufferAttribute(d.pos.slice(a * 3, z * 3), 3)); geo.setAttribute('normal', new THREE.BufferAttribute(d.nor.slice(a * 3, z * 3), 3)); geo.setAttribute('road', new THREE.BufferAttribute(d.road.slice(a * 4, z * 4), 4));
       for (let j = 0; j < rows - 1; j++) for (let i = 0; i < nA - 1; i++) { const q = j * nA + i; idx.push(q, q + nA, q + 1, q + 1, q + nA, q + nA + 1); }
-      geo.setIndex(idx); geo.computeBoundingSphere(); const mesh = new THREE.Mesh(geo, m); mesh.receiveShadow = true; this.group.add(mesh); this.parts.push({ mesh, c: geo.boundingSphere!.center, r: geo.boundingSphere!.radius });
+      geo.setIndex(idx); geo.computeBoundingSphere(); const mesh = new THREE.Mesh(geo, m); mesh.renderOrder = 1; mesh.receiveShadow = true; this.group.add(mesh); this.parts.push({ mesh, c: geo.boundingSphere!.center, r: geo.boundingSphere!.radius });
     }
   }
   update(cam: THREE.Vector3, view: THREE.Frustum): void { for (const q of this.parts) { this.ball.set(q.c, q.r); q.mesh.visible = q.c.distanceTo(cam) - q.r < 620 && view.intersectsSphere(this.ball); } }
