@@ -12,6 +12,8 @@ export interface TyreParams {
   /** Relaxation lengths in metres. */
   relaxLong: number;
   relaxLat: number;
+  /** Factor on all grip. */
+  grip: number;
   /** Nominal load and friction loss per doubling of load. */
   fz0: number;
   loadSens: number;
@@ -21,7 +23,8 @@ export interface TyreParams {
 }
 
 export const GRAVEL_TYRE: TyreParams = {
-  radius: 0.322, relaxLong: 0.16, relaxLat: 0.34, fz0: 3400, loadSens: 0.085, kz: 235_000, cz: 900,
+  grip: 1,
+  radius: 0.322, relaxLong: 0.11, relaxLat: 0.19, fz0: 3400, loadSens: 0.085, kz: 235_000, cz: 900,
 };
 
 export interface TyreState { sx: number; sy: number }
@@ -66,11 +69,13 @@ export function tyreForce(
   const slipSpeed = Math.hypot(svx, svy);
   out.slip = s; out.slipSpeed = slipSpeed;
 
-  const load = fz / p.fz0;
-  const mu = g.mu * (1 - p.loadSens * Math.log2(Math.max(load, 0.15)));
+  // Gravel gives way under extreme load: past about twice the normal wheel load the ground shears off instead of holding. Without this a
+  // wheel landing sideways in a ditch holds with 5 g and trips the car over
+  const load = fz / p.fz0, held = load > 1.9 ? 1.9 + 0.8 * (1 - Math.exp((1.9 - load) / 0.8)) : load, fh = held * p.fz0;
+  const mu = g.mu * p.grip * (1 - p.loadSens * Math.log2(Math.max(held, 0.15)));
   let fx = 0, fy = 0;
   if (s > 1e-6) {
-    const f = mu * fz * frictionCurve(s, g.residual);
+    const f = mu * fh * frictionCurve(s, g.residual);
     // Below the peak the force follows normalised slip, when sliding it opposes the real sliding direction.
     const w = Math.min(1, Math.max(0, (s - 1) / 2.5));
     let dx = nx / s, dy = ny / s;
@@ -83,7 +88,7 @@ export function tyreForce(
   // Ploughing: a sliding tyre pushes a wedge of loose stone in front of it.
   if (g.plow > 0 && slipSpeed > 0.3) {
     const amount = Math.min(1, Math.max(0, (s - 0.5) / 1.1)) * Math.min(1, slipSpeed / 4);
-    const pf = g.plow * fz * amount * Math.sqrt(Math.max(load, 0.2)) / slipSpeed;
+    const pf = g.plow * fh * amount * Math.sqrt(Math.max(held, 0.2)) / slipSpeed;
     fx += pf * svx * 0.7; fy += pf * svy;
   }
   // Damping for a calm standstill.

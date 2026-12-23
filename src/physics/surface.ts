@@ -21,17 +21,18 @@ export interface SurfaceProps {
   rough: number;
 }
 
+/** All grip lives in this table. A gravel tyre cuts through the loose top and bites into the ground: it grips early and does not let go suddenly. */
 export const SURFACES: SurfaceProps[] = [
   // 0: swept, compacted wheel line
-  { name: 'packed', mu: 0.74, residual: 0.86, latPeak: 0.25, longPeak: 0.17, plow: 0.05, bite: 1.18, roll: 0.018, loose: 0.35, rough: 0.004 },
+  { name: 'packed', mu: 0.96, residual: 0.92, latPeak: 0.150, longPeak: 0.125, plow: 0.07, bite: 1.10, roll: 0.018, loose: 0.35, rough: 0.004 },
   // 1: loose gravel between and outside the lines
-  { name: 'loose', mu: 0.60, residual: 0.93, latPeak: 0.34, longPeak: 0.26, plow: 0.16, bite: 1.17, roll: 0.034, loose: 1.0, rough: 0.009 },
+  { name: 'loose', mu: 0.80, residual: 0.96, latPeak: 0.200, longPeak: 0.175, plow: 0.17, bite: 1.12, roll: 0.034, loose: 1.0, rough: 0.009 },
   // 2: wet mud
-  { name: 'mud', mu: 0.46, residual: 0.90, latPeak: 0.36, longPeak: 0.30, plow: 0.16, bite: 1.12, roll: 0.055, loose: 0.5, rough: 0.010 },
+  { name: 'mud', mu: 0.60, residual: 0.93, latPeak: 0.240, longPeak: 0.220, plow: 0.16, bite: 1.10, roll: 0.055, loose: 0.5, rough: 0.010 },
   // 3: grass verge
-  { name: 'grass', mu: 0.50, residual: 0.80, latPeak: 0.28, longPeak: 0.20, plow: 0.10, bite: 1.12, roll: 0.060, loose: 0.25, rough: 0.022 },
+  { name: 'grass', mu: 0.60, residual: 0.86, latPeak: 0.190, longPeak: 0.150, plow: 0.10, bite: 1.10, roll: 0.060, loose: 0.25, rough: 0.022 },
   // 4: forest floor
-  { name: 'forest', mu: 0.52, residual: 0.85, latPeak: 0.32, longPeak: 0.25, plow: 0.18, bite: 1.10, roll: 0.090, loose: 0.4, rough: 0.035 },
+  { name: 'forest', mu: 0.58, residual: 0.88, latPeak: 0.230, longPeak: 0.190, plow: 0.18, bite: 1.08, roll: 0.090, loose: 0.4, rough: 0.035 },
   // 5: tarmac, only for validation drives
   { name: 'tarmac', mu: 1.0, residual: 0.80, latPeak: 0.14, longPeak: 0.10, plow: 0, bite: 1.00, roll: 0.012, loose: 0, rough: 0.001 },
 ];

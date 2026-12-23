@@ -1,10 +1,13 @@
 /** Turbocharged 2.0 litre boxer with an inlet restrictor, throttle body, turbo shaft inertia and anti-lag. */
 
 const RPM = [0, 800, 1500, 2000, 2500, 3000, 3500, 4000, 4500, 5000, 5500, 6000, 6500, 7000, 7500, 8000];
-/** Full-boost brake torque in Nm: 588 Nm peak, then limited by the restrictor to about 235 kW. */
-const TORQUE = [0, 120, 215, 300, 440, 555, 588, 562, 508, 452, 406, 362, 315, 266, 215, 150];
+/**
+ * Brake torque in Nm once the boost is up. Lazy below 3000, comes in hard towards 4000, strongest from 4000 to 6000, then the air
+ * restrictor closes the door: about 80 hp at 2500, 350 from 4500 to 6000 and 255 at 7000. The gear decides which part of it you get.
+ */
+const TORQUE = [0, 90, 135, 172, 228, 345, 495, 572, 540, 488, 448, 411, 352, 258, 160, 85];
 /** Manifold pressure (bar absolute) at which that torque is made. */
-const PRESS = [1, 1.1, 1.5, 1.95, 2.5, 2.9, 2.95, 2.85, 2.7, 2.55, 2.4, 2.25, 2.1, 1.95, 1.8, 1.6];
+const PRESS = [1, 1.05, 1.15, 1.3, 1.55, 2.05, 2.6, 2.9, 2.85, 2.7, 2.55, 2.4, 2.2, 2.0, 1.8, 1.6];
 
 export function lerpTable(xs: number[], ys: number[], x: number): number {
   if (x <= xs[0]) return ys[0];

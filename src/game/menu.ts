@@ -5,7 +5,7 @@ import { keyArt, padArt } from './padart.ts';
 type Option = [value: string, name: string];
 const HELP_TEXT: Record<string, string> = {
   full: 'Tidy and safe. The car catches every slide by itself.', slides: 'Half steering is clean cornering, full steering throws the car into a slide and holds it there. Let go to straighten up. Works with a flick, the throttle or the handbrake.',
-  off: 'The wheel does exactly what you do. You have to catch every slide yourself, and the brakes lock.', custom: 'Your own mix of the settings below.',
+  off: 'Nothing steers or brakes for you. Full stick is just past the best grip, and in a slide there is always enough opposite lock. The wheels can lock on loose stones.', custom: 'Your own mix of the settings below.',
 };
 const DEVICES: [string, string][] = [['keys', 'Keyboard'], ['xbox', 'Xbox'], ['playstation', 'PlayStation'], ['nintendo', 'Nintendo'], ['other', 'Other']];
 const CSS = `

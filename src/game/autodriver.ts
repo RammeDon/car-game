@@ -10,7 +10,7 @@ export class AutoDriver {
 
   constructor(private stage: Stage, private car: Vehicle, public pace = 1) {
     const n = stage.n, v = this.target = new Float32Array(n);
-    const aLat = 5.9 * pace, aBrake = 4.8 * pace, aAcc = 5.5;
+    const aLat = 7.6 * pace, aBrake = 6.2 * pace, aAcc = 6.5;
     for (let i = 0; i < n; i++) {
       let k = 0; for (let j = -3; j <= 3; j++) k = Math.max(k, Math.abs(stage.kv[Math.max(0, Math.min(n - 1, i + j))]));
       // Line cutting opens the corner a little
@@ -18,7 +18,7 @@ export class AutoDriver {
       // Crests unload the tyres, compressions load them
       const a = Math.max(8, Math.min(n - 9, i)), kv = (stage.py[a + 8] - 2 * stage.py[a] + stage.py[a - 8]) / 64;
       let mud = 0; for (let j = -4; j <= 12; j += 4) mud = Math.max(mud, stage.mud[Math.max(0, Math.min(n - 1, i + j))]); const grip = aLat * (1 - 0.45 * Math.min(1, mud * 1.15));
-      let vm = Math.min(46 * pace, Math.sqrt(grip / Math.max(k + Math.max(0, -kv) * 0.35, 1e-4)));
+      let vm = Math.min(56 * pace, Math.sqrt(grip / Math.max(k + Math.max(0, -kv) * 0.35, 1e-4)));
       if (kv < 0) vm = Math.min(vm, Math.sqrt(9.81 * 1.5 / -kv));
       v[i] = vm;
     }
@@ -60,7 +60,7 @@ function aim(st: Stage, c: Vehicle, s: number, lead: number): number {
   const v = Math.max(4, c.speed), look = 5 + v * 0.72, sT = Math.min(st.n - 2, s + look + v * lead), yaw = st.at(st.hd, sT), off = st.at(st.line, sT);
   const tx = st.at(st.px, sT) + Math.cos(yaw) * off - c.px - c.vx * lead, tz = st.at(st.pz, sT) - Math.sin(yaw) * off - c.pz - c.vz * lead;
   const turning = c.speed > 4 ? (c.accelLat * Math.cos(c.driftAngle) - c.accelLong * Math.sin(c.driftAngle)) / c.speed : 0, vel = (c.speed > 2 ? Math.atan2(c.vx, c.vz) : c.yaw) + Math.max(-0.12, Math.min(0.12, turning * lead)), e = Math.atan2(tx, tz) - vel;
-  return 2 * Math.sin(Math.atan2(Math.sin(e), Math.cos(e))) / Math.hypot(tx, tz) * v * v / 7.4;
+  return 2 * Math.sin(Math.atan2(Math.sin(e), Math.cos(e))) / Math.hypot(tx, tz) * v * v / 9.4;
 }
 
 /** A person with a gamepad: smooth input, 0.15 s late, slightly imprecise. */

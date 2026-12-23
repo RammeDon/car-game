@@ -21,45 +21,56 @@ export class Control {
   intent = 0;
   /** How far the driver's foot has eased off to keep the wheels turning. */
   foot = 1;
-  aids: Aids = { ...PRESETS.full }; private ease = 1; private aim = 0;
+  aids: Aids = { ...PRESETS.full }; private ease = 1; private aim = 0; private mu = 1;
   /** Extra lock per m/s2, how firmly a slide within the allowed angle is held, yaw damping, and the cornering the tyres can give. */
-  tune = { lock: 0.024, hold: 0.30, damp: 0.08, grip: 8.2, /** Slides: share of the travel direction the wheels follow, how hard they turn the car, how quickly the angle is reached. */ follow: 0.60, turn: 0.42, reach: 3.6, /** Limits: rad/s of extra turning, rad/s of change in the wanted angle. */ quick: 1.0, swing: 1.2 };
+  tune = { lock: 0.024, hold: 0.30, damp: 0.08, grip: 10.6, /** Without a steering limit: how far past the tyre's best angle the full stick goes. */ past: 1.5, /** Slides: share of the travel direction the wheels follow, how hard they turn the car, how quickly the angle is reached. */ follow: 0.60, turn: 0.42, reach: 3.6, /** Limits: rad/s of extra turning, rad/s of change in the wanted angle. */ quick: 1.0, swing: 1.2, /** How fast a held key winds the steering on, per second. */ keys: 2.7 };
+  /**
+   * Wheel angle for the hands alone, no help: nothing asked, nothing turned. The full stick reaches just past the angle where the tyres
+   * grip best, so its whole travel is of use at any speed. When the car slides, the side it slides to opens up as far as the slide goes,
+   * so there is always enough opposite lock to catch it.
+   */
+  private range(car: Vehicle, u: number, v: number, kGrip: number, peak: number): number {
+    const max = car.p.maxSteer, slide = v > 3 ? car.driftAngle : 0, corner = Math.atan(car.p.wheelbase * kGrip) + Math.atan(peak * this.tune.past), open = Math.max(0, slide * Math.sign(u)) * 1.25;
+    return u * Math.min(max, corner + open);
+  }
   update(car: Vehicle, raw: RawInput, dt: number): void {
     const v = Math.max(0.1, car.speed), max = car.p.maxSteer, L = car.p.wheelbase;
-    const key = raw.left - raw.right;
+    const key = raw.left - raw.right; const T0 = this.tune;
     if (raw.analogue) {
       const u = Math.sign(raw.steer) * Math.abs(raw.steer) ** 1.35, st = 12 * dt;
       this.intent += Math.max(-st, Math.min(st, u - this.intent));
     } else {
       // A tap is a small correction, holding builds to full. Reversing is quicker than winding on.
       const reversing = key !== 0 && Math.sign(key) !== Math.sign(this.intent);
-      const st = (key === 0 ? 4.2 : reversing ? 6.5 : 2.7) * dt * (1 - 0.35 * (1 - this.aids.limit) * Math.min(1, v / 35)); // unlimited lock needs calmer hands at speed
+      const st = (key === 0 ? 4.2 : reversing ? 6.5 : T0.keys) * dt * (1 - 0.35 * (1 - this.aids.limit) * Math.min(1, v / 35)); // unlimited lock needs calmer hands at speed
       this.intent += Math.max(-st, Math.min(st, key - this.intent));
     }
     const u = this.intent, A = this.aids, T = this.tune;
-    const kMax = Math.tan(max) / L, kGrip = T.grip / (v * v);
+    // What the ground under the wheels gives, compared with packed gravel
+    let mu = 0, peak = 0, n = 0; for (const w of car.wheels) if (w.contact) { mu += w.ground.mu / 0.96; peak += w.ground.latPeak; n++; } mu = n ? mu / n : 1; peak = n ? peak / n : 0.15; this.mu += (mu - this.mu) * Math.min(1, dt / 0.12);
+    const kMax = Math.tan(max) / L, kGrip = T.grip * this.mu / (v * v);
     const kappa = u * kMax * kGrip / Math.hypot(kMax, kGrip);
     const fade = Math.min(1, Math.max(0, (v - 3) / 6)) * (car.speedForward > 0 ? 1 : 0);
     // Caster pulls the front wheels towards the direction of travel in any car. Steering into the corner holds a slide against that pull, up to the allowed angle.
     const allowed = -u * A.angle, slide = car.driftAngle, into = slide * allowed > 0;
     const excess = into ? Math.sign(slide) * Math.max(0, Math.abs(slide) - Math.abs(allowed)) : slide;
-    const grip = Math.atan(L * kappa) + T.lock * kappa * v * v, base = grip * A.limit + u * max * (1 - A.limit); let want: number;
+    const grip = Math.atan(L * kappa) + T.lock * kappa * v * v, base = grip * A.limit + this.range(car, u, v, kGrip, peak) * (1 - A.limit); let want: number;
     if (A.angle > 0.4 && A.counter > 0) {
       // Slides: up to half the request is clean cornering, beyond that it asks for a slide angle, a little less at high speed. The hands turn
       // the car into the corner until the angle is there and hold it there; letting go of the wheel asks for zero and straightens the car.
       // The handbrake asks for more: the tail comes round until the car points where the road goes.
       const q = Math.abs(u), yank = raw.handbrake > 0.5 && q > 0.3 ? 1 : 0, big = yank || Math.max(0, Math.min(1, (q - 0.45) / 0.5)), wish = -Math.sign(u) * (0.15 * Math.min(1, q / 0.45) + (A.angle * (1 + 0.35 * yank) * Math.max(0.5, Math.min(1, 1 - (v - 24) / 45)) - 0.15) * big * big * (3 - 2 * big));
       // The angle builds up instead of jumping, and the car never turns faster than hands can catch, or it swings round on the way back
-      const sure = raw.analogue ? 1.5 : 1, quick = T.quick * (sure + yank), swing = T.swing * (raw.analogue ? 2.5 : 1 + 1.5 * yank) * dt; /* a key is all or nothing, a full stick is meant */ this.aim += Math.max(-swing, Math.min(swing, wish - this.aim)); const spinUp = Math.max(-quick, Math.min(quick, T.reach * (slide - this.aim)));
+      const sure = raw.analogue ? 1.9 : 1, quick = T.quick * (sure + yank), swing = T.swing * (raw.analogue ? 3.2 : 1 + 1.5 * yank) * dt; /* a key is all or nothing, a full stick is meant */ this.aim += Math.max(-swing, Math.min(swing, wish - this.aim)); const spinUp = Math.max(-quick, Math.min(quick, T.reach * (slide - this.aim)));
       const path = (car.accelLat * Math.cos(slide) - car.accelLong * Math.sin(slide)) / Math.max(4, v), servo = T.follow * slide + T.turn * (path - car.yawRate + spinUp) + grip * (1 - Math.min(1, Math.abs(slide) / 0.3)) * (1 - big);
-      want = (servo * fade + base * (1 - fade)) * A.counter / max + u * (1 - A.counter);
+      want = (servo * fade + base * (1 - fade)) * A.counter / max + this.range(car, u, v, kGrip, peak) / max * (1 - A.counter);
     } else {
       // The corner request fades as the slide grows past the allowed angle, so holding the key never forces a spin
       const over = Math.min(1, Math.abs(excess) / 0.45) * A.counter, hands = (excess + (slide - excess) * T.hold - (car.yawRate - kappa * v) * T.damp) * fade * A.counter;
       want = (base * (1 - over) + hands) / max;
     }
     want = Math.max(-1, Math.min(1, want));
-    const step = 3.4 * dt; this.steer += Math.max(-step, Math.min(step, want - this.steer));
+    const step = 5.2 * dt; this.steer += Math.max(-step, Math.min(step, want - this.steer));
     const tgtT = raw.analogue ? raw.throttle : raw.up, tgtB = raw.analogue ? raw.brake : raw.down;
     const ramp = (cur: number, t: number, up: number, dn: number) => cur + Math.max(-dn * dt, Math.min(up * dt, t - cur));
     this.throttle = raw.analogue ? tgtT : ramp(this.throttle, tgtT, 6, 12);
@@ -68,7 +79,7 @@ export class Control {
     // or the rear locks and comes round. Each wheel counts by the load it carries: in a corner the light inner one locks early and says
     // nothing about how hard the car can still brake.
     const axle = (a: number): number => { let q = 0, n = 1; for (let k = a; k < a + 2; k++) { const w = car.wheels[k]; q += (1 - Math.max(0, car.drive.w[k]) * car.tyre.radius / Math.max(1, Math.abs(car.speedForward))) * w.fz; n += w.fz; } return q / n; };
-    const turn = Math.min(1, Math.abs(u)), slideNow = Math.min(1, Math.max(0, Math.abs(car.driftAngle) - 0.10) / 0.25), slip = Math.max(axle(0), axle(2)), best = (0.40 - 0.17 * turn) * (1 - 0.8 * slideNow);
+    const turn = Math.min(1, Math.abs(u)), slideNow = Math.min(1, Math.max(0, Math.abs(car.driftAngle) - 0.10) / 0.25), slip = Math.max(axle(0), axle(2)), best = (0.19 - 0.05 * turn) * (1 - 0.8 * slideNow);
     if (v > 3) this.foot = Math.max(0.40 - 0.35 * slideNow, Math.min(1, this.foot + Math.max(-12, Math.min(5, (best - slip) * 40)) * dt * A.brake)); else this.foot = Math.min(1, this.foot + 4 * dt);
     if (this.brake < 0.05 || A.brake === 0) this.foot = 1;
     // Throttle foot: a little wheelspin is quick on gravel, a lot only digs

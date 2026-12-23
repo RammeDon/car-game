@@ -24,15 +24,26 @@ export interface VehicleParams {
   cgHeight: number; wheelbase: number; frontWeight: number; trackF: number; trackR: number;
   maxSteer: number; steerRate: number; ackermann: number;
   brakeTorque: number; brakeBias: number; handbrakeTorque: number;
+  /** Roll bars, N/m. A stiffer rear bar lets the car turn in more eagerly. */
+  arbF: number; arbR: number;
+  /** Hold against tipping over, Nm. Not a real part of a car: it only works beyond 17 degrees of roll, so that two wheels in a ditch do not end the run. */
+  antiRoll: number;
+  /** Factors on springs and dampers. */
+  springs: number; dampers: number;
+  /** Grip of the rear tyres against the front, 1 = the same: wider footprint from less camber and toe-in. More keeps the car calm. */
+  rearGrip: number;
+  /** Share of the drive torque that goes to the front axle. */
+  frontShare: number;
   dragArea: number; liftF: number; liftR: number;
   centreLock: { power: number; coast: number; brake: number };
 }
 
 export const RALLY_CAR: VehicleParams = {
   mass: 1390, inertia: [1720, 1880, 470],
-  cgHeight: 0.50, wheelbase: 2.54, frontWeight: 0.54, trackF: 1.54, trackR: 1.54,
-  maxSteer: 0.62, steerRate: 2.1, ackermann: 0.45,
-  brakeTorque: 4300, brakeBias: 0.70, handbrakeTorque: 2600,
+  cgHeight: 0.44, wheelbase: 2.54, frontWeight: 0.54, trackF: 1.54, trackR: 1.54,
+  maxSteer: 0.62, steerRate: 3.0, ackermann: 0.45,
+  brakeTorque: 4550, brakeBias: 0.70, handbrakeTorque: 2600,
+  arbF: 10_000, arbR: 12_000, rearGrip: 1.11, frontShare: 0.50, springs: 1, dampers: 1, antiRoll: 24_000,
   dragArea: 0.82, liftF: 0.10, liftR: 0.34,
   centreLock: { power: 0.35, coast: 0.10, brake: 0.05 },
 };
@@ -59,7 +70,7 @@ HULL.push([0, 0.22, 1.20], [0, 0.24, 0], [0, 0.26, -1.40]);
 export class Vehicle {
   engine = new Engine();
   drive = new Drivetrain();
-  tyre: TyreParams = { ...GRAVEL_TYRE };
+  tyre: TyreParams = { ...GRAVEL_TYRE }; private rearTyre: TyreParams = this.tyre;
   corners: CornerParams[];
   wheels: WheelState[];
   input: VehicleInput = { throttle: 0, brake: 0, handbrake: 0, steer: 0, clutch: 0 };
@@ -93,18 +104,18 @@ export class Vehicle {
   p: VehicleParams;
 
   constructor(public body: RAPIER.RigidBody | null, public ground: Ground, params: VehicleParams = RALLY_CAR) {
-    const p = this.p = { ...params, centreLock: { ...params.centreLock } };
+    const p = this.p = { ...params, centreLock: { ...params.centreLock } }; this.rearTyre = { ...this.tyre, grip: p.rearGrip }; this.drive.p = { ...this.drive.p, frontShare: p.frontShare };
     const a = p.wheelbase * (1 - p.frontWeight), b = p.wheelbase * p.frontWeight;
     const unsprung = 37;
     const corner = (front: boolean, left: boolean): CornerParams => {
       const load = p.mass * (front ? p.frontWeight : 1 - p.frontWeight) / 2;
       return {
         x: (left ? 0.5 : -0.5) * (front ? p.trackF : p.trackR), y: 0, z: front ? a : -b,
-        spring: front ? 31_000 : 27_500, springProg: 60_000, preload: (load - unsprung) * G,
-        bumpLow: front ? 3100 : 2800, bumpHigh: 1250, bumpKnee: 0.32,
-        reboundLow: front ? 5200 : 4700, reboundHigh: 2100, reboundKnee: 0.28,
+        spring: (front ? 36_000 : 32_000) * p.springs, springProg: 70_000, preload: (load - unsprung) * G,
+        bumpLow: (front ? 3500 : 3150) * p.dampers, bumpHigh: 1300 * p.dampers, bumpKnee: 0.32,
+        reboundLow: (front ? 5900 : 5300) * p.dampers, reboundHigh: 2300 * p.dampers, reboundKnee: 0.28,
         bumpTravel: 0.145, droopTravel: 0.125,
-        arb: front ? 7_500 : 11_000,
+        arb: front ? p.arbF : p.arbR,
         rollCentre: front ? 0.07 : 0.13, anti: front ? 0.12 : 0.16,
         camber: front ? -0.035 : -0.022, camberGain: -0.55, toeGain: front ? -0.03 : 0.05,
         unsprung,
@@ -233,12 +244,13 @@ export class Vehicle {
     } else if (this.autoShift && this.gear > 0) {
       const rpmRoad = this.speedForward / this.tyre.radius * d.ratio(this.gear) * 30 / Math.PI;
       const sliding = Math.abs(this.driftAngle) > 0.35;
-      const up = 5900 + 650 * inp.throttle;
+      const up = 5000 + 1250 * inp.throttle;
       if (this.gear < d.p.gears.length && e.rpm > up && rpmRoad > up * 0.80 && !sliding && this.sinceShift > 0.22 && inp.throttle > 0.15) this.shift(1);
       else if (this.gear > 1 && this.sinceShift > 0.18) {
         const lower = rpmRoad * d.ratio(this.gear - 1) / d.ratio(this.gear);
-        const limit = inp.brake > 0.2 ? 5900 : 5100;
-        if (lower < limit && rpmRoad < (inp.brake > 0.2 ? 4700 : 3500)) this.shift(-1);
+        // Back into the power band: earlier when braking for a corner or with the foot down, late when just rolling
+        const limit = inp.brake > 0.2 ? 6100 : 5700;
+        if (lower < limit && rpmRoad < (inp.brake > 0.2 ? 4900 : 3000 + 1150 * inp.throttle)) this.shift(-1);
       }
     }
     // Launch: hold the handbrake and full throttle to arm, release to go.
@@ -321,7 +333,8 @@ export class Vehicle {
         const deep = Math.min(0.12, Math.max(0, pen - 0.05));
         // A wheel lying on its side in a bank must not act like a compressed spring.
         const upright = Math.max(0, Math.min(1, (U[0] * nx + U[1] * ny + U[2] * nz - 0.25) / 0.3));
-        fz = Math.min(60_000, Math.max(0, tyre.kz * Math.min(pen, 0.17) * ny + 1_500_000 * deep * deep - tyre.cz * vn)) * upright;
+        const give = g.kind > 2 ? 0.55 : 1; // soil beside the road is soft: a ditch wall does not kick like a kerb
+        fz = Math.min(give < 1 ? 26_000 : 60_000, Math.max(0, give * (tyre.kz * Math.min(pen, 0.17) * ny + 1_500_000 * deep * deep) - tyre.cz * vn)) * upright;
       }
       w.fz = fz;
       // Tangent frame
@@ -335,7 +348,7 @@ export class Vehicle {
       const vLong = pvx * hfx + pvy * hfy + pvz * hfz, vLat = pvx * lx + pvy * lyy + pvz * lz;
       w.px = this.px + kx; w.py = this.py + ky; w.pz = this.pz + kz;
 
-      tyreForce(tyre, g, w.tyre, vLong, vLat, drive.w[i] * R, fz, w.camber * side * 0.08, h, w.force);
+      tyreForce(front ? tyre : this.rearTyre, g, w.tyre, vLong, vLat, drive.w[i] * R, fz, w.camber * side * 0.08, h, w.force);
       const f = w.force;
       const svl = drive.w[i] * R - vLong;
       w.slipX = hfx * svl - lx * vLat; w.slipZ = hfz * svl - lz * vLat;
@@ -389,6 +402,12 @@ export class Vehicle {
     let react = 0;
     for (let i = 0; i < 4; i++) { react -= drive.p.wheelInertia * (drive.w[i] - old[i]) / h; wheels[i].spin += drive.w[i] * h; }
     tx += L[0] * react; ty += L[1] * react; tz += L[2] * react;
+
+    if (p.antiRoll > 0) {
+      // Roll against the ground under the wheels, not against the horizon, so that banks and slopes do not count
+      let nx = 0, ny = 0, nz = 0; for (const w of wheels) { nx += w.ground.nx; ny += w.ground.ny; nz += w.ground.nz; } const l = 1 / (Math.hypot(nx, ny, nz) || 1), tilt = (nx * L[0] + ny * L[1] + nz * L[2]) * l, up = (nx * U[0] + ny * U[1] + nz * U[2]) * l, over = Math.abs(tilt) - 0.29;
+      if (over > 0 && up > 0.15) { const rate = this.wx * F[0] + this.wy * F[1] + this.wz * F[2], hold = -Math.sign(tilt) * p.antiRoll * Math.min(0.45, over) - (rate * tilt > 0 ? 1800 * rate * Math.min(1, over * 5) : 0); tx += F[0] * hold; ty += F[1] * hold; tz += F[2] * hold; }
+    }
 
     // Bodywork on the ground: a stiff, well-damped push along the slope, with sliding friction
     if (this.touching.length) {

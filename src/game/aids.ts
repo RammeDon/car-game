@@ -4,7 +4,7 @@ export interface Aids {
   counter: number;
   /** Slide angle (rad) that is allowed with the wheel held into the corner. */
   angle: number;
-  /** 1: the wheel only turns as far as the tyres can use at this speed. 0: always full lock. */
+  /** 1: the wheel turns as far as corner and speed call for. 0: the hands alone, full stick reaches just past the best grip, see Control.range. */
   limit: number;
   /** 1: the brake pedal eases off before the wheels lock. */
   brake: number;
@@ -12,7 +12,7 @@ export interface Aids {
   traction: number;
 }
 const S = (deg: number) => deg / 57.3;
-export const ANGLES: Record<string, number> = { small: 0.32, large: S(50), free: S(75) };
+export const ANGLES: Record<string, number> = { small: 0.32, large: S(58), free: S(75) };
 export const PRESETS: Record<string, Aids> = {
   full: { counter: 1, angle: ANGLES.small, limit: 1, brake: 1, traction: 0 },
   slides: { counter: 0.85, angle: ANGLES.large, limit: 0.75, brake: 1, traction: 0 },
