@@ -104,3 +104,37 @@
 - **Speckle on the car's paint and a woven pattern on the road** came from the shadow filter of three.js. Its noise is fixed to the screen, and so is the
   car, so it never averaged out. New filter with six samples whose pattern turns every frame.
 - Needles far away no longer merge into solid patches: the alpha cut-off varies per cell, fixed to the twig.
+- Ninth blind review (round 10 against round 11): the display fix wins the cockpit (high). For scenery the old version leads in 2 pairs (low), 1 undecided:
+  near branches had become too ragged. **Counted as the first round without a clear gain.**
+
+## Round 12: undoing and tidying
+- Needle cut-off softened. Strongly blurred parts of the picture read the plain image, which removes the woven pattern on the road behind the car.
+  (A first theory, that the box around the car was too long, was tested and turned out wrong.)
+- Darker wheel tracks with more sky sheen. A larger door mirror glass stuck out of its housing and was replaced by one with rounded corners and a frame.
+- Tenth blind review (round 11 against round 12): "nearly identical", leaning new in 3 pairs (all low), 1 undecided. **Second round without a clear gain.**
+
+## Round 13: the remarks all reviewers shared
+- Darker cabin, fists instead of single fingers, olive instead of golden grass, light on the rear wing, darker mud flaps.
+- Eleventh blind review (round 12 against round 13): no clear difference in 3 pairs (high confidence); new preferred in the cockpit (medium), but only
+  because it repairs the door mirror broken in round 12. **Third round in a row without a clear gain, so the loop stops here.**
+- Taken back in part after that review: the cabin was so dark that two wheel spokes disappeared.
+
+## State at hand-over
+- 28 of 28 automated tests, 18 of 18 steps of the play-through and the smoothing check pass. WebGPU and WebGL2 give the same picture without errors
+  (WebGPU off-screen only).
+- Measured here: 0-100 km/h 4.3 s, 100-0 km/h 54 m, 0.71 g cornering, 30 degree slide caught in 1.25 s. About 3.4 M triangles, 260-320 draw calls,
+  1.3 GB graphics memory, 65 MB of assets.
+- **Not measured: frame rate on a real graphics card.** `/?bench` writes `benchmark.json` for that.
+
+### Still looks, sounds or feels fake
+- Trees up close and against the sky: flat twigs, cut-out outlines. Named in every review.
+- Cockpit: smooth tubes, simple hands, bare dash panels.
+- Wet road in low sun: hard white glare, stones like clay. Dry road: chalky patches.
+- Dust is made of flat pictures: no real volume, and it does not react to the car driving through it.
+- No body damage, no broken parts. Trees do not move when hit. Spectators stand still.
+- Sound is computed, not recorded. Its tone was compared with real clips by measurement only; nobody has listened to it yet. No co-driver voice.
+
+### Could not be verified here
+- 60 fps at 1080p, stutter, loading time and heat on the target PC. WebGPU drawing to a visible window.
+- Flicker and trails in real motion: only single pictures and short frame series were examined.
+- How the car feels. The drivers in the tests are programs. Real gamepads and vibration are untested.
