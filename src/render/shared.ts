@@ -12,7 +12,7 @@ export const U = {
   sunDir: uniform(new THREE.Vector3(0, 1, 0)), sunColor: uniform(new THREE.Color(1, 1, 1)), haze: uniform(new THREE.Color(1, 1, 1)), glow: uniform(new THREE.Color(1, 1, 1)), zenith: uniform(new THREE.Color(1, 1, 1)),
   fogDensity: uniform(0.0021), fogHeight: uniform(0), ambient: uniform(1),
   /** World to car and back for reflections, contact shade and motion. */
-  carInv: uniform(new THREE.Matrix4()), carPrev: uniform(new THREE.Matrix4()), carOn: uniform(1),
+  carInv: uniform(new THREE.Matrix4()), carPrev: uniform(new THREE.Matrix4()), carNow: uniform(new THREE.Matrix4()), carPrevInv: uniform(new THREE.Matrix4()), carOn: uniform(1),
   viewProj: uniform(new THREE.Matrix4()), prevViewProj: uniform(new THREE.Matrix4()),
   invViewProj: uniform(new THREE.Matrix4()), eye: uniform(new THREE.Vector3()), dirt: uniform(0), wet: uniform(0), brake: uniform(0), lamps: uniform(1),
 };
@@ -56,6 +56,6 @@ export const hazeAmount = (p: N): N => Fn(([w]: [N]) => {
 /** Darkening of the ground under and beside the car. */
 export const carShade = (p: N): N => Fn(([w]: [N]) => {
   const q = U.carInv.mul(vec4(w, 1)).xyz.toVar(), d = vec2(q.x.abs().sub(0.72), q.z.abs().sub(1.95)).max(0).length(), up = smoothstep(0.75, -0.05, q.y.abs());
-  return mix(float(1), smoothstep(-0.30, 0.95, d).mul(0.90).add(0.10), up.mul(U.carOn));
+  return mix(float(1), smoothstep(-0.16, 0.90, d).mul(0.95).add(0.05), up.mul(U.carOn));
 })(p);
 export { mat4 };

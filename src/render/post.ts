@@ -2,17 +2,27 @@ import * as THREE from 'three/webgpu';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { taau } from 'three/addons/tsl/display/TAAUNode.js';
 import { type N, staticVelocity, U } from './shared.ts';
-import { convertToTexture, dot, float, Fn, fract, Loop, luminance, mix, mrt, normalize, output, pass, renderOutput, rtt, screenCoordinate, screenUV, smoothstep, uniform, vec2, vec3, vec4 } from './tsl.ts';
+import { convertToTexture, getViewPosition, projectionDepth, viewZToPerspectiveDepth, dot, float, Fn, fract, Loop, luminance, mix, mrt, normalize, output, pass, renderOutput, rtt, screenCoordinate, screenUV, smoothstep, uniform, vec2, vec3, vec4 } from './tsl.ts';
 import type { StageShadowNode } from './sky.ts';
+
+/**
+ * Depth that last frame's surface should have now. three.js assumes that nothing moves but the camera, which throws away the
+ * smoothing on everything that travels with it: the car, and the whole cockpit. Whatever was inside the car now moves along with it.
+ */
+function depthBefore(r: N, at: N, nf: N): N {
+  const p = r.previousCameraWorldMatrix.mul(vec4(getViewPosition(at, projectionDepth(r.previousDepthNode.sample(at).r, nf.x, nf.y), r.previousCameraProjectionMatrixInverse), 1)).xyz.toVar(), q = U.carPrevInv.mul(vec4(p, 1)).xyz.toVar();
+  const inCar = q.x.abs().lessThan(1.15).and(q.y.greaterThan(0.03)).and(q.y.lessThan(1.95)).and(q.z.abs().lessThan(2.7)), now = inCar.select(U.carNow.mul(vec4(q, 1)).xyz, p);
+  return viewZToPerspectiveDepth(r.cameraViewMatrix.mul(vec4(now, 1)).z, nf.x, nf.y);
+}
 
 /** Scene at reduced resolution -> temporal upscaling -> motion blur -> bloom -> film response -> lens and grain. */
 export class Post {
-  readonly pipeline: THREE.RenderPipeline; private scenePass: N; private compose: (shafts: N | null) => N; private depthTex: N; private shutter = uniform(0.34); readonly exposure = uniform(1); private grain = uniform(0.5); scale = 1;
+  readonly pipeline: THREE.RenderPipeline; private scenePass: N; private compose: (shafts: N | null) => N; private depthTex: N; private shutter = uniform(0.34); /** Share of each new frame in the smoothed picture. */ readonly blend = uniform(0.03); readonly exposure = uniform(1); private grain = uniform(0.5); scale = 1;
   constructor(renderer: THREE.WebGPURenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, opt: { taa: boolean; samples: number; scale: number }) {
     const sp = this.scenePass = pass(scene, camera, { samples: 0 }); // Motion follows each material's own blending, so see-through dust can leave the motion behind it untouched
     const targets = mrt({ output, velocity: vec4(staticVelocity(), 0, 1) }); targets.setBlendMode('velocity', new (THREE as unknown as { BlendMode: new (b: number) => object }).BlendMode((THREE as unknown as { MaterialBlending: number }).MaterialBlending)); sp.setMRT(targets); this.setScale(opt.scale);
     const col = sp.getTextureNode('output'), depth = sp.getTextureNode('depth'), vel = sp.getTextureNode('velocity');
-    const aa: N = opt.taa ? (taau as unknown as (...a: N[]) => N)(col, depth, vel, camera) : col, src = opt.taa ? aa.getTextureNode() : col;
+    const aa: N = opt.taa ? (taau as unknown as (...a: N[]) => N)(col, depth, vel, camera) : col, src = opt.taa ? aa.getTextureNode() : col; if (opt.taa) { aa.currentFrameWeight = this.blend; aa._reprojection.getPreviousDepth = (at: N, nf: N): N => depthBefore(aa._reprojection, at, nf); }
     // Motion blur: samples along the pixel's own motion, ignoring things that move much less (the car against the background)
     const n = opt.samples, blurred = Fn(() => {
       const v0 = vel.sample(screenUV).xy.mul(vec2(0.5, -0.5)).mul(this.shutter).toVar(), l = v0.length().toVar(), v = v0.mul(l.min(0.055).div(l.max(1e-5))).toVar(), j = fract(dot(screenCoordinate.xy, vec2(0.7548, 0.5698)).add(U.time.mul(3.7))).sub(0.5).toVar(), len = v.length().toVar(), c = src.sample(screenUV).toVar(), sum = c.xyz.toVar(), wt = float(1).toVar();
@@ -27,7 +37,7 @@ export class Post {
       c.mulAssign(this.exposure.mul(float(1).sub(r2.mul(0.55))));
       const o = renderOutput(vec4(c, 1), THREE.AgXToneMapping, THREE.SRGBColorSpace).xyz.toVar();
       // Grade: deeper shadows, a little more colour, warm highlights
-      const g = o.sub(0.5).mul(1.36).add(0.482).clamp(0, 1).toVar(), y = luminance(g), s = mix(vec3(y), g, 1.18).mul(mix(vec3(0.94, 1.0, 1.05), vec3(1.01, 1.0, 0.985), smoothstep(0.0, 0.6, y))).toVar();
+      const g0 = o.sub(0.47).mul(1.41).add(0.466).clamp(0, 1).toVar(), g = g0.add(smoothstep(0.60, 0.92, luminance(g0)).mul(0.09)).min(1).toVar(), y = luminance(g), s = mix(vec3(y), g, 1.09).mul(mix(vec3(0.92, 1.0, 1.06), vec3(0.995, 1.0, 1.0), smoothstep(0.0, 0.6, y))).toVar();
       const h = fract(vec3(screenCoordinate.xyx).mul(vec3(0.1031, 0.1030, 0.0973)).add(U.time.mul(vec3(1.7, 2.3, 3.1)))).toVar(), k = h.add(dot(h, h.yzx.add(33.33))), gn = fract(k.x.add(k.y).mul(k.z)).sub(0.5);
       return vec4(s.add(gn.mul(0.042).mul(this.grain).mul(y.oneMinus().mul(0.7).add(0.3))), 1);
     })();

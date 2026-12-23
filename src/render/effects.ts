@@ -37,7 +37,7 @@ export class Effects {
   drift = new THREE.Vector3(0.55, 0, 0.35);
   constructor(private ground: (x: number, z: number) => number) {
     const m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide }), a = attribute('ia', 'vec4'), b = attribute('ib', 'vec4'), q = positionGeometry.xy, c = b.x.cos(), s = b.x.sin(), r = vec2(q.x.mul(c).sub(q.y.mul(s)), q.x.mul(s).add(q.y.mul(c)));
-    const right = vec3(cameraViewMatrix[0].x, cameraViewMatrix[1].x, cameraViewMatrix[2].x), up = vec3(cameraViewMatrix[0].y, cameraViewMatrix[1].y, cameraViewMatrix[2].y); m.positionNode = a.xyz.add(right.mul(r.x).add(up.mul(r.y)).mul(a.w));
+    const right = vec3(cameraViewMatrix[0].x, cameraViewMatrix[1].x, cameraViewMatrix[2].x), up = vec3(cameraViewMatrix[0].y, cameraViewMatrix[1].y, cameraViewMatrix[2].y); m.positionNode = a.xyz.add(right.mul(r.x).add(up.mul(r.y).mul(0.74)).mul(a.w));
     const f = varying(b.z), t = texture(puffTexture(), vec2(f.mod(2), f.div(2).floor()).add(vec2(uv().x, uv().y.oneMinus()).mul(0.984).add(0.008)).mul(0.5)), wet = varying(b.w), v = normalize(positionWorld.sub(cameraPosition)), cs = v.dot(U.sunDir), g = float(0.62), hg = float(1).sub(g.mul(g)).div(float(1).add(g.mul(g)).sub(g.mul(cs).mul(2)).pow(1.5)).mul(0.25);
     // Lit by the open sky and, against the sun, glowing through
     const pw = positionWorld, bil = noiseAt(vec2(pw.x.add(pw.z.mul(0.6)).mul(0.13), pw.y.mul(0.19).sub(U.time.mul(0.018)))).x, fine = noiseAt(vec2(pw.z.sub(pw.x.mul(0.7)).mul(0.41), pw.y.mul(0.52).sub(U.time.mul(0.05)))).y, puffy = bil.mul(0.65).add(fine.mul(0.35)).toVar();
@@ -69,7 +69,7 @@ export class Effects {
       this.acc[i] += rate * DT;
       while (this.acc[i] > 1) {
         this.acc[i] -= 1; if (this.puffs.length >= this.maxPuffs) this.puffs.shift(); const h = Math.min(1, slip / 10), k = 0.10 + 0.14 * R(), up = 0.35 + R() * (0.55 + h * 0.9);
-        this.puffs.push({ x: w.px + (R() - 0.5) * 0.35 - car.F[0] * 0.25, y: w.py + 0.14 + R() * 0.12, z: w.pz + (R() - 0.5) * 0.35 - car.F[2] * 0.25, vx: car.vx * k + w.slipX * -0.16 + (R() - 0.5) * 1.5, vy: up, vz: car.vz * k + w.slipZ * -0.16 + (R() - 0.5) * 1.5, age: 0, life: 2.6 + R() * 3.4, s0: 0.60 + R() * 0.45, s1: 2.2 + R() * R() * 3.8 + h * 0.9, rot: R() * 6.28, vr: (R() - 0.5) * 0.7, a: (0.42 + 0.40 * R()) * (0.66 + 0.34 * h) * dry * (0.45 + 0.55 * Math.min(1, sp / 18)), f: Math.floor(R() * 4), wet });
+        this.puffs.push({ x: w.px + (R() - 0.5) * 0.35 - car.F[0] * 0.25, y: w.py + 0.14 + R() * 0.12, z: w.pz + (R() - 0.5) * 0.35 - car.F[2] * 0.25, vx: car.vx * k + w.slipX * -0.16 + (R() - 0.5) * 1.5, vy: up, vz: car.vz * k + w.slipZ * -0.16 + (R() - 0.5) * 1.5, age: 0, life: 2.6 + R() * 3.4, s0: 0.60 + R() * 0.45, s1: 2.0 + R() * R() * 3.4 + h * 0.8, rot: R() * 6.28, vr: (R() - 0.5) * 0.7, a: (0.42 + 0.40 * R()) * (0.66 + 0.34 * h) * dry * (0.45 + 0.55 * Math.min(1, sp / 18)), f: Math.floor(R() * 4), wet });
       }
       this.sacc[i] += g.loose * (Math.min(1, slip / 8) * 40 + (sp > 12 ? 3 : 0)) * DT;
       while (this.sacc[i] > 1) { this.sacc[i] -= 1; if (this.stones.length > 250) this.stones.shift(); const v = 1.5 + slip * 0.55 * R() + sp * 0.12, l = Math.hypot(w.slipX, w.slipZ) || 1; this.stones.push({ x: w.px, y: w.py + 0.05, z: w.pz, vx: car.vx * 0.35 - w.slipX / l * v + (R() - 0.5) * 2.4, vy: 1.2 + R() * (1.6 + slip * 0.22), vz: car.vz * 0.35 - w.slipZ / l * v + (R() - 0.5) * 2.4, age: 0, s: 0.005 + R() ** 3 * 0.015, r: R() * 6, vr: (R() - 0.5) * 40 }); }
@@ -86,7 +86,7 @@ export class Effects {
   update(dt: number, cam: THREE.Vector3): void {
     const D = this.drift; let n = 0;
     for (const p of this.puffs) {
-      p.age += dt; const k = Math.exp(-dt * 1.7); p.vx = D.x + (p.vx - D.x) * k; p.vz = D.z + (p.vz - D.z) * k; p.vy = 0.10 + (p.vy - 0.10) * Math.exp(-dt * 1.3); p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.rot += p.vr * dt * Math.exp(-p.age);
+      p.age += dt; const k = Math.exp(-dt * 1.7); p.vx = D.x + (p.vx - D.x) * k; p.vz = D.z + (p.vz - D.z) * k; p.vy = 0.04 + (p.vy - 0.04) * Math.exp(-dt * 1.3); p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.rot += p.vr * dt * Math.exp(-p.age);
     }
     this.puffs = this.puffs.filter(p => p.age < p.life); const o = this.order; o.length = this.puffs.length; for (let i = 0; i < o.length; i++) o[i] = i; const dist = (p: P) => (p.x - cam.x) ** 2 + (p.y - cam.y) ** 2 + (p.z - cam.z) ** 2; o.sort((a, b) => dist(this.puffs[b]) - dist(this.puffs[a]));
     for (const i of o) { const p = this.puffs[i], t = p.age / p.life, s = p.s0 + (p.s1 - p.s0) * (1 - Math.exp(-p.age * 1.7)), al = p.a * Math.min(1, p.age * 9) * (1 - t) ** 2.1; this.dust.put(n++, p.x, p.y + s * 0.08, p.z, s, p.rot, al, p.f, p.wet); } this.dust.flush(n); n = 0;

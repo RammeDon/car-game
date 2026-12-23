@@ -52,3 +52,18 @@
   and road pieces outside the view are skipped. About 290-325 draw calls, estimated 1.3 GB of graphics memory.
 - CPU per frame here: physics about 1.1 ms, scene preparation under 1 ms.
 - The first full-size frames showed what the small test pictures hid: paper-cut edges on distant trees, stones too pale and even, flat paint.
+- Every car material took its ambient light from the wrong direction, and the lacquer mirrored the same blurred picture as the metallic base.
+  Each lighting term now looks up its own direction and sharpness, so the paint reflects the trees sharply.
+- Trees: pictures and meshes with ray-traced shade between the branches, needle textures at twice the resolution, and narrow pointed tops.
+- Writing on bonnet, roof and boot was mirrored. Long lenses drew 7.4 M triangles, now limited. Real mirrors in the cockpit. Wiped, dusty windscreen.
+- Play-through test with real key presses: 18 of 18 steps pass. Benchmark mode ran for 107 frames and wrote a full report.
+- WebGPU re-tested off-screen with all of this, still and moving: no errors, same picture as WebGL2.
+- Third blind review (round 4 against this): new preferred in 2 of 4 pairs (medium confidence), old in 1 (low), 1 undecided.
+
+## Round 6: what the reviewer pointed at
+- **The moving car was never smoothed.** The upscaler of three.js treats everything that travels with the camera as newly appeared and throws its
+  history away, so car and cockpit had jagged edges and dotted panel gaps at any speed. The depth check now follows the car.
+- **My upscaled test pictures were wrong.** three.js counts browser frames, and the screenshot script never let the browser tick, so "9 frames" were
+  one or two. The pictures of rounds 3 to 5 therefore showed more jagged edges than the game has. Fixed in `shots.ts`.
+- Dark backing behind panel gaps, wet road as a smooth film instead of glossy lumps, darker and greyer conifers, more contrast, tail lights with
+  bright cores, lower dust. The picture settles quickly after a camera change. Exposure closes when looking into the sun.

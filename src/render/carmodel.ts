@@ -97,7 +97,7 @@ export class CarModel {
     const fold = noiseAt(vec2(L.x.add(L.y.mul(0.6)).mul(3.1), L.z.mul(5.3))), cloth = std('suit', vec3(0.017, 0.027, 0.085).mul(fold.x.mul(0.9).add(0.45)), 0.92, 0, { dirt: 0 }); cloth.normalNode = toView(normalize(normalWorld.add(vec3(fold.y.sub(0.5), fold.x.sub(0.5), fold.z.sub(0.5)).mul(0.9)))); std('glove', vec3(0.030, 0.030, 0.034), 0.85, 0, { dirt: 0 }); std('helmet', vec3(0.78, 0.79, 0.80), 0.18, 0, { dirt: 0, coat: 1 }); std('white', vec3(0.72), 0.7, 0, { dirt: 0 });
     // Tyres pick up the road colour on the tread, wheels get dusty
     const tr = uv().y, tyreDust = smoothstep(0.70, 0.95, tr).mul(0.55).add(0.28).mul(U.dirt.mul(0.8).add(0.35)).min(0.9); const tw = std('rubber_w', mix(vec3(0.020, 0.019, 0.018), mud.mul(0.85), tyreDust.mul(n2.x.mul(0.6).add(0.55)).min(1)), 0.90, 0, { dirt: 0 }); void tw; const gd = U.dirt.mul(n2.x.mul(0.6).add(0.45)).min(0.85); std('gold_w', mix(vec3(0.62, 0.40, 0.13), mud, gd), mix(float(0.34), float(0.9), gd), 0.9, { dirt: 0 });
-    std('emit_head', vec3(1), 0.3, 0, { dirt: 0, emissive: vec3(1, 0.96, 0.86).mul(U.lamps.mul(9)) }); std('emit_tail', vec3(0.35, 0.01, 0.008), 0.35, 0, { dirt: 0, emissive: vec3(1, 0.03, 0.015).mul(U.lamps.mul(0.7)) }); std('emit_brake', vec3(0.35, 0.01, 0.008), 0.35, 0, { dirt: 0, emissive: vec3(1, 0.04, 0.02).mul(U.brake.mul(5.5)) });
+    std('emit_head', vec3(1), 0.3, 0, { dirt: 0, emissive: vec3(1, 0.96, 0.86).mul(U.lamps.mul(9)) }); std('emit_tail', vec3(0.35, 0.01, 0.008), 0.35, 0, { dirt: 0, emissive: vec3(1, 0.030, 0.012).mul(U.lamps.mul(1.5)) }); std('emit_brake', vec3(0.35, 0.01, 0.008), 0.35, 0, { dirt: 0, emissive: vec3(1, 0.055, 0.025).mul(U.brake.mul(17)) });
     const glass = (name: string, tint: N, alpha: number, o: { inside?: number; dirt?: number } = {}) => {
       const m = new THREE.MeshStandardNodeMaterial({ transparent: true, side: THREE.DoubleSide, depthWrite: false }), nv = normalWorld, f = float(1).sub(abs(nv.dot(normalize(cameraPosition.sub(positionWorld))))).pow(5).mul(0.96).add(0.04), k = dirt.mul(o.dirt ?? 0.6).add(amount.mul(0.10)).min(0.8);
       // Seen from inside the glass is nearly clear
@@ -107,7 +107,7 @@ export class CarModel {
     // Windscreen: two clean fans left by the wipers, fine arcs inside them, dust and dried drops everywhere else
     const fan = (x: number): N => vec2(L.x.sub(x), L.y.sub(0.955).mul(1.12)).length(), fa = fan(0.06), fb = fan(-0.56), wiped = max(smoothstep(0.545, 0.525, fa), smoothstep(0.545, 0.525, fb)), arcs = noiseAt(vec2(fa.min(fb).mul(5.5), 0.37)).x, drops = smoothstep(0.66, 0.80, noiseAt(vec2(L.x, L.y).mul(2.3)).y), film = noiseAt(vec2(L.x, L.y).mul(0.9)).x;
     const soil = mix(film.mul(0.26).add(0.10).add(drops.mul(0.30)), smoothstep(0.50, 0.85, arcs).mul(0.050).add(drops.mul(0.10)).add(0.012), wiped).mul(U.dirt.mul(1.6).add(0.35)).min(0.75), gc = gf.colorNode as N;
-    gf.colorNode = vec4(mix(gc.xyz, mud, soil.div(gc.w.add(soil).max(0.001))), gc.w.add(soil).min(0.85)); gf.emissiveNode = U.haze.mul(vec3(0.62, 0.56, 0.47)).mul(soil.div(gc.w.add(soil).max(0.001))).mul(0.42); glass('lens', vec3(0.02), 0.10); const lr = glass('lens_red', vec3(0.35, 0.006, 0.005), 0.62); lr.emissiveNode = vec3(1, 0.02, 0.01).mul(U.brake.mul(0.5).add(U.lamps.mul(0.06))); glass('lens_orange', vec3(0.8, 0.22, 0.02), 0.7);
+    gf.colorNode = vec4(mix(gc.xyz, mud, soil.div(gc.w.add(soil).max(0.001))), gc.w.add(soil).min(0.85)); gf.emissiveNode = U.haze.mul(vec3(0.62, 0.56, 0.47)).mul(soil.div(gc.w.add(soil).max(0.001))).mul(0.42); glass('lens', vec3(0.02), 0.10); const lr = glass('lens_red', vec3(0.16, 0.003, 0.003), 0.55); lr.emissiveNode = vec3(1, 0.012, 0.006).mul(U.brake.mul(0.10).add(U.lamps.mul(0.022))); glass('lens_orange', vec3(0.8, 0.22, 0.02), 0.7);
     const screen = (name: string, w: number, h: number): CanvasRenderingContext2D => { const c = document.createElement('canvas'); c.width = w; c.height = h; const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const m = std(name, vec3(0.01), 0.25, 0, { dirt: 0 }); m.emissiveNode = texture(t, vec2(uv().x, uv().y)).xyz.mul(1.1); if (name === 'gauge') this.gaugeTex = t; else this.tripTex = t; return c.getContext('2d')!; };
     this.gauge = screen('gauge', 512, 256); this.trip = screen('trip', 256, 96); void toView; return M;
   }
@@ -117,13 +117,13 @@ export class CarModel {
 
   /** pose: interpolated physics state. */
   update(car: Vehicle, pos: THREE.Vector3, quat: THREE.Quaternion, comp: number[], spin: number[], dt: number, info: { distance: number; time: number }): void {
-    const inv = U.carInv.value; U.carPrev.value.copy(this.body.matrixWorld);
+    const inv = U.carInv.value; U.carPrev.value.copy(this.body.matrixWorld); U.carPrevInv.value.copy(inv);
     this.root.position.copy(pos); this.root.quaternion.copy(quat);
     // Engine shake at low revs, transverse because the crank lies along the car
     const rpm = car.engine.rpm, shake = Math.max(0, 1 - (rpm - 900) / 2600) * 0.0009; this.body.rotation.z = Math.sin(performance.now() * 0.001 * rpm / 60 * 6.283) * shake;
     for (let i = 0; i < 4; i++) { const c = car.corners[i], w = car.wheels[i], h = this.hubs[i]; h.pivot.position.set(c.x, c.y + comp[i], c.z); h.pivot.rotation.set(0, w.steer, 0); h.pivot.rotateZ(-w.camber * h.side); h.spin.rotation.x = spin[i]; }
     this.steerShown += (car.steerAngle * 6.4 - this.steerShown) * Math.min(1, dt * 30); this.wheel.rotation.z = -0; this.wheel.rotation.set(0, 0, 0); this.wheel.rotateOnAxis(new THREE.Vector3(0, 0, 1), -this.steerShown); this.poseArms();
-    this.root.updateMatrixWorld(true); inv.copy(this.body.matrixWorld).invert();
+    this.root.updateMatrixWorld(true); U.carNow.value.copy(this.body.matrixWorld); inv.copy(this.body.matrixWorld).invert();
     U.brake.value = car.input.brake > 0.05 ? 1 : 0; this.gaugeClock -= dt; if (this.gaugeClock <= 0) { this.gaugeClock = 0.05; this.drawGauges(car, info); }
   }
 

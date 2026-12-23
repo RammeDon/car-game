@@ -98,8 +98,8 @@ export class Road {
     // Standing water in the lowest parts of the muddy sections
     const pud = smoothstep(0.74, 0.82, n3.z.mul(0.62).add(n1.y.mul(0.30)).add(mu.a.w.oneMinus().mul(0.20)).add(lines.mul(0.10))).mul(smoothstep(0.25, 0.6, mud)).toVar();
     // Morning damp gives the swept lines a sheen against the sky
-    const rough = mix(mix(b.z.mul(0.30).add(0.66), float(0.40), mudW.mul(0.8).add(damp.mul(1.1)).add(lines.mul(0.28)).min(1)), float(0.06), pud);
-    finish(m, { color: mix(c, vec3(0.030, 0.026, 0.020), pud.mul(0.85)), normal: nrm(mix(nMap, vec3(0, 1, 0), pud.mul(0.8)), b, pud.oneMinus().mul(mix(float(1.45), float(2.0), wn.div(t)))), rough, ao: mix(b.w, float(1), pud) }, p, carShade(positionWorld));
+    const rough = mix(mix(b.z.mul(0.30).add(0.66), mix(float(0.40), float(0.38), mudW), mudW.mul(0.8).add(damp.mul(1.1)).add(lines.mul(0.28)).min(1)), float(0.06), pud);
+    finish(m, { color: mix(c, vec3(0.030, 0.026, 0.020), pud.mul(0.85)), normal: nrm(mix(nMap, vec3(0, 1, 0), pud.mul(0.8)), b, pud.oneMinus().mul(mix(float(1.45), float(2.0), wn.div(t))).mul(mix(float(1), n2.y.mul(0.35).add(0.16), mudW))), rough, ao: mix(b.w, float(1), pud) }, p, carShade(positionWorld));
     const { nA, nS } = d, seg = 128;
     for (let j0 = 0; j0 < nS - 1; j0 += seg) {
       const j1 = Math.min(nS - 1, j0 + seg), rows = j1 - j0 + 1, a = j0 * nA, z = (j1 + 1) * nA, geo = new THREE.BufferGeometry(), idx: number[] = [];

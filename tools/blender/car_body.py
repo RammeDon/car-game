@@ -52,9 +52,14 @@ f_wind = lambda p: when((p[:, 0] > 0) & (np.abs(p[:, 1]) < .66 + (1.0 - p[:, 2])
 def inner(e): P, N, U = e; k = ~((np.abs(P[:, 0, 1]) < 1e-5) & (np.abs(P[:, 1, 1]) < 1e-5)); return P[k], N[k], U[k]
 def near(e, f, tol=.004): P, N, U = e; k = (np.abs(f(P[:, 0])) < tol) & (np.abs(f(P[:, 1])) < tol); return P[k], N[k], U[k]
 GAP = .0031
+BACKING = []
+def backing(e, depth=.011, half=.013):
+    """Dark ribbon under a shut line, so that nobody looks through the car."""
+    P, N, U = e; n = N.mean(1); t = P[:, 1] - P[:, 0]; c = np.cross(n, t); c = (c / (np.linalg.norm(c, axis=1, keepdims=True) + 1e-9) * half)[:, None]; B = P - N * depth; q = [B[:, 0] - c[:, 0], B[:, 1] - c[:, 0], B[:, 1] + c[:, 0], B[:, 0] + c[:, 0]]
+    return fix(Soup(np.concatenate([np.stack([q[0], q[1], q[2]], 1), np.stack([q[0], q[2], q[3]], 1)]), np.concatenate([np.repeat(n[:, None], 3, 1)] * 2), np.zeros((len(P) * 2, 3, 2))))
 def panel(rest, f, depth=.014):
     """Take a panel out of `rest`, leaving a real gap with turned-in edges."""
-    a, rest = rest.split(lambda p, u: f(p) + GAP); _, rest = rest.split(lambda p, u: f(p) - GAP)
+    a, rest = rest.split(lambda p, u: f(p) + GAP); _, rest = rest.split(lambda p, u: f(p) - GAP); BACKING.append(backing(inner(near(a.edges(), f))))
     return a + wall(inner(near(a.edges(), f)), along=depth), rest + wall(inner(near(rest.edges(), f)), along=depth)
 def opening(rest, f, lip=.02, vec=None):
     """Cut a hole and turn the edge in. Returns the removed patch and the rest."""
@@ -105,5 +110,5 @@ def build():
     bp, g = g.split(lambda p, u: when(p[:, 1] > .5, poly_sdf(xz(p), [(-.325, .93), (-.385, .93), (-.40, 1.316), (-.335, 1.316)]))); frit.append(bp.offset(-.001))  # B-pillar
     cowl, g = g.split(lambda p, u: np.where(p[:, 0] > .2, p[:, 2] - .962 + .02 * smooth(.5, .8, p[:, 1]), big)); dark.append(cowl); roof, pil = g.split(lambda p, u: 1.318 + .012 * smooth(.45, .2, p[:, 1]) - p[:, 2] + np.where((p[:, 0] < .10) & (p[:, 0] > -1.02), 0, .2)); add('pillars', cat(roof, pil).both(), 'paint', paint_uv)
     for k, v in glass.items(): add('glass_' + k, v.both(), 'glass_front' if k == 'wind' else 'glass')
-    add('surrounds', cat(*frit, *gloss).both(), 'black_gloss'); add('dark', cat(*dark).both(), 'black_plastic')
+    add('surrounds', cat(*frit, *gloss).both(), 'black_gloss'); add('dark', cat(*dark, *BACKING).both(), 'black_plastic')
     return OBJ
