@@ -222,3 +222,23 @@ The player liked the engine, the gravel and the handling. To fix: bangs like a b
 - **Music:** ten songs under CC0 or CC BY 4.0. Seven were dropped because page, file or album contradicted each other about the licence.
 - **For a public site:** one invented sponsor name turned out to be a real tyre brand and was replaced. The screen font had never been shipped, everybody saw a stand-in.
 
+
+## Feedback round 6: mountains, three cars, night, ghost, new look
+- **Distorted sound at top speed** had two causes. The limiter worked up to 100 % of the time and pulled everything down in jumps, and the music ran through the same curve
+  that rounds off crashes. Now there is headroom at every speed, the limiter looks 4 ms ahead, and the music joins in behind the curve. Sliding gravel was up to 8 dB louder
+  than the engine in the cockpit at 210 km/h, now it is at least 3 dB below it.
+- **Vibration** was two values with wheel slip capped at half. Now it is a sum of separate effects, stronger, and adjustable to 150 %.
+- **Finish:** at the line the driver lets go, time slows to a fifth, one of eleven cameras takes over and a song starts at its hardest moment. The picture freezes behind the result.
+- **Mountain stages:** the mountain is shaped around the road, not the other way round. First attempts put a flat slope across the hairpins and left seams between two legs of
+  the road. The map that says where the ice lies is the same for the tyres and for the picture.
+- **Snow banks** began as solid ground. A simulated driver of number 6 went up one like a ramp and tipped over, and at a lower speed it hung on top with its driven wheel in the
+  air. Found because the tool for the medal times never came back. Now wheels sink in, and the flank holds the car and gives it back to the road.
+- **Horizon:** mountains drawn from noise looked like a curtain. Now a landscape 64 km wide is carved by simulated gullies and seen once all the way round, a picture of 0.3 MB.
+- **Three cars** share all code. What differs is data: engine, driven wheels, springs, weight, voice, body. Number 17 is guarded by a test that compares it with its own numbers from before.
+- **Two straight fours** sounded alike at first. Number 30 now has its pipes in unequal pairs and roars from open throttles, number 6 has four equal short ones. Their level at
+  the first order differs by more than 12 dB.
+- **Backwards** is a turned view on the same ground, so nothing is stored twice.
+- **Recording:** 20 samples a second as second differences, squeezed by the browser: about 90 kB for four minutes. The replay stays within 10 cm.
+- **Night:** by the book, lamps 72 cm above the road only graze it and leave it black beside glaring grass. Their light now arrives a little more from above than it really does.
+- **Look:** slanted letters, amber slabs and paint splashes are gone. Black, concrete, one thin neon tube in the colour of the car, and a sprayed name.
+- **Medal times** are now driven by the simulated player for every car and both ways, 72 drives. For number 17 forwards on the two old stages they came out exactly as before.

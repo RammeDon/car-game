@@ -118,3 +118,21 @@ Measured the way the player drives: controller, every aid off (`tests/physics/bi
 | M | Music | every song credited, with a dated copy of its licence, all at -14 LUFS, no gap between two |
 | U1-U4 | Screens | figures of the car, stage cards, medals and settings are true and tested |
 | | Garage | costs less to draw than driving; home, stage, home, other stage without a reload and without growing memory (`play.ts round`) |
+
+## Added after the sixth feedback round
+
+| | What | Goal |
+|---|---|---|
+| S17, S18 | Sound at top speed | limiter practically idle at any speed, gravel and wind at least 3 dB below the engine, no distortion, music untouched by crashes |
+| S19 | Tarmac, ice, snow | each its own sound, none drowns the engine; tyres cry on tarmac, ice is quiet, snow is dull |
+| S20, S21 | Three engines | the boxer beats unevenly, the two straight fours fire evenly and are no twins: 30 deep and hoarse to 8300 rpm, 6 pure and piercing to 9600 |
+| | Crashes | wall, rail, rock, snow bank and tree each have their own |
+| R1-R5 | Vibration | ground, spin, lock, shifts, landings and hits all feel different; hits come from their side |
+| K1-K6 | Three cars | 30 throws its tail out on power, 6 pushes wide and turns in on lifting, 17 slides on all four; number 17 drives exactly as before |
+| X | Every car, every stage, both ways | round without a return: controller, keyboard, and without any help |
+| Y1-Y8 | Mountain stages | uphill all the way, the promised shares of tarmac, ice and snow, no steps in the ground, solid walls, every car starts on the steepest ice, snow banks give the car back to the road |
+| W1-W3 | Backwards | the ground is the same to the millimetre; signs, corner notes, start and finish are turned round |
+| G1-G7 | Recording and ghost | replay within 10 cm of the run, survives a reload, storage full or blocked does no harm |
+| Z1-Z4 | Finish | eleven camera shots, never the same twice in a row, none with something in the way, the car never reaches the end of the road |
+| | Night | black but for stars, own lamps and lamps by the road; brakes and exhaust glow with heat |
+| | Downloads | first visit stays near 100 MB; stages, cars and songs load when they are needed; no file above 25 MB |
