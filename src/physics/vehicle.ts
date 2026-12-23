@@ -291,7 +291,7 @@ export class Vehicle {
       else if (this.gear > 1 && this.sinceShift > 0.18) {
         const lower = rpmRoad * d.ratio(this.gear - 1) / d.ratio(this.gear);
         // Back into the power band: earlier when braking for a corner or with the foot down, late when just rolling
-        if (lower < (braking ? S.brake[0] : S.roll[0]) && rpmRoad < (braking ? S.brake[1] : S.roll[1] + S.roll[2] * inp.throttle) && !(fresh && this.lastShift > 0 && !braking && rpmRoad > S.roll[1] * 0.7)) { this.shift(-1); this.lastShift = -1; }
+        if (lower < (braking ? S.brake[0] : S.roll[0]) && rpmRoad < (braking ? S.brake[1] : S.roll[1] + S.roll[2] * inp.throttle) && !(hold && sliding) && !(fresh && this.lastShift > 0 && !braking && rpmRoad > S.roll[1] * 0.7)) { this.shift(-1); this.lastShift = -1; }
       }
     }
     // Launch: hold the handbrake and full throttle to arm, release to go.

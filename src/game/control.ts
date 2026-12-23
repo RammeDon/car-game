@@ -21,7 +21,7 @@ export class Control {
   intent = 0;
   /** How far the driver's foot has eased off to keep the wheels turning. */
   foot = 1;
-  aids: Aids = { ...PRESETS.full }; private ease = 1; private aim = 0; private mu = 1;
+  aids: Aids = { ...PRESETS.full }; private ease = 1; private aim = 0; private mu = 1; private slick = 1; private free = 0;
   /** Extra lock per m/s2, how firmly a slide within the allowed angle is held, yaw damping, and the cornering the tyres can give. */
   tune = { lock: 0.024, hold: 0.30, damp: 0.08, grip: 10.6, /** Without a steering limit: how far past the tyre's best angle the full stick goes. */ past: 1.5, /** Slides: share of the travel direction the wheels follow, how hard they turn the car, how quickly the angle is reached. */ follow: 0.60, turn: 0.42, reach: 3.6, /** Limits: rad/s of extra turning, rad/s of change in the wanted angle. */ quick: 1.0, swing: 1.2, /** How fast a held key winds the steering on, per second. */ keys: 2.7, /** How much slower that gets from 100 to 160 km/h. */ fast: 0.55 };
   /**
@@ -91,9 +91,10 @@ export class Control {
     if (this.brake < 0.05 || A.brake === 0) this.foot = 1;
     // Throttle foot: a little wheelspin is quick on gravel, a lot only digs. On ice even a careful foot is too much for driven wheels: with
     // anti-lock brakes on, the same help feathers the throttle there, and only there
-    const feather = Math.max(A.traction, A.brake * Math.min(0.85, Math.max(0, 0.55 - this.mu) * 5)), share = car.p.frontShare;
-    { let q = 0, n = 1; for (let k = share === 0 ? 2 : 0; k < (share === 1 ? 2 : 4); k++) { const w = car.wheels[k]; q += (car.drive.w[k] * car.tyre.radius - car.speedForward) / Math.max(4, Math.abs(car.speedForward)) * w.fz; n += w.fz; } const spin = q / n; this.ease = Math.max(0.25, Math.min(1, this.ease + Math.max(-9, Math.min(3.5, (0.13 - spin) * 45)) * dt)); if (feather === 0 || this.throttle < 0.05) this.ease = 1; }
-    const i = car.input; i.steer = this.steer; i.handbrake = raw.handbrake;
+    const share = car.p.frontShare, first = share === 0 ? 2 : 0, last = share === 1 ? 2 : 4, two = share === 0 || share === 1; let worst = 1; for (let k = first; k < last; k++) if (car.wheels[k].contact) worst = Math.min(worst, car.wheels[k].ground.mu / 0.96); if (!two) worst = this.mu; this.slick += (worst - this.slick) * Math.min(1, dt / (worst < this.slick ? 0.03 : 0.25)); // with two driven wheels, one of them on ice is enough
+    const icy = A.brake * Math.min(1, Math.max(0, 0.55 - this.slick) * 6), feather = Math.max(A.traction, 0.9 * icy);
+    { let q = 0, n = 1; for (let k = first; k < last; k++) { const w = car.wheels[k]; q += (car.drive.w[k] * car.tyre.radius - car.speedForward) / Math.max(4, Math.abs(car.speedForward)) * w.fz; n += w.fz; } const spin = q / n; /* off the throttle the engine drags the driven wheels, on ice until they nearly stand: the clutch lets them roll */ this.free += ((this.throttle < 0.05 && v > 4 && two ? icy * Math.max(0, Math.min(1, (-spin - 0.035) * 16)) : 0) - this.free) * Math.min(1, dt * 14); this.ease = Math.max(0.25, Math.min(1, this.ease + Math.max(-9, Math.min(3.5, (0.13 - spin) * 45)) * dt)); if (feather === 0 || this.throttle < 0.05) this.ease = 1; }
+    const i = car.input; i.steer = this.steer; i.handbrake = raw.handbrake; i.clutch = this.free;
     // Reverse: brake pedal at standstill selects reverse, as players expect with an automatic gearbox
     if (car.autoShift) {
       const f = car.speedForward;
