@@ -66,9 +66,9 @@ export function makeSample(): GroundSample {
 
 export interface Ground {
   /** Height only: called several times per wheel per substep, must be cheap. */
-  height(x: number, z: number): number;
+  height(x: number, z: number, /** Under a wheel: snow banks give way. */ pressed?: boolean): number;
   /** Full sample with normal and surface. */
-  sample(x: number, z: number, out: GroundSample): void;
+  sample(x: number, z: number, out: GroundSample, pressed?: boolean): void;
 }
 
 /** Moves an already mixed sample a share `t` towards another surface. */

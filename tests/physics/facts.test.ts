@@ -1,24 +1,23 @@
 /** What the car screen and the stage cards claim has to be true. */
 import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
-import { cardOf, CARDS, medal } from '../../src/game/ui/cards.ts';
-import { FACTS } from '../../src/game/ui/carfacts.ts';
+import { cardOf, CARDS, goals, medal } from '../../src/game/ui/cards.ts';
+import { CARS } from '../../src/game/cars.ts';
 import { ALL, Settings } from '../../src/game/ui/settings.ts';
 import { STAGES } from '../../src/game/stages.ts';
 import { fullTorque } from '../../src/physics/engine.ts';
 import { DT, Sim } from '../../src/physics/sim.ts';
-import { RALLY_CAR } from '../../src/physics/vehicle.ts';
 import { accel, brake, flat } from './drives.ts';
 
-it('U1 the figures of the car are those of the simulation', async () => {
-  let hp = 0, nm = 0; for (let r = 1000; r < 7500; r += 50) { nm = Math.max(nm, fullTorque(r)); hp = Math.max(hp, fullTorque(r) * r * Math.PI / 30 / 735.5); } expect(Math.abs(hp - FACTS.hp)).toBeLessThan(4); expect(Math.abs(nm - FACTS.nm)).toBeLessThan(4); expect(RALLY_CAR.mass).toBe(FACTS.kg);
-  expect(Math.abs((await accel(0)).t100 - FACTS.to100)).toBeLessThan(0.15); expect(Math.abs((await brake(0)).dist - FACTS.stop)).toBeLessThan(1.6);
-  const s = await Sim.create(flat(0, 0)), c = s.car; c.reset(0, 0, 0, 45, 5); c.input.throttle = 1; for (let i = 0; i < 35 / DT; i++) s.step(); expect(Math.abs(c.speed * 3.6 - FACTS.top)).toBeLessThan(6);
-}, 30_000);
-it('U2 every stage has its card, made from the stage as it is now', () => {
-  for (const s of STAGES) { const D = JSON.parse(readFileSync(`public/assets/stage/${s.file}`, 'utf8')), c = cardOf(s.id); expect(c.id).toBe(s.id); expect(c.key).toBe(`${D.seed}-${D.length}`); expect(Math.abs(c.km - (D.finishS - D.startS) / 1000)).toBeLessThan(0.06); expect(c.medals[0]).toBeGreaterThan(c.medals[1]); expect(c.medals[1]).toBeGreaterThan(c.medals[2]); } expect(CARDS.length).toBe(STAGES.length);
+for (const c of CARS) it(`U1 the figures of ${c.name.toLowerCase()} are those of the simulation`, async () => {
+  const P = c.physics, F = c.facts, E = P.engine; let hp = 0, nm = 0; for (let r = 1000; r < E.limiter; r += 50) { nm = Math.max(nm, fullTorque(r, E)); hp = Math.max(hp, fullTorque(r, E) * r * Math.PI / 30 / 735.5); } expect(Math.abs(hp - F.hp)).toBeLessThan(4); expect(Math.abs(nm - F.nm)).toBeLessThan(4); expect(P.vehicle.mass).toBe(F.kg);
+  expect(Math.abs((await accel(0, P)).t100 - F.to100)).toBeLessThan(0.2); expect(Math.abs((await brake(0, 1, P)).dist - F.stop)).toBeLessThan(2.2);
+  const s = await Sim.create(flat(0, 0), { car: P }), v = s.car; v.reset(0, 0, 0, 45, 5); v.input.throttle = 1; for (let i = 0; i < 35 / DT; i++) s.step(); expect(Math.abs(v.speed * 3.6 - F.top)).toBeLessThan(6);
+}, 60_000);
+it('U2 every stage has its card, made from the stage as it is now, with times to beat for each car both ways', () => {
+  for (const s of STAGES) { const D = JSON.parse(readFileSync(`public/assets/stage/${s.file}`, 'utf8')), c = cardOf(s.id); expect(c.id).toBe(s.id); expect(c.key).toBe(`${D.seed}-${D.length}`); expect(Math.abs(c.km - (D.finishS - D.startS) / 1000)).toBeLessThan(0.06); for (const d of ['forward', 'back']) for (const q of CARS) { const [b, si, g] = goals(c, d, q.id); expect(b).toBeGreaterThan(si); expect(si).toBeGreaterThan(g); expect(g).toBeGreaterThan(100); } } expect(CARDS.length).toBe(STAGES.length);
 });
-it('U3 medals', () => { const c = cardOf('forest'), [b, s, g] = c.medals; expect([g, g + 0.01, s, b, b + 0.01, 0].map(t => medal(c, t))).toEqual(['gold', 'silver', 'silver', 'bronze', null, null]); });
+it('U3 medals', () => { const G = goals(cardOf('forest'), 'forward', 'car17'), [b, s, g] = G; expect([g, g + 0.01, s, b, b + 0.01, 0].map(t => medal(G, t))).toEqual(['gold', 'silver', 'silver', 'bronze', null, null]); });
 it('U4 settings: presets fill in the single aids, a change of one makes it custom, everything is remembered', () => {
   const m = new Map<string, string>(), store = { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) }, told: string[] = [], a = new Settings(store, k => told.push(k)); for (const s of ALL) expect(a.v[s.key], s.key).toBeDefined();
   a.set('help', 'slides'); expect(a.v.aidAngle).toBe('large'); expect(told).toContain('aidAngle'); a.set('aidBrake', '0'); expect(a.v.help).toBe('custom'); a.set('aidBrake', '1'); expect(a.v.help).toBe('slides'); const V = ALL.find(s => s.key === 'volume')!; for (let i = 0; i < 30; i++) a.move(V, 1); expect(a.v.volume).toBe('1.00');

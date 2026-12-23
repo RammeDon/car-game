@@ -22,7 +22,7 @@ const CABIN = new Set(['carbon', 'cage', 'suit', 'glove', 'dash', 'lining', 'fab
 class Surroundings extends (THREE as unknown as { TempNode: new (type: string) => any }).TempNode {
   constructor(private env: THREE.Texture, private gain: N) { super('vec3'); }
   /** A scene may bring its own surroundings: the garage does. The shader is built for each scene on its own. */
-  setup(b: { scene?: THREE.Scene; context: { getUV(n: unknown, b: unknown): N; getTextureLevel(n: unknown): N } }): N { const hall = b.scene?.userData.hall as { map: THREE.Texture; gain: N } | undefined, look = pmremTexture(hall?.map ?? CarModel.sky ?? this.env, U.carInv.mul(vec4(b.context.getUV(this, b), 0)).xyz, b.context.getTextureLevel(this)), l = look.mul(this.gain); if (!hall) CarModel.looks.add(look as unknown as { value: THREE.Texture }); return hall ? l.mul(hall.gain) : l.add(vec3(0.0125, 0.0115, 0.0105).mul(U.beam).mul(this.gain)); /* at night: what the lit road ahead throws back */ }
+  setup(b: { scene?: THREE.Scene; context: { getUV(n: unknown, b: unknown): N; getTextureLevel(n: unknown): N } }): N { const hall = b.scene?.userData.hall as { map: THREE.Texture; gain: N } | undefined, look = pmremTexture(hall?.map ?? CarModel.sky ?? this.env, U.carInv.mul(vec4(b.context.getUV(this, b), 0)).xyz, b.context.getTextureLevel(this)), l = look.mul(this.gain); if (!hall) CarModel.looks.add(look as unknown as { value: THREE.Texture }); return hall ? l.mul(hall.gain) : l.add(vec3(0.036, 0.033, 0.029).mul(U.beam).mul(this.gain)); /* at night: what the lit road ahead throws back */ }
 }
 
 /** What the car reflects: sky above a wall of trees with a gap along the road, gravel below. */
@@ -90,7 +90,7 @@ export class CarModel {
     // Dirt: thrown up behind the wheels and along the sills, settling on flat surfaces, caked at the tail
     const n1 = noiseAt(vec2(L.x.add(L.z), L.y).mul(0.55)), n2 = noiseAt(vec2(L.z.sub(L.x.mul(0.7)), L.y.mul(1.2)).mul(2.6)), arch = (z: number) => smoothstep(0.62, 0.30, vec2(L.z.sub(z), L.y.sub(0.80)).length()).mul(smoothstep(0.5, 0.75, L.x.abs()));
     const low = smoothstep(0.78, 0.20, L.y).add(arch(S.arches.front - 0.22).mul(0.9)).add(arch(S.arches.rear - 0.28).mul(1.1)).add(smoothstep(0.48 - S.length / 2, -0.02 - S.length / 2, L.z).mul(0.75)).add(smoothstep(0.55, 1, normalWorld.y).mul(0.30));
-    const amount = U.dirt.mul(low.mul(1.25).add(0.10)).toVar(), dirt = smoothstep(0.30, 0.95, amount.mul(n1.x.mul(0.9).add(0.45)).add(n2.y.mul(amount).mul(0.45))).mul(0.93).toVar(), mud = mix(vec3(0.255, 0.215, 0.160), vec3(0.130, 0.103, 0.072), U.wet).mul(n2.x.mul(0.5).add(0.75));
+    const amount = U.dirt.mul(low.mul(1.25).add(0.10)).toVar(), dirt = smoothstep(0.30, 0.95, amount.mul(n1.x.mul(0.9).add(0.45)).add(n2.y.mul(amount).mul(0.45))).mul(0.93).toVar(), mud = mix(vec3(0.255, 0.215, 0.160), vec3(0.130, 0.103, 0.072), U.wet).mul(U.salt.oneMinus()).add(vec3(0.30, 0.305, 0.31).mul(U.salt)).mul(n2.x.mul(0.5).add(0.75));
     const M: Record<string, any> = {};
     const std = (name: string, col: N, rough: N, metal = 0, o: { dirt?: number; side?: THREE.Side; coat?: number; emissive?: N } = {}) => {
       const m = o.coat ? new THREE.MeshPhysicalNodeMaterial({ side: o.side ?? THREE.FrontSide }) : new THREE.MeshStandardNodeMaterial({ side: o.side ?? THREE.FrontSide }), k = dirt.mul(o.dirt ?? 1);

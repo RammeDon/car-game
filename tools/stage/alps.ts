@@ -52,7 +52,7 @@ const notes: Note[] = Q.bends.map(b => { const r = 1 / Math.abs(b.k); return { s
 const wide = smooth(Float64Array.from(Q.k, k => Math.max(0, Math.min(1, (Math.abs(k) - 0.012) / 0.055))), n, 12, 2), width = Array.from({ length: n }, (_, i) => 5.9 + 2.5 * wide[i] + 0.35 * vnoise(i / 60, 0.5, 11 + P.origin));
 // ---- Ice and snow, with soft joints ----
 const R = rng(P.origin * 1000 + 17), raw = new Float64Array(n); for (let i = 0; i < n; i++) raw[i] = P.ice(i, Math.max(0, Math.min(1.2, U(i))), R); const ice = Array.from(smooth(raw, n, 6, 2)), snow = Array.from({ length: n }, (_, i) => P.snow(U(i)));
-for (const q of notes) { let a = 0, m = 0; for (let i = q.s; i < Math.min(n, q.s + Math.max(26, q.angle / 57.3 * q.radius)); i++) { a += Math.max(ice[i], snow[i] * 0.5); m++; } if (a / m > 0.25) q.ice = +(a / m).toFixed(2); }
+for (const q of notes) { let a = 0, m = 0; for (let i = q.s; i < Math.min(n, q.s + Math.max(26, q.angle / 57.3 * q.radius)); i++) { a += ice[i] * (1 - snow[i]); m++; } if (a / m > 0.25) q.ice = +(a / m).toFixed(2); }
 const f = (a: ArrayLike<number>, d: number) => Array.from({ length: n }, (_, i) => +a[i].toFixed(d)), zero = () => Array<number>(n).fill(0);
 const alps: Alps = { hills, ice: f(ice, 3), snow: f(snow, 3), rise: [zero(), zero()], span: [Array(n).fill(30), Array(n).fill(30)], edges: [], lamps: [], houses: [], treeline: +(P.treeline * climb).toFixed(1), snowline: +(P.snowline * climb).toFixed(1) };
 const data: StageData = { seed: 700000 + P.origin * 1000 + seed % 1000, length: n - 1, x: f(Q.x, 4), z: f(Q.z, 4), y: f(y, 4), heading: f(Q.h, 6), curv: f(Q.k, 7), width: f(width, 3), mud: zero(), notes, startS, finishS, alps };

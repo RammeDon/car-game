@@ -234,10 +234,10 @@ Apache License
    limitations under the License.
 
 ==============================================================================
-Font Exo2 (SIL Open Font License 1.1)
+Font Saira (SIL Open Font License 1.1)
 ==============================================================================
 
-Copyright 2013 The Exo 2 Project Authors (https://github.com/googlefonts/Exo-2.0) Exo2-Italic[wght].ttf: Copyright 2013 The Exo 2 Project Authors (https://github.com/googlefonts/Exo-2.0)
+Copyright 2020 The Saira Project Authors (https://github.com/Omnibus-Type/Saira) Saira-Italic[wdth,wght].ttf: Copyright 2020 The Saira Project Authors (https://github.com/Omnibus-Type/Saira)
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:
@@ -332,10 +332,10 @@ FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
 
 ==============================================================================
-Font Saira (SIL Open Font License 1.1)
+Font SedgwickAve (SIL Open Font License 1.1)
 ==============================================================================
 
-Copyright 2020 The Saira Project Authors (https://github.com/Omnibus-Type/Saira) Saira-Italic[wdth,wght].ttf: Copyright 2020 The Saira Project Authors (https://github.com/Omnibus-Type/Saira)
+Copyright 2017 The Sedgwick Ave Project Authors (https://github.com/googlefonts/sedgwickave)
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:
@@ -481,6 +481,61 @@ Changes: re-encoded, volume adjusted, silence trimmed
 "Crypt" by Of Far Different Nature
 CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
 https://archive.org/details/another-step-back
+Changes: re-encoded, volume adjusted, silence trimmed
+
+"Night City" by JMHBM
+CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
+https://freemusicarchive.org/music/beat-mekanik/single/night-city/
+Changes: re-encoded, volume adjusted, silence trimmed, quiet start shortened
+
+"Heavyweights" by JMHBM
+CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
+https://freemusicarchive.org/music/beat-mekanik/single/heavyweights/
+Changes: re-encoded, volume adjusted, silence trimmed
+
+"Unrighteous" by JMHBM
+CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
+https://freemusicarchive.org/music/beat-mekanik/single/unrighteous/
+Changes: re-encoded, volume adjusted, silence trimmed
+
+"Broken Hustle" by HoliznaCC0
+CC0 1.0: https://creativecommons.org/publicdomain/zero/1.0/
+https://freemusicarchive.org/music/holiznacc0/all-the-years-ive-haunted-part-3/broken-hustle/
+Changes: re-encoded, volume adjusted, silence trimmed, quiet start shortened
+
+"Rogue" by JMHBM
+CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
+https://freemusicarchive.org/music/beat-mekanik/single/rogue-2/
+Changes: re-encoded, volume adjusted, silence trimmed
+
+"Runnin'" by JMHBM
+CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
+https://freemusicarchive.org/music/beat-mekanik/single/runnin/
+Changes: re-encoded, volume adjusted, silence trimmed, quiet start shortened
+
+"Dope" by JMHBM
+CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
+https://freemusicarchive.org/music/beat-mekanik/single/dope/
+Changes: re-encoded, volume adjusted, silence trimmed
+
+"Slick Bypass" by ROZKOL
+CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
+https://freemusicarchive.org/music/ROZKOL/demos-oneiron/slick-bypass/
+Changes: re-encoded, volume adjusted, silence trimmed
+
+"WOLF" by HoliznaCC0
+CC0 1.0: https://creativecommons.org/publicdomain/zero/1.0/
+https://freemusicarchive.org/music/holiznacc0/after-dark/wolf-1/
+Changes: re-encoded, volume adjusted, silence trimmed, quiet start shortened
+
+"Invincible" by JMHBM
+CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
+https://freemusicarchive.org/music/beat-mekanik/single/invincible-1/
+Changes: re-encoded, volume adjusted, silence trimmed
+
+"All-Star" by JMHBM
+CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
+https://freemusicarchive.org/music/beat-mekanik/single/all-star/
 Changes: re-encoded, volume adjusted, silence trimmed
 
 ==============================================================================

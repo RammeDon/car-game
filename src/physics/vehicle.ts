@@ -2,7 +2,7 @@ import type RAPIER from '@dimforge/rapier3d-compat';
 import { Drivetrain, type DrivetrainParams, FRONT_DRIVE, RALLY_DRIVETRAIN, REAR_DRIVE } from './drivetrain.ts';
 import { BOXER, Engine, type EngineParams, HOWLER, SCREAMER } from './engine.ts';
 import { type CornerParams, strutForce } from './suspension.ts';
-import { type Ground, type GroundSample, makeSample, SURFACES } from './surface.ts';
+import { type Ground, type GroundSample, KIND, makeSample, SURFACES } from './surface.ts';
 import { GRAVEL_TYRE, type TyreForce, type TyreParams, type TyreState, tyreForce } from './tyre.ts';
 
 /**
@@ -51,6 +51,8 @@ export const RALLY_CAR: VehicleParams = {
 
 /** Points of the body in metres: x to the left, y up from the road, z forward from midway between the axles. */
 export type Points = [number, number, number][];
+/** A snow bank against the bodywork, per point that touches: how much it carries and how firmly its flank holds the car back (N per metre of depth), damping of that (N per m/s), and the drag of ploughing through (N). */
+export const BANK = { lift: 3_500, hold: 14_000, damp: 900, drag: 520 };
 /** Where the body can touch the ground, and two convex hulls for trees, rocks and walls: the lower body and the cabin. */
 export interface BodyShape { touch: Points; lower: Points; cabin: Points }
 /** One car, as far as driving is concerned. */
@@ -348,13 +350,13 @@ export class Vehicle {
       let pen = -1, off = 0;
       for (let k = -2; k <= 2; k++) {
         const d = k * 0.095, drop = R - Math.sqrt(R * R - d * d);
-        const q = this.ground.height(hx + dx * d, hz + dz * d) - (hy - R + drop);
+        const q = this.ground.height(hx + dx * d, hz + dz * d, true) - (hy - R + drop);
         if (q > pen) { pen = q; off = d; }
       }
       let fz = 0, nx = 0, ny = 1, nz = 0;
       const g = w.ground;
       // Slope and surface change little within a few centimetres; only the height is needed every substep
-      if (fresh) this.ground.sample(hx + dx * off * 0.7, hz + dz * off * 0.7, g);
+      if (fresh) this.ground.sample(hx + dx * off * 0.7, hz + dz * off * 0.7, g, true);
       nx = g.nx; ny = g.ny; nz = g.nz;
       if (off !== 0) { // tilt the contact normal towards the hub for steps
         const tlt = -off / R * 0.35; nx += dx * tlt; nz += dz * tlt;
@@ -449,8 +451,8 @@ export class Vehicle {
       const oz = p.wheelbase * (1 - p.frontWeight) - p.wheelbase / 2, oy = p.cgHeight, hs = this.hs; let taken = 0;
       for (const i of this.touching) {
         const q = this.hull[i], a = q[0], b = q[1] - oy, c = q[2] + oz, rx = L[0] * a + U[0] * b + F[0] * c, ry = L[1] * a + U[1] * b + F[1] * c, rz = L[2] * a + U[2] * b + F[2] * c; this.ground.sample(this.px + rx, this.pz + rz, hs); const pen = (hs.height - this.py - ry) * hs.ny; if (pen <= 0) continue;
-        const ux = this.vx + this.wy * rz - this.wz * ry, uy = this.vy + this.wz * rx - this.wx * rz, uz = this.vz + this.wx * ry - this.wy * rx, un = ux * hs.nx + uy * hs.ny + uz * hs.nz, fn = Math.min(45_000, Math.max(0, 95_000 * Math.min(pen, 0.40) - (un < 0 ? 5_200 : 3_600) * un)); if (fn <= 0) continue;
-        const sx = ux - hs.nx * un, sy = uy - hs.ny * un, sz = uz - hs.nz * un, sl = Math.hypot(sx, sy, sz), k = sl > 0.01 ? 0.42 * fn * Math.min(1, sl / 0.4) / sl : 0, X = hs.nx * fn - sx * k, Y = hs.ny * fn - sy * k, Z = hs.nz * fn - sz * k;
+        const ux = this.vx + this.wy * rz - this.wz * ry, uy = this.vy + this.wz * rx - this.wx * rz, uz = this.vz + this.wx * ry - this.wy * rx, un = ux * hs.nx + uy * hs.ny + uz * hs.nz, soft = hs.kind === KIND.deep /* a snow bank is pressed down and pushed aside, it does not lift the car off its wheels */, fn = Math.min(45_000, Math.max(0, (soft ? BANK.lift * Math.min(pen, 0.32) + 95_000 * Math.min(Math.max(0, pen - 0.32), 0.40) : 95_000 * Math.min(pen, 0.40)) - (soft && pen < 0.32 ? 700 : un < 0 ? 5_200 : 3_600) * un)); if (fn <= 0) continue;
+        const sx = ux - hs.nx * un, sy = uy - hs.ny * un, sz = uz - hs.nz * un, sl = Math.hypot(sx, sy, sz), k = (sl > 0.01 ? 0.42 * fn * Math.min(1, sl / 0.4) / sl : 0) + (soft ? BANK.drag * Math.min(pen, 0.32) / 0.32 / Math.max(1, sl) : 0), into = soft ? Math.max(0, BANK.hold * Math.min(pen, 0.32) - BANK.damp * (ux * hs.nx + uz * hs.nz)) : 0, X = hs.nx * (fn + into) - sx * k, Y = hs.ny * fn - sy * k, Z = hs.nz * (fn + into) - sz * k;
         fpx += X; fpy += Y; fpz += Z; tx += ry * Z - rz * Y; ty += rz * X - rx * Z; tz += rx * Y - ry * X; taken += fn; this.groundHit.x = this.px + rx; this.groundHit.y = this.py + ry; this.groundHit.z = this.pz + rz;
       }
       this.groundHit.dv += taken / p.mass * h;

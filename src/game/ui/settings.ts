@@ -5,13 +5,13 @@ export interface Setting { key: string; name: string; start: string; options?: [
 const on: [string, string][] = [['1', 'On'], ['0', 'Off']];
 export const GROUPS: { name: string; list: Setting[] }[] = [
   { name: 'Driving', list: [
-    { key: 'help', name: 'Driving help', start: 'full', options: [['full', 'Full'], ['slides', 'Slides'], ['off', 'Off'], ['custom', 'Custom']] }, { key: 'ghost', name: 'Ghost of your best run', start: 'car', options: [['off', 'Off'], ['car', 'This car'], ['any', 'Any car']] }, { key: 'gearbox', name: 'Gearbox', start: 'auto', options: [['auto', 'Automatic'], ['manual', 'Manual']] },
+    { key: 'help', name: 'Driving help', start: 'full', options: [['full', 'Full'], ['slides', 'Slides'], ['off', 'Off'], ['custom', 'Custom']] }, { key: 'ghost', name: 'Ghost', start: 'car', options: [['off', 'Off'], ['car', 'This car'], ['any', 'Any car']] }, { key: 'gearbox', name: 'Gearbox', start: 'auto', options: [['auto', 'Automatic'], ['manual', 'Manual']] },
     { key: 'aidCounter', name: 'Countersteering', start: '1', options: [['0', 'Off'], ['0.25', 'Little'], ['0.5', 'Some'], ['0.85', 'Strong'], ['1', 'Full']] }, { key: 'aidAngle', name: 'Slide angle', start: 'small', options: [['small', 'Small'], ['large', 'Large'], ['free', 'Very large']] },
     { key: 'aidLimit', name: 'Steering limit', start: '1', options: [['0', 'Off'], ['0.4', 'Little'], ['0.75', 'Some'], ['1', 'Full']] }, { key: 'aidBrake', name: 'Anti-lock brakes', start: '1', options: [['0', 'Off'], ['0.5', 'Some'], ['1', 'On']] }, { key: 'aidTraction', name: 'Traction control', start: '0', options: [['0', 'Off'], ['0.5', 'Some'], ['1', 'Full']] },
     { key: 'rumble', name: 'Vibration', start: '1', bar: true, most: 1.5 },
   ] },
   { name: 'Picture', list: [{ key: 'full', name: 'Full screen', start: '0', options: on }, { key: 'quality', name: 'Quality', start: 'high', options: [['low', 'Low'], ['medium', 'Medium'], ['high', 'High']] }, { key: 'feel', name: 'Speed effects', start: 'strong', options: [['off', 'Off'], ['normal', 'Normal'], ['strong', 'Strong']] }] },
-  { name: 'Sound', list: [{ key: 'volume', name: 'Car and world', start: '0.8', bar: true }, { key: 'music', name: 'Music volume', start: '0.8', bar: true }, { key: 'musicDrive', name: 'Music while driving', start: '1', options: on }] },
+  { name: 'Sound', list: [{ key: 'volume', name: 'Car and world', start: '0.8', bar: true }, { key: 'music', name: 'Music volume', start: '0.8', bar: true }, { key: 'style', name: 'Soundtrack', start: 'mix', options: [['techno', 'Techno'], ['hiphop', 'Hip-hop'], ['mix', 'Mix']] }, { key: 'musicDrive', name: 'Music while driving', start: '1', options: on }] },
 ];
 /** Chosen on the way to a stage, kept like everything else. */
 const HIDDEN: Setting[] = [{ key: 'dir', name: 'Direction', start: 'forward', options: [['forward', 'Forward'], ['back', 'Backward']] }, { key: 'car', name: 'Car', start: 'car17', options: [['car17', 'Number 17'], ['car30', 'Number 30'], ['car6', 'Number 6']] }, { key: 'night', name: 'Time of day', start: '0', options: [['0', 'Day'], ['1', 'Night']] }];

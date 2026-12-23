@@ -12,6 +12,8 @@ export interface Way {
 
 export interface RoadPoint { s: number; d: number; i: number; dist: number }
 
+/** How much of a snow bank stays under a wheel: it sinks in instead of driving up as on a ramp. */
+const PRESSED = 0.28;
 /** What lies on a place of the mountain road: each 0-1, snow on top of ice. */
 export interface Cover { ice: number; snow: number }
 /** Metres from the edge of the tarmac to the middle of the snow bank, and to where walls stand and rock begins. */
@@ -106,14 +108,14 @@ export class Stage implements Ground, Way {
 
   /** Visible ground shape without fine roughness. */
   shape(x: number, z: number): number {
-    const p = this.rp; if (!this.project(x, z, p)) return baseHeight(x, z);
+    this.load = 1; const p = this.rp; if (!this.project(x, z, p)) return baseHeight(x, z);
     return this.profile(p, x, z);
   }
   /** Mountain: smooth tarmac, a snow bank or a wall, then rock upwards or a drop. */
   private alpine(p: RoadPoint, x: number, z: number): number {
     const w = this.at(this.w, p.s) / 2, yr = this.roadY(p.s), d = p.d, ad = p.dist, side = d >= 0 ? 0 : 1, bank = this.at(this.bank, p.s), dc = Math.min(w + 0.6, ad), e = ad - w;
     let h = yr - 0.009 * dc * dc * (Math.abs(bank) > 0.02 ? 0.3 : 1) - bank * Math.max(-w - 0.6, Math.min(w + 0.6, d)); if (e <= 0) return h; h -= 0.03 * sstep(0, 0.12, e) + 0.045 * Math.min(e, WALL);
-    const b = this.at(this.banks[side], p.s); if (b > 0.01) h += b * Math.exp(-(((e - BANK) / 0.42) ** 2) * (e > BANK ? 0.45 : 1)) * (1 + 0.35 * vnoise(x / 0.8, z / 0.8, 36)); if (e <= WALL) return h;
+    const b = this.at(this.banks[side], p.s); if (b > 0.01) h += b * this.load * Math.exp(-(((e - BANK) / 0.42) ** 2) * (e > BANK ? 0.45 : 1)) * (1 + 0.35 * vnoise(x / 0.8, z / 0.8, 36)); if (e <= WALL) return h;
     const F = this.at(this.span[side], p.s), A = this.at(this.rise[side], p.s), reach = e - WALL, t = sstep(0.4 * F, F, reach), own = 1 - sstep(0.5, 8, reach), nat = baseHeight(x, z), ys = t < 1 ? yr + (this.aroundAt(x, z) - yr) * (1 - own) : nat, diff = nat - ys, soft = (v: number, l: number) => { const q = v / (l + 1e-6); return q <= 0 ? 0 : l * (q / Math.cbrt(1 + q * q * q)); };
     let slope = diff > 0 ? soft(diff, reach * 0.62) : -soft(-diff, reach * 0.55); slope += (diff - slope) * t; const fade = 1 - sstep(0.35 * F, F, reach);
     // Rock stands up at more than 60 degrees and is broken into ledges; a drop falls away at 43
@@ -165,8 +167,8 @@ export class Stage implements Ground, Way {
   }
 
   /** Height felt by the tyres: shape plus roughness that is too small to model as geometry. */
-  height(x: number, z: number): number {
-    const p = this.rp;
+  height(x: number, z: number, pressed = false): number {
+    this.load = pressed ? PRESSED : 1; const p = this.rp;
     if (!this.project(x, z, p)) return baseHeight(x, z) + 0.05 * roadRoughness(x, z);
     const h = this.profile(p, x, z), w = this.at(this.w, p.s) / 2, off = sstep(w, w + 1, p.dist); if (this.alps) return h + roadRoughness(x, z) * (0.0055 + 0.006 * this.at(this.snow, p.s) + 0.045 * off);
     const md = this.at(this.mud, p.s), k = Math.abs(this.at(this.kv, p.s));
@@ -175,10 +177,10 @@ export class Stage implements Ground, Way {
     return h + roadRoughness(x, z) * ((0.011 + 0.012 * md) * (1 - off) + 0.055 * off) + wash;
   }
 
-  private tmp: RoadPoint = { s: 0, d: 0, i: 0, dist: 0 };
-  sample(x: number, z: number, out: GroundSample): void {
-    const e = 0.14, h = this.height(x, z);
-    const dx = (this.height(x + e, z) - this.height(x - e, z)) / (2 * e), dz = (this.height(x, z + e) - this.height(x, z - e)) / (2 * e);
+  private tmp: RoadPoint = { s: 0, d: 0, i: 0, dist: 0 }; /** Share of a snow bank's height that is left, see PRESSED. */ private load = 1;
+  sample(x: number, z: number, out: GroundSample, pressed = false): void {
+    const e = 0.14, h = this.height(x, z, pressed);
+    const dx = (this.height(x + e, z, pressed) - this.height(x - e, z, pressed)) / (2 * e), dz = (this.height(x, z + e, pressed) - this.height(x, z - e, pressed)) / (2 * e);
     const l = 1 / Math.sqrt(1 + dx * dx + dz * dz);
     out.height = h; out.nx = -dx * l; out.ny = l; out.nz = -dz * l;
     const p = this.tmp;

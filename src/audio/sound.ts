@@ -16,6 +16,16 @@ function forest(ctx: BaseAudioContext): AudioBuffer {
   return b;
 }
 
+/** How a rock face answers: a few clear slaps, each one duller and later than the last, then a long hollow tail out of the valley. */
+function cliff(ctx: BaseAudioContext): AudioBuffer {
+  const sr = ctx.sampleRate, n = Math.floor(sr * 1.9), b = ctx.createBuffer(2, n, sr); let seed = 23; const rnd = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+  for (let c = 0; c < 2; c++) {
+    const d = b.getChannelData(c); let y = 0, z = 0; for (let i = 0; i < n; i++) { const t = i / sr, a = 0.06 + 0.4 * Math.exp(-t / 0.3); y += a * ((rnd() * 2 - 1) * 10 ** (-3 * t / 1.7) * Math.min(1, Math.max(0, (t - 0.05) / 0.12)) - y); z += 0.02 * (y - z); d[i] = (y - z) * 0.42; }
+    for (const [ms, g, w] of [[21, 0.95, 6], [47, 0.7, 11], [96, 0.6, 18], [171, 0.42, 30], [290, 0.27, 48], [455, 0.15, 70]]) { const at = Math.floor((ms + (c ? 5.5 : 0) + rnd() * 3) / 1000 * sr); for (let k = 0; k < 7; k++) { const o = at + Math.floor(rnd() * w * 6), h = g * (rnd() < 0.3 ? -1 : 1) * (0.4 + 0.6 * rnd()); for (let i = 0; i < w && o + i < n; i++) d[o + i] += h * Math.sin(Math.PI * (i + 0.5) / w) * 2 / w; } }
+  }
+  return b;
+}
+
 /**
  * Everything you hear: the engine synthesiser, and recorded clips for bangs and collisions beside it. `Mixer` works on any audio
  * context, so the tests can render the same mix to a file.
@@ -27,7 +37,7 @@ export class Mixer {
     // The curve covers -3 to 3, so the signal is scaled to fit it
     this.out = g(1 / 3); const shape = ctx.createWaveShaper(); shape.curve = knee(); this.wool = ctx.createBiquadFilter(); this.wool.type = 'lowpass'; this.wool.frequency.value = 20000; this.wool.Q.value = 0.5; this.sum = g(1); this.side = g(1); this.out.connect(shape).connect(this.wool).connect(this.sum); this.side.connect(this.sum); this.sum.connect(ctx.destination);
     this.engine = g(1); this.engine.connect(this.out); this.bangs = g(0); this.hits = g(0);
-    this.bangs.connect(f('lowpass', 20000)).connect(f('lowshelf', 170)).connect(this.out); const wall = f('lowpass', 20000); this.hits.connect(wall).connect(f('lowshelf', 150)).connect(this.out);
+    this.bangs.connect(f('lowpass', 20000)).connect(f('lowshelf', 170)).connect(this.out); const wall = this.wall = f('lowpass', 20000); this.hits.connect(wall).connect(f('lowshelf', 150)).connect(this.out);
     const echo = ctx.createConvolver(); echo.buffer = forest(ctx); this.wood = g(0); this.hits.connect(echo).connect(this.wood).connect(wall);
   }
   async load(files: Clips | null): Promise<void> {
@@ -39,8 +49,14 @@ export class Mixer {
   /** Inside the car everything from outside is duller and has more weight. */
   private seat(inside: boolean): void {
     if (this.wasInside === +inside) return; this.wasInside = +inside; const [a, b, c, d] = this.filters, t = this.ctx.currentTime, set = (p: AudioParam, v: number) => p.setTargetAtTime(v, t, 0.03);
-    set(a.frequency, inside ? 1900 : 20000); set(b.gain, inside ? 6 : 0); set(c.frequency, inside ? 4800 : 20000); set(d.gain, inside ? 2.5 : 0); set(this.wood.gain, inside ? 0.3 : 0.8);
+    set(a.frequency, inside ? 1900 : 20000); set(b.gain, inside ? 6 : 0); set(c.frequency, inside ? 4800 : 20000); set(d.gain, inside ? 2.5 : 0); this.throwBack();
   }
+  private wall: BiquadFilterNode; private face: GainNode | null = null; private echo = 1; private rock = 0;
+  /** What the surroundings throw back: `echo` how much, 1 = forest, `rock` 0-1 how much of it comes from rock and houses instead of trees. */
+  place(echo: number, rock: number): void {
+    if (Math.abs(echo - this.echo) < 0.03 && Math.abs(rock - this.rock) < 0.03) return; this.echo = echo; this.rock = rock; if (rock > 0.02 && !this.face) { const e = this.ctx.createConvolver(); e.buffer = cliff(this.ctx); this.face = this.ctx.createGain(); this.face.gain.value = 0; this.hits.connect(e); this.bangs.connect(e); e.connect(this.face).connect(this.wall); } this.throwBack();
+  }
+  private throwBack(): void { const t = this.ctx.currentTime, k = this.wasInside > 0 ? 0.3 : 0.8; this.wood.gain.setTargetAtTime(k * this.echo * (1 - 0.7 * this.rock), t, 0.12); this.face?.gain.setTargetAtTime(k * 0.85 * this.rock, t, 0.12); }
   /** Slow motion: 1 is real time. Everything but the music sounds as if from under water. */
   slow(pace: number): void { if (pace === this.pace) return; this.pace = pace; const t = this.ctx.currentTime, k = 1 - pace; this.wool.frequency.setTargetAtTime(20000 * (420 / 20000) ** Math.min(1, k * 1.25), t, 0.06); }
   private play(v: Voice, bus: AudioNode, at: number): void {
@@ -73,7 +89,7 @@ export class Sound {
   async start(): Promise<void> { if (this.ctx) { void this.ctx.resume(); return; } const c = this.ctx = new AudioContext({ latencyHint: 'interactive' }), m = new Mixer(c); this.out = m.side; await m.load(await this.files); this.mixer = m; }
   step(sim: Sim): void { this.feed.step(sim); }
   /** `level`: 0 silent, 1 as set by the player. */
-  frame(sim: Sim, inside: boolean, level = 1): void { const e = this.feed.take(), s = this.feed.state(sim, inside), p = this.pace; if (p < 1) { s.rpm = s.rpm! * p ** 0.6; s.speed = s.speed! * p ** 0.6; } this.mixer?.slow(p); this.mixer?.frame({ ...s, volume: level * this.volume }, e.synth, e.clips, inside, sim.car.spec.id); }
+  frame(sim: Sim, inside: boolean, level = 1): void { const e = this.feed.take(), s = this.feed.state(sim, inside), p = this.pace; if (p < 1) { s.rpm = s.rpm! * p ** 0.6; s.speed = s.speed! * p ** 0.6; } this.mixer?.slow(p); this.mixer?.place(this.feed.echo, this.feed.rock); this.mixer?.frame({ ...s, volume: level * this.volume }, e.synth, e.clips, inside, sim.car.spec.id); }
   /** The menu answers: a tick when the choice moves, a slam when something is chosen, the same downwards on the way back. */
   click(kind: 'move' | 'ok' | 'back'): void {
     const c = this.ctx; if (!c || c.state !== 'running' || this.volume <= 0) return; const t = c.currentTime + 0.003, o = c.createGain(), long = kind === 'move' ? 0.05 : 0.26; o.gain.value = this.volume * (kind === 'move' ? 0.10 : 0.26); o.connect(c.destination);

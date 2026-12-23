@@ -3,6 +3,7 @@ import { KIND, SURFACES } from '../physics/surface.ts';
 import { FEEL, rush } from '../game/speedfeel.ts';
 import type { HitKind } from './bank.ts';
 import type { Passing } from './passing.ts';
+import type { Place } from './place.ts';
 import type { SoundEvent, SoundState } from './synth.ts';
 
 /** Short events for the recorded clips. `at` is the time inside the current frame, so quick shots keep their rhythm. */
@@ -12,7 +13,10 @@ const STEP = 1 / 120;
 /** Turns physics into what the synthesiser and the clip player need. Shared by the game and the offline tests. */
 export class SoundFeed {
   /** Strength of the speed effects, and what stands beside the road. */
-  level = 1; /** What throws the sound back: 1 the forest, less in the open, more under a rock face. */ echo = 1; passing: Passing | null = null;
+  level = 1; /** What throws the sound back: 1 the forest, less in the open, more under a rock face. */ echo = 1; rock = 0; /** The same for every metre of the stage, null where it never changes. */ place: Place | null = null;
+  /** The car is `i` metres along the stage, counted forwards. */
+  here(i: number): void { const P = this.place, k = Math.max(0, Math.min((P?.echo.length ?? 1) - 1, Math.round(i))), e = P ? P.echo[k] : 1, r = P ? P.rock[k] : 0; this.echo += (e - this.echo) * 0.02; this.rock += (r - this.rock) * 0.02; }
+  passing: Passing | null = null;
   events: SoundEvent[] = []; clips: ClipEvent[] = []; private n = 0; private air = 0; private fall = 0; private lastShift = 0;
   /** One crash spreads over several physics steps: collect them for a moment, sound once, then ignore the rest unless it gets much worse. */
   private hits = new Map<HitKind, { sum: number; side: number; age: number; done: number; graze: number }>();

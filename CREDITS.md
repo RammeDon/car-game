@@ -74,7 +74,8 @@ repacked by `tools/blender/trees.py`, `tools/blender/props.py`, `tools/blender/g
 | `rock_moss_set_01`, `rock_moss_set_02` | Rocks |
 | `tree_stump_01`, `tree_stump_02`, `dead_tree_trunk`, `dead_tree_trunk_02`, `dry_branches_medium_01` | Dead wood |
 | `grass_path_3`, `forest_ground_04`, `brown_mud_rocks_01`, `brown_mud_03`, `forrest_ground_01`, `forest_leaves_02` | Ground textures |
-| `kloofendal_28d_misty_puresky` | Sky and lighting |
+| `asphalt_02`, `snow_02`, `rock_face_03`, `snow_floor`, `withered_grass`, `gravel_floor_02` | Ground of the mountain stages |
+| `kloofendal_28d_misty_puresky`, `syferfontein_18d_clear_puresky`, `snow_field_puresky`, `qwantani_night_puresky` | Skies and lighting, by day and at night |
 | `garage_floor`, `factory_brick`, `painted_worn_brick`, `corrugated_iron_02`, `concrete_wall_006`, `painted_metal_shutter`, `rusty_metal_02` | Walls, floor and doors of the garage |
 | `overhead_crane`, `metal_tool_chest`, `metal_toolbox`, `drawer_cabinet`, `metal_office_desk`, `metal_stool_01`, `industrial_storage_cart`, `power_box_01`, `modular_industrial_pipes_01`, `industrial_wall_lamp`, `ladder_sectioned_01`, `hand_truck` | Furniture of the garage |
 | `drill_press_01`, `bench_vice_01`, `Drill_01`, `pipe_wrench`, `ratchet_wrench`, `old_military_compressor`, `portable_generator`, `portable_welding_cart` | Tools and machines |
@@ -141,16 +142,17 @@ recording's own page. Buckling sheet metal, part of the groans and part of the s
 
 ## Original work
 
-The car, livery, grass, stage layout, physics and the synthesised engine, turbo, gear, gravel and wind sounds are made for this project.
-The car is inspired by early-2000s rally saloons and is not a copy of a real one. Sponsor names are invented.
+The three cars and their liveries, the graffiti, grass, all stage layouts, physics and the synthesised sounds of engines, turbo, gears, tyres, snow, ice and wind are made for this project.
+The cars are inspired by rally cars of the eighties, nineties and early 2000s and are not copies of real ones. Stage and sponsor names are invented.
 
 ## Fonts
 
 | Font | By | Licence | Used for |
 |---|---|---|---|
 | [Saira](https://github.com/Omnibus-Type/Saira) | The Saira Project Authors | SIL Open Font License 1.1 | All text on the screen |
-| [Exo 2](https://github.com/googlefonts/Exo-2.0) | The Exo 2 Project Authors | SIL Open Font License 1.1 | The logo, the neon sign, lettering on the car |
-| Saira Condensed, Barlow Condensed | Omnibus-Type, The Barlow Project Authors | SIL Open Font License 1.1 | Lettering on the car |
+| [Sedgwick Ave Display](https://github.com/googlefonts/sedgwickave) | The Sedgwick Ave Project Authors | SIL Open Font License 1.1 | The name of the game, handwriting on the screens |
+| [Exo 2](https://github.com/googlefonts/Exo-2.0) | The Exo 2 Project Authors | SIL Open Font License 1.1 | Lettering on the cars |
+| Saira Condensed, Barlow Condensed | Omnibus-Type, The Barlow Project Authors | SIL Open Font License 1.1 | Lettering on the cars |
 
 <!-- What follows is not shown in the game. -->
 

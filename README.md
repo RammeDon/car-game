@@ -1,6 +1,6 @@
 # GRUS
 
-A gravel rally in the browser: one turbocharged four-wheel-drive car, a garage to show it in, two forest stages and one clock. "Grus" is Swedish for gravel.
+A rally in the browser: three cars, four stages in both directions, by day and by night, and the ghost of your best run. "Grus" is Swedish for gravel.
 
     npm install
     npm run dev
@@ -26,36 +26,63 @@ browser saves `benchmark.json`. Add `&fixed` to switch off dynamic resolution, `
 | L | D-pad up | Lamps |
 | R | View / Create | Back to the road, 10 s penalty |
 | P or Esc | Menu / Options | Pause |
-| H, G, F | | Driving help, gearbox, frame rate |
+| T | | Ghost: off, this car, any car |
+| H, G | | Driving help, gearbox |
+| F, I | | Full screen, frame rate |
 
 Triggers work like pedals: half the way is half the pull or half the braking. Two arcs at the rev counter show both.
 Other controllers use the same places. The controls screen has a drawing for each make. Every menu works with controller, keyboard and mouse.
 
 Leaving the road by more than 15 m, taking a shortcut or lying on the roof for three seconds brings the car back as well, also for 10 s each.
 Driving help: "Full" keeps the car tidy, "Slides" lets it hang out and holds it there, "Off" leaves everything to you. Every part can be set on its own.
-There are two stages: Skogslandet (5 km, twisty) and Långåsen (5.5 km, long straights, six jumps). Each has four sectors and target times for bronze, silver and gold. The best run is kept in the browser, and every sector shows gain or loss against it.
+Vibration is made of what happens to the car: ground, spinning and locked wheels, gear changes, landings, and hits from the side they came from. Its slider goes to 150 %.
+Xbox triggers vibrate too where the browser allows it. Firefox has no controller vibration.
+
+## Cars
+
+| | Drive | Engine | |
+|---|---|---|---|
+| Number 17 | Four wheels | 2.0 turbo boxer, 352 hp | Punch out of every corner, slides on all four |
+| Number 30 | Rear | 2.3 straight four, 303 hp at 7500 rpm | The throttle steers the tail |
+| Number 6 | Front | 1.6 straight four, 219 hp at 9000 rpm | Light, pulls wide on power, turns in when you lift |
+
+## Stages
+
+| | | |
+|---|---|---|
+| Skogslandet | 5 km gravel, forest | Twisty, crests, small trees |
+| Långåsen | 5.6 km gravel, forest | Long straights, six jumps |
+| Col du Givre | 5.1 km uphill, 361 m of climb | Tarmac, ice and patches of both |
+| Route des Neiges | 4.8 km uphill | Tarmac at the bottom, more and more ice, snow at the top |
+
+Every stage runs forward and backward, by day or by night. Four sectors, and target times for bronze, silver and gold for each car and direction. Times are kept in the
+browser, separately for each stage, direction and car. A moon marks runs at night. Every finished run is recorded; the best of each list and the last twenty are kept,
+and the best one drives along as a ghost.
 The options have a setting for the speed effects (strong, normal, off). Their strengths are in `src/game/speedfeel.ts`.
 
 ## Checks
 
     npm test                                                            physics, stage drives, sound, dynamic resolution
     npm run build && npx vite preview --port 4173                       needed for the checks below
-    npx tsx tests/visual/play.ts                                        plays the game with real key presses (add the address and `menu`, `drive`, `pad`, `limits`, `fast` or `round` for one part)
+    npx tsx tests/visual/play.ts                                        plays the game with real key presses (add the address and `menu`, `drive`, `pad`, `limits`, `fast`, `round` or `setup` for one part)
     npx tsx tests/visual/screens.ts                                     pictures of every screen (add names for single ones)
     npx tsx tests/visual/smoothing.ts                                   is the moving car as smooth as the parked one
     npx tsx tests/visual/shots.ts --taa sweeper                         a picture from a fixed place
     npx tsx tests/visual/mix.ts out                                     the game's sound in many scenes as WAV files
     npx tsx tests/visual/music.ts                                       the soundtrack in a real browser: playing, crossfades, memory (needs no build)
     python tools/assets/music.py check                                  loudness, peaks and tags of the songs
-    npx tsx tools/stage/fast.ts                                         builds the fast stage again (the result is in public/assets/stage)
+    npx tsx tests/visual/finale.ts                                      pictures of the slow motion after the finish
     npx tsx tests/visual/tour.ts                                        twelve pictures along the stage
 
 ## Building the parts again
 
     npx tsx tools/assets/fetch.ts                                       source models and materials (CC0) into .cache
-    python tools/blender/garage.py bake model                           the garage, then its light: see the head of that file
+    python tools/blender/carpark.py bake model                          the car park, then its light: see the head of that file
     python tools/assets/garage.py                                       puts the light together for the game
-    npx tsx tools/stage/cards.ts                                        route, heights and target times for the stage choice
+    npx tsx tools/stage/fast.ts                                         the fast stage (the result is in public/assets/stage)
+    npx tsx tools/stage/alps.ts givre                                   a mountain stage, `givre` or `neiges`
+    npx tsx tools/stage/cards.ts                                        route, heights and target times of all stages, about 15 minutes
+    python tools/assets/alps_ground.py ground                           winter ground, or `sky` for the skies
     npx tsx tools/assets/licences.ts                                    licence texts for public/licences.txt
 
 ## Putting it online

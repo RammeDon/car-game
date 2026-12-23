@@ -28,7 +28,7 @@ let known = false;
 function beamPicture(): THREE.DataTexture {
   const n = 256, d = new Uint8Array(n * n * 4), half = Math.tan(BEAM); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
     const x = Math.atan(((i + 0.5) / n * 2 - 1) * half) * 57.3, y = Math.atan(((j + 0.5) / n * 2 - 1) * half) * 57.3 + DIP, g = (v: number, s: number) => Math.exp(-((v / s) ** 2)), low = y < 0 ? (1 + (-y / 2.2) ** 1.45) ** -1 : 1, high = y > 0 ? Math.exp(-((y / 6.5) ** 1.6)) : 1;
-    const v = (0.72 * g(x, 10) + 0.24 * g(x, 25) + 0.08 * g(x, 46)) * low * high * (1 + 0.05 * Math.sin(x * 1.9) * Math.sin(y * 2.7 + 1)), k = (j * n + i) * 4, q = Math.round(255 * Math.min(1, v) ** (1 / 2.2)); d[k] = q; d[k + 1] = q; d[k + 2] = q; d[k + 3] = 255;
+    const rim = Math.max(0, Math.min(1, (45 - Math.hypot(x, y)) / 24)), v = (0.72 * g(x, 10) + 0.24 * g(x, 25) + 0.08 * g(x, 46)) * low * high * rim * rim * (3 - 2 * rim) * (1 + 0.05 * Math.sin(x * 1.9) * Math.sin(y * 2.7 + 1)), k = (j * n + i) * 4, q = Math.round(255 * Math.min(1, v) ** (1 / 2.2)); d[k] = q; d[k + 1] = q; d[k + 2] = q; d[k + 3] = 255;
   } const t = new THREE.DataTexture(d as never, n, n, THREE.RGBAFormat, THREE.UnsignedByteType); t.colorSpace = THREE.SRGBColorSpace; t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t;
 }
 /** Half opening of the beam (radians), and how far it is tilted down (degrees). */

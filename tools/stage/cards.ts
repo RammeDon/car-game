@@ -1,9 +1,14 @@
 /**
- * What the stage choice shows about each stage: route, heights, numbers and the times to beat, small enough to load at once.
- * Writes src/game/ui/cards.json. The medal times are driven by the simulated player at three paces, see MEDALS. tsx tools/stage/cards.ts
+ * What the screens show about each stage: route, heights, numbers and the times to beat, small enough to load at once.
+ * Writes src/game/ui/cards.json. The medal times are driven by the simulated player at three paces, for each car and each direction, see MEDALS.
+ * tsx tools/stage/cards.ts          all stages, two at a time (about 15 minutes)
+ * tsx tools/stage/cards.ts givre    one stage, kept in .cache/cards; then `join` to put them together
  */
-import { readFileSync, writeFileSync } from 'node:fs';
+import { execFile } from 'node:child_process';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { AutoDriver } from '../../src/game/autodriver.ts';
+import { CARS } from '../../src/game/cars.ts';
+import { type Direction, wayOf } from '../../src/game/course.ts';
 import type { StageData } from '../../src/game/layout.ts';
 import { Stage } from '../../src/game/stage.ts';
 import { STAGES } from '../../src/game/stages.ts';
@@ -12,11 +17,18 @@ import { DT, Sim } from '../../src/physics/sim.ts';
 
 /** Pace of the simulated driver for bronze, silver and gold, and seconds added because it neither hesitates nor makes mistakes. */
 const MEDALS = [{ pace: 0.62, slack: 1.10 }, { pace: 0.78, slack: 1.06 }, { pace: 0.93, slack: 1.03 }], P = 170;
-const only = process.argv[2], cards: Card[] = [];
-for (const s of STAGES) {
-  if (only && s.id !== only) continue; const D = JSON.parse(readFileSync(new URL(`../../public/assets/stage/${s.file}`, import.meta.url), 'utf8')) as StageData, a = D.startS, b = D.finishS, at = (i: number) => Math.round(a + (b - a) * i / (P - 1));
-  let climb = 0, run = 0, straight = 0; for (let i = a + 1; i <= b; i++) { climb += Math.max(0, D.y[i] - D.y[i - 1]); run = Math.abs(D.curv[i]) < 1 / 700 ? run + 1 : 0; straight = Math.max(straight, run); }
-  const medals: number[] = []; let top = 0; for (const m of MEDALS) { const st = new Stage(D), sim = await Sim.create(st), c = sim.car, p = st.place(a, 0), bot = new AutoDriver(st, c, m.pace); c.reset(p.x, p.z, p.yaw, 0, 1); const r = { s: 0, d: 0, i: 0, dist: 0 }; let t = 0; while (t < 700) { bot.update(DT); sim.step(); t += DT; top = Math.max(top, c.speed * 3.6); if (st.project(c.px, c.pz, r) && r.s >= b) break; } medals.push(Math.ceil(t * m.slack)); }
-  cards.push({ id: s.id, key: `${D.seed}-${D.length}`, km: +((b - a) / 1000).toFixed(1), corners: D.notes.filter(n => n.dir).length, jumps: D.notes.filter(n => n.extra === 'jump' || n.extra === 'big').length, climb: Math.round(climb), straight: Math.round(straight / 10) * 10, route: Array.from({ length: P }, (_, i) => [Math.round(D.x[at(i)]), Math.round(D.z[at(i)])]), heights: Array.from({ length: P }, (_, i) => +D.y[at(i)].toFixed(1)), medals, top: Math.round(top) }); console.log(s.id, JSON.stringify({ ...cards.at(-1), route: 0, heights: 0 }));
+const url = (s: string) => new URL(`../../${s}`, import.meta.url), part = (id: string) => url(`.cache/cards/${id}.json`), only = process.argv[2];
+if (only && only !== 'join') {
+  const s = STAGES.find(q => q.id === only)!, D = JSON.parse(readFileSync(url(`public/assets/stage/${s.file}`), 'utf8')) as StageData, a = D.startS, b = D.finishS, at = (i: number) => Math.round(a + (b - a) * i / (P - 1)), stage = new Stage(D);
+  let climb = 0, fall = 0, run = 0, straight = 0; for (let i = a + 1; i <= b; i++) { climb += Math.max(0, D.y[i] - D.y[i - 1]); fall += Math.max(0, D.y[i - 1] - D.y[i]); run = Math.abs(D.curv[i]) < 1 / 700 ? run + 1 : 0; straight = Math.max(straight, run); }
+  const medals: Card['medals'] = {}; for (const dir of ['forward', 'back'] as Direction[]) for (const car of CARS) {
+    const l: number[] = []; /* one that gets stuck does not count: again, a little slower */ for (const m of MEDALS) for (let pace = m.pace, home = false; !home; pace -= 0.02) { const way = wayOf(stage, dir), W = way.data, sim = await Sim.create(stage, { car: car.physics }), c = sim.car, p = way.place(W.startS, 0), bot = new AutoDriver(way, c, pace); c.reset(p.x, p.z, p.yaw, 0, 1); const r = { s: 0, d: 0, i: 0, dist: 0 }; let t = 0; while (t < 700) { bot.update(DT); sim.step(); t += DT; if (way.project(c.px, c.pz, r) && r.s >= W.finishS) { home = true; break; } } sim.world.free(); if (home) l.push(Math.ceil(t * m.slack)); }
+    medals[`${dir}/${car.id}`] = l; console.log(s.id, dir, car.id, l.join(' '));
+  }
+  const N = D.notes, card: Card = { id: s.id, key: `${D.seed}-${D.length}`, km: +((b - a) / 1000).toFixed(1), corners: N.filter(n => n.dir).length, hairpins: N.filter(n => n.dir && n.grade === 0).length, jumps: N.filter(n => n.extra === 'jump' || n.extra === 'big').length, climb: Math.round(climb), fall: Math.round(fall), straight: Math.round(straight / 10) * 10, route: Array.from({ length: P }, (_, i) => [Math.round(D.x[at(i)]), Math.round(D.z[at(i)])]), heights: Array.from({ length: P }, (_, i) => +D.y[at(i)].toFixed(1)), medals };
+  if (D.alps) { card.ice = Array.from({ length: P }, (_, i) => +D.alps!.ice[at(i)].toFixed(2)); card.snow = Array.from({ length: P }, (_, i) => +D.alps!.snow[at(i)].toFixed(2)); }
+  mkdirSync(url('.cache/cards/'), { recursive: true }); writeFileSync(part(s.id), JSON.stringify(card));
+} else {
+  const left = only ? [] : STAGES.map(s => s.id), me = process.argv[1], work = async (): Promise<void> => { for (let id = left.shift(); id; id = left.shift()) await new Promise<void>((ok, no) => execFile(process.execPath, [...process.execArgv, me, id!], (e, out) => { console.log(out.trim()); if (e) no(e); else ok(); })); };
+  await Promise.all([work(), work()]); writeFileSync(url('src/game/ui/cards.json'), JSON.stringify(STAGES.map(s => { if (!existsSync(part(s.id))) throw new Error(`${s.id} is missing`); return JSON.parse(readFileSync(part(s.id), 'utf8')); })));
 }
-if (!only) writeFileSync(new URL('../../src/game/ui/cards.json', import.meta.url), JSON.stringify(cards));
