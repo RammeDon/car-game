@@ -13,7 +13,7 @@ export class Backward implements Way {
   constructor(readonly stage: Stage) {
     const S = stage, n = this.n = S.n, turn = (a: ArrayLike<number>, k = 1, plus = 0) => Float64Array.from({ length: n }, (_, i) => a[n - 1 - i] * k + plus);
     this.px = turn(S.px); this.py = turn(S.py); this.pz = turn(S.pz); this.hd = turn(S.hd, 1, Math.PI); this.kv = turn(S.kv, -1); this.w = turn(S.w); this.mud = turn(S.mud); this.line = turn(S.line, -1);
-    this.data = { seed: S.data.seed, origin: S.data.origin, startS: BEFORE, finishS: n - 1 - BEHIND, notes: S.data.notes.map(q => this.note(q)).filter(q => q.s > 20 && q.s < n - 1 - BEHIND).sort((a, b) => a.s - b.s) };
+    if (S.grip) this.grip = () => S.grip!().slice().reverse(); this.data = { seed: S.data.seed, origin: S.data.origin, startS: BEFORE, finishS: n - 1 - BEHIND, notes: S.data.notes.map(q => this.note(q)).filter(q => q.s > 20 && q.s < n - 1 - BEHIND).sort((a, b) => a.s - b.s) };
   }
   /** A corner is announced where it begins, and that is now its other end. */
   private note(q: Note): Note {
@@ -23,5 +23,6 @@ export class Backward implements Way {
   project(x: number, z: number, out: RoadPoint): boolean { const ok = this.stage.project(x, z, out); if (ok) { out.s = this.n - 1 - out.s; out.i = this.n - 1 - out.i; out.d = -out.d; } return ok; }
   place(s: number, d: number): { x: number; z: number; yaw: number; y: number } { const q = this.stage.place(this.n - 1 - s, -d); q.yaw += Math.PI; return q; }
   shape(x: number, z: number): number { return this.stage.shape(x, z); }
+  readonly grip?: () => Float32Array;
 }
 export const wayOf = (stage: Stage, d: Direction): Way => d === 'back' ? new Backward(stage) : stage;

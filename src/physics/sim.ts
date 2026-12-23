@@ -4,13 +4,22 @@ import { CAR17, type CarPhysics, Vehicle } from './vehicle.ts';
 
 export const DT = 1 / 120;
 
-/** Solid unless it has a number: those are small trees that break. */
-export interface Obstacle { x: number; y: number; z: number; r: number; h: number; id?: number }
+/** What a car can hit. */
+export type HitThing = 'tree' | 'rock' | 'ground' | 'wall' | 'rail';
+/**
+ * Solid unless it has a number: those are small trees that break. A round post, or with `box` a block of half sizes along its own axes,
+ * turned by `yaw`; `r` then reaches to its corners.
+ */
+export interface Obstacle { x: number; y: number; z: number; r: number; h: number; id?: number; kind?: Exclude<HitThing, 'ground'>; box?: { hx: number; hy: number; hz: number; yaw: number } }
+/** Metres from a place to the outside of an obstacle, seen from above, and the closest point of it. */
+function nearest(o: Obstacle, x: number, z: number): { d: number; x: number; z: number } {
+  const dx = x - o.x, dz = z - o.z; if (!o.box) return { d: Math.hypot(dx, dz) - o.r, x: o.x, z: o.z }; const c = Math.cos(o.box.yaw), s = Math.sin(o.box.yaw), a = Math.max(-o.box.hx, Math.min(o.box.hx, dx * c - dz * s)), b = Math.max(-o.box.hz, Math.min(o.box.hz, dx * s + dz * c)), px = o.x + a * c + b * s, pz = o.z - a * s + b * c; return { d: Math.hypot(x - px, z - pz), x: px, z: pz };
+}
 /** A small tree that has just been run over: `loss` is the speed it cost in m/s, `side` where it hit, -1 left to 1 right. */
 export interface Snap { id: number; x: number; y: number; z: number; h: number; vx: number; vz: number; loss: number; side: number }
 
 /** What was hit, how hard (change of speed in m/s), on which side of the car (-1 left to 1 right) and how: `graze` is 0 head-on and 1 when the car only slides along it. */
-export interface Impact { speed: number; x: number; y: number; z: number; kind: 'tree' | 'rock' | 'ground'; side: number; graze: number }
+export interface Impact { speed: number; x: number; y: number; z: number; kind: HitThing; side: number; graze: number }
 /** The angle between the way the car goes and the way it is pushed, 0 (straight against it) to 1 (across). Only looks, changes nothing. */
 const grazing = (v: number[], x: number, y: number, z: number): number => { const n = Math.hypot(v[0], v[1], v[2]) * Math.hypot(x, y, z); return n > 1e-6 ? Math.acos(Math.min(1, Math.abs(v[0] * x + v[1] * y + v[2] * z) / n)) * 2 / Math.PI : 0; };
 
@@ -33,9 +42,9 @@ export class Sim {
   private static around(x: number, z: number): number[] { const m = Sim.cell(x, z); return [-1025, -1024, -1023, -1, 0, 1, 1023, 1024, 1025].map(d => m + d); }
   private streamObstacles(): void {
     const { px, pz } = this.car; if (!this.grid.size || Math.hypot(px - this.at[0], pz - this.at[1]) < 2) return; this.at = [px, pz];
-    for (const [o, c] of this.live) if (Math.hypot(o.x - px, o.z - pz) > 14) { this.world.removeCollider(c, false); this.live.delete(o); }
-    for (const k of Sim.around(px, pz)) for (const o of this.grid.get(k) ?? []) if (!this.live.has(o) && Math.hypot(o.x - px, o.z - pz) < 11)
-      this.live.set(o, this.world.createCollider(RAPIER.ColliderDesc.cylinder(o.h / 2, o.r).setTranslation(o.x, o.y + o.h / 2, o.z).setFriction(0.3).setRestitution(0.12), this.fixed));
+    for (const [o, c] of this.live) if (Math.hypot(o.x - px, o.z - pz) > (o.box ? 11 + o.r : 14)) { this.world.removeCollider(c, false); this.live.delete(o); }
+    for (const k of Sim.around(px, pz)) for (const o of this.grid.get(k) ?? []) if (!this.live.has(o) && Math.hypot(o.x - px, o.z - pz) < (o.box ? 9 + o.r : 11))
+      this.live.set(o, this.world.createCollider((o.box ? RAPIER.ColliderDesc.cuboid(o.box.hx, o.box.hy, o.box.hz).setRotation({ x: 0, y: Math.sin(o.box.yaw / 2), z: 0, w: Math.cos(o.box.yaw / 2) }) : RAPIER.ColliderDesc.cylinder(o.h / 2, o.r)).setTranslation(o.x, o.y + o.h / 2, o.z).setFriction(0.3).setRestitution(0.12), this.fixed));
   }
 
   static async create(ground: Ground, opts: { obstacles?: Obstacle[]; car?: CarPhysics } = {}): Promise<Sim> {
@@ -97,7 +106,7 @@ export class Sim {
     this.bodyScrape += ((dv > 0.004 ? Math.min(1, c.speed / 20) : 0) - this.bodyScrape) * 0.15;
     this.lastImpact = null; if (dv > 0.35) {
       // Only trees and rocks are solid objects, so the nearest one is what we hit
-      let at: { x: number; z: number } = hit, kind: Impact['kind'] = 'ground'; if (!ground) { let best = 1e9; for (const o of this.live.keys()) { const d = Math.hypot(o.x - t.x, o.z - t.z) - o.r; if (d < best) { best = d; at = o; kind = o.h > 2 ? 'tree' : 'rock'; } } }
+      let at: { x: number; z: number } = hit, kind: Impact['kind'] = 'ground'; if (!ground) { let best = 1e9; for (const o of this.live.keys()) { const q = nearest(o, t.x, t.z); if (q.d < best) { best = q.d; at = q; kind = o.kind ?? (o.h > 2 ? 'tree' : 'rock'); } } }
       const x = at.x - t.x, z = at.z - t.z, right = -(x * c.L[0] + z * c.L[2]); if (ground) { const u = this.under; c.ground.sample(hit.x, hit.z, u); push[0] = u.nx; push[1] = u.ny; push[2] = u.nz; } // the ground pushes along its slope
       this.lastImpact = { speed: dv, x: t.x, y: t.y, z: t.z, kind, side: Math.max(-1, Math.min(1, right / 1.1)), graze: grazing(v, push[0], push[1], push[2]) };
     }

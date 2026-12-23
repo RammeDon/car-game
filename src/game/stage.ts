@@ -1,5 +1,5 @@
-import { type Ground, type GroundSample, mixSurface, roadRoughness, setSurface, SURFACES } from '../physics/surface.ts';
-import { baseHeight, setTerrain, type StageData, vnoise, WORLD } from './layout.ts';
+import { addSurface, type Ground, type GroundSample, KIND, mixSurface, roadRoughness, setSurface, SURFACES } from '../physics/surface.ts';
+import { type Alps, baseHeight, setTerrain, type StageData, vnoise, WORLD } from './layout.ts';
 
 /** What drivers, cameras, limits and signs need to know about a road: everything along the way it is driven, whichever way round. */
 export interface Way {
@@ -7,9 +7,15 @@ export interface Way {
   /** Per metre: place, heading, curvature (positive turns left), width, mud, driven line and banking. */
   readonly px: ArrayLike<number>; readonly py: ArrayLike<number>; readonly pz: ArrayLike<number>; readonly hd: ArrayLike<number>; readonly kv: ArrayLike<number>; readonly w: ArrayLike<number>; readonly mud: ArrayLike<number>; readonly line: ArrayLike<number>;
   at(a: ArrayLike<number>, s: number): number; project(x: number, z: number, out: RoadPoint): boolean; place(s: number, d: number): { x: number; z: number; yaw: number; y: number }; shape(x: number, z: number): number;
+  /** Grip along the driven line against dry tarmac, only on the winter mountain. */ grip?(): Float32Array;
 }
 
 export interface RoadPoint { s: number; d: number; i: number; dist: number }
+
+/** What lies on a place of the mountain road: each 0-1, snow on top of ice. */
+export interface Cover { ice: number; snow: number }
+/** Metres from the edge of the tarmac to the middle of the snow bank, and to where walls stand and rock begins. */
+export const BANK = 1.25, WALL = 1.75;
 
 const sstep = (a: number, b: number, x: number) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
@@ -31,8 +37,11 @@ export class Stage implements Ground, Way {
   readonly px: Float64Array; readonly pz: Float64Array; readonly py: Float64Array; readonly hd: Float64Array; readonly kv: Float64Array; readonly w: Float64Array; readonly mud: Float64Array;
   private rp: RoadPoint = { s: 0, d: 0, i: 0, dist: 0 };
 
+  /** The winter mountain, null in the forests, with its values per metre: ice, snow, height of the banks, rock or drop and how far out they reach (left, right). */
+  readonly alps: Alps | null; readonly ice: Float64Array; readonly snow: Float64Array; readonly banks: [Float64Array, Float64Array]; private rise: [Float64Array, Float64Array]; private span: [Float64Array, Float64Array];
+
   constructor(public data: StageData) {
-    setTerrain(data.origin); const n = this.n = data.x.length;
+    const A = this.alps = data.alps ?? null, none = new Float64Array(0); setTerrain(data.origin, A?.hills); const n = this.n = data.x.length;
     this.px = Float64Array.from(data.x); this.pz = Float64Array.from(data.z); this.py = Float64Array.from(data.y);
     this.hd = Float64Array.from(data.heading); this.kv = Float64Array.from(data.curv); this.w = Float64Array.from(data.width); this.mud = Float64Array.from(data.mud);
     this.near = new Int32Array(this.cells * this.cells).fill(-1);
@@ -48,10 +57,15 @@ export class Stage implements Ground, Way {
       }
     }
     for (let k = 0; k < sum.length; k++) if (sum[k] > 0) this.around[k] /= sum[k];
+    if (A) this.grip = () => this.winter(); this.ice = Float64Array.from(A?.ice ?? none); this.snow = Float64Array.from(A?.snow ?? none); this.rise = [Float64Array.from(A?.rise[0] ?? none), Float64Array.from(A?.rise[1] ?? none)]; this.span = [Float64Array.from(A?.span[0] ?? none), Float64Array.from(A?.span[1] ?? none)]; this.banks = [none, none];
+    if (A) for (const k of [0, 1]) { const b = new Float64Array(n); for (const e of A.edges) if (e.kind === 'bank' && (e.side > 0 ? 0 : 1) === k) for (let i = Math.max(0, Math.round(e.from)); i <= Math.min(n - 1, e.to); i++) b[i] = 0.62 + 0.24 * vnoise(i / 17, k * 5 + 0.5, 35); this.banks[k as 0 | 1] = this.smooth(b, 3); }
     // Driven line: cut towards the inside of corners, smoothly
     const raw = new Float64Array(n); for (let i = 0; i < n; i++) raw[i] = Math.max(-1, Math.min(1, this.kv[i] * 48)) * (this.w[i] / 2 - 1.75);
     this.line = Float32Array.from(this.smooth(raw, 16)); this.bank = Float32Array.from(this.smooth(this.kv.map(k => Math.max(-0.055, Math.min(0.055, k * 1.7))), 10));
   }
+  /** Grip along the driven line against dry tarmac, for the simulated drivers: the worse of the two wheel lines. */
+  grip?(): Float32Array;
+  private winter(): Float32Array { const g = new Float32Array(this.n).fill(1), p: RoadPoint = { s: 0, d: 0, i: 0, dist: 0 }, q = SURFACES, dry = q[KIND.asphalt].mu; for (let i = 2; i < this.n - 2; i++) { let m = 9; for (const o of [-0.75, 0.75]) { const c = this.place(i, this.line[i] + o); if (!this.project(c.x, c.z, p)) continue; this.cover(p, c.x, c.z, this.cov); const ice = q[KIND.asphalt].mu + (q[KIND.ice].mu - q[KIND.asphalt].mu) * this.cov.ice; m = Math.min(m, ice + (q[KIND.snow].mu - ice) * this.cov.snow); } g[i] = Math.min(1, m / dry); } return g; }
   private smooth(a: ArrayLike<number>, w: number): Float64Array {
     let s = Float64Array.from(a);
     for (let p = 0; p < 3; p++) { const o = new Float64Array(s.length); for (let i = 0; i < s.length; i++) { let q = 0, c = 0; for (let k = -w; k <= w; k++) if (s[i + k] !== undefined) { q += s[i + k]; c++; } o[i] = q / c; } s = o; }
@@ -95,7 +109,33 @@ export class Stage implements Ground, Way {
     const p = this.rp; if (!this.project(x, z, p)) return baseHeight(x, z);
     return this.profile(p, x, z);
   }
+  /** Mountain: smooth tarmac, a snow bank or a wall, then rock upwards or a drop. */
+  private alpine(p: RoadPoint, x: number, z: number): number {
+    const w = this.at(this.w, p.s) / 2, yr = this.roadY(p.s), d = p.d, ad = p.dist, side = d >= 0 ? 0 : 1, bank = this.at(this.bank, p.s), dc = Math.min(w + 0.6, ad), e = ad - w;
+    let h = yr - 0.009 * dc * dc * (Math.abs(bank) > 0.02 ? 0.3 : 1) - bank * Math.max(-w - 0.6, Math.min(w + 0.6, d)); if (e <= 0) return h; h -= 0.03 * sstep(0, 0.12, e) + 0.045 * Math.min(e, WALL);
+    const b = this.at(this.banks[side], p.s); if (b > 0.01) h += b * Math.exp(-(((e - BANK) / 0.42) ** 2) * (e > BANK ? 0.45 : 1)) * (1 + 0.35 * vnoise(x / 0.8, z / 0.8, 36)); if (e <= WALL) return h;
+    const F = this.at(this.span[side], p.s), A = this.at(this.rise[side], p.s), reach = e - WALL, t = sstep(0.4 * F, F, reach), own = 1 - sstep(0.5, 8, reach), nat = baseHeight(x, z), ys = t < 1 ? yr + (this.aroundAt(x, z) - yr) * (1 - own) : nat, diff = nat - ys, soft = (v: number, l: number) => { const q = v / (l + 1e-6); return q <= 0 ? 0 : l * (q / Math.cbrt(1 + q * q * q)); };
+    let slope = diff > 0 ? soft(diff, reach * 0.62) : -soft(-diff, reach * 0.55); slope += (diff - slope) * t; const fade = 1 - sstep(0.35 * F, F, reach);
+    // Rock stands up at more than 60 degrees and is broken into ledges; a drop falls away at 43
+    const cut = A > 0 ? soft(A * (1 + 0.30 * vnoise(x / 6, z / 6, 37)), reach * 2.0) + Math.min(1, A / 3) * sstep(0.2, 1.4, reach) * (0.40 * vnoise(x / 2.3, z / 2.3, 38) + 0.18 * vnoise(x / 0.9, z / 0.9, 39)) : -soft(-A, reach * 0.93);
+    return ys + (h - yr) * own + slope + cut * fade + sstep(0.4, 3, reach) * (0.10 * vnoise(x / 2.1, z / 2.1, 25) + 0.05 * vnoise(x / 0.9, z / 0.9, 26)) * (0.3 + 0.7 * Math.min(1, F / 20));
+  }
+  /** Ice and snow on the road at a place. What the tyres feel is what the picture shows, down to half a metre. */
+  cover(p: RoadPoint, x: number, z: number, out: Cover): void {
+    const I = this.at(this.ice, p.s), N = this.at(this.snow, p.s), lane = Math.abs(p.d - this.at(this.line, p.s)), track = Math.exp(-(((lane - 0.8) / 0.45) ** 4));
+    // Share of the area -> threshold in the noise. Traffic keeps the wheel lines a little clearer as long as the ice is broken up
+    const patch = (share: number, seed: number, clear: number) => share <= 0.004 ? 0 : share >= 0.996 ? 1 : sstep(-0.07, 0.07, vnoise(x / 6.2, z / 6.2, seed) * 0.66 + vnoise(x / 2.3, z / 2.3, seed + 1) * 0.40 - (0.5 - share) * 1.06 - clear * track * 4 * share * (1 - share));
+    out.snow = patch(N, 73, 0.05); out.ice = patch(I, 71, 0.16);
+  }
+  /** How white the ground beside the road is, 0-1: patches below the snow line, everything above it. */
+  white(x: number, z: number, y: number): number { const A = this.alps!; return sstep(-0.10, 0.12, (y - A.snowline) / 90 + 0.75 * vnoise(x / 24, z / 24, 75) + 0.35 * vnoise(x / 5, z / 5, 76)); }
+  private cov: Cover = { ice: 0, snow: 0 };
+  private feel(p: RoadPoint, x: number, z: number, out: GroundSample): void {
+    const w = this.at(this.w, p.s) / 2, e = p.dist - w, c = this.cov; if (e < 0.1) { this.cover(p, x, z, c); mixSurface(out, KIND.asphalt, KIND.ice, c.ice); addSurface(out, KIND.snow, c.snow); return; }
+    const side = p.d >= 0 ? 0 : 1, bank = this.at(this.banks[side], p.s), A = this.at(this.rise[side], p.s), deep = Math.max(sstep(0.05, 0.3, bank) * (1 - sstep(BANK + 0.5, BANK + 1.2, e)), this.white(x, z, out.height), this.at(this.snow, p.s) * sstep(0, 0.6, e)); setSurface(out, KIND.grass); addSurface(out, KIND.deep, deep); addSurface(out, KIND.rock, A > 1.2 ? sstep(WALL, WALL + 0.3, e) * (1 - sstep(6, 10, e)) : 0);
+  }
   private profile(p: RoadPoint, x: number, z: number): number {
+    if (this.alps) return this.alpine(p, x, z);
     const w = this.at(this.w, p.s) / 2, yr = this.roadY(p.s), d = p.d, ad = p.dist, side = Math.sign(d);
     const bank = this.at(this.bank, p.s);
     // Carriageway: crown, wheel ruts, loose ridge in the middle and berms at the edge. Positive curvature turns left, so the left side drops.
@@ -128,7 +168,7 @@ export class Stage implements Ground, Way {
   height(x: number, z: number): number {
     const p = this.rp;
     if (!this.project(x, z, p)) return baseHeight(x, z) + 0.05 * roadRoughness(x, z);
-    const h = this.profile(p, x, z), w = this.at(this.w, p.s) / 2, off = sstep(w, w + 1, p.dist);
+    const h = this.profile(p, x, z), w = this.at(this.w, p.s) / 2, off = sstep(w, w + 1, p.dist); if (this.alps) return h + roadRoughness(x, z) * (0.0055 + 0.006 * this.at(this.snow, p.s) + 0.045 * off);
     const md = this.at(this.mud, p.s), k = Math.abs(this.at(this.kv, p.s));
     // Braking and power bumps grow in and around tighter corners.
     const wash = k < 0.002 || off >= 1 ? 0 : (1 - off) * Math.min(0.011, k * 0.42) * Math.sin(p.s * 2 * Math.PI / 0.85 + 1.5 * Math.sin(p.s * 0.21)) * Math.exp(-((p.d - this.at(this.line, p.s)) ** 2) / 1.6);
@@ -142,7 +182,7 @@ export class Stage implements Ground, Way {
     const l = 1 / Math.sqrt(1 + dx * dx + dz * dz);
     out.height = h; out.nx = -dx * l; out.ny = l; out.nz = -dz * l;
     const p = this.tmp;
-    if (!this.project(x, z, p)) { setSurface(out, 4); return; }
+    if (!this.project(x, z, p)) { setSurface(out, this.alps ? KIND.deep : 4); return; } if (this.alps) { this.feel(p, x, z, out); return; }
     const w = this.at(this.w, p.s) / 2, md = this.at(this.mud, p.s);
     if (p.dist < w + 0.2) {
       const t = 1 - this.packed(p);

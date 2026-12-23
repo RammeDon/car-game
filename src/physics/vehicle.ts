@@ -2,7 +2,7 @@ import type RAPIER from '@dimforge/rapier3d-compat';
 import { Drivetrain, type DrivetrainParams, FRONT_DRIVE, RALLY_DRIVETRAIN, REAR_DRIVE } from './drivetrain.ts';
 import { BOXER, Engine, type EngineParams, HOWLER, SCREAMER } from './engine.ts';
 import { type CornerParams, strutForce } from './suspension.ts';
-import { type Ground, type GroundSample, makeSample } from './surface.ts';
+import { type Ground, type GroundSample, makeSample, SURFACES } from './surface.ts';
 import { GRAVEL_TYRE, type TyreForce, type TyreParams, type TyreState, tyreForce } from './tyre.ts';
 
 /**
@@ -368,7 +368,7 @@ export class Vehicle {
         const deep = Math.min(0.12, Math.max(0, pen - 0.05));
         // A wheel lying on its side in a bank must not act like a compressed spring.
         const upright = Math.max(0, Math.min(1, (U[0] * nx + U[1] * ny + U[2] * nz - 0.25) / 0.3));
-        const give = g.kind > 2 ? 0.55 : 1; // soil beside the road is soft: a ditch wall does not kick like a kerb
+        const give = SURFACES[g.kind].soft ? 0.55 : 1; // soil beside the road is soft: a ditch wall does not kick like a kerb
         fz = Math.min(give < 1 ? 26_000 : 60_000, Math.max(0, give * (tyre.kz * Math.min(pen, 0.17) * ny + 1_500_000 * deep * deep) - tyre.cz * vn)) * upright;
       }
       w.fz = fz;

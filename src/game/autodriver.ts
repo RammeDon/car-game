@@ -1,6 +1,9 @@
 import type { Vehicle } from '../physics/vehicle.ts';
 import type { RoadPoint, Way } from './stage.ts';
 
+/** What a driver makes of patches of ice: counts on the worst within the next metres, and a little before. */
+function smoothed(g: Float32Array): Float32Array { const n = g.length, o = new Float32Array(n); for (let i = 0; i < n; i++) { let a = 0, m = 9, k = 0; for (let j = Math.max(0, i - 6); j <= Math.min(n - 1, i + 14); j++) { a += g[j]; m = Math.min(m, g[j]); k++; } o[i] = 0.45 * a / k + 0.55 * m; } return o; }
+
 /** Drives the stage: used by the benchmark, the replay demo and the tests. */
 export class AutoDriver {
   readonly target: Float32Array;
@@ -10,20 +13,20 @@ export class AutoDriver {
 
   constructor(private stage: Way, private car: Vehicle, public pace = 1) {
     const n = stage.n, v = this.target = new Float32Array(n);
-    const aLat = 7.6 * pace, aBrake = 6.2 * pace, aAcc = 6.5;
+    const aLat = 7.6 * pace, aBrake = 6.2 * pace, aAcc = 6.5, winter = stage.grip ? smoothed(stage.grip()) : null; // on the mountain: grip along the line against dry tarmac
     for (let i = 0; i < n; i++) {
       let k = 0; for (let j = -3; j <= 3; j++) k = Math.max(k, Math.abs(stage.kv[Math.max(0, Math.min(n - 1, i + j))]));
       // Line cutting opens the corner a little
       k *= 0.93;
       // Crests unload the tyres, compressions load them
       const a = Math.max(8, Math.min(n - 9, i)), kv = (stage.py[a + 8] - 2 * stage.py[a] + stage.py[a - 8]) / 64;
-      let mud = 0; for (let j = -4; j <= 12; j += 4) mud = Math.max(mud, stage.mud[Math.max(0, Math.min(n - 1, i + j))]); const grip = aLat * (1 - 0.45 * Math.min(1, mud * 1.15));
+      let mud = 0; for (let j = -4; j <= 12; j += 4) mud = Math.max(mud, stage.mud[Math.max(0, Math.min(n - 1, i + j))]); const grip = winter ? aLat * 1.12 * winter[i] : aLat * (1 - 0.45 * Math.min(1, mud * 1.15));
       const jump = stage.data.origin ? stage.data.notes.find(q => (q.extra === 'big' || q.extra === 'jump') && i > q.s - 70 && i < q.s + 145) : undefined; // on the fast stage jumps are taken flat out
       let vm = Math.min(56 * pace, Math.sqrt(grip / Math.max(k + (jump ? 0 : Math.max(0, -kv) * 0.35), 1e-4)));
       if (jump) vm = Math.min(vm, (jump.extra === 'big' ? 46 : 43) * Math.min(1.06, 0.5 + pace * 0.55)); else if (kv < 0) vm = Math.min(vm, Math.sqrt(9.81 * 1.5 / -kv));
       v[i] = vm;
     }
-    for (let i = n - 2; i >= 0; i--) v[i] = Math.min(v[i], Math.sqrt(v[i + 1] ** 2 + 2 * aBrake * (1 - 0.4 * stage.mud[i])));
+    for (let i = n - 2; i >= 0; i--) v[i] = Math.min(v[i], Math.sqrt(v[i + 1] ** 2 + 2 * aBrake * (winter ? winter[i] * 0.92 : 1 - 0.4 * stage.mud[i])));
     for (let i = 1; i < n; i++) v[i] = Math.min(v[i], Math.sqrt(v[i - 1] ** 2 + 2 * aAcc) + 3);
     for (let i = n - 60; i < n; i++) v[i] = Math.min(v[i], Math.max(0, (n - 25 - i)) * 0.6);
   }

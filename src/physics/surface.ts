@@ -19,6 +19,7 @@ export interface SurfaceProps {
   loose: number;
   /** Bump amplitude in metres (random fine roughness). */
   rough: number;
+  /** Gives way under a wheel, as soil and deep snow do: a bank does not kick like a kerb. */ soft?: boolean;
 }
 
 /** All grip lives in this table. A gravel tyre cuts through the loose top and bites into the ground: it grips early and does not let go suddenly. */
@@ -30,12 +31,24 @@ export const SURFACES: SurfaceProps[] = [
   // 2: wet mud
   { name: 'mud', mu: 0.60, residual: 0.93, latPeak: 0.240, longPeak: 0.220, plow: 0.16, bite: 1.10, roll: 0.055, loose: 0.5, rough: 0.010 },
   // 3: grass verge
-  { name: 'grass', mu: 0.60, residual: 0.86, latPeak: 0.190, longPeak: 0.150, plow: 0.10, bite: 1.10, roll: 0.060, loose: 0.25, rough: 0.022 },
+  { name: 'grass', mu: 0.60, residual: 0.86, latPeak: 0.190, longPeak: 0.150, plow: 0.10, bite: 1.10, roll: 0.060, loose: 0.25, rough: 0.022, soft: true },
   // 4: forest floor
-  { name: 'forest', mu: 0.58, residual: 0.88, latPeak: 0.230, longPeak: 0.190, plow: 0.18, bite: 1.08, roll: 0.090, loose: 0.4, rough: 0.035 },
+  { name: 'forest', mu: 0.58, residual: 0.88, latPeak: 0.230, longPeak: 0.190, plow: 0.18, bite: 1.08, roll: 0.090, loose: 0.4, rough: 0.035, soft: true },
   // 5: tarmac, only for validation drives
-  { name: 'tarmac', mu: 1.0, residual: 0.80, latPeak: 0.14, longPeak: 0.10, plow: 0, bite: 1.00, roll: 0.012, loose: 0, rough: 0.001 },
+  { name: 'tarmac', mu: 1.0, residual: 0.80, latPeak: 0.14, longPeak: 0.10, plow: 0, bite: 1.00, roll: 0.012, loose: 0, rough: 0.001, soft: true },
+  // The winter mountain, on narrow tyres with short studs. 6: dry mountain road, grips hard and lets go sooner than gravel
+  { name: 'asphalt', mu: 1.20, residual: 0.80, latPeak: 0.125, longPeak: 0.100, plow: 0, bite: 1.00, roll: 0.013, loose: 0, rough: 0.002 },
+  // 7: ice, about a third of that. Gliding tyres still find a little
+  { name: 'ice', mu: 0.37, residual: 0.84, latPeak: 0.110, longPeak: 0.090, plow: 0, bite: 1.00, roll: 0.011, loose: 0, rough: 0.001 },
+  // 8: snow on the road, packed by those who drove before
+  { name: 'snow', mu: 0.56, residual: 0.95, latPeak: 0.200, longPeak: 0.170, plow: 0.09, bite: 1.06, roll: 0.030, loose: 0.30, rough: 0.006 },
+  // 9: deep snow beside the road: slows down, holds a little, hides nothing hard
+  { name: 'deep', mu: 0.46, residual: 0.96, latPeak: 0.260, longPeak: 0.230, plow: 0.34, bite: 1.10, roll: 0.150, loose: 0.80, rough: 0.020, soft: true },
+  // 10: rock and scree
+  { name: 'rock', mu: 0.80, residual: 0.90, latPeak: 0.180, longPeak: 0.150, plow: 0.06, bite: 1.05, roll: 0.045, loose: 0.35, rough: 0.030 },
 ];
+/** Surfaces by name. */
+export const KIND = { packed: 0, loose: 1, mud: 2, grass: 3, forest: 4, tarmac: 5, asphalt: 6, ice: 7, snow: 8, deep: 9, rock: 10 } as const;
 
 export interface GroundSample {
   height: number;
@@ -56,6 +69,12 @@ export interface Ground {
   height(x: number, z: number): number;
   /** Full sample with normal and surface. */
   sample(x: number, z: number, out: GroundSample): void;
+}
+
+/** Moves an already mixed sample a share `t` towards another surface. */
+export function addSurface(out: GroundSample, k: number, t: number): void {
+  if (t <= 0) return; const q = SURFACES[k]; out.mu += (q.mu - out.mu) * t; out.residual += (q.residual - out.residual) * t; out.latPeak += (q.latPeak - out.latPeak) * t; out.longPeak += (q.longPeak - out.longPeak) * t;
+  out.plow += (q.plow - out.plow) * t; out.bite += (q.bite - out.bite) * t; out.roll += (q.roll - out.roll) * t; out.loose += (q.loose - out.loose) * t; if (t > 0.5) out.kind = k;
 }
 
 export function setSurface(out: GroundSample, i: number): void {

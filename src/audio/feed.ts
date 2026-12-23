@@ -31,7 +31,7 @@ export class SoundFeed {
     for (let i = 0; i < 4; i++) { const w = c.wheels[i]; if (w.comp > 0.115 && w.compVel > 0.9) { this.hit('bottom', w.compVel, i % 2 ? 0.7 : -0.7); break; } }
     // Every small tree is heard on its own
     for (const q of sim.snaps) clip({ at, type: 'hit', kind: 'sapling', speed: q.loss, side: q.side, pace: c.speed });
-    const I = sim.lastImpact; if (I) this.hit(I.kind, I.speed, I.side, I.graze);
+    const I = sim.lastImpact; if (I) this.hit(I.kind === 'wall' || I.kind === 'rail' ? 'rock' : I.kind, I.speed, I.side, I.graze);
     for (const [k, w] of this.worn) this.worn.set(k, w * (1 - STEP / 1.6));
     for (const [k, h] of this.hits) {
       h.age += STEP; const solid = k === 'tree' || k === 'rock' || k === 'ground', w = solid ? this.worn.get(k) ?? 0 : 0;

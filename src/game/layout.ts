@@ -1,7 +1,19 @@
 /** Stage centreline: built from pace-note style elements, then sampled every metre. */
 
 /** `extra`: crest, jump or big (a jump taken flat out). */
-export interface Note { s: number; dir: -1 | 0 | 1; grade: number; angle: number; radius: number; extra?: string }
+export interface Note { s: number; dir: -1 | 0 | 1; grade: number; angle: number; radius: number; extra?: string; /** Share of ice in this corner, if any. */ ice?: number }
+/** What stands at the edge of a mountain road. A bank is ploughed snow: soft. */
+export type EdgeKind = 'wall' | 'rail' | 'rock' | 'bank' | 'house';
+/** A piece of road edge, in metres along the stage. */
+export interface Edge { from: number; to: number; side: 1 | -1; kind: EdgeKind }
+/** A winter mountain. Missing in the forests. */
+export interface Alps {
+  /** Heights of the natural ground on a grid over the whole map, and how rugged it is there (0-1). */ hills: { n: number; h: number[]; wild: number[] };
+  /** Per metre: share of the road under ice and under snow. */ ice: number[]; snow: number[];
+  /** Per metre, left and right: metres the ground rises (rock) or falls (drop) right beside the road, and how far out that reaches. */ rise: [number[], number[]]; span: [number[], number[]];
+  edges: Edge[]; /** Street lamps, and houses with their distance from the edge. */ lamps: { s: number; side: 1 | -1 }[]; houses: { s: number; side: 1 | -1; e: number; kind: number }[];
+  /** Heights above which the trees end, and above which everything beside the road is white. */ treeline: number; snowline: number;
+}
 export interface StageData {
   seed: number; length: number;
   /** One sample per metre. */
@@ -9,7 +21,10 @@ export interface StageData {
   notes: Note[]; startS: number; finishS: number;
   /** Which piece of the endless hills this stage lies in. The first stage has none and sits at the origin. */
   origin?: [number, number];
+  alps?: Alps;
 }
+
+export const WORLD = 2048;
 
 export function rng(seed: number): () => number {
   let a = seed >>> 0;
@@ -29,11 +44,19 @@ export function vnoise(x: number, z: number, s = 0): number {
   return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
 }
 
-let ox = 0, oz = 0;
-/** Move the hills under the map. Every stage does this for itself when it is created. */
-export function setTerrain(origin?: [number, number]): void { [ox, oz] = origin ?? [0, 0]; }
+let ox = 0, oz = 0, hills: Alps['hills'] | null = null;
+/** Move the hills under the map, or put a mountain there. Every stage does this for itself when it is created. */
+export function setTerrain(origin?: [number, number], mountain: Alps['hills'] | null = null): void { [ox, oz] = origin ?? [0, 0]; hills = mountain; }
+const B3 = (t: number): [number, number, number, number] => [(1 - t) ** 3 / 6, (3 * t ** 3 - 6 * t * t + 4) / 6, (-3 * t ** 3 + 3 * t * t + 3 * t + 1) / 6, t ** 3 / 6];
+/** A mountain: a coarse grid, smooth in between, with ridges and gullies away from the road. */
+function mountain(q: Alps['hills'], x: number, z: number): number {
+  const n = q.n, c = WORLD / (n - 1), u = Math.max(0, Math.min(n - 1.001, (x + WORLD / 2) / c)), v = Math.max(0, Math.min(n - 1.001, (z + WORLD / 2) / c)), i = Math.floor(u), j = Math.floor(v), a = B3(u - i), b = B3(v - j); let h = 0, w = 0;
+  for (let q1 = 0; q1 < 4; q1++) { const r = Math.max(0, Math.min(n - 1, j + q1 - 1)) * n; for (let k = 0; k < 4; k++) { const m = r + Math.max(0, Math.min(n - 1, i + k - 1)), g = a[k] * b[q1]; h += q.h[m] * g; w += q.wild[m] * g; } }
+  const ridge = 1 - 2 * Math.abs(vnoise(x / 170, z / 170, 31)); return h + w * (15 * ridge + 9 * vnoise(x / 74, z / 74, 32)) + (0.35 + w) * 1.5 * vnoise(x / 27, z / 27, 33) + 0.35 * vnoise(x / 9, z / 9, 34);
+}
 /** Natural terrain before the road is cut into it. */
 export function baseHeight(x: number, z: number): number {
+  if (hills) return mountain(hills, x, z);
   x += ox; z += oz;
   const r = (a: number, x: number, z: number, s: number) => vnoise((x * Math.cos(a) - z * Math.sin(a)), (x * Math.sin(a) + z * Math.cos(a)), s);
   let h = 34 * r(0.3, x / 520, z / 520, 1) + 17 * r(1.1, x / 230, z / 230, 2) + 6.5 * r(2.0, x / 96, z / 96, 3);
@@ -43,7 +66,7 @@ export function baseHeight(x: number, z: number): number {
 
 interface Element { len: number; k: number; angle: number }
 
-export const WORLD = 2048;
+
 
 function tryLayout(seed: number, target: number): { x: Float64Array; z: Float64Array; heading: Float64Array; curv: Float64Array; els: { s: number; e: Element }[]; n: number } | null {
   const R = rng(seed), els: Element[] = []; let total = 0, last = 0;
