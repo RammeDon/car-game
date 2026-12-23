@@ -33,9 +33,9 @@ export class Ghost {
   private material(paint: boolean): THREE.Material {
     const m = new THREE.MeshBasicNodeMaterial({ fog: false }), look = normalize(cameraPosition.sub(positionWorld)), edge = float(1).sub(normalWorld.dot(look).abs()).pow(2.2).toVar(), light = U.haze.mul(U.ambient).mul(normalWorld.y.mul(0.35).add(0.65)), c = paint ? texture(this.livery!, uv()).xyz : vec3(0.05);
     // Rims of light, a hint of the paint inside
-    m.colorNode = vec4(mix(mix(vec3(luminance(c)), c, 0.65).mul(light).mul(0.55), this.glow, 0.28).add(this.glow.mul(edge).mul(1.25)).mul(vertexColor().x.mul(0.5).add(0.5)), 1);
+    m.colorNode = vec4(mix(mix(vec3(luminance(c)), c, 0.65).mul(light).mul(0.65), this.glow.mul(U.haze.mul(U.ambient).mul(0.8).add(0.05)), 0.36).add(this.glow.mul(edge).mul(U.haze.mul(U.ambient).mul(1.6).add(0.10))).mul(vertexColor().x.mul(0.5).add(0.5)), 1);
     // Away close to the lens, thinner on the faces than along the edges
-    const close = smoothstep(1.6, 5.5, positionWorld.sub(cameraPosition).length()), share = mix(float(0.40), float(0.95), edge).mul(close).mul(this.strength); m.opacityNode = share.greaterThan(dither()).select(float(1), float(0)); m.alphaTest = 0.5;
+    const close = smoothstep(1.6, 5.5, positionWorld.sub(cameraPosition).length()), share = mix(float(0.62), float(0.98), edge).mul(close).mul(this.strength); m.opacityNode = share.greaterThan(dither()).select(float(1), float(0)); m.alphaTest = 0.5;
     const a = U.viewProj.mul(vec4(positionWorld, 1)) as N, b = U.prevViewProj.mul(this.prev.mul(this.inv).mul(vec4(positionWorld, 1))) as N; (m as unknown as { mrtNode: N }).mrtNode = mrt({ velocity: vec4(a.xy.div(a.w).sub(b.xy.div(b.w)), 0, 1) }); return m;
   }
   /** `me`: the player's car. `show` false hides it, for instance after its finish. */
