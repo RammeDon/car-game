@@ -14,7 +14,7 @@ export function pebbles(side = 72, cell = 0.36): THREE.Mesh {
   const h1 = hash(w, 1), h2 = hash(w, 2), h3 = hash(w, 3), h4 = hash(w, 4), xz = c.add(vec2(h1, h2)).mul(cell).toVar();
   const place = Fn(() => {
     const s = texture(W.surfTex, mapUV(xz)).level(0).toVar(), edge = smoothstep(0.02, 0.35, s.y).mul(smoothstep(0.98, 0.45, s.y)), loose = s.y.mul(s.x.oneMinus()).mul(0.55), keep = step(h3, edge.mul(0.85).add(loose).mul(s.z.oneMinus())), d = xz.sub(U.eye.xz).length();
-    const size = float(0.008).add(h4.pow(3.5).mul(0.040)).mul(keep).mul(smoothstep(side * cell * 0.49, side * cell * 0.36, d)), a = h1.mul(6.283), p = positionGeometry.mul(vec3(h2.mul(0.7).add(0.8), h3.mul(0.35).add(0.45), 1)), q = vec3(p.x.mul(a.cos()).add(p.z.mul(a.sin())), p.y, p.z.mul(a.cos()).sub(p.x.mul(a.sin())));
+    const size = float(0.010).add(h4.pow(3.0).mul(0.055)).mul(keep).mul(smoothstep(side * cell * 0.49, side * cell * 0.36, d)), a = h1.mul(6.283), p = positionGeometry.mul(vec3(h2.mul(0.7).add(0.8), h3.mul(0.35).add(0.45), 1)), q = vec3(p.x.mul(a.cos()).add(p.z.mul(a.sin())), p.y, p.z.mul(a.cos()).sub(p.x.mul(a.sin())));
     return vec3(xz.x, heightAt(xz).add(0.010), xz.y).add(q.mul(size)).add(vec3(0, size.mul(0.12), 0));
   });
   const m = new THREE.MeshStandardNodeMaterial(); m.positionNode = place(); const a = h1.mul(6.283), n = normalGeometry, wn = varying(normalize(vec3(n.x.mul(a.cos()).add(n.z.mul(a.sin())), n.y.mul(1.5), n.z.mul(a.cos()).sub(n.x.mul(a.sin()))))), t = varying(h4), v = varying(h2), p = varying(xz);

@@ -10,7 +10,7 @@ export type N = any;
 export const U = {
   time: uniform(0), wind: uniform(new THREE.Vector2(0.8, 0.6)),
   sunDir: uniform(new THREE.Vector3(0, 1, 0)), sunColor: uniform(new THREE.Color(1, 1, 1)), haze: uniform(new THREE.Color(1, 1, 1)), glow: uniform(new THREE.Color(1, 1, 1)), zenith: uniform(new THREE.Color(1, 1, 1)),
-  fogDensity: uniform(0.0032), fogHeight: uniform(0), ambient: uniform(1),
+  fogDensity: uniform(0.0021), fogHeight: uniform(0), ambient: uniform(1),
   /** World to car and back for reflections, contact shade and motion. */
   carInv: uniform(new THREE.Matrix4()), carPrev: uniform(new THREE.Matrix4()), carOn: uniform(1),
   viewProj: uniform(new THREE.Matrix4()), prevViewProj: uniform(new THREE.Matrix4()),
@@ -18,7 +18,7 @@ export const U = {
 };
 
 export let W!: World;
-export function setWorld(w: World, sky: SkyInfo): void { W = w; U.sunDir.value.copy(sky.sun); U.haze.value.copy(sky.haze); U.glow.value.copy(sky.glow); U.zenith.value.copy(sky.zenith); }
+export function setWorld(w: World, sky: SkyInfo): void { W = w; U.sunDir.value.copy(sky.sun); U.haze.value.copy(sky.haze).multiply(new THREE.Color(0.95, 1.0, 1.05)); U.glow.value.copy(sky.glow); U.zenith.value.copy(sky.zenith); }
 
 const HALF = WORLD / 2, CELL = WORLD / MAP_N;
 export const mapUV = (xz: N): N => xz.add(HALF).div(WORLD);
@@ -56,6 +56,6 @@ export const hazeAmount = (p: N): N => Fn(([w]: [N]) => {
 /** Darkening of the ground under and beside the car. */
 export const carShade = (p: N): N => Fn(([w]: [N]) => {
   const q = U.carInv.mul(vec4(w, 1)).xyz.toVar(), d = vec2(q.x.abs().sub(0.72), q.z.abs().sub(1.95)).max(0).length(), up = smoothstep(0.75, -0.05, q.y.abs());
-  return mix(float(1), smoothstep(-0.25, 0.75, d).mul(0.80).add(0.20), up.mul(U.carOn));
+  return mix(float(1), smoothstep(-0.30, 0.95, d).mul(0.90).add(0.10), up.mul(U.carOn));
 })(p);
 export { mat4 };

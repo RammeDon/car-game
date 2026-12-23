@@ -5,6 +5,7 @@ import { loadGround, loadSky, noiseTexture, type Progress, tex, type World } fro
 import { Cameras } from './cameras.ts';
 import { CarModel } from './carmodel.ts';
 import { Effects } from './effects.ts';
+import { furniture } from './furniture.ts';
 import { Road, setGround, Terrain } from './ground.ts';
 import { Post } from './post.ts';
 import { ResolutionScaler } from './scaler.ts';
@@ -35,7 +36,7 @@ export class View {
     // Sun: warm, softened by the mist
     const e = (sky.haze.r + sky.haze.g + sky.haze.b) / 3, sun = this.sun = new THREE.DirectionalLight(sky.sunColor, e * 7.4); U.sunColor.value.copy(sky.sunColor).multiplyScalar(e * 1.55); sun.position.copy(sky.sun).multiplyScalar(100); sun.castShadow = true;
     const box = new THREE.Box3(); for (let i = 0; i < stage.n; i += 10) box.expandByPoint(new THREE.Vector3(stage.px[i], stage.py[i], stage.pz[i])); this.shadows = new StageShadowNode(sun, sky.sun, this.opt.shadow, box); (sun.shadow as unknown as { shadowNode: unknown }).shadowNode = this.shadows; S.add(sun, sun.target);
-    this.terrain = new Terrain(); this.road = new Road(world.strip); S.add(this.terrain.group, this.road.group, pebbles()); await Promise.all([this.vegetation.load().then(() => progress('forest', 1)), this.car.load(R, sky, impTex, sim.car).then(() => progress('car', 1))]); S.add(this.vegetation.group, this.car.root);
+    this.terrain = new Terrain(); this.road = new Road(world.strip); S.add(this.terrain.group, this.road.group, pebbles(), furniture(stage)); await Promise.all([this.vegetation.load().then(() => progress('forest', 1)), this.car.load(R, sky, impTex, sim.car).then(() => progress('car', 1))]); S.add(this.vegetation.group, this.car.root);
     this.effects = new Effects((x, z) => stage.shape(x, z)); S.add(this.effects.group); this.cameras = new Cameras(this.camera, stage); this.vegetation.warm = this.effects.warm = true; this.post = new Post(R, S, this.camera, { taa: this.opt.taa, samples: this.opt.blur, scale: this.opt.scale }); progress('graphics', 1);
   }
 
@@ -56,7 +57,7 @@ export class View {
     this.renderer.info.reset(); this.post.render(); if (this.drawn++ === 0) this.post.enableShafts(this.shadows, this.backend === 'WebGL2'); if (this.drawn === 3) this.vegetation.warm = this.effects.warm = false; if (this.dynamic && this.scaler.update(dt)) this.setScale(this.scaler.scale);
   }
   private drawn = 0;
-  exposureBase = 1;
+  exposureBase = 1.14;
   private carSky(v: number): void { this.car.root.traverse(o => { const m = (o as THREE.Mesh).material as THREE.MeshStandardNodeMaterial | undefined; if (m && 'envMapIntensity' in m) m.envMapIntensity = 0.45 + 0.55 * v; }); }
   private skyAt(x: number, z: number): number { const n = 1024, i = Math.max(0, Math.min(n - 1, Math.floor((x + 1024) / 2))), j = Math.max(0, Math.min(n - 1, Math.floor((z + 1024) / 2))); return this.world.scatter.sky[j * n + i] / 255; }
 }

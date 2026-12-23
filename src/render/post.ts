@@ -7,7 +7,7 @@ import type { StageShadowNode } from './sky.ts';
 
 /** Scene at reduced resolution -> temporal upscaling -> motion blur -> bloom -> film response -> lens and grain. */
 export class Post {
-  readonly pipeline: THREE.RenderPipeline; private scenePass: N; private compose: (shafts: N | null) => N; private depthTex: N; private shutter = uniform(0.5); readonly exposure = uniform(1); private grain = uniform(0.5); scale = 1;
+  readonly pipeline: THREE.RenderPipeline; private scenePass: N; private compose: (shafts: N | null) => N; private depthTex: N; private shutter = uniform(0.34); readonly exposure = uniform(1); private grain = uniform(0.5); scale = 1;
   constructor(renderer: THREE.WebGPURenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, opt: { taa: boolean; samples: number; scale: number }) {
     const sp = this.scenePass = pass(scene, camera, { samples: 0 }); // Motion follows each material's own blending, so see-through dust can leave the motion behind it untouched
     const targets = mrt({ output, velocity: vec4(staticVelocity(), 0, 1) }); targets.setBlendMode('velocity', new (THREE as unknown as { BlendMode: new (b: number) => object }).BlendMode((THREE as unknown as { MaterialBlending: number }).MaterialBlending)); sp.setMRT(targets); this.setScale(opt.scale);
@@ -27,7 +27,7 @@ export class Post {
       c.mulAssign(this.exposure.mul(float(1).sub(r2.mul(0.55))));
       const o = renderOutput(vec4(c, 1), THREE.AgXToneMapping, THREE.SRGBColorSpace).xyz.toVar();
       // Grade: deeper shadows, a little more colour, warm highlights
-      const g = o.sub(0.5).mul(1.22).add(0.480).clamp(0, 1).toVar(), y = luminance(g), s = mix(vec3(y), g, 1.22).mul(mix(vec3(0.985, 1.0, 1.02), vec3(1.02, 1.0, 0.965), y)).toVar();
+      const g = o.sub(0.5).mul(1.36).add(0.482).clamp(0, 1).toVar(), y = luminance(g), s = mix(vec3(y), g, 1.18).mul(mix(vec3(0.94, 1.0, 1.05), vec3(1.01, 1.0, 0.985), smoothstep(0.0, 0.6, y))).toVar();
       const h = fract(vec3(screenCoordinate.xyx).mul(vec3(0.1031, 0.1030, 0.0973)).add(U.time.mul(vec3(1.7, 2.3, 3.1)))).toVar(), k = h.add(dot(h, h.yzx.add(33.33))), gn = fract(k.x.add(k.y).mul(k.z)).sub(0.5);
       return vec4(s.add(gn.mul(0.030).mul(this.grain).mul(y.oneMinus().mul(0.7).add(0.3))), 1);
     })();
@@ -49,6 +49,6 @@ export class Post {
   }
   readonly beamStrength = uniform(0.020);
   setScale(s: number): void { this.scale = s; this.scenePass.setResolutionScale(s); }
-  setShutter(frameTime: number): void { this.shutter.value = Math.min(1.2, 0.5 * (1 / 48) / Math.max(1 / 240, frameTime)); }
+  setShutter(frameTime: number): void { this.shutter.value = Math.min(0.9, 0.5 * (1 / 80) / Math.max(1 / 240, frameTime)); }
   render(): void { this.pipeline.render(); }
 }
