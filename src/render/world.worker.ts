@@ -1,0 +1,66 @@
+import { baseHeight, vnoise, WORLD } from '../game/layout.ts';
+import { buildScatter } from '../game/scatter.ts';
+import { type RoadPoint, Stage } from '../game/stage.ts';
+
+/** Turns the stage into GPU data: height, normal and surface maps, plants, the road strip. */
+const N = 4096, CELL = WORLD / N, half = WORLD / 2;
+const post = (m: unknown, t: Transferable[]) => (self as unknown as { postMessage(m: unknown, t: Transferable[]): void }).postMessage(m, t);
+const sst = (a: number, b: number, x: number) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+
+function raster(stage: Stage, r0: number, r1: number): void {
+  const rows = r1 - r0, g0 = Math.max(0, r0 - 1), g1 = Math.min(N, r1 + 1), gr = g1 - g0;
+  const H = new Float32Array(gr * N), S = new Uint8Array(rows * N * 4), p: RoadPoint = { s: 0, d: 0, i: 0, dist: 0 };
+  // Natural ground on a 2 m grid, smoothly interpolated
+  const bn = WORLD / 2 + 3, b0 = Math.floor(g0 / 4) - 1, br = Math.ceil(gr / 4) + 4, B = new Float32Array(bn * br);
+  for (let j = 0; j < br; j++) for (let i = 0; i < bn; i++) B[j * bn + i] = baseHeight((i - 1) * 2 + 0.25 - half, (j + b0) * 2 + 0.25 - half);
+  const w4 = (t: number) => [(1 - t) ** 3 / 6, (3 * t ** 3 - 6 * t * t + 4) / 6, (-3 * t ** 3 + 3 * t * t + 3 * t + 1) / 6, t ** 3 / 6], W = [0, 0.25, 0.5, 0.75].map(w4);
+  for (let j = 0; j < gr; j++) {
+    const zi = j + g0, z = (zi + 0.5) * CELL - half, bj = Math.floor(zi / 4) - b0, wz = W[zi & 3];
+    for (let i = 0; i < N; i++) {
+      const x = (i + 0.5) * CELL - half; let h: number; let done = false;
+      if (stage.project(x, z, p) && p.dist < 40) { h = stage.shape(x, z); done = true; } else {
+        const bi = (i >> 2) + 1, wx = W[i & 3]; h = 0;
+        for (let b = 0; b < 4; b++) { const o = Math.max(0, Math.min(br - 1, bj + b - 1)) * bn + bi - 1; h += wz[b] * (B[o] * wx[0] + B[o + 1] * wx[1] + B[o + 2] * wx[2] + B[Math.min(o + 3, B.length - 1)] * wx[3]); }
+      }
+      H[j * N + i] = h;
+      const r = zi - r0; if (r < 0 || r >= rows) continue;
+      const k = (r * N + i) * 4; let packed = 0, road = 0, mud = 0, grass = 0.12;
+      if (done) {
+        const w = stage.at(stage.w, p.s) / 2, e = p.dist - w; packed = e < 0.5 ? stage.packed(p) : 0; road = 1 - sst(-0.05, 0.75, e + 0.25 * vnoise(x / 1.1, z / 1.1, 61)); mud = stage.at(stage.mud, p.s) * (1 - sst(0.5, 2.5, e));
+        grass = (1 - sst(3.0, 9.0, e + 2.0 * vnoise(x / 6, z / 6, 62))) * 0.95 + 0.05;
+      }
+      const open = vnoise(x / 60, z / 60, 42); grass = Math.max(grass, 0.10 + 0.35 * Math.max(0, vnoise(x / 210, z / 210, 41) * -1 + open * 0.3));
+      S[k] = packed * 255; S[k + 1] = road * 255; S[k + 2] = mud * 255; S[k + 3] = Math.min(1, grass) * 255;
+    }
+  }
+  // Normals and hollows
+  const Q = new Uint8Array(rows * N * 4), out = new Float32Array(rows * N);
+  for (let r = 0; r < rows; r++) {
+    const j = r + r0 - g0, up = Math.max(0, j - 1) * N, dn = Math.min(gr - 1, j + 1) * N, c = j * N;
+    for (let i = 0; i < N; i++) {
+      const a = Math.max(0, i - 1), b = Math.min(N - 1, i + 1), dx = (H[c + b] - H[c + a]) / (2 * CELL), dz = (H[dn + i] - H[up + i]) / (2 * CELL), l = 1 / Math.sqrt(1 + dx * dx + dz * dz), k = (r * N + i) * 4;
+      const lap = (H[c + b] + H[c + a] + H[dn + i] + H[up + i] - 4 * H[c + i]);
+      Q[k] = (-dx * l * 0.5 + 0.5) * 255; Q[k + 1] = (-dz * l * 0.5 + 0.5) * 255; Q[k + 2] = Math.max(0, Math.min(255, 128 - lap * 420)); Q[k + 3] = 255; out[r * N + i] = H[c + i];
+    }
+  }
+  post({ type: 'raster', r0, height: out, surface: S, normal: Q }, [out.buffer, S.buffer, Q.buffer]);
+}
+
+/** Road strip with along / across coordinates in the vertices. */
+function strip(stage: Stage): void {
+  const across = [-1.35, -0.75, -0.30, 0.0, 0.12, 0.22, 0.32, 0.42, 0.5, 0.58, 0.68, 0.78, 0.88, 1.0, 1.30, 1.75, 2.35], nA = across.length, ds = 0.5, nS = Math.floor((stage.n - 3) / ds);
+  const pos = new Float32Array(nS * nA * 3), road = new Float32Array(nS * nA * 4), nor = new Float32Array(nS * nA * 3), p = { s: 0, d: 0, i: 0, dist: 0 };
+  for (let j = 0; j < nS; j++) for (let a = 0; a < nA; a++) {
+    const s = 1 + j * ds, w = stage.at(stage.w, s) / 2, u = across[a], d = u <= 0 ? w * -1 + u : u >= 1 ? w + (u - 1) : -w + 2 * w * u;
+    const q = stage.place(s, d), k = (j * nA + a), e = 0.2, dx = (stage.shape(q.x + e, q.z) - stage.shape(q.x - e, q.z)) / (2 * e), dz = (stage.shape(q.x, q.z + e) - stage.shape(q.x, q.z - e)) / (2 * e), l = 1 / Math.sqrt(1 + dx * dx + dz * dz);
+    pos.set([q.x, q.y + (a === 0 || a === nA - 1 ? -0.02 : 0.012), q.z], k * 3); nor.set([-dx * l, l, -dz * l], k * 3); road.set([s, d - stage.at(stage.line, s), d, w], k * 4); void p;
+  }
+  post({ type: 'strip', pos, nor, road, nA, nS }, [pos.buffer, nor.buffer, road.buffer]);
+}
+
+self.onmessage = (e: MessageEvent) => {
+  const m = e.data, stage = new Stage(m.stage);
+  if (m.job === 'raster') raster(stage, m.r0, m.r1);
+  else if (m.job === 'strip') strip(stage);
+  else { const s = buildScatter(stage); post({ type: 'scatter', ...s }, [s.trees.buffer, s.treeStart.buffer, s.plants.buffer, s.plantStart.buffer, s.sky.buffer]); }
+};

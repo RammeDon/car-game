@@ -1,0 +1,58 @@
+import * as THREE from 'three/webgpu';
+import { Fn, float, min, positionWorld, shadow, smoothstep, uniform, vec4, mix } from './tsl.ts';
+import type { N } from './shared.ts';
+
+class LwLight extends THREE.Object3D { target = new THREE.Object3D(); shadow!: THREE.DirectionalLightShadow; castShadow = true; }
+
+/** Render layers used only by shadow cameras. */
+export const LAYER_CAR = 2, LAYER_NEAR = 3, LAYER_FAR = 4;
+
+/**
+ * Sun shadows for a world where only the car moves:
+ *  - far:  the whole forest, drawn once
+ *  - near: sharp shadows around the car, redrawn only after it has moved a few metres
+ *  - car:  a tight map around the car, every frame
+ */
+export class StageShadowNode extends (THREE as unknown as { ShadowBaseNode: new (l: THREE.Light) => any }).ShadowBaseNode {
+  private maps: { light: LwLight; node: N; half: number }[] = [];
+  private centre = uniform(new THREE.Vector3());
+  readonly nearHalf = 46;
+  private last = new THREE.Vector3(1e9, 0, 0);
+  constructor(private sun: THREE.DirectionalLight, private dir: THREE.Vector3, sizes: { car: number; near: number; far: number }, stageBox: THREE.Box3) {
+    super(sun);
+    const mk = (half: number, size: number, layer: number, bias: number, normalBias: number, depth: number, radius: number) => {
+      const l = new LwLight(), s = l.shadow = sun.shadow.clone() as THREE.DirectionalLightShadow, c = s.camera; s.mapSize.set(size, size); s.bias = bias; s.normalBias = normalBias; s.radius = radius;
+      c.left = c.bottom = -half; c.right = c.top = half; c.near = 0; c.far = depth; c.layers.set(layer); c.updateProjectionMatrix(); s.autoUpdate = false; s.needsUpdate = true;
+      this.maps.push({ light: l, node: null, half }); return l;
+    };
+    const ctr = stageBox.getCenter(new THREE.Vector3()), sz = stageBox.getSize(new THREE.Vector3()), far = Math.max(sz.x, sz.z) / 2 + 40;
+    mk(3.6, sizes.car, LAYER_CAR, -0.0012, 0.012, 24, 1.6); mk(this.nearHalf, sizes.near, LAYER_NEAR, -0.0011, 0.05, 260, 1.5); mk(far, sizes.far, LAYER_FAR, -0.0010, 0.25, 2600, 1.2);
+    this.maps[0].light.shadow.autoUpdate = true; this.place(2, ctr, 1300);
+  }
+  private place(i: number, c: THREE.Vector3, back: number): void {
+    const { light, half } = this.maps[i], s = light.shadow, m = new THREE.Matrix4().lookAt(this.dir, new THREE.Vector3(), new THREE.Vector3(0, 1, 0)), inv = m.clone().invert(), q = c.clone().applyMatrix4(inv), tx = 2 * half / s.mapSize.x;
+    q.x = Math.round(q.x / tx) * tx; q.y = Math.round(q.y / tx) * tx; q.applyMatrix4(m); light.position.copy(q).addScaledVector(this.dir, back); light.target.position.copy(q); light.updateMatrixWorld(true); light.target.updateMatrixWorld(true);
+  }
+  /** Follow the car. Returns true when the near map was moved and its casters need refreshing. */
+  follow(car: THREE.Vector3, ahead: THREE.Vector3): boolean {
+    this.place(0, car, 12);
+    const c = car.clone().addScaledVector(ahead, 14);
+    if (c.distanceTo(this.last) < 7) return false;
+    this.last.copy(c); this.centre.value.copy(c); this.place(1, c, 130); this.maps[1].light.shadow.needsUpdate = true; return true;
+  }
+  get nearCentre(): THREE.Vector3 { return this.last; }
+  setup(builder: N): N {
+    if (this.maps[0].node === null) for (const m of this.maps) m.node = (shadow as N)(m.light, m.light.shadow);
+    const [car, near, far] = this.maps.map(m => m.node);
+    return Fn((b: N) => {
+      this.setupShadowPosition(b);
+      const d = positionWorld.sub(this.centre).length(), t = smoothstep(this.nearHalf * 0.70, this.nearHalf * 0.92, d);
+      return min(car, mix(near, far, t));
+    })();
+  }
+  updateBefore(): void {
+    const parent = this.sun.parent; if (!parent) return;
+    for (const { light } of this.maps) if (!light.parent) { parent.add(light); parent.add(light.target); }
+  }
+}
+export { float, vec4 };

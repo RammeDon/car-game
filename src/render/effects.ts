@@ -1,0 +1,92 @@
+import * as THREE from 'three/webgpu';
+import type { Vehicle } from '../physics/vehicle.ts';
+import { DT } from '../physics/sim.ts';
+import { type N, skyAt, U } from './shared.ts';
+import { attribute, cameraPosition, cameraViewMatrix, float, Fn, mix, normalize, positionGeometry, positionWorld, smoothstep, texture, uv, varying, vec2, vec3, vec4 } from './tsl.ts';
+import { noiseAt } from './ground.ts';
+
+/** Soft billowing puffs: four variants in one texture. Red = density, green = how much light reaches in from the top. */
+function puffTexture(): THREE.CanvasTexture {
+  const S = 256, c = document.createElement('canvas'); c.width = c.height = S * 2; const g = c.getContext('2d')!, im = g.createImageData(S * 2, S * 2); let seed = 11; const R = () => { seed = (seed * 48271) % 2147483647; return seed / 2147483647; };
+  for (let q = 0; q < 4; q++) {
+    const n = 46, bx = Array.from({ length: n }, () => { const a = R() * 6.283, r = Math.sqrt(R()) * 0.29; return [0.5 + Math.cos(a) * r, 0.5 + Math.sin(a) * r, 0.05 + R() * 0.13 * (1 - r * 1.6)]; }), d = new Float32Array(S * S);
+    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { let v = 0; for (const [u, w, r] of bx) { const e = ((x / S - u) ** 2 + (y / S - w) ** 2) / (r * r); if (e < 4) v += Math.exp(-e * 1.7) * 0.42; } const ed = Math.hypot(x / S - 0.5, y / S - 0.5); d[y * S + x] = (1 - Math.exp(-v)) * Math.max(0, 1 - (ed / 0.49) ** 4); }
+    for (let x = 0; x < S; x++) { let sh = 0; for (let y = 0; y < S; y++) { const v = d[y * S + x]; sh = sh * 0.975 + v * 0.028; const o = ((y + (q >> 1) * S) * S * 2 + x + (q & 1) * S) * 4; im.data[o] = v * 255; im.data[o + 1] = 255 * Math.exp(-sh * 1.25); im.data[o + 2] = 0; im.data[o + 3] = 255; } }
+  }
+  g.putImageData(im, 0, 0); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.NoColorSpace; t.flipY = false; return t;
+}
+
+class Pool {
+  readonly mesh: THREE.Mesh; readonly a: THREE.InstancedBufferAttribute; readonly b: THREE.InstancedBufferAttribute; readonly geo: THREE.InstancedBufferGeometry; n = 0;
+  constructor(base: THREE.BufferGeometry, mat: THREE.Material, readonly cap: number) {
+    const g = this.geo = new THREE.InstancedBufferGeometry(); g.index = base.index; for (const k of Object.keys(base.attributes)) g.setAttribute(k, base.attributes[k]);
+    this.a = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4).setUsage(THREE.DynamicDrawUsage); this.b = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4).setUsage(THREE.DynamicDrawUsage); g.setAttribute('ia', this.a); g.setAttribute('ib', this.b); g.instanceCount = 0; this.mesh = new THREE.Mesh(g, mat); this.mesh.frustumCulled = false; this.mesh.visible = false;
+  }
+  put(i: number, x: number, y: number, z: number, s: number, p: number, q: number, r: number, t: number): void { const a = this.a.array as Float32Array, b = this.b.array as Float32Array; i *= 4; a[i] = x; a[i + 1] = y; a[i + 2] = z; a[i + 3] = s; b[i] = p; b[i + 1] = q; b[i + 2] = r; b[i + 3] = t; }
+  flush(n: number): void { this.geo.instanceCount = n; this.mesh.visible = n > 0; if (n) for (const q of [this.a, this.b]) { q.clearUpdateRanges(); q.addUpdateRange(0, n * 4); q.needsUpdate = true; } }
+}
+
+interface P { x: number; y: number; z: number; vx: number; vy: number; vz: number; age: number; life: number; s0: number; s1: number; rot: number; vr: number; a: number; f: number; wet: number }
+interface Stone { x: number; y: number; z: number; vx: number; vy: number; vz: number; age: number; s: number; r: number; vr: number }
+
+export class Effects {
+  readonly group = new THREE.Group(); private puffs: P[] = []; private stones: Stone[] = []; private dust: Pool; private rocks: Pool; private acc = [0, 0, 0, 0]; private sacc = [0, 0, 0, 0]; private seed = 3;
+  private trail: { mesh: THREE.Mesh; pos: Float32Array; col: Float32Array; head: number; last: THREE.Vector3; on: boolean[] }[] = []; readonly maxPuffs = 520; private order: number[] = []; readonly SEG = 360;
+  /** Wind carries the dust sideways between the trees. */
+  drift = new THREE.Vector3(0.55, 0, 0.35);
+  constructor(private ground: (x: number, z: number) => number) {
+    const m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide }), a = attribute('ia', 'vec4'), b = attribute('ib', 'vec4'), q = positionGeometry.xy, c = b.x.cos(), s = b.x.sin(), r = vec2(q.x.mul(c).sub(q.y.mul(s)), q.x.mul(s).add(q.y.mul(c)));
+    const right = vec3(cameraViewMatrix[0].x, cameraViewMatrix[1].x, cameraViewMatrix[2].x), up = vec3(cameraViewMatrix[0].y, cameraViewMatrix[1].y, cameraViewMatrix[2].y); m.positionNode = a.xyz.add(right.mul(r.x).add(up.mul(r.y)).mul(a.w));
+    const f = varying(b.z), t = texture(puffTexture(), vec2(f.mod(2), f.div(2).floor()).add(vec2(uv().x, uv().y.oneMinus()).mul(0.984).add(0.008)).mul(0.5)), wet = varying(b.w), v = normalize(positionWorld.sub(cameraPosition)), cs = v.dot(U.sunDir), g = float(0.62), hg = float(1).sub(g.mul(g)).div(float(1).add(g.mul(g)).sub(g.mul(cs).mul(2)).pow(1.5)).mul(0.25);
+    // Lit by the open sky and, against the sun, glowing through
+    const sky = skyAt(positionWorld.xz), body = mix(vec3(0.56, 0.485, 0.385), vec3(0.34, 0.30, 0.25), wet), light = U.haze.mul(sky.mul(0.80)).mul(t.y.mul(0.45).add(0.55)).add(U.sunColor.mul(sky.pow(1.6)).mul(hg.mul(1.15).add(0.16)).mul(t.y));
+    const near = smoothstep(0.5, 2.4, positionWorld.sub(cameraPosition).length()); m.colorNode = vec4(body.mul(light), t.x.mul(varying(b.y)).mul(near)); m.fog = true;
+    const plane = new THREE.PlaneGeometry(1, 1); this.dust = new Pool(plane, m, this.maxPuffs); this.dust.mesh.renderOrder = 10; this.group.add(this.dust.mesh);
+    const sm = new THREE.MeshStandardNodeMaterial({ roughness: 0.9 }); sm.positionNode = Fn(() => { const p = positionGeometry, an = b.x, y = p.y.mul(an.cos()).sub(p.z.mul(an.sin())), z = p.y.mul(an.sin()).add(p.z.mul(an.cos())); return vec3(p.x, y, z).mul(a.w).mul(vec3(1.25, 0.75, 1)).add(a.xyz); })(); sm.colorNode = vec4(vec3(0.33, 0.31, 0.27).mul(varying(b.y)), 1); sm.aoNode = skyAt(positionWorld.xz); this.rocks = new Pool(new THREE.IcosahedronGeometry(1, 0), sm, 260); this.rocks.mesh.receiveShadow = true; this.group.add(this.rocks.mesh);
+    // Tyre marks: a ribbon behind each wheel that darkens and streaks the road
+    const tm = new THREE.MeshStandardNodeMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }), k = attribute('mark', 'vec4'), kv = varying(k), n = noiseAt(vec2(kv.y.mul(0.8), kv.x.mul(0.4))), rib = smoothstep(0.05, 0.35, kv.x.abs().oneMinus()).mul(n.x.mul(1.1).add(0.25)); tm.colorNode = vec4(mix(vec3(0.105, 0.092, 0.072), vec3(0.060, 0.048, 0.034), kv.w), rib.mul(kv.z).clamp(0, 0.85)); tm.roughnessNode = mix(float(0.92), float(0.5), kv.w); tm.aoNode = skyAt(positionWorld.xz); tm.normalNode = cameraViewMatrix.mul(vec4(0, 1, 0, 0)).xyz;
+    for (let i = 0; i < 4; i++) {
+      const S = this.SEG, g2 = new THREE.BufferGeometry(), pos = new Float32Array(S * 6), col = new Float32Array(S * 8), idx: number[] = []; for (let j = 0; j < S - 1; j++) idx.push(j * 2, j * 2 + 2, j * 2 + 1, j * 2 + 1, j * 2 + 2, j * 2 + 3); g2.setAttribute('position', new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage)); g2.setAttribute('mark', new THREE.BufferAttribute(col, 4).setUsage(THREE.DynamicDrawUsage)); g2.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(S * 6).map((_, q2) => q2 % 3 === 1 ? 1 : 0), 3)); g2.setIndex(idx);
+      const mesh = new THREE.Mesh(g2, tm); mesh.frustumCulled = false; mesh.receiveShadow = true; mesh.renderOrder = 1; this.group.add(mesh); this.trail.push({ mesh, pos, col, head: 0, last: new THREE.Vector3(1e9, 0, 0), on: [] });
+    }
+  }
+  private R(): number { this.seed = (this.seed * 48271) % 2147483647; return this.seed / 2147483647; }
+
+  clear(): void { this.puffs.length = this.stones.length = 0; for (const t of this.trail) { t.pos.fill(0); t.col.fill(0); t.mesh.geometry.attributes.position.needsUpdate = true; t.mesh.geometry.attributes.mark.needsUpdate = true; t.last.set(1e9, 0, 0); } }
+
+  /** Called after every physics step. */
+  emit(car: Vehicle): void {
+    const R = () => this.R(), sp = car.speed;
+    for (let i = 0; i < 4; i++) {
+      const w = car.wheels[i]; if (!w.contact) { this.trail[i].last.set(1e9, 0, 0); continue; }
+      const g = w.ground, wet = g.kind === 2 ? 1 : 0, slip = w.force.slipSpeed, dry = g.loose * (1 - wet * 0.8), rear = i > 1 ? 1 : 0.55, rate = dry * rear * (Math.min(1, sp / 26) * 26 + Math.min(1, slip / 9) * 62 + (sp > 6 ? 5 : 0));
+      this.acc[i] += rate * DT;
+      while (this.acc[i] > 1) {
+        this.acc[i] -= 1; if (this.puffs.length >= this.maxPuffs) this.puffs.shift(); const h = Math.min(1, slip / 10), k = 0.10 + 0.14 * R(), up = 0.45 + R() * (0.7 + h * 1.1);
+        this.puffs.push({ x: w.px + (R() - 0.5) * 0.35 - car.F[0] * 0.25, y: w.py + 0.14 + R() * 0.12, z: w.pz + (R() - 0.5) * 0.35 - car.F[2] * 0.25, vx: car.vx * k + w.slipX * -0.16 + (R() - 0.5) * 1.5, vy: up, vz: car.vz * k + w.slipZ * -0.16 + (R() - 0.5) * 1.5, age: 0, life: 2.6 + R() * 3.4, s0: 0.42 + R() * 0.3, s1: 2.8 + R() * 2.9 + h * 1.0, rot: R() * 6.28, vr: (R() - 0.5) * 0.7, a: (0.20 + 0.26 * R()) * (0.55 + 0.45 * h) * dry * (0.45 + 0.55 * Math.min(1, sp / 20)), f: Math.floor(R() * 4), wet });
+      }
+      this.sacc[i] += g.loose * (Math.min(1, slip / 8) * 40 + (sp > 12 ? 3 : 0)) * DT;
+      while (this.sacc[i] > 1) { this.sacc[i] -= 1; if (this.stones.length > 250) this.stones.shift(); const v = 1.5 + slip * 0.55 * R() + sp * 0.12, l = Math.hypot(w.slipX, w.slipZ) || 1; this.stones.push({ x: w.px, y: w.py + 0.05, z: w.pz, vx: car.vx * 0.35 - w.slipX / l * v + (R() - 0.5) * 2.4, vy: 1.2 + R() * (1.6 + slip * 0.22), vz: car.vz * 0.35 - w.slipZ / l * v + (R() - 0.5) * 2.4, age: 0, s: 0.006 + R() * R() * 0.017, r: R() * 6, vr: (R() - 0.5) * 40 }); }
+      // Tyre mark
+      const t = this.trail[i], d = Math.hypot(w.px - t.last.x, w.pz - t.last.z);
+      if (d > 0.22) {
+        const fresh = d > 3, dx = fresh ? car.F[0] : (w.px - t.last.x) / d, dz = fresh ? car.F[2] : (w.pz - t.last.z) / d, half = 0.095 + Math.min(0.05, slip * 0.006), h = t.head, S = this.SEG, str = g.kind > 2 ? 0.25 : Math.min(1, 0.16 + slip * 0.10) * (0.55 + 0.45 * g.loose), lx = dz * half, lz = -dx * half, y = 0.022;
+        const set = (j: number, sd: number, k: number) => { const q = (j * 2 + (sd > 0 ? 0 : 1)); t.pos[q * 3] = w.px + lx * sd; t.pos[q * 3 + 1] = this.ground(w.px + lx * sd, w.pz + lz * sd) + y; t.pos[q * 3 + 2] = w.pz + lz * sd; t.col[q * 4] = sd; t.col[q * 4 + 1] = (t.col[(((j + S - 1) % S) * 2) * 4 + 1] || 0) % 4000 + d % 3; t.col[q * 4 + 2] = k; t.col[q * 4 + 3] = wet; };
+        set(h, 1, fresh ? 0 : str); set(h, -1, fresh ? 0 : str); const nx = (h + 1) % S; for (const q of [nx * 2, nx * 2 + 1]) { t.pos[q * 3] = w.px; t.pos[q * 3 + 1] = w.py; t.pos[q * 3 + 2] = w.pz; t.col[q * 4 + 2] = 0; } t.head = nx; t.last.set(w.px, 0, w.pz); t.mesh.geometry.attributes.position.needsUpdate = true; t.mesh.geometry.attributes.mark.needsUpdate = true;
+      }
+    }
+  }
+
+  update(dt: number, cam: THREE.Vector3): void {
+    const D = this.drift; let n = 0;
+    for (const p of this.puffs) {
+      p.age += dt; const k = Math.exp(-dt * 1.7); p.vx = D.x + (p.vx - D.x) * k; p.vz = D.z + (p.vz - D.z) * k; p.vy = 0.10 + (p.vy - 0.10) * Math.exp(-dt * 1.3); p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.rot += p.vr * dt * Math.exp(-p.age);
+    }
+    this.puffs = this.puffs.filter(p => p.age < p.life); const o = this.order; o.length = this.puffs.length; for (let i = 0; i < o.length; i++) o[i] = i; const dist = (p: P) => (p.x - cam.x) ** 2 + (p.y - cam.y) ** 2 + (p.z - cam.z) ** 2; o.sort((a, b) => dist(this.puffs[b]) - dist(this.puffs[a]));
+    for (const i of o) { const p = this.puffs[i], t = p.age / p.life, s = p.s0 + (p.s1 - p.s0) * (1 - Math.exp(-p.age * 1.05)), al = p.a * Math.min(1, p.age * 9) * (1 - t) ** 1.5; this.dust.put(n++, p.x, p.y + s * 0.16, p.z, s, p.rot, al, p.f, p.wet); } this.dust.flush(n); n = 0;
+    for (const q of this.stones) { q.age += dt; q.vy -= 9.81 * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt; q.r += q.vr * dt; if (q.vy < 0) { const h = this.ground(q.x, q.z) + q.s * 0.6; if (q.y < h) { q.y = h; q.vy *= -0.32; q.vx *= 0.55; q.vz *= 0.55; q.vr *= 0.5; } } }
+    this.stones = this.stones.filter(q => q.age < 2.2); for (const q of this.stones) this.rocks.put(n++, q.x, q.y, q.z, q.s, q.r, 0.7 + (q.s * 731 % 0.6), 0, 0); this.rocks.flush(n);
+  }
+  get counts(): { puffs: number; stones: number } { return { puffs: this.puffs.length, stones: this.stones.length }; }
+}
+export type { N };

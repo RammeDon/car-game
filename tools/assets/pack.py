@@ -39,5 +39,5 @@ if 'ground' in what:
     for k, src in (('packed', 'grass_path_3'), ('loose', 'forest_ground_04'), ('stones', 'brown_mud_rocks_01'), ('mud', 'brown_mud_03'), ('grass', 'forrest_ground_01'), ('forest', 'forest_leaves_02')):
         t = S + f'tex/{src}/'; f = lambda n: next(iter(glob.glob(t + n + '.*'))); d = Image.open(f('Diffuse')).convert('RGB'); n = Image.open(f('nor_gl')).convert('RGB'); arm = Image.open(f('arm')).convert('RGB'); h = Image.open(f('Displacement'))
         h = np.asarray(h).astype('f'); h = h[..., 0] if h.ndim == 3 else h; lo, hi = np.percentile(h, [.5, 99.5]); h = Image.fromarray(np.uint8(np.clip((h - lo) / (hi - lo + 1e-6), 0, 1) * 255)).resize(d.size)
-        # albedo + height in alpha; normal.xy + roughness + ao
-        rgba = d.copy(); rgba.putalpha(h); save(rgba, f'ground/{k}.webp', 90); nx, ny, _ = n.split(); ao, ro, _ = arm.split(); save(Image.merge('RGBA', (nx, ny, ro, ao)), f'ground/{k}_n.webp', 92)
+        # Opaque images only: browsers premultiply alpha when pixels are read back
+        save(d, f'ground/{k}.webp', 90); nx, ny, _ = n.split(); ao, ro, _ = arm.split(); save(Image.merge('RGB', (nx, ny, ro)), f'ground/{k}_n.webp', 92); save(Image.merge('RGB', (h, ao, h)), f'ground/{k}_h.webp', 85)

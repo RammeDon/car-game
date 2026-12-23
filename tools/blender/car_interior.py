@@ -39,7 +39,7 @@ def steering():
     a = np.linspace(0, 2 * math.pi, 49)[:-1]; rr = .165 - .006 * smooth(.6, 1, -np.sin(a)); ringp = np.stack([np.zeros(48), np.cos(a) * rr, np.sin(a) * rr], 1); add('steer_rim', tube(ringp, .0158, 12, closed=True), 'suede')
     k = np.linspace(-.09, .09, 5); add('steer_mark', tube(np.stack([k * 0, np.sin(k) * .1652, np.cos(k) * .1652], 1), .0165, 12), 'yellow')
     sp = [extrude([(-.021, .02), (.021, .02), (.014, .156), (-.014, .156)], -.002, .002, .0008).rot('z', 90) for _ in range(3)]; ang = (90, 210, 330); body = cat(*[Soup(s.P, s.N, s.U).rot('x', k) for s, k in zip(sp, ang)]); P = body.P.copy(); r = np.hypot(P[..., 1], P[..., 2]); P[..., 0] += .045 * smooth(.155, .06, r); body = Soup(P, body.N, body.U)
-    add('steer_hub', cat(body, lathe([(0, -.040), (.030, -.040), (.036, -.044), (.045, -.050), (.045, -.075), (.028, -.08), (.028, -.22)], 24).rot('z', 90)), 'black_gloss'); add('steer_buttons', cat(*[lathe([(0, .012), (.007, .011), (.008, 0)], 10).rot('z', 90).move(-.042 + .0, y, z) for y, z in ((.05, .03), (-.05, .03), (.03, -.05), (-.03, -.05))]), 'red')
+    add('steer_hub', cat(body, lathe([(0, -.040), (.030, -.040), (.036, -.044), (.045, -.050), (.045, -.075), (.028, -.08), (.028, -.22)], 24).rot('z', 90)), 'black_gloss'); add('steer_buttons', cat(*[lathe([(0, .012), (.007, .011), (.008, 0)], 10).rot('z', 90).move(.036, y, z) for y, z in ((.05, .03), (-.05, .03), (.03, -.05), (-.03, -.05))]), 'red')
 
 def seat(s):
     # Shell as a grid: across the seat and up from the thigh edge over the back to the head rest

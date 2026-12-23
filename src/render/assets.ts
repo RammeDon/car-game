@@ -1,0 +1,103 @@
+import * as THREE from 'three/webgpu';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
+import { WORLD } from '../game/layout.ts';
+import type { StageData } from '../game/layout.ts';
+import type { Scatter } from '../game/scatter.ts';
+
+export const BASE = `${import.meta.env.BASE_URL}assets/`;
+export const MAP_N = 4096;
+
+export interface StripData { pos: Float32Array; nor: Float32Array; road: Float32Array; nA: number; nS: number }
+export interface World {
+  stage: StageData;
+  height: Float32Array; heightTex: THREE.DataTexture; normalTex: THREE.DataTexture; surfTex: THREE.DataTexture; skyTex: THREE.DataTexture;
+  scatter: Scatter; strip: StripData;
+}
+export type Progress = (part: string, done: number) => void;
+
+function dataTexture(data: ArrayBufferView, w: number, h: number, format: THREE.PixelFormat, type: THREE.TextureDataType, mips: boolean, name: string): THREE.DataTexture {
+  const t = new THREE.DataTexture(data as never, w, h, format, type); t.name = name; t.colorSpace = THREE.NoColorSpace;
+  t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.magFilter = mips ? THREE.LinearFilter : THREE.NearestFilter; t.minFilter = mips ? THREE.LinearMipmapLinearFilter : THREE.NearestFilter; t.generateMipmaps = mips; t.needsUpdate = true; return t;
+}
+
+/** Builds the world in parallel workers. */
+export async function loadWorld(progress: Progress): Promise<World> {
+  const stage = await (await fetch(BASE + 'stage/stage.json')).json() as StageData;
+  const N = MAP_N, height = new Float32Array(N * N), surf = new Uint8Array(N * N * 4), nor = new Uint8Array(N * N * 4);
+  let scatter!: Scatter, strip!: StripData;
+  const strips = 8, jobs: object[] = [{ job: 'scatter' }, { job: 'strip' }]; for (let i = 0; i < strips; i++) jobs.push({ job: 'raster', r0: i * N / strips, r1: (i + 1) * N / strips });
+  const total = jobs.length; let done = 0; const workers = Math.max(2, Math.min(6, (navigator.hardwareConcurrency || 4) - 1));
+  await Promise.all(Array.from({ length: workers }, () => new Promise<void>((resolve, reject) => {
+    const w = new Worker(new URL('./world.worker.ts', import.meta.url), { type: 'module' });
+    const next = () => { const j = jobs.shift(); if (j) w.postMessage({ ...j, stage }); else { w.terminate(); resolve(); } };
+    w.onerror = e => reject(new Error('world worker: ' + e.message));
+    w.onmessage = e => {
+      const m = e.data;
+      if (m.type === 'raster') { height.set(m.height, m.r0 * N); surf.set(m.surface, m.r0 * N * 4); nor.set(m.normal, m.r0 * N * 4); } else if (m.type === 'strip') strip = m; else scatter = m;
+      progress('stage', ++done / total); next();
+    };
+    next();
+  })));
+  return {
+    stage, height, scatter, strip,
+    heightTex: dataTexture(height, N, N, THREE.RedFormat, THREE.FloatType, false, 'height'), normalTex: dataTexture(nor, N, N, THREE.RGBAFormat, THREE.UnsignedByteType, true, 'normal'),
+    surfTex: dataTexture(surf, N, N, THREE.RGBAFormat, THREE.UnsignedByteType, true, 'surface'), skyTex: dataTexture(scatter.sky, WORLD / 2, WORLD / 2, THREE.RedFormat, THREE.UnsignedByteType, true, 'sky'),
+  };
+}
+
+const imageLoader = new THREE.ImageBitmapLoader(); imageLoader.setOptions({ imageOrientation: 'none', premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
+export async function tex(url: string, srgb: boolean, repeat = true): Promise<THREE.Texture> {
+  const im = await imageLoader.loadAsync(BASE + url), t = new THREE.Texture(im); t.name = url; t.flipY = false; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+  t.wrapS = t.wrapT = repeat ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping; t.anisotropy = 8; t.needsUpdate = true; return t;
+}
+async function pixels(url: string, size: number): Promise<Uint8ClampedArray> {
+  const b = await createImageBitmap(await (await fetch(BASE + url)).blob(), { colorSpaceConversion: 'none' }), c = new OffscreenCanvas(size, size), g = c.getContext('2d', { willReadFrequently: true })!; g.drawImage(b, 0, 0, size, size); b.close(); return g.getImageData(0, 0, size, size).data;
+}
+
+export const GROUND_LAYERS = ['packed', 'loose', 'stones', 'mud', 'grass', 'forest'];
+export interface GroundTextures { a: THREE.DataArrayTexture; b: THREE.DataArrayTexture }
+/** Layer arrays. a = colour + height, b = normal.xy + roughness + occlusion. */
+export async function loadGround(size: number, progress: Progress): Promise<GroundTextures> {
+  const n = GROUND_LAYERS.length, A = new Uint8Array(size * size * 4 * n), B = new Uint8Array(size * size * 4 * n); let done = 0;
+  await Promise.all(GROUND_LAYERS.map(async (k, l) => {
+    const [c, m, h] = await Promise.all([pixels(`ground/${k}.webp`, size), pixels(`ground/${k}_n.webp`, size), pixels(`ground/${k}_h.webp`, size)]), o = l * size * size * 4;
+    for (let i = 0; i < c.length; i += 4) { A[o + i] = c[i]; A[o + i + 1] = c[i + 1]; A[o + i + 2] = c[i + 2]; A[o + i + 3] = h[i]; B[o + i] = m[i]; B[o + i + 1] = m[i + 1]; B[o + i + 2] = m[i + 2]; B[o + i + 3] = h[i + 1]; }
+    progress('ground', ++done / n);
+  }));
+  const mk = (d: Uint8Array, srgb: boolean, name: string) => { const t = new THREE.DataArrayTexture(d as never, size, size, n); t.name = name; t.format = THREE.RGBAFormat; t.type = THREE.UnsignedByteType; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; return t; };
+  return { a: mk(A, true, 'ground-a'), b: mk(B, false, 'ground-b') };
+}
+
+/** Tiling noise: four independent octave mixes. */
+export function noiseTexture(size = 256): THREE.DataTexture {
+  const d = new Uint8Array(size * size * 4); let seed = 7; const rnd = () => { seed = (Math.imul(seed, 1664525) + 1013904223) | 0; return ((seed >>> 8) & 0xffff) / 65535; };
+  for (let ch = 0; ch < 4; ch++) {
+    const f = new Float32Array(size * size);
+    for (let o = 0, cells = [4, 8, 5, 16][ch], amp = 1; o < 5 && cells <= size / 2; o++, cells *= 2, amp *= 0.55) {
+      const g = new Float32Array(cells * cells).map(rnd);
+      for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) { const u = x / size * cells, v = y / size * cells, i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, s = a * a * (3 - 2 * a), t = b * b * (3 - 2 * b), q = (p: number, r: number) => g[((r + cells) % cells) * cells + ((p + cells) % cells)]; f[y * size + x] += amp * ((q(i, j) * (1 - s) + q(i + 1, j) * s) * (1 - t) + (q(i, j + 1) * (1 - s) + q(i + 1, j + 1) * s) * t); }
+    }
+    let lo = 1e9, hi = -1e9; for (const v of f) { lo = Math.min(lo, v); hi = Math.max(hi, v); } for (let i = 0; i < f.length; i++) d[i * 4 + ch] = 255 * (f[i] - lo) / (hi - lo);
+  }
+  const t = dataTexture(d, size, size, THREE.RGBAFormat, THREE.UnsignedByteType, true, 'noise'); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
+}
+
+export const loadGLB = async (url: string): Promise<Map<string, THREE.Mesh>> => {
+  const g = await new GLTFLoader().loadAsync(BASE + url), m = new Map<string, THREE.Mesh>(); g.scene.traverse(o => { if ((o as THREE.Mesh).isMesh) m.set(o.name, o as THREE.Mesh); }); return m;
+};
+
+export interface SkyInfo { texture: THREE.DataTexture; sun: THREE.Vector3; sunColor: THREE.Color; haze: THREE.Color; glow: THREE.Color; zenith: THREE.Color }
+/** Loads the sky, measures the sun and haze, and swaps the mirrored lower half for ground light. */
+export async function loadSky(): Promise<SkyInfo> {
+  const t = await new HDRLoader().setDataType(THREE.FloatType).loadAsync(BASE + 'sky/sky.hdr') as THREE.DataTexture, d = t.image.data as Float32Array, w = t.image.width, h = t.image.height, ch = d.length / (w * h);
+  let best = 0, bx = 0, by = 0; for (let y = 0; y < h / 2; y++) for (let x = 0; x < w; x++) { const i = (y * w + x) * ch, l = d[i] + d[i + 1] + d[i + 2]; if (l > best) { best = l; bx = x; by = y; } }
+  const dir = (x: number, y: number) => { const u = (x + 0.5) / w, v = 1 - (y + 0.5) / h, th = (u - 0.5) * 2 * Math.PI, ph = (v - 0.5) * Math.PI; return new THREE.Vector3(Math.cos(ph) * Math.cos(th), Math.sin(ph), Math.cos(ph) * Math.sin(th)); };
+  const sun = dir(bx, by).normalize(), haze = [0, 0, 0], glow = [0, 0, 0], zen = [0, 0, 0]; let nh = 0, ng = 0, nz = 0;
+  for (let y = 0; y < h / 2; y += 4) for (let x = 0; x < w; x += 4) { const v = dir(x, y), i = (y * w + x) * ch, c = v.dot(sun); if (v.y < 0.12) { if (c > 0.72) { for (let k = 0; k < 3; k++) glow[k] += d[i + k]; ng++; } else if (c < 0.3) { for (let k = 0; k < 3; k++) haze[k] += d[i + k]; nh++; } } else if (v.y > 0.7) { for (let k = 0; k < 3; k++) zen[k] += d[i + k]; nz++; } }
+  const C = (a: number[], n: number) => new THREE.Color(a[0] / n, a[1] / n, a[2] / n), H = C(haze, nh);
+  // Tame the sun disc (the directional light supplies it) and fill the ground half with dim bounced light
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = (y * w + x) * ch; if (y < h * 0.5) { const m = Math.max(d[i], d[i + 1], d[i + 2]), lim = 14; if (m > lim) for (let k = 0; k < 3; k++) d[i + k] *= lim / m; } else { const f = Math.min(1, (y / h - 0.5) / 0.06), g = [0.20 * H.r, 0.19 * H.g, 0.13 * H.b], src = (Math.floor(h * 0.5) - 1) * w + x; for (let k = 0; k < 3; k++) d[i + k] = d[src * ch + k] * (1 - f) + g[k] * f; } }
+  t.mapping = THREE.EquirectangularReflectionMapping; t.colorSpace = THREE.LinearSRGBColorSpace; t.needsUpdate = true; t.minFilter = t.magFilter = THREE.LinearFilter; t.generateMipmaps = false;
+  return { texture: t, sun, sunColor: new THREE.Color(1, 0.93, 0.82), haze: H, glow: C(glow, ng), zenith: C(zen, nz) };
+}

@@ -1,0 +1,60 @@
+import * as THREE from 'three/webgpu';
+import { cameraPosition, cameraViewMatrix, Fn, floor, float, fract, ivec2, mat4, mix, mrt, normalize, positionWorld, screenCoordinate, smoothstep, texture, textureLoad, uniform, vec2, vec3, vec4 } from './tsl.ts';
+import { WORLD } from '../game/layout.ts';
+import { MAP_N, type SkyInfo, type World } from './assets.ts';
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+export type N = any;
+
+/** Uniforms shared by all materials. */
+export const U = {
+  time: uniform(0), wind: uniform(new THREE.Vector2(0.8, 0.6)),
+  sunDir: uniform(new THREE.Vector3(0, 1, 0)), sunColor: uniform(new THREE.Color(1, 1, 1)), haze: uniform(new THREE.Color(1, 1, 1)), glow: uniform(new THREE.Color(1, 1, 1)), zenith: uniform(new THREE.Color(1, 1, 1)),
+  fogDensity: uniform(0.0032), fogHeight: uniform(0), ambient: uniform(1),
+  /** World to car and back for reflections, contact shade and motion. */
+  carInv: uniform(new THREE.Matrix4()), carPrev: uniform(new THREE.Matrix4()), carOn: uniform(1),
+  viewProj: uniform(new THREE.Matrix4()), prevViewProj: uniform(new THREE.Matrix4()),
+  eye: uniform(new THREE.Vector3()), dirt: uniform(0), wet: uniform(0), brake: uniform(0), lamps: uniform(1),
+};
+
+export let W!: World;
+export function setWorld(w: World, sky: SkyInfo): void { W = w; U.sunDir.value.copy(sky.sun); U.haze.value.copy(sky.haze); U.glow.value.copy(sky.glow); U.zenith.value.copy(sky.zenith); }
+
+const HALF = WORLD / 2, CELL = WORLD / MAP_N;
+export const mapUV = (xz: N): N => xz.add(HALF).div(WORLD);
+
+/** Ground height with manual filtering, so it works in vertex shaders on both backends. */
+export const heightAt = (xz: N): N => Fn(([p]: [N]) => {
+  const t = p.add(HALF).div(CELL).sub(0.5).toVar(), i = floor(t).toVar(), f = fract(t).toVar(), b = ivec2(i).toVar(), m = ivec2(MAP_N - 1), z = ivec2(0);
+  const L = (x: number, y: number) => textureLoad(W.heightTex, b.add(ivec2(x, y)).clamp(z, m), 0).r;
+  return mix(mix(L(0, 0), L(1, 0), f.x), mix(L(0, 1), L(1, 1), f.x), f.y);
+})(xz);
+
+/** Terrain normal in world space, from the map. */
+export const mapNormal = (xz: N): N => { const n = texture(W.normalTex, mapUV(xz)).xy.sub(0.5).mul(2).toVar(); return vec3(n.x, n.dot(n).oneMinus().max(0.04).sqrt(), n.y); };
+export const skyAt = (xz: N): N => texture(W.skyTex, mapUV(xz)).r;
+export const toView = (n: N): N => normalize(cameraViewMatrix.mul(vec4(n, 0)).xyz);
+
+/** Motion vectors from world position: exact for everything static, and for the car through its own previous pose. */
+const motion = (prevWorld: N): N => { const a = U.viewProj.mul(vec4(positionWorld, 1)), b = U.prevViewProj.mul(vec4(prevWorld, 1)); return a.xy.div(a.w).sub(b.xy.div(b.w)); };
+export const staticVelocity = (): N => motion(positionWorld);
+export const carVelocity = (): N => motion(U.carPrev.mul(U.carInv).mul(vec4(positionWorld, 1)).xyz);
+export const carMRT = (): N => mrt({ velocity: carVelocity() });
+
+/** Screen-door fade that temporal anti-aliasing turns into a smooth blend. */
+export const dither = (): N => fract(vec3(0.06711056, 0.00583715, 52.9829189).x.mul(screenCoordinate.x).add(float(0.00583715).mul(screenCoordinate.y)).fract().mul(52.9829189).add(U.time.mul(7.13)));
+
+/** Haze: thicker low down, brighter towards the sun. */
+export const hazeColor = (dir: N): N => { const s = dir.dot(U.sunDir).max(0).toVar(); return mix(U.haze, U.glow, s.pow(5).mul(0.85)).mul(mix(float(1), float(0.86), smoothstep(0.02, 0.45, dir.y))); };
+export const hazeAmount = (p: N): N => Fn(([w]: [N]) => {
+  const d = w.sub(cameraPosition).toVar(), l = d.length().toVar(), k = float(0.030), h0 = cameraPosition.y.sub(U.fogHeight).max(-10).toVar(), dy = d.y.mul(k).toVar();
+  const slope = dy.abs().greaterThan(1e-3).select(float(1).sub(dy.negate().exp()).div(dy), float(1)); // height falloff integrated along the ray
+  return float(1).sub(l.mul(U.fogDensity).mul(h0.mul(k).negate().exp()).mul(slope).negate().exp()).clamp(0, 0.985);
+})(p);
+
+/** Darkening of the ground under and beside the car. */
+export const carShade = (p: N): N => Fn(([w]: [N]) => {
+  const q = U.carInv.mul(vec4(w, 1)).xyz.toVar(), d = vec2(q.x.abs().sub(0.72), q.z.abs().sub(1.95)).max(0).length(), up = smoothstep(0.75, -0.05, q.y.abs());
+  return mix(float(1), smoothstep(-0.25, 0.75, d).mul(0.80).add(0.20), up.mul(U.carOn));
+})(p);
+export { mat4 };
