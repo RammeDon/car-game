@@ -1,15 +1,16 @@
 import { PRESET_SETTINGS } from '../aids.ts';
 
 /** One line on the options screen. A `bar` runs from 0 to 1. */
-export interface Setting { key: string; name: string; start: string; options?: [value: string, name: string][]; bar?: boolean }
+export interface Setting { key: string; name: string; start: string; options?: [value: string, name: string][]; bar?: boolean; /** End of the bar, 1 if not given. */ most?: number }
 const on: [string, string][] = [['1', 'On'], ['0', 'Off']];
 export const GROUPS: { name: string; list: Setting[] }[] = [
   { name: 'Driving', list: [
     { key: 'help', name: 'Driving help', start: 'full', options: [['full', 'Full'], ['slides', 'Slides'], ['off', 'Off'], ['custom', 'Custom']] }, { key: 'gearbox', name: 'Gearbox', start: 'auto', options: [['auto', 'Automatic'], ['manual', 'Manual']] },
     { key: 'aidCounter', name: 'Countersteering', start: '1', options: [['0', 'Off'], ['0.25', 'Little'], ['0.5', 'Some'], ['0.85', 'Strong'], ['1', 'Full']] }, { key: 'aidAngle', name: 'Slide angle', start: 'small', options: [['small', 'Small'], ['large', 'Large'], ['free', 'Very large']] },
     { key: 'aidLimit', name: 'Steering limit', start: '1', options: [['0', 'Off'], ['0.4', 'Little'], ['0.75', 'Some'], ['1', 'Full']] }, { key: 'aidBrake', name: 'Anti-lock brakes', start: '1', options: [['0', 'Off'], ['0.5', 'Some'], ['1', 'On']] }, { key: 'aidTraction', name: 'Traction control', start: '0', options: [['0', 'Off'], ['0.5', 'Some'], ['1', 'Full']] },
+    { key: 'rumble', name: 'Vibration', start: '1', bar: true, most: 1.5 },
   ] },
-  { name: 'Picture', list: [{ key: 'quality', name: 'Quality', start: 'high', options: [['low', 'Low'], ['medium', 'Medium'], ['high', 'High']] }, { key: 'feel', name: 'Speed effects', start: 'strong', options: [['off', 'Off'], ['normal', 'Normal'], ['strong', 'Strong']] }] },
+  { name: 'Picture', list: [{ key: 'full', name: 'Full screen', start: '0', options: on }, { key: 'quality', name: 'Quality', start: 'high', options: [['low', 'Low'], ['medium', 'Medium'], ['high', 'High']] }, { key: 'feel', name: 'Speed effects', start: 'strong', options: [['off', 'Off'], ['normal', 'Normal'], ['strong', 'Strong']] }] },
   { name: 'Sound', list: [{ key: 'volume', name: 'Car and world', start: '0.8', bar: true }, { key: 'music', name: 'Music volume', start: '0.8', bar: true }, { key: 'musicDrive', name: 'Music while driving', start: '1', options: on }] },
 ];
 export const ALL = GROUPS.flatMap(g => g.list);
@@ -33,5 +34,5 @@ export class Settings {
     try { this.store?.setItem('gravel-settings', JSON.stringify(v)); } catch { /* settings last until the page is closed */ } for (const k of tell) this.changed(k, v[k]);
   }
   /** One step up or down. Lists go round, except that nobody steps into "Custom". */
-  move(s: Setting, d: number): void { if (s.bar) { this.set(s.key, Math.max(0, Math.min(1, Number(this.v[s.key]) + d * 0.05)).toFixed(2)); return; } const l = s.options!.map(o => o[0]).filter(o => s.key !== 'help' || o !== 'custom'), i = l.indexOf(this.v[s.key]); this.set(s.key, l[(i + d + l.length) % l.length]); }
+  move(s: Setting, d: number): void { if (s.bar) { this.set(s.key, Math.max(0, Math.min(s.most ?? 1, Number(this.v[s.key]) + d * 0.05)).toFixed(2)); return; } const l = s.options!.map(o => o[0]).filter(o => s.key !== 'help' || o !== 'custom'), i = l.indexOf(this.v[s.key]); this.set(s.key, l[(i + d + l.length) % l.length]); }
 }

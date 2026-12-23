@@ -12,12 +12,14 @@ import { AutoDriver } from './autodriver.ts';
 import { aidsFrom } from './aids.ts';
 import { Bench } from './bench.ts';
 import { Control } from './control.ts';
+import { FullScreen } from './fullscreen.ts';
 import { clock, Hud } from './hud.ts';
 import { Input } from './input.ts';
 import { Look } from './look.ts';
 import { stageOf } from './stages.ts';
 import { bestTime, SECTORS, Sectors, signed } from './sectors.ts';
 import { LIMIT, Limits, Return, type Verdict } from './limits.ts';
+import { Rumble } from './rumble.ts';
 import { LEVELS } from './speedfeel.ts';
 import type { RoadPoint } from './stage.ts';
 import { Stage } from './stage.ts';
@@ -30,8 +32,8 @@ const store = (): Storage | null => { try { return localStorage; } catch { retur
 const frame = (): Promise<unknown> => new Promise(r => requestAnimationFrame(r));
 
 class Game {
-  sound = new Sound(); music = new Music(); /** For the picture and sound tests. */ readonly debug = { U, THREE, Mixer, fetchClips }; private bench: Bench | null = null;
-  state: State = 'loading'; stage!: Stage; /** The car on the stage, and the one that stands in the garage. */ sim!: Sim; hall!: Sim; view!: View; control = new Control(); hud: Hud; ui: Ui; input: Input; look = new Look(); sectors!: Sectors; private gains: { time: number; gain: number | null }[] = []; private lockLost = -1e9; auto!: AutoDriver; time = 0; count = 0; private acc = 0; private last = 0; private prev = makePose(); private hallPrev = makePose(); private rp: RoadPoint = { s: 0, d: 0, i: 0, dist: 0 }; s = 0; private before: State = 'driving'; private fpsOn = params.has('fps'); private frames: number[] = []; penalty = 0; limits!: Limits; private back = new Return(); private warned = false; private shifts = 0; private jolt = 0; manualLoop = params.has('test'); opt: Options;
+  sound = new Sound(); music = new Music(); readonly rumble = new Rumble(); private full = new FullScreen(on => { const s = this.ui.settings; if (s.v.full !== (on ? '1' : '0')) s.set('full', on ? '1' : '0'); this.ui.refresh(); }); /** For the picture and sound tests. */ readonly debug = { U, THREE, Mixer, fetchClips }; private bench: Bench | null = null;
+  state: State = 'loading'; stage!: Stage; /** The car on the stage, and the one that stands in the garage. */ sim!: Sim; hall!: Sim; view!: View; control = new Control(); hud: Hud; ui: Ui; input: Input; look = new Look(); sectors!: Sectors; private gains: { time: number; gain: number | null }[] = []; private lockLost = -1e9; auto!: AutoDriver; time = 0; count = 0; private acc = 0; private last = 0; private prev = makePose(); private hallPrev = makePose(); private rp: RoadPoint = { s: 0, d: 0, i: 0, dist: 0 }; s = 0; private before: State = 'driving'; private fpsOn = params.has('fps'); private frames: number[] = []; penalty = 0; limits!: Limits; private back = new Return(); private warned = false; private shifts = 0; manualLoop = params.has('test'); opt: Options;
   /** Which stage stands, and which one is being loaded. */ on = ''; private coming: { id: string; stop: AbortController; done: Promise<unknown> } | null = null; /** Pictures still wanted although the game is paused. */ private still = 0; private engineOn = 0;
   /** This run so far: top speed (km/h), longest flight (m), small trees. */ private run = { top: 0, jump: 0, air: 0, trees: 0 };
   constructor() {
@@ -40,7 +42,7 @@ class Game {
       drive: id => void this.drive(id), resume: () => this.resume(), restart: () => this.restart(), home: () => this.home(), setting: (k, v) => this.setting(k, v), sound: k => this.sound.click(k), best: key => bestTime(store(), key), screen: s => this.scene(s),
       music: { list: () => M.songs.map(s => ({ id: s.id, title: s.title, artist: s.artist, use: s.use, on: M.enabled.has(s.id) })), now: () => M.song ? { id: M.song.id, title: M.song.title, artist: M.song.artist, playing: M.playing, share: M.duration > 0 ? M.position / M.duration : 0 } : null, next: () => M.next(), prev: () => M.prev(), toggle: () => M.toggle(), play: id => M.play(id), allow: (id, on) => M.enable(id, on) },
     }, store()); M.onSong = s => this.ui.song(s.title, s.artist); const v = this.ui.settings.v; for (const k of ['volume', 'music', 'musicDrive']) this.setting(k, v[k]);
-    this.input = new Input(a => this.action(a)); this.input.onPad = k => this.ui.found(k); this.input.onAny = () => { this.wake(); if (this.ui.screen !== 'title') return false; this.ui.nav('menu-ok'); return true; }; addEventListener('pointerdown', () => { if (this.state !== 'loading') this.wake(); });
+    this.input = new Input(a => this.action(a)); this.input.strength = Number(v.rumble); this.input.onPad = k => this.ui.found(k); this.input.onAny = () => { this.wake(); if (this.ui.screen !== 'title') return false; if (v.full === '1') void this.full.set(true); this.ui.nav('menu-ok'); return true; }; addEventListener('pointerdown', () => { if (this.state !== 'loading') this.wake(); });
     // While driving the mouse belongs to the camera. Escape gives it back, which pauses the game as well
     document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && (this.state === 'driving' || this.state === 'countdown')) { this.action('pause'); this.lockLost = performance.now(); } });
     canvas.addEventListener('click', () => { if (!this.ui.open && !document.pointerLockElement) this.capture(); }); // browsers refuse it for a moment after Escape
@@ -48,7 +50,8 @@ class Game {
     this.opt = { ...DEFAULTS, webgl: params.has('webgl'), offscreen: params.has('offscreen') }; if (q === 'medium') Object.assign(this.opt, { scale: 0.67, quality: 0.8, blur: 8, shadow: { car: 1024, near: 2048, far: 4096 } }); if (q === 'low') Object.assign(this.opt, { scale: 0.55, quality: 0.6, blur: 0, ground: 1024, shadow: { car: 512, near: 1536, far: 4096 } });
     for (const k of ['scale', 'blur', 'ground', 'quality'] as const) if (params.has(k)) this.opt[k] = Number(params.get(k)); if (params.has('notaa')) this.opt.taa = false; if (params.has('shadow')) { const s = Number(params.get('shadow')); this.opt.shadow = { car: s / 4, near: s / 2, far: s }; }
   }
-  setting(k: string, v: string): void { if (k === 'help' || k.startsWith('aid')) this.control.aids = aidsFrom(this.ui.settings.v); if (k === 'volume') this.sound.volume = Number(v); if (k === 'music') this.music.volume = Number(v); if (k === 'musicDrive') this.music.inDrive = v === '1'; if (k === 'feel') this.feel(v); if (k === 'gearbox' && this.sim) this.sim.car.autoShift = v !== 'manual'; }
+  setting(k: string, v: string): void { if (k === 'help' || k.startsWith('aid')) this.control.aids = aidsFrom(this.ui.settings.v); if (k === 'volume') this.sound.volume = Number(v); if (k === 'music') this.music.volume = Number(v); if (k === 'musicDrive') this.music.inDrive = v === '1'; if (k === 'full') void this.full.set(v === '1'); if (k === 'rumble') { this.input.strength = Number(v); if (this.ui.open) this.taste = 0.45; } if (k === 'feel') this.feel(v); if (k === 'gearbox' && this.sim) this.sim.car.autoShift = v !== 'manual'; }
+  /** Seconds of vibration to try out while its slider moves. */ private taste = 0;
   /** Speed effects: off, normal or strong. */
   feel(v: string): void { const l = LEVELS[v] ?? 1; if (this.view?.cameras) this.view.cameras.level = l; this.sound.feed.level = l; }
 
@@ -93,7 +96,7 @@ class Game {
   resume(): void { if (this.state === 'paused' && performance.now() - this.lockLost > 400) { this.wake(); this.go(this.before); } }
   /** Back to the start line with a fresh clock. */
   restart(): void {
-    this.wake(); this.place(this.stage.data.startS, 0); this.view.effects.clear(); this.view.flames.clear(); this.view.felled.clear(); this.sim.regrow(); this.time = 0; this.penalty = 0; this.back.cancel(); this.hud.fade(0); this.hud.warn(''); this.hud.message(''); this.warned = false; this.sectors.start(); this.gains = []; this.run = { top: 0, jump: 0, air: 0, trees: 0 }; this.count = 3.999; U.dirt.value = 0.12; this.go('countdown');
+    this.wake(); this.place(this.stage.data.startS, 0); this.view.effects.clear(); this.view.flames.clear(); this.view.felled.clear(); this.rumble.clear(); this.sim.regrow(); this.time = 0; this.penalty = 0; this.back.cancel(); this.hud.fade(0); this.hud.warn(''); this.hud.message(''); this.warned = false; this.sectors.start(); this.gains = []; this.run = { top: 0, jump: 0, air: 0, trees: 0 }; this.count = 3.999; U.dirt.value = 0.12; this.go('countdown');
   }
   /** Sound may only start after a button has been pressed. */
   private wake(): void { void this.sound.start(); if (this.sound.ctx) this.music.attach(this.sound.ctx, this.sound.out ?? undefined); }
@@ -105,6 +108,7 @@ class Game {
     const r = this.sectors.rival, rows: Row[] = this.gains.map((g, i) => ({ name: `Sector ${i + 1}`, time: clock(g.time), best: r ? clock(r[i]) : '', diff: g.gain })); if (total !== null) rows.push({ name: 'Stage', time: clock(total), best: before ? clock(before) : '', diff: before ? total - before : null }); return rows;
   }
   action(a: string): void {
+    if (a === 'full') { this.ui.settings.set('full', this.full.on ? '0' : '1'); return; }
     if (a.startsWith('song')) { if (a === 'song-next') this.music.next(); else if (a === 'song-prev') this.music.prev(); else this.music.toggle(); return; }
     if (a.startsWith('menu')) { if (a === 'menu-back' && this.state === 'paused' && performance.now() - this.lockLost < 400) return; /* the same Escape that gave the mouse back */ this.ui.nav(a); return; }
     const car = this.sim?.car; if (!car || this.ui.open) return;
@@ -124,7 +128,7 @@ class Game {
   step(): void {
     const car = this.sim.car, st = this.state; savePose(this.sim, this.prev);
     if (st === 'demo') this.auto.update(DT); else if (st === 'finished') this.rollOut(car); else { this.control.update(car, this.input.raw, DT); if (st === 'countdown') { car.input.handbrake = 1; car.input.brake = 0; } if (st === 'ready' || st === 'loading') { car.input.throttle = 0; car.input.handbrake = 1; } }
-    this.sim.step(); for (const a of car.engine.events.bangs) { this.view.cameras.knock(a * 0.4); this.view.flames.bang(a); } if (car.shiftCount !== this.shifts) { this.shifts = car.shiftCount; this.view.cameras.knock(0.6); } this.sound.step(this.sim); if (this.sim.snaps.length) { this.run.trees += this.sim.snaps.length; for (const q of this.sim.snaps) { this.view.snap(q); this.jolt = Math.max(this.jolt, 0.25 + q.loss * 0.2); } this.sim.snaps.length = 0; } this.view.effects.emit(car); if (st === 'driving') { this.watch(); this.s = this.limits.here; } else if (this.stage.project(car.px, car.pz, this.rp)) this.s = this.rp.s;
+    this.sim.step(); for (const a of car.engine.events.bangs) { this.view.cameras.knock(a * 0.4); this.view.flames.bang(a); } if (car.shiftCount !== this.shifts) { this.shifts = car.shiftCount; this.view.cameras.knock(0.6); } this.rumble.step(this.sim); this.sound.step(this.sim); if (this.sim.snaps.length) { this.run.trees += this.sim.snaps.length; for (const q of this.sim.snaps) { this.view.snap(q); } this.sim.snaps.length = 0; } this.view.effects.emit(car); if (st === 'driving') { this.watch(); this.s = this.limits.here; } else if (this.stage.project(car.px, car.pz, this.rp)) this.s = this.rp.s;
     // Dirt builds up with distance, faster through mud
     const mud = this.stage.at(this.stage.mud, this.s); U.dirt.value = Math.min(1, U.dirt.value + car.speed * DT * (0.00020 + mud * 0.0011)); U.wet.value += ((mud > 0.3 ? 1 : 0) - U.wet.value) * DT * (mud > 0.3 ? 0.8 : 0.03);
     if (st === 'countdown') { this.count -= DT; if (this.count <= 0) { this.state = 'driving'; this.hud.flash('Go', '', 0.9); } else this.hud.message(String(Math.ceil(this.count)), 'Hold the throttle, release on Go'); }
@@ -149,13 +153,13 @@ class Game {
   /** One picture of the stage. */
   private picture(dt: number): void { this.view.frame(this.sim, this.prev, this.acc / DT, dt, { distance: Math.max(0, this.s - this.stage.data.startS), time: this.time, s: this.s }); }
   tick(dt: number): void {
-    this.input.poll(dt); if (this.state === 'garage') { this.hallTick(dt); return; } if (this.state === 'staging' || this.state === 'loading') { if (this.hall) this.sound.frame(this.hall, false, 0); return; }
+    this.input.poll(dt); if (this.state !== 'driving') { this.taste -= dt; this.input.rumble(this.taste > 0 ? { low: 0.34, high: 0.30, left: 0, right: 0 } : null); } if (this.state === 'garage') { this.hallTick(dt); return; } if (this.state === 'staging' || this.state === 'loading') { if (this.hall) this.sound.frame(this.hall, false, 0); return; }
     if (this.state === 'paused') { this.sound.frame(this.sim, false, 0); if (this.still > 0) { this.still--; this.picture(1 / 60); } return; } // the picture stands, and so does the graphics card
     const inside = this.view.cameras.mode === 'cockpit' || this.view.cameras.mode === 'bonnet'; this.look.update(dt, this.input.look, this.sim.car.speed, inside); this.view.cameras.lookYaw = this.look.yaw; this.view.cameras.lookPitch = this.look.pitch;
     this.acc += dt; let n = 0; while (this.acc >= DT && n++ < 10) { this.step(); this.acc -= DT; } if (n >= 10) this.acc = 0;
     const car = this.sim.car; this.picture(dt); this.sound.frame(this.sim, this.view.cameras.mode === 'cockpit', 1); const L = this.stage.data; this.hud.update({ time: this.time + this.penalty, kmh: Math.abs(car.speedForward) * 3.6, gear: car.targetGear, rpm: car.engine.rpm, boost: car.engine.boost, throttle: this.control.throttle, brake: this.control.brake, progress: Math.max(0, Math.min(1, (this.s - L.startS) / (L.finishS - L.startS))), s: this.s, notes: L.notes, assist: `${car.autoShift ? 'Automatic' : 'Manual'} gearbox. Driving help: ${this.ui.settings.v.help}${this.sound.ctx && this.sound.ctx.state === 'suspended' ? '. Click or press a key once for sound' : ''}`, best: this.sectors.saved.best?.total ?? 0, penalty: this.penalty });
     this.hud.sectors(this.gains, this.sectors.rival, SECTORS);
-    let sl = 0; for (const w of car.wheels) sl = Math.max(sl, w.force.slip); if (this.state === 'driving') this.input.rumble(this.jolt + (this.sim.lastImpact?.speed ?? 0) * 0.3 + Math.max(0, car.accelVert / 9.81 - 1.7) * 0.4, Math.min(0.5, sl * 0.10) * Math.min(1, car.speed / 8)); this.jolt *= Math.exp(-dt * 14);
+    this.input.rumble(this.state === 'driving' && !this.back.active ? this.rumble.update(this.sim, dt) : null);
   }
   loop = (now: number): void => {
     const raw = (now - this.last) / 1000; this.last = now; const dt = Math.min(0.1, Math.max(0.0005, raw)); this.tick(dt); if (this.ui.screen === 'music') this.ui.refresh(); this.bench?.frame(raw); this.frames.push(raw); if (this.frames.length > 60) this.frames.shift();

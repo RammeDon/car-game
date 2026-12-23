@@ -1,4 +1,5 @@
 import type { RawInput } from './control.ts';
+import { type Buzz, motor } from './rumble.ts';
 
 export type PadKind = 'xbox' | 'playstation' | 'nintendo' | 'other';
 /** What the buttons on this controller look like. The browser tells the maker in the name. */
@@ -27,8 +28,8 @@ export function readPad(p: PadLike): PadState {
 /** Button by position -> what it does on the road, and in a menu. Button 0 (handbrake) and the triggers are read directly. */
 export const PAD_ACTIONS: Record<number, string> = { 1: 'up', 2: 'down', 3: 'camera', 4: 'down', 5: 'up', 8: 'reset', 9: 'pause', 12: 'lamps', 13: 'song-toggle', 14: 'song-prev', 15: 'song-next' };
 const PAD_MENU: Record<number, string> = { 0: 'menu-ok', 1: 'menu-back', 9: 'menu-back', 12: 'menu-up', 13: 'menu-down', 14: 'menu-left', 15: 'menu-right' };
-const KEYMAP: Record<string, string> = { KeyC: 'camera', KeyR: 'reset', KeyE: 'up', KeyQ: 'down', ShiftLeft: 'up', ControlLeft: 'down', KeyG: 'gearbox', KeyN: 'song-next', KeyB: 'song-prev', KeyM: 'song-toggle', KeyL: 'lamps', KeyH: 'assist', KeyP: 'pause', Escape: 'pause', KeyF: 'fps' };
-const KEYS_MENU: Record<string, string> = { ArrowUp: 'menu-up', KeyW: 'menu-up', ArrowDown: 'menu-down', KeyS: 'menu-down', ArrowLeft: 'menu-left', KeyA: 'menu-left', ArrowRight: 'menu-right', KeyD: 'menu-right', Enter: 'menu-ok', Space: 'menu-ok', Escape: 'menu-back', Backspace: 'menu-back', KeyP: 'menu-back', KeyN: 'song-next', KeyB: 'song-prev', KeyM: 'song-toggle' };
+const KEYMAP: Record<string, string> = { KeyC: 'camera', KeyR: 'reset', KeyE: 'up', KeyQ: 'down', ShiftLeft: 'up', ControlLeft: 'down', KeyG: 'gearbox', KeyN: 'song-next', KeyB: 'song-prev', KeyM: 'song-toggle', KeyL: 'lamps', KeyH: 'assist', KeyP: 'pause', Escape: 'pause', KeyF: 'full', KeyI: 'fps' };
+const KEYS_MENU: Record<string, string> = { ArrowUp: 'menu-up', KeyW: 'menu-up', ArrowDown: 'menu-down', KeyS: 'menu-down', ArrowLeft: 'menu-left', KeyA: 'menu-left', ArrowRight: 'menu-right', KeyD: 'menu-right', Enter: 'menu-ok', Space: 'menu-ok', Escape: 'menu-back', Backspace: 'menu-back', KeyP: 'menu-back', KeyF: 'full', KeyN: 'song-next', KeyB: 'song-prev', KeyM: 'song-toggle' };
 const dead = (v: number, d: number) => Math.abs(v) < d ? 0 : (v - Math.sign(v) * d) / (1 - d);
 
 export class Input {
@@ -67,7 +68,13 @@ export class Input {
     // One press, one action. The button that closed a menu must not act on the road as well
     const was = this.padPrev; this.padPrev = on; if (first) return; if (this.menu && on.some((b, i) => b && !was[i])) { this.onPad(padKind(p.id)); if (this.onAny()) return; } on.forEach((b, i) => { if (b && !was[i] && map[i]) this.onAction(map[i]); });
   }
-  rumble(strong: number, weak: number): void {
-    const p = navigator.getGamepads?.().find(g => g && g.connected) as (Gamepad & { vibrationActuator?: { playEffect(t: string, o: object): Promise<unknown> } }) | undefined; if (!this.raw.analogue || !p?.vibrationActuator) return; p.vibrationActuator.playEffect('dual-rumble', { duration: 60, strongMagnitude: Math.min(1, strong), weakMagnitude: Math.min(1, weak) }).catch(() => undefined);
+  /** Strength of the vibration as set by the player, 1 = as intended. */ strength = 1; private sent = 0; private quiet = true;
+  /** Hands the vibration to the controller, 30 times a second and at once when something knocks. Triggers join in where the browser can move them. */
+  rumble(b: Buzz | null): void {
+    const p = navigator.getGamepads?.().find(g => g && g.connected && g.axes.length >= 2) as (Gamepad & { vibrationActuator?: { effects?: string[]; playEffect(t: string, o: object): Promise<unknown>; reset?(): Promise<unknown> } }) | undefined, a = p?.vibrationActuator; if (!a?.playEffect) return;
+    if (!b || this.strength <= 0 || !this.raw.analogue && !this.menu) { if (!this.quiet) { this.quiet = true; this.level = 0; void a.reset?.()?.catch?.(() => undefined); } return; }
+    const q = (x: number) => motor(x, this.strength), low = q(b.low), high = q(b.high), left = q(b.left), right = q(b.right), now = performance.now(), sum = low + high + left + right, knock = sum > this.level + 0.3; if (now - this.sent < 32 && !knock) return; if (sum === 0 && this.quiet) return;
+    this.sent = now; this.level = sum; this.quiet = sum === 0; const o = { startDelay: 0, duration: 110, strongMagnitude: low, weakMagnitude: high }; void (a.effects?.includes('trigger-rumble') ? a.playEffect('trigger-rumble', { ...o, leftTrigger: left, rightTrigger: right }) : a.playEffect('dual-rumble', { ...o, strongMagnitude: Math.min(1, low + left * 0.35), weakMagnitude: Math.min(1, high + right * 0.35) }))?.catch?.(() => undefined);
   }
+  private level = 0;
 }

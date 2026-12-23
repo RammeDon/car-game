@@ -82,7 +82,7 @@ export class Ui {
   private rows(l: Setting[]): string { return l.map(s => `<div class="row" data-k="${s.key}" tabindex="-1"><b>${s.name}</b><span><i></i>${s.bar ? '<u class="bar"><em></em></u>' : '<u style="text-decoration:none"></u>'}<i></i></span></div>`).join(''); }
   /** Bring numbers and names up to date without drawing the screen again. */
   refresh(): void {
-    const v = this.settings.v; for (const s of ALL) { const e = this.q(`[data-k="${s.key}"]`); if (!e) continue; if (s.bar) e.querySelector<HTMLElement>('em')!.style.width = `${Number(v[s.key]) * 100}%`; else e.querySelector('u')!.textContent = s.options!.find(o => o[0] === v[s.key])?.[1] ?? ''; }
+    const v = this.settings.v; for (const s of ALL) { const e = this.q(`[data-k="${s.key}"]`); if (!e) continue; if (s.bar) e.querySelector<HTMLElement>('em')!.style.width = `${Number(v[s.key]) / (s.most ?? 1) * 100}%`; else e.querySelector('u')!.textContent = s.options!.find(o => o[0] === v[s.key])?.[1] ?? ''; }
     const h = this.q('.help'); if (h) h.textContent = HELP_TEXT[v.help] ?? '';
     if (this.screen === 'music') { const M = this.wish.music, n = M.now(); this.q('.now b')!.textContent = n?.title ?? 'Silence'; this.q('.now span')!.textContent = n?.artist ?? 'Press a button or turn a song on'; this.q<HTMLElement>('.now .run i')!.style.width = `${(n?.share ?? 0) * 100}%`; this.q('[data-do=toggle]')!.textContent = n?.playing ? 'Pause' : 'Play'; for (const x of M.list()) { const e = this.q(`[data-k="song ${x.id}"]`); if (e) { e.querySelector('u')!.textContent = x.on ? x.use === 'home' ? 'Garage' : 'Driving' : 'Off'; e.classList.toggle('play', x.id === n?.id); } } }
   }
@@ -115,7 +115,7 @@ export class Ui {
   private change(e: HTMLElement, d: number): void { const k = e.dataset.k!; if (k.startsWith('song ')) { const id = k.slice(5), x = this.wish.music.list().find(q => q.id === id)!; this.wish.music.allow(id, !x.on); } else this.settings.move(this.setting(k), d); this.wish.sound('move'); this.refresh(); if (k === 'quality') { const n = this.q('.late'); if (n) n.textContent = 'The new picture quality is complete after reloading the page.'; } }
   /** OK or a click on a line: songs play, everything else goes one step on. On a bar the mouse picks the place. */
   private press(e: HTMLElement, m?: MouseEvent): void {
-    const k = e.dataset.k!, bar = e.querySelector('.bar'); if (m && bar) { const r = bar.getBoundingClientRect(), x = (m.clientX - r.left) / r.width; if (x > -0.1 && x < 1.1) { this.settings.set(k, (Math.round(Math.max(0, Math.min(1, x)) * 20) / 20).toFixed(2)); this.refresh(); return; } }
+    const k = e.dataset.k!, bar = e.querySelector('.bar'); if (m && bar) { const r = bar.getBoundingClientRect(), x = (m.clientX - r.left) / r.width; if (x > -0.1 && x < 1.1) { this.settings.set(k, (Math.round(Math.max(0, Math.min(1, x)) * (this.setting(k).most ?? 1) * 20) / 20).toFixed(2)); this.refresh(); return; } }
     if (m) { const i = (m.target as HTMLElement).closest('i'); if (i) { this.change(e, i === e.querySelector('i') ? -1 : 1); return; } } if (k.startsWith('song ')) { this.wish.music.play(k.slice(5)); this.wish.sound('ok'); this.refresh(); return; } if (!bar) this.change(e, 1);
   }
   private ok(): void { if (!this.ready) return; this.wish.sound('ok'); this.show('home'); }
