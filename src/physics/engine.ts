@@ -27,15 +27,15 @@ export const BOXER: EngineParams = {
   rpm: RPM, torque: TORQUE, press: PRESS, inertia: 0.17, limiter: 7400, idle: 1150, friction: [16, 0.0062], fill: 0.04, peak: 640, crackle: 0,
   shift: { up: [5000, 1250], brake: [6100, 4900], roll: [5700, 3000, 1150] }, launch: 4600, clutch: [1450, 2300, 1900, 1500],
 };
-/** 2.3 litres, four in line, no turbo, a throttle for each cylinder: number 30. Pulls evenly and gives its best between 6500 and 8300. */
+/** 2.3 litres, four in line, no turbo, a throttle for each cylinder: number 30. Pulls evenly and gives its best between 6000 and 8000. */
 export const HOWLER: EngineParams = {
-  rpm: [0, 1000, 2000, 3000, 4000, 5000, 6000, 6500, 7000, 7500, 8000, 8500, 9000], torque: [0, 108, 160, 202, 236, 262, 282, 290, 291, 284, 266, 236, 180], press: null, inertia: 0.125, limiter: 8700, idle: 1250, friction: [14, 0.0050], fill: 0.018, peak: 325, crackle: 0.55,
-  shift: { up: [5400, 2850], brake: [7600, 5900], roll: [7100, 3300, 2500] }, launch: 5400, clutch: [1800, 3000, 2600, 2000],
+  rpm: [0, 1000, 2000, 3000, 4000, 5000, 6000, 6500, 7000, 7500, 8000, 8500, 9000], torque: [0, 112, 168, 212, 248, 276, 294, 300, 297, 284, 258, 210, 140], press: null, inertia: 0.135, limiter: 8300, idle: 1050, friction: [14, 0.0050], fill: 0.018, peak: 335, crackle: 0.55,
+  shift: { up: [5100, 2750], brake: [7250, 5600], roll: [6800, 3100, 2400] }, launch: 5000, clutch: [1700, 2900, 2450, 1900],
 };
-/** 1.6 litres, four in line, no turbo: number 6. Hardly anything below 5000, then a scream up to 9200. */
+/** 1.6 litres, four in line, no turbo: number 6. Hardly anything below 5500, then a scream up to 9600. */
 export const SCREAMER: EngineParams = {
-  rpm: [0, 1000, 2000, 3000, 4000, 5000, 6000, 7000, 7500, 8000, 8500, 9000, 9500], torque: [0, 60, 86, 108, 128, 148, 170, 185, 188, 186, 179, 164, 130], press: null, inertia: 0.085, limiter: 9250, idle: 1500, friction: [10, 0.0034], fill: 0.015, peak: 208, crackle: 0.75,
-  shift: { up: [5700, 3200], brake: [8200, 6400], roll: [7600, 3700, 2900] }, launch: 6700, clutch: [2300, 3400, 3200, 2500],
+  rpm: [0, 1000, 2000, 3000, 4000, 5000, 6000, 7000, 7500, 8000, 8500, 9000, 9500, 10000], torque: [0, 56, 80, 102, 122, 142, 164, 180, 184, 184, 180, 171, 154, 120], press: null, inertia: 0.075, limiter: 9600, idle: 1700, friction: [10, 0.0034], fill: 0.015, peak: 204, crackle: 0.75,
+  shift: { up: [5900, 3400], brake: [8500, 6650], roll: [7900, 3850, 3050] }, launch: 7000, clutch: [2500, 3500, 3400, 2700],
 };
 
 export function lerpTable(xs: number[], ys: number[], x: number): number {

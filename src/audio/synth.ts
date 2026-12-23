@@ -34,10 +34,16 @@ export interface Voice {
 }
 /** Number 17: four cylinders lying flat. One bank has short pipes, the other the long way round under the engine: that is the uneven beat. */
 export const BOXER_VOICE: Voice = { order: [0, 180, 360, 540], pipes: [0.34, 0.41, 0.98, 0.83], gain: [1.0, 0.93, 0.59, 0.69], dull: [3200, 2800, 1100, 1400], top: 7000, turbine: 1, open: 1, floor: 55, tail: [0.0112, 0.0047], rasp: [1900, 1], bark: [1050, 0, 1], intake: { low: [120, 95], roar: [430, 460], out: 1, in: 1, pulse: 1 }, body: [72, 138, 235, 480, 940], gears: 1, valves: 1, level: 1 };
-/** Number 30: four in line with equal pipes, so every pulse is like the last. A hard, even howl, and four open throttles that roar over it. */
-export const HOWL_VOICE: Voice = { order: [0, 180, 360, 540], pipes: [0.62, 0.635, 0.61, 0.628], gain: [1.0, 0.89, 0.96, 0.85], dull: [5200, 5000, 5300, 4900], top: 8400, turbine: 0.10, open: 1.45, floor: 78, tail: [0.0088, 0.0036], rasp: [2300, 1.5], bark: [760, 620, 1.35], intake: { low: [165, 150], roar: [420, 820], out: 3.1, in: 2.2, pulse: 2.4 }, body: [96, 182, 310, 610, 1150], gears: 1.25, valves: 1.5, level: 0.74 };
-/** Number 6: small cylinders, short pipes, 9000 rpm. Thin and shrill, with the whine of the gears always there. */
-export const SCREAM_VOICE: Voice = { order: [0, 180, 360, 540], pipes: [0.44, 0.45, 0.435, 0.445], gain: [0.95, 1.0, 0.87, 0.97], dull: [7000, 6800, 7200, 6700], top: 9000, turbine: 0, open: 1.8, floor: 125, tail: [0.0061, 0.0027], rasp: [3300, 1.7], bark: [1250, 1100, 1.5], intake: { low: [240, 210], roar: [700, 1250], out: 2.3, in: 1.9, pulse: 2.0 }, body: [118, 236, 420, 860, 1650], gears: 2.6, valves: 1.9, level: 0.70 };
+/**
+ * Number 30: a big four in line. Its cylinders leave the engine in pairs, one pair through a longer pipe, which gives an even beat a hoarse
+ * edge. Deep and gruff below 4000, then a hard brassy howl, with four open throttles roaring over it.
+ */
+export const HOWL_VOICE: Voice = { order: [0, 180, 360, 540], pipes: [0.60, 0.80, 0.61, 0.82], gain: [1.0, 0.80, 0.96, 0.77], dull: [4300, 3300, 4400, 3200], top: 8100, turbine: 0.18, open: 1.12, floor: 62, tail: [0.0104, 0.0043], rasp: [1650, 1.35], bark: [560, 430, 1.55], intake: { low: [130, 120], roar: [330, 560], out: 3.4, in: 2.4, pulse: 2.6 }, body: [84, 160, 270, 520, 980], gears: 0.9, valves: 1.2, level: 0.74 };
+/**
+ * Number 6: a small four in line, all four pipes equally long and short. Nothing below, nothing uneven, only one clear note that climbs into
+ * a piercing scream, with the whine of straight-cut gears always beside it.
+ */
+export const SCREAM_VOICE: Voice = { order: [0, 180, 360, 540], pipes: [0.40, 0.405, 0.398, 0.402], gain: [0.97, 1.0, 0.94, 0.99], dull: [8200, 8000, 8300, 7900], top: 9400, turbine: 0, open: 2.2, floor: 165, tail: [0.0052, 0.0023], rasp: [3900, 1.9], bark: [1650, 1500, 1.7], intake: { low: [300, 260], roar: [980, 1650], out: 2.0, in: 1.7, pulse: 1.7 }, body: [140, 290, 540, 1080, 2050], gears: 3.0, valves: 2.2, level: 0.72 };
 export const VOICES: Record<string, Voice> = { car17: BOXER_VOICE, car30: HOWL_VOICE, car6: SCREAM_VOICE };
 class Rand { s = 22222; next(): number { this.s = (Math.imul(this.s, 1664525) + 1013904223) | 0; return this.s / 2147483648; } }
 /** One-pole low-pass. */
@@ -149,8 +155,8 @@ export class CarSynth {
         const out = (lo * (0.50 + 0.75 * ins) + md * (0.60 - 0.22 * ins) + hi * (0.55 - 0.35 * ins) + sc * 0.95 + pan * (0.085 + 0.09 * ins) + tick * (0.40 + 0.25 * ins)) * (ROAD.outside + (ROAD.inside - ROAD.outside) * ins); let all = out * gravel;
         if (winter) {
           const wn2 = rnd.next(), pull = Math.max(0, Math.min(1, (slip - 1.8) / 6)), grab = pull * s.tar * con; z.cp += Math.max(380, 1130 - 26 * slip) * (q ? 1.05 : 1) * (1 + z.sway) / sr; if (z.cp > 1) z.cp -= 1; const saw = z.cp * 2 - 1, cry = z.cry.band(saw * 0.55 + wn2 * 0.5) * 1.15 + z.scratch.band(saw * 0.10 + wn2 * 0.16) * 0.5;
-          const tar = s.tar > 0.004 ? s.tar * con * (z.hum.band(wn) * ride * (0.36 + 0.5 * s.rough) + z.whine.band(wn2) * ride * ride * 0.30) + cry * grab ** 1.3 * 0.42 : 0, ice = s.ice > 0.004 ? s.ice * con * (z.hiss.band(wn2) * ride * 0.13 + z.hum.band(wn) * ride * 0.10 + z.scratch.band(wn) * Math.min(1, slip / 7) * 0.34) : 0;
-          if (Math.abs(rnd.next()) < con * s.snow * ride * 900 / sr) z.crush = rnd.next(); z.crush *= 0.90; const snow = s.snow > 0.004 ? s.snow * con * (z.grain.run(z.crush * 1.15 + wn * 0.09) * (0.35 + 0.65 * ride) * Math.min(1, sp / 2) + z.press.band(wn2) * (ride * 0.10 + sl * 0.42)) : 0; all += (tar + ice * 1.0 + snow) * (0.95 - 0.25 * ins);
+          const tar = s.tar > 0.004 ? s.tar * con * (z.hum.band(wn) * ride * (0.36 + 0.5 * s.rough) + z.whine.band(wn2) * ride * ride * 0.30) + cry * grab ** 1.3 * 0.47 : 0, ice = s.ice > 0.004 ? s.ice * con * (z.hiss.band(wn2) * ride * 0.13 + z.hum.band(wn) * ride * 0.10 + z.scratch.band(wn) * Math.min(1, slip / 7) * 0.34) : 0;
+          if (Math.abs(rnd.next()) < con * s.snow * ride * 900 / sr) z.crush = rnd.next(); z.crush *= 0.90; const snow = s.snow > 0.004 ? s.snow * con * (z.grain.run(z.crush * 0.85 + wn * 0.07) * (0.35 + 0.65 * ride) * Math.min(1, sp / 2) + z.press.band(wn2) * (ride * 0.07 + sl * 0.52)) : 0; all += (tar + ice * 1.0 + snow) * (0.95 - 0.25 * ins);
         }
         if (q) rr = z.lp.run(all); else rl = z.lp.run(all);
       }
