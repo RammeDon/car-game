@@ -65,4 +65,6 @@ export class Post {
   setScale(s: number): void { this.scale = s; this.scenePass.setResolutionScale(s); }
   setShutter(frameTime: number): void { this.shutter.value = Math.min(0.9, 0.5 * (1 / 80) / Math.max(1 / 240, frameTime)); }
   render(): void { this.pipeline.render(); }
+  /** Point the whole chain at another scene. The same buffers serve the garage and the stages. */
+  show(scene: THREE.Scene): void { (this.scenePass as { scene: THREE.Scene }).scene = scene; }
 }

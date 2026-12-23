@@ -21,16 +21,25 @@ function dataTexture(data: ArrayBufferView, w: number, h: number, format: THREE.
   t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.magFilter = mips ? THREE.LinearFilter : THREE.NearestFilter; t.minFilter = mips ? THREE.LinearMipmapLinearFilter : THREE.NearestFilter; t.generateMipmaps = mips; t.needsUpdate = true; return t;
 }
 
-/** Builds the world in parallel workers. */
-export async function loadWorld(progress: Progress, file = 'stage.json'): Promise<World> {
-  const stage = await (await fetch(BASE + 'stage/' + file)).json() as StageData;
-  const N = MAP_N, height = new Float32Array(N * N), surf = new Uint8Array(N * N * 4), nor = new Uint8Array(N * N * 4);
+/** Maps of the right size with nothing in them yet. Every stage is written into the same ones, so the materials that use them never change. */
+export function blankWorld(): World {
+  const N = MAP_N, height = new Float32Array(N * N), half = WORLD / 2;
+  return {
+    stage: null as never, scatter: null as never, strip: null as never, height,
+    heightTex: dataTexture(height, N, N, THREE.RedFormat, THREE.FloatType, false, 'height'), normalTex: dataTexture(new Uint8Array(N * N * 4), N, N, THREE.RGBAFormat, THREE.UnsignedByteType, true, 'normal'),
+    surfTex: dataTexture(new Uint8Array(N * N * 4), N, N, THREE.RGBAFormat, THREE.UnsignedByteType, true, 'surface'), skyTex: dataTexture(new Uint8Array(half * half), half, half, THREE.RedFormat, THREE.UnsignedByteType, true, 'sky'),
+  };
+}
+/** Builds a stage in parallel workers and writes it into `world`. Calling `stop` gives up half-way, for when the player picks another one. */
+export async function loadWorld(world: World, progress: Progress, file = 'stage.json', stop?: AbortSignal): Promise<World> {
+  const stage = await (await fetch(BASE + 'stage/' + file, { signal: stop })).json() as StageData;
+  const N = MAP_N, height = world.height, surf = world.surfTex.image.data as Uint8Array, nor = world.normalTex.image.data as Uint8Array;
   let scatter!: Scatter, strip!: StripData;
   const strips = 8, jobs: object[] = [{ job: 'scatter' }, { job: 'strip' }]; for (let i = 0; i < strips; i++) jobs.push({ job: 'raster', r0: i * N / strips, r1: (i + 1) * N / strips });
   const total = jobs.length; let done = 0; const workers = Math.max(2, Math.min(6, (navigator.hardwareConcurrency || 4) - 1));
   await Promise.all(Array.from({ length: workers }, () => new Promise<void>((resolve, reject) => {
-    const w = new Worker(new URL('./world.worker.ts', import.meta.url), { type: 'module' });
-    const next = () => { const j = jobs.shift(); if (j) w.postMessage({ ...j, stage }); else { w.terminate(); resolve(); } };
+    const w = new Worker(new URL('./world.worker.ts', import.meta.url), { type: 'module' }), halt = () => { w.terminate(); reject(new DOMException('another stage was chosen', 'AbortError')); }; if (stop?.aborted) { halt(); return; } stop?.addEventListener('abort', halt, { once: true });
+    const next = () => { const j = jobs.shift(); if (j) w.postMessage({ ...j, stage }); else { stop?.removeEventListener('abort', halt); w.terminate(); resolve(); } };
     w.onerror = e => reject(new Error('world worker: ' + e.message));
     w.onmessage = e => {
       const m = e.data;
@@ -39,11 +48,7 @@ export async function loadWorld(progress: Progress, file = 'stage.json'): Promis
     };
     next();
   })));
-  return {
-    stage, height, scatter, strip,
-    heightTex: dataTexture(height, N, N, THREE.RedFormat, THREE.FloatType, false, 'height'), normalTex: dataTexture(nor, N, N, THREE.RGBAFormat, THREE.UnsignedByteType, true, 'normal'),
-    surfTex: dataTexture(surf, N, N, THREE.RGBAFormat, THREE.UnsignedByteType, true, 'surface'), skyTex: dataTexture(scatter.sky, WORLD / 2, WORLD / 2, THREE.RedFormat, THREE.UnsignedByteType, true, 'sky'),
-  };
+  (world.skyTex.image.data as Uint8Array).set(scatter.sky); world.stage = stage; world.scatter = scatter; world.strip = strip; for (const t of [world.heightTex, world.normalTex, world.surfTex, world.skyTex]) t.needsUpdate = true; return world;
 }
 
 const imageLoader = new THREE.ImageBitmapLoader(); imageLoader.setOptions({ imageOrientation: 'none', premultiplyAlpha: 'none', colorSpaceConversion: 'none' });

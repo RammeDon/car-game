@@ -6,7 +6,8 @@ import { attribute, cameraPosition, dFdx, dFdy, dot, float, floor, Fn, fract, ma
 void STRIDE; void reflect;
 
 let G!: GroundTextures, noise!: THREE.Texture;
-export function setGround(g: GroundTextures, n: THREE.Texture): void { G = g; noise = n; }
+export function setGround(g: GroundTextures): void { G = g; }
+export function setNoise(n: THREE.Texture): void { noise = n; }
 export const noiseAt = (p: N): N => texture(noise, p);
 
 interface Layer { a: N; b: N }
@@ -80,7 +81,7 @@ export class Terrain {
 export class Road {
   readonly group = new THREE.Group(); private parts: { mesh: THREE.Mesh; c: THREE.Vector3; r: number }[] = [];
   readonly material = new RoughMaterial(); private ball = new THREE.Sphere();
-  constructor(d: StripData) {
+  constructor() {
     const m = this.material, r = varying(attribute('road', 'vec4')), p = positionWorld.xz, s = r.x, x = r.y, w = r.w, e = r.z.abs().sub(w).toVar();
     const sf = texture(W.surfTex, mapUV(p)).toVar(), nMap = mapNormal(p).toVar(), n1 = noiseAt(vec2(s.mul(0.013), x.mul(0.55))), n2 = noiseAt(vec2(s.mul(0.045), x.mul(1.9))), n3 = noiseAt(p.mul(0.09)), n4 = noiseAt(p.mul(0.011));
     const wob = n1.x.sub(0.5).mul(0.35).add(n1.w.sub(0.5).mul(0.15)).toVar();
@@ -102,7 +103,10 @@ export class Road {
     // Morning damp gives the swept lines a sheen against the sky
     const rough = mix(mix(b.z.mul(0.30).add(0.66), mix(float(0.40), float(0.52), mudW), mudW.mul(0.8).add(damp.mul(1.1)).add(lines.mul(0.28)).min(1)), float(0.10), pud);
     finish(m, { color: mix(c, vec3(0.030, 0.026, 0.020), pud.mul(0.85)), normal: nrm(mix(nMap, vec3(0, 1, 0), pud.mul(0.8)), b, pud.oneMinus().mul(mix(float(1.45), float(2.0), wn.div(t))).mul(mix(float(1), n2.y.mul(0.35).add(0.16), mudW))), rough, ao: mix(b.w, float(1), pud) }, p, carShade(positionWorld), max(mix(lines.mul(0.42).add(damp.mul(0.5)).add(0.26), float(0.42), mudW), pud.mul(0.8)));
-    const { nA, nS } = d, seg = 128;
+  }
+  /** Lay the road of a stage, in place of the one before. */
+  lay(d: StripData): void {
+    for (const q of this.parts) { this.group.remove(q.mesh); q.mesh.geometry.dispose(); } this.parts.length = 0; const m = this.material, { nA, nS } = d, seg = 128;
     for (let j0 = 0; j0 < nS - 1; j0 += seg) {
       const j1 = Math.min(nS - 1, j0 + seg), rows = j1 - j0 + 1, a = j0 * nA, z = (j1 + 1) * nA, geo = new THREE.BufferGeometry(), idx: number[] = [];
       geo.setAttribute('position', new THREE.BufferAttribute(d.pos.slice(a * 3, z * 3), 3)); geo.setAttribute('normal', new THREE.BufferAttribute(d.nor.slice(a * 3, z * 3), 3)); geo.setAttribute('road', new THREE.BufferAttribute(d.road.slice(a * 4, z * 4), 4));

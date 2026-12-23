@@ -1,16 +1,18 @@
 import * as THREE from 'three/webgpu';
 import type { Stage } from '../game/stage.ts';
 import { DT, type Sim } from '../physics/sim.ts';
-import { loadGround, loadSky, noiseTexture, type Progress, tex, type World } from './assets.ts';
+import { BASE, blankWorld, GROUND_LAYERS, loadGround, loadSky, noiseTexture, type Progress, type SkyInfo, tex, type World } from './assets.ts';
 import { Cameras } from './cameras.ts';
 import { CarModel } from './carmodel.ts';
 import { Mirror } from './mirror.ts';
 import { Effects } from './effects.ts';
 import { Felled } from './felled.ts';
 import { Flames } from './flames.ts';
+import { Garage } from './garage.ts';
 import type { Snap } from '../physics/sim.ts';
 import { furniture } from './furniture.ts';
-import { Road, setGround, Terrain } from './ground.ts';
+import { Road, setGround, setNoise, Terrain } from './ground.ts';
+import type { Vehicle } from '../physics/vehicle.ts';
 import { Post } from './post.ts';
 import { ResolutionScaler } from './scaler.ts';
 import { hazeAmount, hazeColor, setWorld, U } from './shared.ts';
@@ -23,6 +25,9 @@ import { Vegetation } from './vegetation.ts';
 export interface Options { webgl: boolean; scale: number; quality: number; taa: boolean; blur: number; shadow: { car: number; near: number; far: number }; ground: number; offscreen: boolean }
 export const DEFAULTS: Options = { webgl: false, scale: 0.77, quality: 1, taa: true, blur: 13, shadow: { car: 1024, near: 3072, far: 8192 }, ground: 2048, offscreen: false };
 
+/** Let the page breathe between two long pieces of work, so the loading screen keeps moving. */
+const pause = (): Promise<void> => new Promise(r => setTimeout(r, 0));
+
 export class View {
   readonly renderer: THREE.WebGPURenderer; readonly scene = new THREE.Scene(); readonly camera = new THREE.PerspectiveCamera(58, 16 / 9, 0.12, 3200);
   cameras!: Cameras; car = new CarModel(); effects!: Effects; streaks!: Streaks; flames!: Flames; felled!: Felled; private vel = new THREE.Vector3(); /** Posts, signs and boards beside the road, for the sound of passing them. */ posts: { x: number; z: number }[] = []; vegetation = new Vegetation(); private terrain!: Terrain; private road!: Road; private sun!: THREE.DirectionalLight; private shadows!: StageShadowNode; post!: Post; private exposure = 1; world!: World; target: THREE.RenderTarget | null = null; scaleNow: number;
@@ -32,26 +37,53 @@ export class View {
   }
   get backend(): string { return (this.renderer.backend as { isWebGPUBackend?: boolean }).isWebGPUBackend ? 'WebGPU' : 'WebGL2'; }
 
-  async load(world: World, stage: Stage, sim: Sim, progress: Progress): Promise<void> {
-    this.world = world; const R = this.renderer; await R.init(); progress('graphics', 0.2);
-    const [sky, ground, impTex] = await Promise.all([loadSky(), loadGround(this.opt.ground, progress), tex('trees/imp.webp', true, false)]); setWorld(world, sky); setGround(ground, noiseTexture());
+  private stage: Stage | null = null; private sky!: SkyInfo; private built = false; /** Everything that travels with the car, in the garage as on a stage. */ private crew = new THREE.Group();
+  private ground = (x: number, z: number): number => this.stage && this.crew.parent === this.scene ? this.stage.shape(x, z) : 0;
+  /** Graphics, light and the car: enough for the garage. `car` only lends its measurements. */
+  async prepare(car: Vehicle, progress: Progress): Promise<void> {
+    const R = this.renderer; await R.init(); progress('graphics', 0.4); const [sky, impTex] = await Promise.all([loadSky(), tex('trees/imp.webp', true, false)]); this.sky = sky; this.world = blankWorld(); setWorld(this.world, sky); setNoise(noiseTexture());
     const S = this.scene; S.environment = sky.texture; S.environmentIntensity = 1; const dir = normalize(positionWorld.sub(cameraPosition));
     // A real dome far away instead of a background, so the sky has correct motion for anti-aliasing and blur
     const dm = new THREE.MeshBasicNodeMaterial({ side: THREE.BackSide, depthWrite: false, fog: false }); const photo = texture(sky.texture, equirectUV(dir)).xyz; // thin high cloud: paler and brighter than the photographed blue
     dm.colorNode = vec4(mix(mix(photo, vec3(luminance(photo)), 0.62).mul(1.22), hazeColor(dir), smoothstep(0.16, -0.02, dir.y)), 1); this.dome = new THREE.Mesh(new THREE.SphereGeometry(3000, 48, 24), dm); this.dome.frustumCulled = false; this.dome.renderOrder = 5; /* last: most of the sky is hidden */ S.add(this.dome); S.fogNode = fog(hazeColor(dir), hazeAmount(positionWorld)) as never;
-    const ys = world.stage.y; U.fogHeight.value = Math.min(...ys);
     // Sun: warm, softened by the mist
     const e = (sky.haze.r + sky.haze.g + sky.haze.b) / 3, sun = this.sun = new THREE.DirectionalLight(sky.sunColor, e * 5.4); U.sunColor.value.copy(sky.sunColor).multiplyScalar(e * 1.35); sun.position.copy(sky.sun).multiplyScalar(100); sun.castShadow = true;
-    const box = new THREE.Box3(); for (let i = 0; i < stage.n; i += 10) box.expandByPoint(new THREE.Vector3(stage.px[i], stage.py[i], stage.pz[i])); this.shadows = new StageShadowNode(sun, sky.sun, this.opt.shadow, box); (sun.shadow as unknown as { shadowNode: unknown }).shadowNode = this.shadows; S.add(sun, sun.target);
-    this.terrain = new Terrain(); this.road = new Road(world.strip); const things = furniture(stage); this.posts = things.userData.posts; S.add(this.terrain.group, this.road.group, pebbles(), things); await Promise.all([this.vegetation.load().then(() => progress('forest', 1)), this.car.load(R, sky, impTex, sim.car).then(() => progress('car', 1))]); S.add(this.vegetation.group, this.car.root);
-    this.effects = new Effects((x, z) => stage.shape(x, z)); S.add(this.effects.group); this.flames = new Flames((x, z) => stage.shape(x, z), (x, y, z, vx, vy, vz, a) => this.effects.puff(x, y, z, vx, vy, vz, a)); S.add(this.flames.group); this.felled = new Felled(this.vegetation, (x, z) => stage.shape(x, z)); this.streaks = new Streaks(this.car.tailLamps); S.add(this.streaks.group); this.mirror = new Mirror(R); Mirror.show(this.dome, this.terrain.group, this.road.group, this.vegetation.far, this.effects.group, this.flames.group, sun, sun.target); const sc = world.scatter; this.cameras = new Cameras(this.camera, stage, (x, z) => { let m = 99; const c = Math.floor((x + 1024) / 32), r = Math.floor((z + 1024) / 32); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const k = (r + a) * 64 + c + b; for (let i = sc.treeStart[k]; i < sc.treeStart[k + 1]; i++) { const h = sc.trees[i * 8 + 3]; m = Math.min(m, Math.hypot(sc.trees[i * 8] - x, sc.trees[i * 8 + 2] - z) - (sc.trees[i * 8 + 5] > 2 ? 2.4 * Math.min(1.3, h) : 0.4)); } } return m; }); this.vegetation.warm = this.effects.warm = this.streaks.warm = true; this.post = new Post(R, S, this.camera, { taa: this.opt.taa, samples: this.opt.blur, scale: this.opt.scale }); progress('graphics', 1);
+    this.shadows = new StageShadowNode(sun, sky.sun, this.opt.shadow); (sun.shadow as unknown as { shadowNode: unknown }).shadowNode = this.shadows; S.add(sun, sun.target);
+    await Promise.all([this.car.load(R, sky, impTex, car).then(() => progress('car', 1)), this.withGarage ? this.garage.load(R).then(() => progress('garage', 1)) : null]);
+    this.effects = new Effects(this.ground); this.flames = new Flames(this.ground, (x, y, z, vx, vy, vz, a) => this.effects.puff(x, y, z, vx, vy, vz, a)); this.crew.add(this.car.root, this.effects.group, this.flames.group); S.add(this.crew); this.streaks = new Streaks(this.car.tailLamps); S.add(this.streaks.group); this.mirror = new Mirror(R);
+    this.post = new Post(R, S, this.camera, { taa: this.opt.taa, samples: this.opt.blur, scale: this.opt.scale }); progress('graphics', 1);
   }
+  /** Set to false where only a stage is wanted, as in the tests. */ withGarage = true; readonly garage = new Garage();
+  /** Show the garage or the stage. The car goes along. */
+  place(where: 'garage' | 'stage'): void { const s = where === 'garage' ? this.garage.scene : this.scene; if (this.crew.parent !== s) { s.add(this.crew); this.effects.clear(); this.flames.clear(); this.cut(); if (where === 'stage' && this.withGarage) this.garage.sleep(); } this.post.show(s); }
+  /** One picture of the garage. */
+  hall(sim: Sim, prev: PoseState, a: number, dt: number): void {
+    const c = sim.car, cam = this.camera, P = this.pos.set(prev.px + (c.px - prev.px) * a, prev.py + (c.py - prev.py) * a, prev.pz + (c.pz - prev.pz) * a), Q = this.quat.set(c.qx, c.qy, c.qz, c.qw); U.time.value += dt; this.car.setView(false); this.car.update(c, P, Q, c.wheels.map(w => w.comp), c.wheels.map(w => w.spin), dt, { distance: 0, time: 0 }); this.garage.update(dt, cam); this.flames.update(dt, this.car.body.matrixWorld, this.vel.set(0, 0, 0)); this.effects.update(dt, cam.position); this.effects.amount = this.post.rush.value = 0; this.mirror.enabled = false; this.motion(cam); this.carSky(1); this.post.exposure.value = 1.42; this.post.beamStrength.value = 0; this.post.setShutter(dt); this.renderer.info.reset(); this.post.render(); if (this.dynamic && this.scaler.update(dt)) this.setScale(this.scaler.scale);
+  }
+  /** Where everything was in the last picture and is now: for smoothing and motion blur. */
+  private motion(cam: THREE.PerspectiveCamera): void {
+    if (cam.position.distanceTo(this.lastEye) > 8) this.sinceCut = 0; this.lastEye.copy(cam.position); this.post.blend.value = Math.max(0.03, 1 / (++this.sinceCut)); U.prevViewProj.value.copy(U.viewProj.value); U.viewProj.value.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse.copy(cam.matrixWorld).invert()); U.invViewProj.value.copy(U.viewProj.value).invert(); U.eye.value.copy(cam.position);
+  }
+  /** The big files every stage needs, fetched into the browser's cache while the player is still in the garage. */
+  static preload(): void { for (const f of [...GROUND_LAYERS.flatMap(k => [`ground/${k}.webp`, `ground/${k}_n.webp`, `ground/${k}_h.webp`]), 'trees/fir.glb', 'trees/spruce.glb', 'trees/tall.glb', 'props/props.glb', 'trees/imp_n.webp', 'props/cards.webp', 'props/cards_n.webp']) void fetch(BASE + f, { priority: 'low' } as RequestInit).then(r => r.arrayBuffer()).catch(() => undefined); }
+  /** Put up the stage that has just been written into the world maps, in place of the one before. */
+  async build(stage: Stage, progress: Progress): Promise<void> {
+    const S = this.scene, world = this.world, first = !this.built; this.stage = stage; U.fogHeight.value = Math.min(...world.stage.y); const box = new THREE.Box3(); for (let i = 0; i < stage.n; i += 10) box.expandByPoint(new THREE.Vector3(stage.px[i], stage.py[i], stage.pz[i])); this.shadows.cover(box);
+    if (first) { setGround(await loadGround(this.opt.ground, progress)); this.terrain = new Terrain(); this.road = new Road(); S.add(this.terrain.group, this.road.group, pebbles()); await this.vegetation.load(); S.add(this.vegetation.group); this.felled = new Felled(this.vegetation, this.ground); }
+    progress('ground', 1); this.road.lay(world.strip); progress('forest', 0.4); await pause(); if (this.things) { this.things.removeFromParent(); this.things.traverse(o => (o as THREE.Mesh).geometry?.dispose()); } S.add(this.things = furniture(stage)); this.posts = this.things.userData.posts; await pause(); this.vegetation.plant(); this.felled.clear(); this.effects.clear(); this.flames.clear(); progress('forest', 1);
+    if (first) this.cameras = new Cameras(this.camera, stage, (x, z) => { const sc = this.world.scatter; let m = 99; const c = Math.floor((x + 1024) / 32), r = Math.floor((z + 1024) / 32); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const k = (r + a) * 64 + c + b; for (let i = sc.treeStart[k]; i < sc.treeStart[k + 1]; i++) { const h = sc.trees[i * 8 + 3]; m = Math.min(m, Math.hypot(sc.trees[i * 8] - x, sc.trees[i * 8 + 2] - z) - (sc.trees[i * 8 + 5] > 2 ? 2.4 * Math.min(1.3, h) : 0.4)); } } return m; }); else this.cameras.stage = stage;
+    Mirror.show(this.dome, this.terrain.group, this.road.group, this.vegetation.far, this.effects.group, this.flames.group, this.sun, this.sun.target); this.built = true; this.settling = 4; this.vegetation.warm = this.effects.warm = this.streaks.warm = true; this.cut();
+  }
+  private things: THREE.Group | null = null;
+  /** Frames until every shader has been used once. */ private settling = 0;
 
   /** A small tree has been run over. */
   snap(s: Snap): void { this.felled.add(s); this.effects.shed(s.x, s.y, s.z, s.h, s.vx, s.vz); this.cameras.bump(0.10 + s.loss * 0.14); }
   /** The picture jumps: start the smoothing afresh. */
   cut(): void { this.sinceCut = 0; }
-  resize(w: number, h: number, ratio: number): void { this.renderer.setPixelRatio(ratio); this.renderer.setSize(w, h, false); this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); }
+  resize(w: number, h: number, ratio: number): void {
+    this.renderer.setPixelRatio(ratio); this.renderer.setSize(w, h, false); if (this.opt.offscreen && !this.target) { const c = this.renderer.domElement; this.target = new THREE.RenderTarget(c.width, c.height, { type: THREE.UnsignedByteType, format: THREE.RGBAFormat, depthBuffer: false }); this.renderer.setOutputRenderTarget(this.target); } // for tests: a WebGPU canvas cannot be shown on a machine without a graphics card
+    this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); }
   setScale(s: number): void { if (Math.abs(s - this.scaleNow) < 0.01) return; this.scaleNow = s; this.post.setScale(s); }
 
   /** a = 0..1 between the last two physics states. */
@@ -61,16 +93,16 @@ export class View {
     U.time.value += dt; this.car.update(c, P, Q, c.wheels.map((w, i) => prev.comp[i] + (w.comp - prev.comp[i]) * a), c.wheels.map((w, i) => prev.spin[i] + (w.spin - prev.spin[i]) * a), dt, info);
     if (sim.lastImpact) this.cameras.bump(sim.lastImpact.speed * 0.2); this.cameras.update(c, P, Q, info.s, dt); this.car.setView(this.cameras.mode === 'cockpit'); this.felled.update(dt, this.camera.position); this.flames.update(dt, this.car.body.matrixWorld, this.vel.set(c.vx, c.vy, c.vz)); const k = this.cameras.amount; this.post.rush.value = this.effects.amount = k; this.streaks.update(dt, this.camera, this.car.body.matrixWorld, c.speed, k, U.brake.value, this.cameras.mode === 'chase');
     // After a camera change the smoothing starts afresh: every frame counts equally until enough have been collected
-    const cam = this.camera; if (cam.position.distanceTo(this.lastEye) > 8) this.sinceCut = 0; this.lastEye.copy(cam.position); this.post.blend.value = Math.max(0.03, 1 / (++this.sinceCut)); U.prevViewProj.value.copy(U.viewProj.value); U.viewProj.value.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse.copy(cam.matrixWorld).invert()); U.invViewProj.value.copy(U.viewProj.value).invert(); U.eye.value.copy(cam.position);
+    const cam = this.camera; this.motion(cam); this.post.beamStrength.value = 0.014;
     // The mirrors, 30 times a second. Also once behind the loading screen, so that the first look costs nothing
-    const inside = this.cameras.mode === 'cockpit'; this.mirror.enabled = inside; if (inside && this.drawn % 2 === 0 || this.drawn === 1) this.mirror.render(this.scene, P, Q, (e, f) => { this.dome.position.copy(e); this.terrain.update(e, f); this.road.update(e, f); this.effects.update(0, e); this.vegetation.picturesOnly(true); this.vegetation.face(-2 * (Q.x * Q.z + Q.w * Q.y), -(1 - 2 * (Q.x * Q.x + Q.y * Q.y))); }), this.vegetation.picturesOnly(false);
+    const inside = this.cameras.mode === 'cockpit'; this.mirror.enabled = inside; if (inside && this.drawn % 2 === 0 || this.settling === 3) this.mirror.render(this.scene, P, Q, (e, f) => { this.dome.position.copy(e); this.terrain.update(e, f); this.road.update(e, f); this.effects.update(0, e); this.vegetation.picturesOnly(true); this.vegetation.face(-2 * (Q.x * Q.z + Q.w * Q.y), -(1 - 2 * (Q.x * Q.x + Q.y * Q.y))); }), this.vegetation.picturesOnly(false);
     this.dome.position.copy(cam.position); this.frustum.setFromProjectionMatrix(U.viewProj.value, this.renderer.coordinateSystem); this.terrain.update(cam.position, this.frustum); this.road.update(cam.position, this.frustum); this.effects.update(dt, cam.position);
     const moved = this.shadows.follow(P, new THREE.Vector3(c.F[0], c.F[1], c.F[2])); this.vegetation.update(cam, U.viewProj.value, moved ? this.shadows.nearCentre : null, this.opt.quality);
     // Eyes adapt to how much sky is above; the car's ambient light follows the clearing it is in
     const sky = this.skyAt(P.x, P.z), fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(cam.quaternion), ahead = (d: number) => this.skyAt(cam.position.x + fwd.x * d, cam.position.z + fwd.z * d), se = ahead(0) * 0.35 + ahead(14) * 0.35 + ahead(34) * 0.30, into = Math.max(0, fwd.dot(U.sunDir.value) - 0.45) / 0.55, want = 1.0 / (0.30 + 0.70 * se) / (1 + 1.7 * into * (0.3 + 0.7 * se)); this.exposure += (want - this.exposure) * Math.min(1, dt * 1.6 + (this.sinceShadow++ < 3 ? 1 : 0)); U.ambient.value = 1; this.post.exposure.value = this.exposure * this.exposureBase; this.carSky(sky); this.post.setShutter(dt);
-    this.renderer.info.reset(); this.post.render(); if (this.drawn++ === 0) this.post.enableShafts(this.shadows, this.backend === 'WebGL2'); if (this.drawn === 3) this.vegetation.warm = this.effects.warm = this.streaks.warm = false; if (this.dynamic && this.scaler.update(dt)) this.setScale(this.scaler.scale);
+    this.renderer.info.reset(); this.post.render(); this.drawn++; if (!this.beams) { this.beams = true; this.post.enableShafts(this.shadows, this.backend === 'WebGL2'); } if (this.settling > 0 && --this.settling === 0) this.vegetation.warm = this.effects.warm = this.streaks.warm = false; if (this.dynamic && this.scaler.update(dt)) this.setScale(this.scaler.scale);
   }
-  private frustum = new THREE.Frustum(); private drawn = 0; private lastEye = new THREE.Vector3(1e9, 0, 0); private sinceCut = 0; private dome!: THREE.Mesh; private mirror!: Mirror;
+  private frustum = new THREE.Frustum(); private drawn = 0; private beams = false; private lastEye = new THREE.Vector3(1e9, 0, 0); private sinceCut = 0; private dome!: THREE.Mesh; private mirror!: Mirror;
   exposureBase = 1.20;
   private carSky(v: number): void { this.car.root.traverse(o => { const m = (o as THREE.Mesh).material as THREE.MeshStandardNodeMaterial | undefined; if (m && 'envMapIntensity' in m) m.envMapIntensity = 0.45 + 0.55 * v; }); }
   private skyAt(x: number, z: number): number { const n = 1024, i = Math.max(0, Math.min(n - 1, Math.floor((x + 1024) / 2))), j = Math.max(0, Math.min(n - 1, Math.floor((z + 1024) / 2))); return this.world.scatter.sky[j * n + i] / 255; }

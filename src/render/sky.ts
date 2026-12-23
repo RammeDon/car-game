@@ -28,16 +28,19 @@ export class StageShadowNode extends (THREE as unknown as { ShadowBaseNode: new 
   private centre = uniform(new THREE.Vector3());
   readonly nearHalf = 46;
   private last = new THREE.Vector3(1e9, 0, 0);
-  constructor(private sun: THREE.DirectionalLight, private dir: THREE.Vector3, sizes: { car: number; near: number; far: number }, stageBox: THREE.Box3) {
+  constructor(private sun: THREE.DirectionalLight, private dir: THREE.Vector3, sizes: { car: number; near: number; far: number }) {
     super(sun);
     const mk = (half: number, size: number, layer: number, bias: number, normalBias: number, depth: number, radius: number) => {
       const l = new LwLight(), s = l.shadow = sun.shadow.clone() as THREE.DirectionalLightShadow, c = s.camera; s.mapSize.set(size, size); s.bias = bias; s.normalBias = normalBias; s.radius = radius; (s as unknown as { filterNode: N }).filterNode = softEdge;
       c.left = c.bottom = -half; c.right = c.top = half; c.near = 0; c.far = depth; c.layers.set(layer); c.updateProjectionMatrix(); s.autoUpdate = false; s.needsUpdate = true;
       this.maps.push({ light: l, node: null, half }); return l;
     };
-    const ctr = stageBox.getCenter(new THREE.Vector3()), sz = stageBox.getSize(new THREE.Vector3()), far = Math.max(sz.x, sz.z) / 2 + 40;
-    mk(3.6, sizes.car, LAYER_CAR, -0.0016, 0.034, 24, 1.6); mk(this.nearHalf, sizes.near, LAYER_NEAR, -0.0011, 0.05, 260, 4.5); mk(far, sizes.far, LAYER_FAR, -0.0010, 0.25, 2600, 1.2);
-    this.maps[0].light.shadow.autoUpdate = true; this.place(2, ctr, 1300);
+    mk(3.6, sizes.car, LAYER_CAR, -0.0016, 0.034, 24, 1.6); mk(this.nearHalf, sizes.near, LAYER_NEAR, -0.0011, 0.05, 260, 4.5); mk(1000, sizes.far, LAYER_FAR, -0.0010, 0.25, 2600, 1.2);
+    this.maps[0].light.shadow.autoUpdate = true;
+  }
+  /** Fit the big map to a stage and draw it afresh. */
+  cover(box: THREE.Box3): void {
+    const c = box.getCenter(new THREE.Vector3()), sz = box.getSize(new THREE.Vector3()), m = this.maps[2], s = m.light.shadow, cam = s.camera; m.half = Math.max(sz.x, sz.z) / 2 + 40; cam.left = cam.bottom = -m.half; cam.right = cam.top = m.half; cam.updateProjectionMatrix(); this.place(2, c, 1300); s.needsUpdate = true; this.last.set(1e9, 0, 0);
   }
   private place(i: number, c: THREE.Vector3, back: number): void {
     const { light, half } = this.maps[i], s = light.shadow, m = new THREE.Matrix4().lookAt(this.dir, new THREE.Vector3(), new THREE.Vector3(0, 1, 0)), inv = m.clone().invert(), q = c.clone().applyMatrix4(inv), tx = 2 * half / s.mapSize.x;

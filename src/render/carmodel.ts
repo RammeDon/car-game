@@ -19,7 +19,8 @@ const CABIN = new Set(['carbon', 'cage', 'suit', 'glove', 'dash', 'lining', 'fab
  */
 class Surroundings extends (THREE as unknown as { TempNode: new (type: string) => any }).TempNode {
   constructor(private env: THREE.Texture, private gain: N) { super('vec3'); }
-  setup(b: { context: { getUV(n: unknown, b: unknown): N; getTextureLevel(n: unknown): N } }): N { return pmremTexture(this.env, U.carInv.mul(vec4(b.context.getUV(this, b), 0)).xyz, b.context.getTextureLevel(this)).mul(this.gain); }
+  /** A scene may bring its own surroundings: the garage does. The shader is built for each scene on its own. */
+  setup(b: { scene?: THREE.Scene; context: { getUV(n: unknown, b: unknown): N; getTextureLevel(n: unknown): N } }): N { const hall = b.scene?.userData.hall as { map: THREE.Texture; gain: N } | undefined, l = pmremTexture(hall?.map ?? this.env, U.carInv.mul(vec4(b.context.getUV(this, b), 0)).xyz, b.context.getTextureLevel(this)).mul(this.gain); return hall ? l.mul(hall.gain) : l; }
 }
 
 /** What the car reflects: sky above a wall of trees with a gap along the road, gravel below. */

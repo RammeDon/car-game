@@ -11,7 +11,7 @@ function boards(): THREE.CanvasTexture {
   const c = document.createElement('canvas'); c.width = 2048; c.height = 1024; const g = c.getContext('2d')!, cell = (i: number, f: () => void) => { g.save(); g.translate((i % 4) * 512, Math.floor(i / 4) * 256); g.beginPath(); g.rect(0, 0, 512, 256); g.clip(); f(); g.restore(); };
   const fill = (s: string) => { g.fillStyle = s; g.fillRect(0, 0, 512, 256); }, word = (t: string, size: number, col: string, y = 132, st = 'italic 900') => { g.font = `${st} ${size}px "Arial Narrow", Arial, sans-serif`; g.fillStyle = col; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t, 256, y, 490); };
   for (const [i, dir] of [[0, 1], [1, -1]]) cell(i, () => { fill('#16181a'); g.fillStyle = '#e8d21c'; for (let k = -1; k < 4; k++) { const x = 60 + k * 150; g.beginPath(); const p = dir > 0 ? [[x, 14], [x + 66, 14], [x + 140, 128], [x + 66, 242], [x, 242], [x + 74, 128]] : [[x + 140, 14], [x + 74, 14], [x, 128], [x + 74, 242], [x + 140, 242], [x + 66, 128]]; p.forEach(([a, b], n) => n ? g.lineTo(a, b) : g.moveTo(a, b)); g.fill(); } });
-  cell(2, () => { fill('#f1f1ec'); word('START', 170, '#b81c1c'); }); cell(3, () => { fill('#f1f1ec'); word('MÅL', 190, '#111'); }); cell(4, () => { fill('#0b2f7a'); word('NORRSKEN', 104, '#fff'); }); cell(5, () => { fill('#e6d81e'); word('BOREAL OIL', 96, '#101f55'); }); cell(6, () => { fill('#f4f4f0'); word('KORPILA', 112, '#c21d1d', 132, '900'); }); cell(7, () => { fill('#c4231f'); word('GRUSKRAFT', 100, '#fff'); });
+  cell(2, () => { fill('#f1f1ec'); word('START', 170, '#b81c1c'); }); cell(3, () => { fill('#f1f1ec'); word('MÅL', 190, '#111'); }); cell(4, () => { fill('#0b2f7a'); word('GRUS SERIEN', 104, '#fff'); }); cell(5, () => { fill('#e6d81e'); word('BOREAL OIL', 96, '#101f55'); }); cell(6, () => { fill('#f4f4f0'); word('KORPILA', 112, '#c21d1d', 132, '900'); }); cell(7, () => { fill('#c4231f'); word('GRUSKRAFT', 100, '#fff'); });
   cell(8, () => { fill('#c4231f'); word('FARLIGT', 84, '#fff', 86, '900'); word('OMRÅDE', 84, '#fff', 172, '900'); }); cell(9, () => { fill('#f4f4f0'); word('RALLY SKOGSLANDET', 66, '#101f55', 96); word('SS 7', 84, '#c21d1d', 180); }); cell(10, () => fill('#c4a13a'));
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.flipY = false; return t;
 }
@@ -63,6 +63,11 @@ export function furniture(stage: Stage): THREE.Group {
     const by = new Map<string, THREE.BufferGeometry[]>(); for (const g of list) { g.computeBoundingBox(); const c = g.boundingBox!.getCenter(new THREE.Vector3()), k = `${Math.round(c.x / 160)},${Math.round(c.z / 160)}`; let l = by.get(k); if (!l) by.set(k, l = []); l.push(g); }
     for (const l of by.values()) { const mesh = new THREE.Mesh(mergeGeometries(l, false)!, m); mesh.receiveShadow = true; mesh.castShadow = true; mesh.layers.enable(LAYER_NEAR); group.add(mesh); }
   };
-  const sm = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide }), sky = (): N => skyAt(positionWorld.xz); sm.colorNode = vec4(vertexColor().xyz, 1); sm.roughnessNode = float(0.85); sm.aoNode = normalWorld.y.mul(0.25).add(0.75).mul(sky()); mk(solid, sm);
-  const pm = new THREE.MeshStandardNodeMaterial(); pm.colorNode = vec4(texture(boards(), uv()).xyz.mul(0.82), 1); pm.roughnessNode = float(0.6); pm.aoNode = sky(); mk(print, pm); void toView; return group;
+  const [sm, pm] = looks ??= materials(); mk(solid, sm); mk(print, pm); return group;
+}
+let looks: THREE.MeshStandardNodeMaterial[] | undefined;
+/** Painted things and printed boards. Made once, every stage uses them. */
+function materials(): THREE.MeshStandardNodeMaterial[] {
+  const sm = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide }), sky = (): N => skyAt(positionWorld.xz); sm.colorNode = vec4(vertexColor().xyz, 1); sm.roughnessNode = float(0.85); sm.aoNode = normalWorld.y.mul(0.25).add(0.75).mul(sky());
+  const pm = new THREE.MeshStandardNodeMaterial(); pm.colorNode = vec4(texture(boards(), uv()).xyz.mul(0.82), 1); pm.roughnessNode = float(0.6); pm.aoNode = sky(); void toView; return [sm, pm];
 }

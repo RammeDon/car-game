@@ -153,18 +153,23 @@ export class Vegetation {
       }
     }
     leaning = true; const fm0 = treeMaterials('spruce', T, false); leaning = false; for (const l of 'abc') { const g = (p: string) => spruce.get(`spruce_${l}_L1_${p}`)!.geometry, pair: [Copies, Copies] = [new Copies(g('wood'), fm0.wood, 90).leaning(), new Copies(g('leaf'), fm0.leaf, 90).leaning()]; this.fallen.push(pair); for (const c of pair) this.group.add(c.mesh); }
-    // Every tree in the world as a picture, and once more facing the sun for the far shadow map
-    const all = W.scatter.trees, n = all.length / STRIDE, one = quad(1), farMat = impostorMaterial(imp as THREE.Texture, impN as THREE.Texture, meta, false), sh = new Copies(one, impostorMaterial(imp as THREE.Texture, impN as THREE.Texture, meta, true), n, false);
-    const remember = (c: Copies, slot: number, o: number) => { const id = all[o + 7]; if (id) { let l = this.spots.get(id); if (!l) this.spots.set(id, l = { o, at: [] }); l.at.push([c, slot]); } }; for (let i = 0; i < n; i++) { sh.push(all, i * STRIDE); remember(sh, i, i * STRIDE); } sh.end();
-    // Eight copies of the list, each sorted along one compass direction. Drawn front to back, hidden trees cost next to nothing; in storage order the screen was shaded up to 15 times over
-    for (let k = 0; k < 8; k++) { const dx = Math.sin(k * Math.PI / 4), dz = Math.cos(k * Math.PI / 4), depth = new Float32Array(n), order = new Uint32Array(n); for (let i = 0; i < n; i++) { depth[i] = all[i * STRIDE] * dx + all[i * STRIDE + 2] * dz; order[i] = i; } order.sort((a, b) => depth[a] - depth[b]); const f = new Copies(one, farMat, n, false); order.forEach((i, slot) => { f.push(all, i * STRIDE); remember(f, slot, i * STRIDE); }); f.end(); f.mesh.renderOrder = 4; this.far.add(f.mesh); } sh.mesh.layers.set(LAYER_FAR); sh.mesh.castShadow = true; sh.mesh.receiveShadow = false; this.group.add(this.far, sh.mesh); this.face(0, 1);
-    this.shade = new Copies(one, sh.mesh.material as THREE.Material, 1600); this.shade.mesh.layers.set(LAYER_NEAR); this.shade.mesh.castShadow = true; this.shade.mesh.receiveShadow = false; this.group.add(this.shade.mesh);
+    this.farMats = [impostorMaterial(imp as THREE.Texture, impN as THREE.Texture, meta, false), impostorMaterial(imp as THREE.Texture, impN as THREE.Texture, meta, true)]; this.group.add(this.far);
+    this.shade = new Copies(quad(1), this.farMats[1], 1600); this.shade.mesh.layers.set(LAYER_NEAR); this.shade.mesh.castShadow = true; this.shade.mesh.receiveShadow = false; this.group.add(this.shade.mesh);
     const gm = grassMaterial(), fm = leafyMaterial(T.fern, vec3(0.95, 1.0, 0.62), 0.10), sm = leafyMaterial(T.shrub, mix(vec3(1.55, 0.80, 0.34), vec3(0.95, 0.98, 0.55), smoothstep(0.25, 0.75, varying(ib().z))), 0.05), solid: Record<string, THREE.Material> = {};
     for (const k of PLANT_KINDS) {
       const base = k.split('_')[0], m = base === 'grass' ? gm : base === 'fern' ? fm : base === 'shrub' ? sm : (solid[base] ??= solidMaterial(T[base], base.startsWith('rock') ? 0.85 : base === 'branch' ? 0.2 : 0.55)), c = new Copies(props.get(k)!.geometry, m, base === 'grass' ? 2600 : base === 'fern' ? 260 : 160); this.plants.push(c); this.group.add(c.mesh);
       if (!['grass', 'fern', 'shrub'].includes(base)) { c.mesh.castShadow = true; c.mesh.layers.enable(LAYER_NEAR); }
     }
     this.cards = new Copies(quad(2), cardMaterial(cards as THREE.Texture, cardsN as THREE.Texture), 14000); this.cards.mesh.renderOrder = 3; this.group.add(this.cards.mesh);
+  }
+  private farMats: THREE.Material[] = []; private sunward: THREE.Mesh | null = null;
+  /** Every tree of a stage as a picture, and once more facing the sun for the far shadow map. In place of the stage before. */
+  plant(): void {
+    this.spots.clear(); this.down.clear(); for (const m of [...this.far.children, ...(this.sunward ? [this.sunward] : [])] as THREE.Mesh[]) { m.removeFromParent(); m.geometry.dispose(); }
+    const all = W.scatter.trees, n = all.length / STRIDE, [farMat, sunMat] = this.farMats, sh = new Copies(quad(1), sunMat, n, false); this.sunward = sh.mesh;
+    const remember = (c: Copies, slot: number, o: number) => { const id = all[o + 7]; if (id) { let l = this.spots.get(id); if (!l) this.spots.set(id, l = { o, at: [] }); l.at.push([c, slot]); } }; for (let i = 0; i < n; i++) { sh.push(all, i * STRIDE); remember(sh, i, i * STRIDE); } sh.end();
+    // Eight copies of the list, each sorted along one compass direction. Drawn front to back, hidden trees cost next to nothing; in storage order the screen was shaded up to 15 times over
+    for (let k = 0; k < 8; k++) { const dx = Math.sin(k * Math.PI / 4), dz = Math.cos(k * Math.PI / 4), depth = new Float32Array(n), order = new Uint32Array(n); for (let i = 0; i < n; i++) { depth[i] = all[i * STRIDE] * dx + all[i * STRIDE + 2] * dz; order[i] = i; } order.sort((a, b) => depth[a] - depth[b]); const f = new Copies(quad(1), farMat, n, false); order.forEach((i, slot) => { f.push(all, i * STRIDE); remember(f, slot, i * STRIDE); }); f.end(); f.mesh.renderOrder = 4; this.far.add(f.mesh); } sh.mesh.layers.set(LAYER_FAR); sh.mesh.castShadow = true; sh.mesh.receiveShadow = false; this.group.add(sh.mesh); this.face(0, 1);
   }
 
   private chunks(c: THREE.Vector3, r: number, cull: boolean, f: (chunk: number) => void): void {
