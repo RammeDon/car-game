@@ -17,7 +17,7 @@ canvas#view{position:fixed;inset:0;width:100vw;height:100vh;display:block}
 .logo{position:relative;font-family:Tag,Saira,cursive;font-weight:400;line-height:.8;color:var(--ink);font-size:9rem;width:max-content;transform:rotate(-5deg);transform-origin:0 100%;text-shadow:0 0 .05em rgba(255,255,255,.35),0 0 .32em var(--neon),0 0 .9em var(--neon)}
 .logo svg{position:absolute;left:-4%;bottom:-.34em;width:112%;height:.42em;overflow:visible;filter:drop-shadow(0 0 .06em var(--neon)) drop-shadow(0 0 .2em var(--neon))}.logo path{fill:none;stroke:var(--neon);stroke-width:5;stroke-linecap:round;stroke-dasharray:100;animation:spray .55s .25s cubic-bezier(.4,0,.2,1) both}@keyframes spray{from{stroke-dashoffset:100}}
 .tag{font-family:Tag,Saira,cursive;color:var(--neon);font-size:2.6rem;line-height:1;display:inline-block;transform:rotate(-4deg);text-shadow:0 0 .5em color-mix(in srgb,var(--neon) 65%,transparent)}
-.ui h1{font-stretch:50%;font-weight:600;font-size:6.2rem;line-height:.94;margin:0;text-transform:uppercase}.ui h2{font-weight:600;font-stretch:62%;font-size:1.7rem;line-height:1.1;margin:0 0 .7rem;text-transform:uppercase;color:var(--soft)}
+.ui h1{font-stretch:50%;font-weight:600;font-size:6.2rem;line-height:.94;margin:0;text-transform:uppercase}.ring{position:relative}.ring::after{content:'';position:absolute;left:50%;top:.2em;width:.2em;height:.2em;border:.062em solid currentColor;border-radius:50%;transform:translateX(-50%)}.ui h2{font-weight:600;font-stretch:62%;font-size:1.7rem;line-height:1.1;margin:0 0 .7rem;text-transform:uppercase;color:var(--soft)}
 .ui p{margin:0;max-width:46ch;text-wrap:pretty}.soft{color:var(--soft)}
 
 /* A line of the menu lights up like a tube that has just been switched on */
