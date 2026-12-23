@@ -13,3 +13,17 @@
   finishing, but still needs 4-7 resets. Not good enough yet.
 - Stage: 5.09 km, 31 corners (3 hairpins), 11 crests, one jump. Road widened from 4.7 to 5.6 m after the first drives.
 - Trees: thin branches turned into dark triangles when simplified, so they are rebuilt as clean tubes.
+
+## First complete version
+- Renderer: terrain rings, road strip with its own coordinates, 92,000 trees (meshes near, pictures far), plants, dust, stones, tyre marks,
+  temporal upscaling, motion blur, bloom, film response. Sun shadows of the forest are drawn once, only the car's every frame.
+- WebGPU and WebGL2 give the same picture. WebGPU can only be tested off-screen here.
+- Sound: every cylinder's pressure pulse is simulated, the boxer rumble comes from unequal exhaust lengths. No recordings used.
+- Bugs found by looking closely: tyres, cage and arms were modelled inside-out; the picture format erased the door numbers.
+
+## Round 1: handling (clear improvement)
+- Motion blur smeared everything: nearly invisible dust in front of the lens overwrote the motion data of the whole picture. Fixed.
+- Landings could end in a 23 m/s kick from the collision solver. Ground contacts now only push along the ground with limited friction.
+- Physics cost on the real stage was 5 ms per frame because 6,355 tree colliders were always active. Now only nearby ones: 0.6 ms.
+- Keyboard player: 0 resets at 70 and 75 % pace, 6 in total over six paces up to 95 % (before: 3-13 per run).
+- Scripted driver: 0 m off the road at 90 % pace (before: up to 12 m).

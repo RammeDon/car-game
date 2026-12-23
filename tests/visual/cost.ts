@@ -1,0 +1,12 @@
+/** Main-thread time per frame and graphics memory, driving part of the stage. GPU time is not measured: there is none here. */
+import { createRequire } from 'node:module';
+const { chromium } = createRequire(import.meta.url)('playwright');
+const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: 160, height: 90 } }); await p.addInitScript('window.__name = f => f');
+await p.goto('http://localhost:4173/?test&webgl&w=160&h=90&blur=0&notaa'); await p.waitForFunction('window.ready||window.failed', null, { timeout: 60_000 });
+const r = await p.evaluate(async () => {
+  const g = (window as any).game, v = g.view, T: Record<string, number[]> = {}, time = (k: string, f: () => void) => { const t = performance.now(); f(); (T[k] ??= []).push(performance.now() - t); }; g.place(1400, 28); g.state = 'demo'; v.dynamic = false;
+  const wrap = (o: any, m: string, k: string) => { const f = o[m].bind(o); o[m] = (...a: unknown[]) => { let r; time(k, () => { r = f(...a); }); return r; }; }; wrap(v.vegetation, 'update', 'vegetation'); wrap(v.effects, 'update', 'effects'); wrap(v.car, 'update', 'car'); let draws = 0, tris = 0; const real = v.post.render.bind(v.post); v.post.render = () => undefined;
+  for (let i = 0; i < 600; i++) { time('physics', () => { g.step(); g.step(); }); time('frame without drawing', () => v.frame(g.sim, g.prev, 1, 1 / 60, { distance: 0, time: 0, s: g.s })); }
+  v.post.render = real; for (let i = 0; i < 5; i++) { g.step(); g.step(); v.frame(g.sim, g.prev, 1, 1 / 60, { distance: 0, time: 0, s: g.s }); v.renderer.backend.gl.finish(); await new Promise(r => setTimeout(r, i ? 50 : 3000)); time('submit drawing', () => { v.renderer.info.reset(); real(); }); draws = Math.max(draws, v.renderer.info.render.drawCalls); tris = Math.max(tris, v.renderer.info.render.triangles); }
+  const q = (a: number[]) => { const s = [...a].sort((x, y) => x - y); return `median ${s[s.length >> 1].toFixed(2)}  p95 ${s[Math.floor(s.length * 0.95)].toFixed(2)}  max ${s[s.length - 1].toFixed(2)} ms`; }; const m = v.renderer.info.memory; return { times: Object.fromEntries(Object.entries(T).map(([k, a]) => [k, q(a)])), draws, tris, memory: Object.fromEntries(Object.entries(m).map(([k, x]) => [k, typeof x === 'number' && x > 1e5 ? (x / 1e6).toFixed(0) + ' MB' : x])) };
+}); console.log(JSON.stringify(r, null, 1)); await b.close();

@@ -192,7 +192,7 @@ export class Vehicle {
     const sx = this.px, sy = this.py, sz = this.pz, q0x = this.qx, q0y = this.qy, q0z = this.qz, q0w = this.qw;
     this.controls(dt);
     const h = dt / this.substeps;
-    for (let i = 0; i < this.substeps; i++) this.substep(h);
+    for (let i = 0; i < this.substeps; i++) this.substep(h, i % 3 === 0);
     if (this.body) {
       // Rapier integrates the pose from the start of the step, with contacts.
       this.px = sx; this.py = sy; this.pz = sz; this.qx = q0x; this.qy = q0y; this.qz = q0z; this.qw = q0w;
@@ -244,7 +244,7 @@ export class Vehicle {
     this.clutchEngage += Math.max(-rate * dt, Math.min(rate * dt, want - this.clutchEngage));
   }
 
-  private substep(h: number): void {
+  private substep(h: number, fresh: boolean): void {
     const { p, tyre, wheels, corners, drive, engine, input, ext, brk } = this;
     this.axes();
     const L = this.L, U = this.U, F = this.F, R = tyre.radius;
@@ -292,7 +292,8 @@ export class Vehicle {
       }
       let fz = 0, nx = 0, ny = 1, nz = 0;
       const g = w.ground;
-      this.ground.sample(hx + dx * off * 0.7, hz + dz * off * 0.7, g);
+      // Slope and surface change little within a few centimetres; only the height is needed every substep
+      if (fresh) this.ground.sample(hx + dx * off * 0.7, hz + dz * off * 0.7, g);
       nx = g.nx; ny = g.ny; nz = g.nz;
       if (off !== 0) { // tilt the contact normal towards the hub for steps
         const tlt = -off / R * 0.35; nx += dx * tlt; nz += dz * tlt;

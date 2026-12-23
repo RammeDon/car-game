@@ -88,8 +88,8 @@ export class Stage implements Ground {
     const on = 1 - sstep(w - 0.4, w + 0.35, ad);
     h -= on * (0.022 + 0.05 * md) * (rut(line + 0.77 + wob) + rut(line - 0.77 + wob));
     h += on * 0.012 * Math.exp(-((d - line - wob) ** 2) / 0.09);
-    h += 0.045 * Math.exp(-((ad - w - 0.05) ** 2) / 0.07) * (0.6 + 0.6 * vnoise(p.s / 5, side * 3.3, 22));
-    if (ad <= w + 0.25) return h + on * md * 0.03 * vnoise(x / 1.3, z / 1.3, 27);
+    if (Math.abs(ad - w - 0.05) < 0.75) h += 0.045 * Math.exp(-((ad - w - 0.05) ** 2) / 0.07) * (0.6 + 0.6 * vnoise(p.s / 5, side * 3.3, 22));
+    if (ad <= w + 0.25) return md > 0.01 ? h + on * md * 0.03 * vnoise(x / 1.3, z / 1.3, 27) : h;
     // Ditch, then a cut or fill slope up to the natural ground
     const e = ad - w - 0.25;
     const ditchDepth = 0.27 + 0.20 * vnoise(p.s / 38, side * 7.7, 23);
@@ -110,7 +110,7 @@ export class Stage implements Ground {
     const h = this.profile(p, x, z), w = this.at(this.w, p.s) / 2, off = sstep(w, w + 1, p.dist);
     const md = this.at(this.mud, p.s), k = Math.abs(this.at(this.kv, p.s));
     // Braking and power bumps grow in and around tighter corners.
-    const wash = (1 - off) * Math.min(0.011, k * 0.42) * Math.sin(p.s * 2 * Math.PI / 0.85 + 1.5 * Math.sin(p.s * 0.21)) * Math.exp(-((p.d - this.at(this.line, p.s)) ** 2) / 1.6);
+    const wash = k < 0.002 || off >= 1 ? 0 : (1 - off) * Math.min(0.011, k * 0.42) * Math.sin(p.s * 2 * Math.PI / 0.85 + 1.5 * Math.sin(p.s * 0.21)) * Math.exp(-((p.d - this.at(this.line, p.s)) ** 2) / 1.6);
     return h + roadRoughness(x, z) * ((0.011 + 0.012 * md) * (1 - off) + 0.055 * off) + wash;
   }
 

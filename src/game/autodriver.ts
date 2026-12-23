@@ -17,12 +17,12 @@ export class AutoDriver {
       k *= 0.93;
       // Crests unload the tyres, compressions load them
       const a = Math.max(8, Math.min(n - 9, i)), kv = (stage.py[a + 8] - 2 * stage.py[a] + stage.py[a - 8]) / 64;
-      const mud = stage.mud[i]; const grip = aLat * (1 - 0.32 * mud);
+      let mud = 0; for (let j = -4; j <= 12; j += 4) mud = Math.max(mud, stage.mud[Math.max(0, Math.min(n - 1, i + j))]); const grip = aLat * (1 - 0.45 * Math.min(1, mud * 1.15));
       let vm = Math.min(46 * pace, Math.sqrt(grip / Math.max(k + Math.max(0, -kv) * 0.35, 1e-4)));
       if (kv < 0) vm = Math.min(vm, Math.sqrt(9.81 * 1.5 / -kv));
       v[i] = vm;
     }
-    for (let i = n - 2; i >= 0; i--) v[i] = Math.min(v[i], Math.sqrt(v[i + 1] ** 2 + 2 * aBrake));
+    for (let i = n - 2; i >= 0; i--) v[i] = Math.min(v[i], Math.sqrt(v[i + 1] ** 2 + 2 * aBrake * (1 - 0.4 * stage.mud[i])));
     for (let i = 1; i < n; i++) v[i] = Math.min(v[i], Math.sqrt(v[i - 1] ** 2 + 2 * aAcc) + 3);
     for (let i = n - 60; i < n; i++) v[i] = Math.min(v[i], Math.max(0, (n - 25 - i)) * 0.6);
   }
