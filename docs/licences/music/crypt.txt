@@ -1,0 +1,21 @@
+Crypt by Of Far Different Nature
+
+Licence:       CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
+Page:          https://archive.org/details/another-step-back
+File:          https://archive.org/download/another-step-back/Of%20Far%20Different%20Nature%20-%20Another%20Step%20Back%20-%2002%20-%20Crypt.mp3
+SHA-256:       5c0fc7f6f55b587769718e2011e72fdc8e9c204d0cabd504475747cb6bf3998f
+Read on:       2026-12-23
+
+What the page says
+  licenseurl: https://creativecommons.org/licenses/by/4.0/
+  Item: Of Far Different Nature - Another Step Back
+  Released: 2019-12-30
+  Put online: 2021-03-31 14:35:44
+  Description: Another Step Back is a small 4-track EP featuring bass-heavy and dark Drum & Bass.
+
+Copyright field inside the file: none
+
+Checked elsewhere on 2026-12-23
+  Uploaded from the artist's own account. A web search shows the same licence on the artist's itch.io page (https://fardifferent.itch.io/another-step-back). The artist also sold tracks on AudioJungle; whether this song was among them is not known.
+
+Changes made for the game: re-encoded, volume adjusted, silence trimmed.

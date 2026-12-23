@@ -1,0 +1,21 @@
+Blue by Of Far Different Nature
+
+Licence:       CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
+Page:          https://archive.org/details/ofdn-escape
+File:          https://archive.org/download/ofdn-escape/Of%20Far%20Different%20Nature%20-%20Escape%20-%2007%20-%20Blue.wav
+SHA-256:       460958efbc704970eafb9d3722dc2569e13ae1e91dd030c61a6583dfcbabb9d9
+Read on:       2026-12-23
+
+What the page says
+  licenseurl: https://creativecommons.org/licenses/by/4.0/
+  Item: Of Far Different Nature - Escape
+  Released: 2019-12-31
+  Put online: 2021-03-31 14:49:02
+  Description: Escape is an 11-track album featuring dark melodic minimal and experimental house.
+
+Copyright field inside the file: none
+
+Checked elsewhere on 2026-12-23
+  Uploaded from the artist's own account, all eleven songs of the album under one licence. A web search shows the same licence on the artist's itch.io page (https://fardifferent.itch.io/escape), which asks for the credit "Music from 'ESCAPE' by Of Far Different Nature"; CREDITS.md names the album. The artist also sold tracks on AudioJungle; whether this song was among them is not known.
+
+Changes made for the game: re-encoded, volume adjusted, silence trimmed, quiet start shortened.

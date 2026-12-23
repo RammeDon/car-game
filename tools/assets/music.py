@@ -1,0 +1,130 @@
+"""
+Fetches the soundtrack, brings every song to the same loudness and encodes it once.
+
+    python tools/assets/music.py fetch      download the originals into .cache/src/music (never committed)
+    python tools/assets/music.py licences   save what each licence page says today in docs/licences/music
+    python tools/assets/music.py build      write public/assets/music/*.webm and songs.json (add song ids to do only those)
+    python tools/assets/music.py check      loudness, peaks, silence, sizes and tags of the finished files
+
+Only CC0 and CC BY, each with its own licence page. Credits are in CREDITS.md. The gain is only ever turned down as a whole:
+no compressor, no limiter. Every file is encoded from the original download, never from an encoded copy.
+
+Opus in WebM, not in Ogg: Safari plays Opus in WebM since macOS Safari 16 and iOS 17.4, in Ogg only since macOS 15.4, and there it
+gets the playing time wrong (WebKit bug 293310). WebM also tells its length in the first bytes, so nothing has to be read ahead.
+"""
+import datetime, hashlib, html, json, os, re, subprocess, sys, time
+import numpy as np
+
+SR = 48000  # what Opus works with
+RAW, OUT, DOCS = '.cache/src/music/', 'public/assets/music/', 'docs/licences/music/'
+LUFS, PEAK, KBPS = -14.0, -1.0, 128
+FMA, FILES, IA = 'https://freemusicarchive.org/music/', 'https://files.freemusicarchive.org/storage-freemusicarchive-org/', 'https://archive.org/'
+LICENCES = {'CC0 1.0': 'https://creativecommons.org/publicdomain/zero/1.0/', 'CC BY 4.0': 'https://creativecommons.org/licenses/by/4.0/'}
+CHANGES = 're-encoded, volume adjusted, silence trimmed'
+SEEN = '2026-12-23'
+START = {'blue': 2.5}  # seconds: it swells out of nothing for almost four, which after a press on "next" sounds like a fault. Now the first beat falls at the end of the crossfade
+changes = lambda i: CHANGES + (', quiet start shortened' if i in START else '')
+# id: title, artist, use, licence, page, file, what was found outside the licence page
+SONGS = {
+    '256x-oversampling': ('256x Oversampling', 'sdacfn', 'home', 'CC0 1.0', FMA + 'sdacfn/single/256x-oversampling/', FILES + 'tracks/BEe52oirkkuFMXm1dUo9RPUTbZjAccttxN2Txin4.mp3',
+        'The artist page says "I don\'t use AI." The same artist publishes other tracks as CC0 on archive.org. The song is from November 2026, so it has no long history.'),
+    'blue': ('Blue', 'Of Far Different Nature', 'home', 'CC BY 4.0', IA + 'details/ofdn-escape', IA + 'download/ofdn-escape/Of%20Far%20Different%20Nature%20-%20Escape%20-%2007%20-%20Blue.wav',
+        'Uploaded from the artist\'s own account, all eleven songs of the album under one licence. A web search shows the same licence on the artist\'s itch.io page (https://fardifferent.itch.io/escape), which asks for the credit "Music from \'ESCAPE\' by Of Far Different Nature"; CREDITS.md names the album. The artist also sold tracks on AudioJungle; whether this song was among them is not known.'),
+    'string-theory': ('String Theory', 'Andre Jetson', 'home', 'CC BY 4.0', FMA + 'Andre_Jetson/single/Andre_Jetson_-_String_Theory/', FILES + 'music/none_given/Andre_Jetson/Andre_Jetson_-_Singles/Andre_Jetson_-_Andre_Jetson_-_String_Theory.mp3',
+        'The artist wrote on his archive page on 20 July 2018: "Fell free to share, upload and use my music guys!" Two later songs (Realization, Redemption, 2020) are on Jamendo as CC BY-NC-ND; this one was not found there. No label release of it was found.'),
+    'storm-chase': ('Storm Chase', 'Grumplefunk', 'drive', 'CC BY 4.0', FMA + 'grumplefunk/single/storm-chase/', FILES + 'tracks/FoTE62VEFDCdyG1wxjGkBOBfPZMqsmoYjVYzyQnT.mp3',
+        'The artist page says "I make music for fun. Use it for anything you like, I would be honored." Nothing about this artist was found outside the archive.'),
+    'dreique-le-mar': ('Dreique Le Mar', 'Grumplefunk', 'drive', 'CC BY 4.0', FMA + 'grumplefunk/single/dreique-le-mar/', FILES + 'tracks/F5g8caudb64wiwHC1oyOtFxBjRPOrUng3BEsYg9H.mp3',
+        'The artist page says "I make music for fun. Use it for anything you like, I would be honored." Nothing about this artist was found outside the archive.'),
+    'pressurized': ('Pressurized', 'Grumplefunk', 'drive', 'CC BY 4.0', FMA + 'grumplefunk/single/pressurized/', FILES + 'tracks/OitOVNVtyHb1OVT0OUeN5yt90fmTcJc0eRCMQ6ZR.mp3',
+        'The artist page says "I make music for fun. Use it for anything you like, I would be honored." Nothing about this artist was found outside the archive.'),
+    'rumbling-roof': ('Rumbling Roof', 'Soft and Furious', 'drive', 'CC0 1.0', FMA + 'Soft_and_Furious/Dancing_in_the_closet/Soft_and_Furious_-_Dancing_in_the_closet_-_01_Rumbling_Roof/', FILES + 'music/Music_for_Video/Soft_and_Furious/Dancing_in_the_closet/Soft_and_Furious_-_01_-_Rumbling_Roof.mp3',
+        'The artist\'s own site has the album as CC0 (https://loyaltyfreakmusic.com/music/dancing-in-the-closet/) and allows commercial use and changes (https://loyaltyfreakmusic.com/faq/). As a composer under French law the artist would like to be named, so the game does. The copyright field inside the file is empty. The FAQ warns that strangers have registered this music with Content ID; such claims are false.'),
+    'beachclub': ('Beachclub', 'Michett', 'drive', 'CC BY 4.0', FMA + 'Michett/single/Beachclub/', FILES + 'music/none_given/Michett/Michett_-_Singles/Michett_-_Beachclub.mp3',
+        'A web search shows the artist\'s Bandcamp page with "all my music is free" beside the usual "all rights reserved" on another song (Chordsmith). Nothing was found about this song.'),
+    'another-step-back': ('Another Step Back', 'Of Far Different Nature', 'drive', 'CC BY 4.0', IA + 'details/another-step-back', IA + 'download/another-step-back/Of%20Far%20Different%20Nature%20-%20Another%20Step%20Back%20-%2003%20-%20Another%20Step%20Back.mp3',
+        'Uploaded from the artist\'s own account. A web search shows the same licence on the artist\'s itch.io page (https://fardifferent.itch.io/another-step-back). The artist also sold tracks on AudioJungle; whether this song was among them is not known.'),
+    'crypt': ('Crypt', 'Of Far Different Nature', 'drive', 'CC BY 4.0', IA + 'details/another-step-back', IA + 'download/another-step-back/Of%20Far%20Different%20Nature%20-%20Another%20Step%20Back%20-%2002%20-%20Crypt.mp3',
+        'Uploaded from the artist\'s own account. A web search shows the same licence on the artist\'s itch.io page (https://fardifferent.itch.io/another-step-back). The artist also sold tracks on AudioJungle; whether this song was among them is not known.'),
+}
+AGENT = 'asset-fetch/1.0'
+raw = lambda i: RAW + i + os.path.splitext(SONGS[i][5])[1]
+sha = lambda p: hashlib.sha256(open(p, 'rb').read()).hexdigest()
+
+
+def get(url): time.sleep(1.5); return subprocess.run(['curl', '-sfL', '--retry', '2', '-m', '60', '-A', AGENT, url], capture_output=True, check=True).stdout
+def fetch(ids):
+    os.makedirs(RAW, exist_ok=True)
+    for i in ids:
+        if not (os.path.exists(raw(i)) and os.path.getsize(raw(i))): open(raw(i), 'wb').write(get(SONGS[i][5])); print('ok', i)
+
+
+def plain(page):
+    """A page as text, one line per block, with licence links kept."""
+    s = re.sub(r'<(script|style|svg)\b.*?</\1>', '', page, flags=re.S); s = s[max(0, s.find('<h1')):]; s = re.sub(r'<a [^>]*href="([^"]*creativecommons[^"]*)"[^>]*>', r' (\1) ', s)
+    s = html.unescape(re.sub(r'<[^>]+>', ' ', re.sub(r'<(br|p|div|h\d|li)\b[^>]*>', '\n', s))); return [t for t in (re.sub(r'\s+', ' ', l).strip() for l in s.split('\n')) if t]
+def licences(ids):
+    os.makedirs(DOCS, exist_ok=True)
+    for i in ids:
+        title, artist, _, lic, page, url, found = SONGS[i]; seen = {}
+        if page.startswith(FMA):
+            t = plain(get(page).decode('utf8', 'replace')); k = next(n for n, l in enumerate(t) if 'is licensed under' in l); by = t.index('by', k - 3); after = lambda w: t[t.index(w) + 1] if w in t else 'not stated'
+            says, shown = f'"{" ".join([t[by - 1], "by", t[by + 1], t[k]])}"', (t[by - 1], t[by + 1]); seen = {'Released': after('Released'), 'AI generated?': after('AI generated?')}
+            if 'Description' in t[k:]: d = t.index('Description', k); seen['Description'] = ' '.join(t[d + 1:next(n for n in range(d, len(t)) if t[n] in ('Genres', 'Album', 'Sign in to comment'))])
+        else:
+            m = json.loads(get(page.replace('/details/', '/metadata/')))['metadata']; says, shown = f'licenseurl: {m["licenseurl"]}', (title, m['creator']); seen = {'Item': m['title'], 'Released': m['date'], 'Put online': m['publicdate'], 'Description': re.sub(r'\s+', ' ', re.sub('<[^>]+>', ' ', m['description'])).strip()}
+        # A page that says anything else must stop the build, not be written down as fine
+        assert re.sub('^https?', '', LICENCES[lic]).rstrip('/') in says, f'{i}: {says}'; assert title.lower() in shown[0].lower() and artist.lower() == shown[1].lower(), f'{i}: {shown}'
+        tag = probe(raw(i)).get('copyright') or 'none'; assert not re.search(r'-(nc|nd|sa)|noncommercial|noderiv|sharealike', tag.lower()), f'{i}: {tag}'
+        lines = [f'{title} by {artist}', '', f'Licence:       {lic}, {LICENCES[lic]}', f'Page:          {page}', f'File:          {url}', f'SHA-256:       {sha(raw(i))}', f'Read on:       {datetime.date.today()}', '', 'What the page says', f'  {says}', *[f'  {a}: {b}' for a, b in seen.items()], '', f'Copyright field inside the file: {tag}', '', f'Checked elsewhere on {SEEN}', f'  {found}', '', f'Changes made for the game: {changes(i)}.', '']
+        open(f'{DOCS}{i}.txt', 'w').write('\n'.join(lines)); print('ok', i, '|', says, '| file:', tag)
+
+
+def probe(p): return {k.lower(): v for k, v in json.loads(subprocess.run(['ffprobe', '-v', 'error', '-show_format', '-of', 'json', p], capture_output=True, check=True).stdout)['format'].get('tags', {}).items()}
+def load(p): return np.frombuffer(subprocess.run(['ffmpeg', '-v', 'error', '-i', p, '-map', '0:a:0', '-af', f'aresample={SR}:resampler=soxr:precision=28', '-ac', '2', '-f', 'f32le', '-'], capture_output=True, check=True).stdout, '<f4').reshape(-1, 2)
+def loudness(x):
+    """Integrated loudness and true peak, as in EBU R 128."""
+    e = subprocess.run(['ffmpeg', '-hide_banner', '-f', 'f32le', '-ar', str(SR), '-ac', '2', '-i', '-', '-af', 'ebur128=peak=true', '-f', 'null', '-'], input=x.astype('<f4').tobytes(), capture_output=True, check=True).stderr.decode(); e = e[e.rfind('Summary'):]
+    return float(re.search(r'I:\s+(-?[\d.]+)', e)[1]), float(re.search(r'Peak:\s+(-?[\d.]+)', e)[1])
+def level(x, ms=20): k = SR * ms // 1000; m = len(x) // k; return 20 * np.log10(np.sqrt((x[:m * k].reshape(m, -1) ** 2).mean(1)) + 1e-9), k
+def trim(x, start=0):
+    """Cuts silence. A start or an end that would click gets a fade, everything else stays as the artist made it."""
+    l, k = level(x); on = np.flatnonzero(l > -50); a, b = max(int(start * SR), max(0, on[0] - 1) * k), min(len(x), (np.flatnonzero(l > -60)[-1] + 2) * k); y = x[a:b].copy()
+    n = SR * (50 if start else 4) // 1000; y[:n] *= np.linspace(0, 1, n)[:, None]  # 4 ms: no click, and a first beat keeps its edge
+    m = int(SR * (1.2 if l[on[-1] - 5:on[-1] + 1].max() > -30 else .05)); y[-m:] *= np.cos(np.linspace(0, np.pi / 2, m))[:, None] ** 2; return y, a / SR, (len(x) - b) / SR, m / SR
+def tempo(x):
+    """Beats per minute from how the spectrum jumps, between 100 and 200. The kick counts double: it tells 135 from 180."""
+    m = x[::2].mean(1); n, h, fr = 1024, 256, SR / 2 / 256; M = np.concatenate([np.log1p(50 * np.abs(np.fft.rfft(np.lib.stride_tricks.sliding_window_view(m[i:i + (1 << 20) + n - h], n)[::h] * np.hanning(n)))).astype('f4') for i in range(0, len(m) - n, 1 << 20)])
+    up = np.maximum(0, np.diff(M, axis=0)); A = 0
+    for o, w in ((up.sum(1), 1), (up[:, 1:6].sum(1), 2)): o = o - np.convolve(o, np.ones(172) / 172, 'same'); c = np.fft.irfft(np.abs(np.fft.rfft(o, 1 << 18)) ** 2)[:int(fr * 90)]; A = A + w * c / c[0]
+    t = np.arange(len(A)); s = lambda b, beats: sum(np.interp(k * 60 * fr / b, t, A) for k in beats); b = max(np.arange(100, 200, .05), key=lambda b: s(b, (1, 1, 2, 4, 8)))
+    return round(float(max(np.arange(b - .4, b + .4, .005), key=lambda q: s(q, (16, 32, 64, 128)))), 1)
+
+
+def build(ids):
+    os.makedirs(OUT, exist_ok=True); p = OUT + 'songs.json'; done = {s['id']: s for s in json.load(open(p))} if os.path.exists(p) else {}
+    for i in ids:
+        title, artist, use, lic, page, _, _ = SONGS[i]; x, a, b, f = trim(load(raw(i)), START.get(i, 0)); l, pk = loudness(x); g = min(LUFS - l, PEAK - .3 - pk); assert g <= 0, f'{i} would have to be turned up'
+        name, tags = i + '.webm', {'title': title, 'artist': artist, 'copyright': f'{lic}, {LICENCES[lic]}', 'comment': f'{page} Changes: {changes(i)}.'}
+        while True:  # packing rounds single peaks up a little: then once more from the original, a touch quieter
+            subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'f32le', '-ar', str(SR), '-ac', '2', '-i', '-', '-map_metadata', '-1', *[q for k, v in tags.items() for q in ('-metadata', f'{k}={v}')], '-c:a', 'libopus', '-b:a', f'{KBPS}k', '-vbr', 'on', '-application', 'audio', '-frame_duration', '20', '-cues_to_front', '1', OUT + name], input=(x * 10 ** (g / 20)).astype('<f4').tobytes(), check=True)
+            y = load(OUT + name); ly, py = loudness(y)
+            if py <= PEAK: break
+            g -= py - PEAK + .1
+        done[i] = {'id': i, 'title': title, 'artist': artist, 'licence': lic, 'licenceUrl': LICENCES[lic], 'pageUrl': page, 'files': [{'src': name, 'type': 'audio/webm; codecs="opus"'}], 'seconds': round(len(y) / SR, 2), 'bpm': tempo(x), 'lufs': ly, 'use': use, 'changes': changes(i)}
+        print(f'{i:18} {len(y) / SR:6.1f} s  {done[i]["bpm"]:5.1f} BPM  {l:6.1f} -> {ly:5.1f} LUFS ({g:+.1f} dB)  peak {pk:+.1f} -> {py:+.1f} dBTP  cut {a:.2f} s and {b:.2f} s, end fade {f:.2f} s  {os.path.getsize(OUT + name) / 1e6:.2f} MB', flush=True)
+        json.dump([done[k] for k in SONGS if k in done], open(p, 'w'), indent=1, ensure_ascii=False)
+
+
+def check(_):
+    bad = 0; songs = json.load(open(OUT + 'songs.json')); total = 0; bad += [s['id'] for s in songs] != list(SONGS)
+    for s in songs:
+        f = OUT + s['files'][0]['src']; x = load(f); l, pk = loudness(x); q, _ = level(x); size = os.path.getsize(f); total += size; t = probe(f); streams = subprocess.run(['ffprobe', '-v', 'error', '-show_entries', 'stream=codec_type', '-of', 'csv=p=0', f], capture_output=True, text=True, check=True).stdout.split()
+        ok = abs(l - LUFS) <= .5 and pk <= PEAK and q[:15].max() > -50 and q[-25:].max() > -65 and size < 25e6 and streams == ['audio'] and t.get('title') == s['title'] and t.get('artist') == s['artist'] and s['licenceUrl'] in t.get('copyright', '') and abs(len(x) / SR - s['seconds']) < .1; bad += not ok
+        if os.path.exists(raw(s['id'])): ok2 = sha(raw(s['id'])) in open(f'{DOCS}{s["id"]}.txt').read(); bad += not ok2; ok = ok and ok2
+        print('ok  ' if ok else 'FAIL', f'{s["id"]:18} {l:.1f} LUFS, {pk:+.1f} dBTP, {len(x) / SR:.1f} s, {size / 1e6:.2f} MB, {size * 8 / len(x) * SR / 1000:.0f} kbit/s', flush=True)
+    print(f'{len(songs)} songs, {total / 1e6:.1f} MB,', 'all fine' if not bad else f'{bad} problems'); sys.exit(bool(bad))
+
+
+if __name__ == '__main__':
+    a = sys.argv[1:] or ['build']; {'fetch': fetch, 'licences': licences, 'check': check}.get(a[0], build)([i for i in a[1:] if i in SONGS] or list(SONGS))

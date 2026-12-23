@@ -1,0 +1,19 @@
+Beachclub by Michett
+
+Licence:       CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
+Page:          https://freemusicarchive.org/music/Michett/single/Beachclub/
+File:          https://files.freemusicarchive.org/storage-freemusicarchive-org/music/none_given/Michett/Michett_-_Singles/Michett_-_Beachclub.mp3
+SHA-256:       a8cf0f01b265de44f16a68eb9dece5d89d359b7578ffb66abf3481b1b2ac351e
+Read on:       2026-12-23
+
+What the page says
+  "Beachclub by Michett is licensed under a (https://creativecommons.org/licenses/by/4.0/) Attribution License ."
+  Released: May 03, 2018
+  AI generated?: No
+
+Copyright field inside the file: Attribution: http://creativecommons.org/licenses/by/4.0/
+
+Checked elsewhere on 2026-12-23
+  A web search shows the artist's Bandcamp page with "all my music is free" beside the usual "all rights reserved" on another song (Chordsmith). Nothing was found about this song.
+
+Changes made for the game: re-encoded, volume adjusted, silence trimmed.

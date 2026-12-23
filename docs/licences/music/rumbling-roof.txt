@@ -1,0 +1,19 @@
+Rumbling Roof by Soft and Furious
+
+Licence:       CC0 1.0, https://creativecommons.org/publicdomain/zero/1.0/
+Page:          https://freemusicarchive.org/music/Soft_and_Furious/Dancing_in_the_closet/Soft_and_Furious_-_Dancing_in_the_closet_-_01_Rumbling_Roof/
+File:          https://files.freemusicarchive.org/storage-freemusicarchive-org/music/Music_for_Video/Soft_and_Furious/Dancing_in_the_closet/Soft_and_Furious_-_01_-_Rumbling_Roof.mp3
+SHA-256:       18fd0fa59fd390dd4a8359948d7c364d834522f41efeeb4b85bc1f15a3173424
+Read on:       2026-12-23
+
+What the page says
+  "Rumbling Roof by Soft and Furious is licensed under a (https://creativecommons.org/publicdomain/zero/1.0/) CC0 1.0 Universal License ."
+  Released: Aug 26, 2017
+  AI generated?: No
+
+Copyright field inside the file: none
+
+Checked elsewhere on 2026-12-23
+  The artist's own site has the album as CC0 (https://loyaltyfreakmusic.com/music/dancing-in-the-closet/) and allows commercial use and changes (https://loyaltyfreakmusic.com/faq/). As a composer under French law the artist would like to be named, so the game does. The copyright field inside the file is empty. The FAQ warns that strangers have registered this music with Content ID; such claims are false.
+
+Changes made for the game: re-encoded, volume adjusted, silence trimmed.
