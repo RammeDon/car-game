@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { STRIDE } from '../game/scatter.ts';
 import type { GroundTextures, StripData } from './assets.ts';
-import { carShade, heightAt, mapNormal, mapUV, type N, skyAt, toView, U, W } from './shared.ts';
+import { carShade, heightAt, mapNormal, mapUV, type N, RoughMaterial, skyAt, toView, U, W } from './shared.ts';
 import { attribute, cameraPosition, dFdx, dFdy, dot, float, floor, Fn, fract, max, mix, modelWorldMatrix, normalize, positionGeometry, positionWorld, reflect, smoothstep, texture, varying, vec2, vec3, vec4 } from './tsl.ts';
 void STRIDE; void reflect;
 
@@ -24,7 +24,8 @@ const lum = (c: N): N => dot(c, vec3(0.299, 0.587, 0.114));
 const hblend = (w: N, h: N, k = 0.45): N => max(0, w.add(h.sub(0.5).mul(k)).mul(smoothstep(0, 0.06, w)));
 
 interface Surface { color: N; normal: N; rough: N; ao: N }
-function finish(m: THREE.MeshStandardNodeMaterial, s: Surface, p: N, extraAO: N): void {
+function finish(m: RoughMaterial, s: Surface, p: N, extraAO: N, shine: N = 0.25): void {
+  m.shine = shine;
   // Right under the car even the low sun hardly gets in
   m.colorNode = vec4(s.color.mul(extraAO.mul(0.62).add(0.38)), 1); m.normalNode = toView(s.normal); m.roughnessNode = s.rough; m.metalnessNode = float(0);
   m.aoNode = s.ao.mul(skyAt(p)).mul(extraAO).mul(U.ambient); m.envMapIntensity = 1;
@@ -50,7 +51,7 @@ const verge = (road: N): N => smoothstep(0.0, 0.7, road).mul(0.5);
 export class Terrain {
   readonly group = new THREE.Group(); private rings: { mesh: THREE.Mesh; cell: number; qx: number; qz: number }[] = []; private box = new THREE.Box3();
   constructor(levels = 8, private half = 64) {
-    const m = new THREE.MeshStandardNodeMaterial();
+    const m = new RoughMaterial();
     const wp = Fn(() => {
       const g = positionGeometry.toVar(), d = max(g.x.abs(), g.z.abs()).div(half), t = smoothstep(0.72, 0.94, d), odd = fract(vec2(g.x, g.z).mul(0.5)).mul(2), q = vec2(g.x, g.z).sub(odd.mul(t).mul(vec2(g.x, g.z).sign())).toVar(), cell = modelWorldMatrix[0].x;
       const w = modelWorldMatrix.mul(vec4(q.x, 0, q.y, 1)).xyz.toVar(), road = texture(W.surfTex, mapUV(w.xz)).level(cell.max(0.5).log2().add(1)).y;
@@ -78,7 +79,7 @@ export class Terrain {
 /** The road itself, with coordinates along and across, so wheel lines, loose ridges and puddles stay sharp. */
 export class Road {
   readonly group = new THREE.Group(); private parts: { mesh: THREE.Mesh; c: THREE.Vector3; r: number }[] = [];
-  readonly material = new THREE.MeshStandardNodeMaterial(); private ball = new THREE.Sphere();
+  readonly material = new RoughMaterial(); private ball = new THREE.Sphere();
   constructor(d: StripData) {
     const m = this.material, r = varying(attribute('road', 'vec4')), p = positionWorld.xz, s = r.x, x = r.y, w = r.w, e = r.z.abs().sub(w).toVar();
     const sf = texture(W.surfTex, mapUV(p)).toVar(), nMap = mapNormal(p).toVar(), n1 = noiseAt(vec2(s.mul(0.013), x.mul(0.55))), n2 = noiseAt(vec2(s.mul(0.045), x.mul(1.9))), n3 = noiseAt(p.mul(0.09)), n4 = noiseAt(p.mul(0.011));
@@ -100,7 +101,7 @@ export class Road {
     const pud = smoothstep(0.74, 0.82, n3.z.mul(0.62).add(n1.y.mul(0.30)).add(mu.a.w.oneMinus().mul(0.20)).add(lines.mul(0.10))).mul(smoothstep(0.25, 0.6, mud)).toVar();
     // Morning damp gives the swept lines a sheen against the sky
     const rough = mix(mix(b.z.mul(0.30).add(0.66), mix(float(0.40), float(0.52), mudW), mudW.mul(0.8).add(damp.mul(1.1)).add(lines.mul(0.28)).min(1)), float(0.06), pud);
-    finish(m, { color: mix(c, vec3(0.030, 0.026, 0.020), pud.mul(0.85)), normal: nrm(mix(nMap, vec3(0, 1, 0), pud.mul(0.8)), b, pud.oneMinus().mul(mix(float(1.45), float(2.0), wn.div(t))).mul(mix(float(1), n2.y.mul(0.35).add(0.16), mudW))), rough, ao: mix(b.w, float(1), pud) }, p, carShade(positionWorld));
+    finish(m, { color: mix(c, vec3(0.030, 0.026, 0.020), pud.mul(0.85)), normal: nrm(mix(nMap, vec3(0, 1, 0), pud.mul(0.8)), b, pud.oneMinus().mul(mix(float(1.45), float(2.0), wn.div(t))).mul(mix(float(1), n2.y.mul(0.35).add(0.16), mudW))), rough, ao: mix(b.w, float(1), pud) }, p, carShade(positionWorld), max(mix(lines.mul(0.25).add(damp.mul(0.5)).add(0.30), float(0.42), mudW), pud));
     const { nA, nS } = d, seg = 128;
     for (let j0 = 0; j0 < nS - 1; j0 += seg) {
       const j1 = Math.min(nS - 1, j0 + seg), rows = j1 - j0 + 1, a = j0 * nA, z = (j1 + 1) * nA, geo = new THREE.BufferGeometry(), idx: number[] = [];

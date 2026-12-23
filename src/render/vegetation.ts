@@ -3,7 +3,7 @@ import { CHUNK, CHUNKS, PLANT_KINDS, STRIDE, TREE_KINDS } from '../game/scatter.
 import { WORLD } from '../game/layout.ts';
 import { BASE, loadGLB, tex } from './assets.ts';
 import { noiseAt } from './ground.ts';
-import { dither, heightAt, type N, skyAt, toView, U, W } from './shared.ts';
+import { dither, heightAt, type N, RoughMaterial, skyAt, toView, U, W } from './shared.ts';
 import { LAYER_FAR, LAYER_NEAR } from './sky.ts';
 import { abs, attribute, cameraPosition, cos, cross, float, Fn, fract, max, mix, normalize, normalGeometry, positionGeometry, sin, smoothstep, step, texture, uv, varying, vec2, vec3, vec4, vertexColor, uniform } from './tsl.ts';
 
@@ -48,7 +48,7 @@ function through(color: N, wp: N, amount: number): N {
 }
 
 function treeMaterials(kind: 'fir' | 'spruce', t: Record<string, THREE.Texture>, fade: boolean): { wood: THREE.Material; leaf: THREE.Material } {
-  const vc = vertexColor(), wood = new THREE.MeshStandardNodeMaterial(), leaf = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide }), dist = varying(ia().xyz.sub(cameraPosition).length());
+  const vc = vertexColor(), wood = new THREE.MeshStandardNodeMaterial(), leaf = new RoughMaterial({ side: THREE.DoubleSide }), dist = varying(ia().xyz.sub(cameraPosition).length());
   const cut = fade ? dither().greaterThan(smoothstep(fadeU.x, fadeU.y, dist)) : float(1).greaterThan(0.5);
   wood.positionNode = place(vc.y.mul(0.5), 0.20); const bark = texture(t.bark, uv()), wp = varying(place(vc.y.mul(0.5), 0));
   // Moss creeps up the shady side
@@ -66,7 +66,7 @@ function treeMaterials(kind: 'fir' | 'spruce', t: Record<string, THREE.Texture>,
 interface ImpMeta { row: number; h: number; w: number; H: number }
 /** All distant trees as one draw call: camera-facing pictures taken from 8 sides, lit with their own normals. */
 function impostorMaterial(alb: THREE.Texture, nor: THREE.Texture, meta: Record<string, ImpMeta>, forShadow: boolean): THREE.MeshStandardNodeMaterial {
-  const m = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide }), rows = TREE_KINDS.length, S = Array.from({ length: rows }, (_, i) => { const q = meta[TREE_KINDS[i]]; return vec3(q.w, q.h, q.H); });
+  const m = new RoughMaterial({ side: THREE.DoubleSide }), rows = TREE_KINDS.length, S = Array.from({ length: rows }, (_, i) => { const q = meta[TREE_KINDS[i]]; return vec3(q.w, q.h, q.H); });
   const a = ia(), b = ib(), kind = b.w;
   const size = Fn(() => { let r: N = S[0]; for (let i = 1; i < rows; i++) r = mix(r, S[i], step(i - 0.5, kind)); return r; })();
   const toCam = forShadow ? U.sunDir : normalize(cameraPosition.sub(a.xyz).mul(vec3(1, 0, 1))), flat = normalize(toCam.mul(vec3(1, 0, 1)));
@@ -74,31 +74,31 @@ function impostorMaterial(alb: THREE.Texture, nor: THREE.Texture, meta: Record<s
   const lx = flat.x.mul(b.x).sub(flat.z.mul(b.y)), lz = flat.z.mul(b.x).add(flat.x.mul(b.y)), view = fract(lx.atan(lz).div(6.28318)).mul(8).add(0.5).floor().mod(8);
   const right = vec3(flat.z, 0, flat.x.negate()), d = cameraPosition.sub(a.xyz).length();
   const pos = Fn(() => { const g = positionGeometry, h = g.y.mul(size.y).sub(size.z.mul(0.02)), p = a.xyz.add(right.mul(g.x.mul(size.x)).add(vec3(0, 1, 0).mul(h)).mul(a.w)).toVar(); const keep = forShadow ? float(1) : step(fadeU.x.sub(3), d); return mix(a.xyz.sub(vec3(0, 50, 0)), p, keep); })();
-  m.positionNode = pos; const u = varying(vec2(view.add(positionGeometry.x.add(0.5).mul(0.996).add(0.002)).div(8), kind.add(positionGeometry.y.oneMinus().mul(0.996).add(0.002)).div(rows))), c = texture(alb, u).bias(-0.8);
+  m.positionNode = pos; const u = varying(vec2(view.add(positionGeometry.x.add(0.5).mul(0.996).add(0.002)).div(8), kind.add(positionGeometry.y.oneMinus().mul(0.996).add(0.002)).div(rows))), c = texture(alb, u).bias(-0.35);
   if (forShadow) { m.colorNode = vec4(0, 0, 0, c.w); m.alphaTest = 0.4; return m; }
   const n = texture(nor, u).xyz.toVar(), nx = n.x.sub(0.5).mul(2), ny = n.y.sub(0.5).mul(2), nz = float(1).sub(nx.mul(nx)).sub(ny.mul(ny)).max(0.05).sqrt(), vr = varying(right), vf = varying(flat), wn = vr.mul(nx).add(vec3(0, ny, 0)).add(vf.mul(nz));
   const tint = varying(b.z), wp = varying(pos), col = c.xyz.mul(mix(vec3(0.36, 0.45, 0.44), vec3(0.54, 0.55, 0.42), tint)).toVar(), vd = varying(d);
   // A plain cut-off: the upscaler softens it, while a noisy one leaves dots against the sky
-  m.colorNode = vec4(col.mul(smoothstep(0.02, 0.42, n.z).mul(0.62).add(0.38)), 1); m.maskNode = dither().lessThan(smoothstep(fadeU.x, fadeU.y, vd)).and(c.w.greaterThan(0.42)); m.normalNode = toView(normalize(wn)); m.roughnessNode = float(0.8); m.aoNode = n.z.mul(skyAt(wp.xz).pow(1.35).mul(0.80).add(0.08)).mul(U.ambient); m.emissiveNode = through(col, wp, 0.58).mul(n.z); return m;
+  m.colorNode = vec4(col.mul(smoothstep(0.02, 0.42, n.z).mul(0.62).add(0.38)), 1); m.maskNode = dither().lessThan(smoothstep(fadeU.x, fadeU.y, vd)).and(c.w.greaterThan(0.37)); m.normalNode = toView(normalize(wn)); m.roughnessNode = float(0.8); m.aoNode = n.z.mul(skyAt(wp.xz).pow(1.35).mul(0.80).add(0.08)).mul(U.ambient); m.emissiveNode = through(col, wp, 0.58).mul(n.z); return m;
 }
 
 function cardMaterial(alb: THREE.Texture, nor: THREE.Texture): THREE.MeshStandardNodeMaterial {
-  const m = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide }), b = ib(), k = b.w, cell = varying(vec2(k.mod(4), k.div(4).floor())), u = vec2(uv().x.mul(0.99).add(0.005), uv().y.oneMinus().mul(0.99).add(0.005)), c = texture(alb, cell.add(u).div(vec2(4, 2)));
+  const m = new RoughMaterial({ side: THREE.DoubleSide }), b = ib(), k = b.w, cell = varying(vec2(k.mod(4), k.div(4).floor())), u = vec2(uv().x.mul(0.99).add(0.005), uv().y.oneMinus().mul(0.99).add(0.005)), c = texture(alb, cell.add(u).div(vec2(4, 2)));
   const h = uv().y, wp = varying(place(h, 0)), d = varying(ia().xyz.sub(cameraPosition).length()); m.positionNode = Fn(() => { const q = place(h, 0.12).toVar(); return vec3(q.x, q.y.add(heightAt(q.xz).sub(ia().y).sub(0.03)), q.z); })(); // the foot follows the slope
   const n = texture(nor, cell.add(u).div(vec2(4, 2))), wn = varying(rotY(normalGeometry, b)); m.colorNode = vec4(c.xyz.mul(mix(vec3(0.85, 0.95, 0.75), vec3(1.15, 1.05, 0.8), varying(b.z))), c.w.mul(smoothstep(-0.02, 0.20, h.add(noiseAt(wp.xz.mul(0.7).add(uv().x.mul(0.35))).x.sub(0.5).mul(0.35))))); m.alphaTest = 0.35;
   m.maskNode = dither().lessThan(smoothstep(23.5, 25.5, d).mul(smoothstep(135, 122, d))); m.normalNode = toView(normalize(vec3(wn.x.mul(0.3).add(n.x.sub(0.5).mul(0.8)), 1, wn.z.mul(0.3)))); m.roughnessNode = float(0.85); m.aoNode = n.z.mul(skyAt(wp.xz)).mul(U.ambient); m.emissiveNode = through(c.xyz, wp, 0.7).mul(h); return m;
 }
 
 function grassMaterial(): THREE.MeshStandardNodeMaterial {
-  const m = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide }), vc = vertexColor(), b = ib(), wp = varying(place(vc.w, 0)), d = varying(ia().xyz.sub(cameraPosition).length()); m.positionNode = place(vc.w, 0.13);
+  const m = new RoughMaterial({ side: THREE.DoubleSide }), vc = vertexColor(), b = ib(), wp = varying(place(vc.w, 0)), d = varying(ia().xyz.sub(cameraPosition).length()); m.positionNode = place(vc.w, 0.13);
   const col = vc.xyz.mul(mix(vec3(0.86, 0.95, 0.74), vec3(1.18, 1.05, 0.80), varying(b.z))).toVar(); m.colorNode = vec4(col, 1); m.maskNode = dither().greaterThan(smoothstep(23.5, 25.5, d)); m.normalNode = toView(normalize(worldNormal().mul(vec3(0.7, 1, 0.7)).add(vec3(0, 0.6, 0)))); m.roughnessNode = float(0.62); m.aoNode = vc.w.mul(0.75).add(0.25).mul(skyAt(wp.xz)).mul(U.ambient); m.emissiveNode = through(col, wp, 0.9).mul(vc.w); return m;
 }
 function leafyMaterial(map: THREE.Texture, tint: N, flex: number): THREE.MeshStandardNodeMaterial {
-  const m = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide }), vc = vertexColor(), wp = varying(place(vc.y, 0)), c = texture(map, uv()).xyz.mul(tint).toVar(), d = varying(ia().xyz.sub(cameraPosition).length()); m.positionNode = place(vc.y, flex);
+  const m = new RoughMaterial({ side: THREE.DoubleSide }), vc = vertexColor(), wp = varying(place(vc.y, 0)), c = texture(map, uv()).xyz.mul(tint).toVar(), d = varying(ia().xyz.sub(cameraPosition).length()); m.positionNode = place(vc.y, flex);
   m.colorNode = vec4(c, 1); m.maskNode = dither().greaterThan(smoothstep(23.5, 25.5, d)); m.normalNode = toView(normalize(worldNormal().add(vec3(0, 0.5, 0)))); m.roughnessNode = float(0.6); m.aoNode = vc.x.mul(skyAt(wp.xz)).mul(U.ambient); m.emissiveNode = through(c, wp, 0.7).mul(vc.x); return m;
 }
 function solidMaterial(map: THREE.Texture, mossy: number): THREE.MeshStandardNodeMaterial {
-  const m = new THREE.MeshStandardNodeMaterial(), vc = vertexColor(), wp = varying(place(float(0), 0)), wn = worldNormal(); m.positionNode = place(float(0), 0);
+  const m = new RoughMaterial(), vc = vertexColor(), wp = varying(place(float(0), 0)), wn = worldNormal(); m.positionNode = place(float(0), 0);
   const moss = smoothstep(0.45, 0.72, wn.y.mul(0.55).add(noiseAt(wp.xz.mul(0.55)).x.mul(0.6)).sub(0.12)).mul(mossy); m.colorNode = vec4(mix(texture(map, uv()).xyz, vec3(0.085, 0.10, 0.025).mul(noiseAt(wp.xz.mul(2.1)).y.add(0.5)), moss), 1); m.normalNode = toView(normalize(wn)); m.roughnessNode = float(0.88); m.aoNode = vc.x.mul(skyAt(wp.xz)).mul(U.ambient); return m;
 }
 

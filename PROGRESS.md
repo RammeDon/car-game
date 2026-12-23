@@ -67,3 +67,15 @@
   one or two. The pictures of rounds 3 to 5 therefore showed more jagged edges than the game has. Fixed in `shots.ts`.
 - Dark backing behind panel gaps, wet road as a smooth film instead of glossy lumps, darker and greyer conifers, more contrast, tail lights with
   bright cores, lower dust. The picture settles quickly after a camera change. Exposure closes when looking into the sun.
+- Fourth blind review (round 5 against round 6, both photographed with the corrected script): new preferred in all 4 pairs (1 high, 2 medium, 1 low).
+
+## Round 7: cockpit, low sun, forest tone
+- **The landscape seen through the windscreen had no motion data.** The glass overwrote it with the car's own motion, which left trails and black
+  dots on trees and switched off motion blur in the cockpit. Glass no longer writes motion.
+- The upscaler's fixed depth limits took a tree 100 m away and the sky behind it for one surface. They are now relative to distance.
+- Needles, grass and gravel had the shine of smooth plastic, so a low sun turned everything white. New material with adjustable shine: mud now
+  shows ruts and glinting puddles instead of a white sheet.
+- Cabin: woven sleeves with creases, worn panels, settled dust, more light. Exposure looks at the road ahead, not at the sky above the camera.
+- Sound: more energy between 600 and 2500 Hz. Outside now within about 1 dB of a real onboard clip in that range. One attempt weakened the boxer
+  rumble, the test caught it, and the difference between the exhaust banks was restored.
+- New check `tests/visual/smoothing.ts`: is the car as smooth at speed as when parked?

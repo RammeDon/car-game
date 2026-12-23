@@ -1,10 +1,19 @@
 import * as THREE from 'three/webgpu';
-import { cameraPosition, cameraViewMatrix, Fn, floor, float, fract, ivec2, mat4, mix, mrt, normalize, positionWorld, screenCoordinate, smoothstep, texture, textureLoad, uniform, vec2, vec3, vec4 } from './tsl.ts';
+import { cameraPosition, cameraViewMatrix, Fn, floor, float, fract, ivec2, mat4, mix, mrt, normalize, positionWorld, screenCoordinate, smoothstep, texture, textureLoad, uniform, specularColor, specularColorBlended, specularF90, vec2, vec3, vec4 } from './tsl.ts';
 import { WORLD } from '../game/layout.ts';
 import { MAP_N, type SkyInfo, type World } from './assets.ts';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 export type N = any;
+
+/**
+ * Standard material whose surface shine can be turned down. Needles, grass and gravel shade their own highlights;
+ * at full strength a low sun in front of the lens turns them all white.
+ */
+export class RoughMaterial extends THREE.MeshStandardNodeMaterial {
+  shine: N = 0.2;
+  setupSpecular(): void { const s = float(this.shine).toVar(), f = vec3(0.04).mul(s); specularColor.assign(f); specularColorBlended.assign(f); specularF90.assign(s); }
+}
 
 /** Uniforms shared by all materials. */
 export const U = {

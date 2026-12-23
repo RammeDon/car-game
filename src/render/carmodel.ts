@@ -4,7 +4,7 @@ import { mirrorLight } from './mirror.ts';
 import type { Vehicle } from '../physics/vehicle.ts';
 import { loadGLB, type SkyInfo, tex } from './assets.ts';
 import { noiseAt } from './ground.ts';
-import { carMRT, type N, toView, U } from './shared.ts';
+import { carMRT, type N, noMotionMRT, toView, U } from './shared.ts';
 import { LAYER_CAR } from './sky.ts';
 import { abs, cameraPosition, float, frontFacing, max, mix, normalize, normalWorld, pmremTexture, positionGeometry, positionWorld, reflect, smoothstep, texture, uv, vec2, vec3, vec4, vertexColor } from './tsl.ts';
 
@@ -107,7 +107,7 @@ export class CarModel {
     const glass = (name: string, tint: N, alpha: number, o: { inside?: number; dirt?: number } = {}) => {
       const m = new THREE.MeshStandardNodeMaterial({ transparent: true, side: THREE.DoubleSide, depthWrite: false }), nv = normalWorld, f = float(1).sub(abs(nv.dot(normalize(cameraPosition.sub(positionWorld))))).pow(5).mul(0.96).add(0.04), k = dirt.mul(o.dirt ?? 0.6).add(amount.mul(0.10)).min(0.8);
       // Seen from inside the glass is nearly clear
-      const out = frontFacing.select(float(1), float(0.12)); m.colorNode = vec4(mix(tint, mud, k), max(f.mul(out), float(alpha).mul(out.mul(0.75).add(0.25)), k.mul(0.75))); m.roughnessNode = mix(float(0.03), float(0.9), k); m.metalnessNode = float(0); m.envNode = surroundings(out); m.aoNode = U.ambient; (m as { mrtNode: N }).mrtNode = mrtN; M[name] = m; return m;
+      const out = frontFacing.select(float(1), float(0.12)); m.colorNode = vec4(mix(tint, mud, k), max(f.mul(out), float(alpha).mul(out.mul(0.75).add(0.25)), k.mul(0.75))); m.roughnessNode = mix(float(0.03), float(0.9), k); m.metalnessNode = float(0); m.envNode = surroundings(out); m.aoNode = U.ambient; (m as { mrtNode: N }).mrtNode = noMotionMRT(); /* what is behind the glass keeps its own motion */ M[name] = m; return m;
     };
     glass('glass', vec3(0.004), 0.42); const gf = glass('glass_front', vec3(0.006), 0.10, { dirt: 0.5 });
     // Windscreen: two clean fans left by the wipers, fine arcs inside them, dust and dried drops everywhere else
