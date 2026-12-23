@@ -26,7 +26,7 @@ export class StageShadowNode extends (THREE as unknown as { ShadowBaseNode: new 
       this.maps.push({ light: l, node: null, half }); return l;
     };
     const ctr = stageBox.getCenter(new THREE.Vector3()), sz = stageBox.getSize(new THREE.Vector3()), far = Math.max(sz.x, sz.z) / 2 + 40;
-    mk(3.6, sizes.car, LAYER_CAR, -0.0012, 0.012, 24, 1.6); mk(this.nearHalf, sizes.near, LAYER_NEAR, -0.0011, 0.05, 260, 1.5); mk(far, sizes.far, LAYER_FAR, -0.0010, 0.25, 2600, 1.2);
+    mk(3.6, sizes.car, LAYER_CAR, -0.0016, 0.034, 24, 1.6); mk(this.nearHalf, sizes.near, LAYER_NEAR, -0.0011, 0.05, 260, 1.5); mk(far, sizes.far, LAYER_FAR, -0.0010, 0.25, 2600, 1.2);
     this.maps[0].light.shadow.autoUpdate = true; this.place(2, ctr, 1300);
   }
   private place(i: number, c: THREE.Vector3, back: number): void {

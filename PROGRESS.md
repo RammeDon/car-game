@@ -79,3 +79,15 @@
 - Sound: more energy between 600 and 2500 Hz. Outside now within about 1 dB of a real onboard clip in that range. One attempt weakened the boxer
   rumble, the test caught it, and the difference between the exhaust banks was restored.
 - New check `tests/visual/smoothing.ts`: is the car as smooth at speed as when parked?
+- Fifth blind review (round 6 against round 7): new preferred in 3 of 4 pairs (1 high, 2 medium), old in 1 (low: lime green branches).
+
+## Round 8: colour and speed
+- **Distant trees were drawn in storage order.** Calculated for eight places on the stage, the screen was shaded up to 15 times over, depending on
+  the driving direction. Eight lists sorted by compass direction bring that to about 1.1 times. Terrain and sky are now drawn after what hides them.
+- Greyer, more olive conifers, muted straw, cooler film look, calmer road patches. No red ghost trail behind the mud flaps any more.
+- Sixth blind review (round 7 against round 8): new preferred in all 4 pairs (1 high, 2 medium-high, 1 low).
+- New check `tests/visual/tour.ts`: twelve small pictures along the whole stage. No broken places found.
+
+## Round 9: cockpit
+- Sleeves with folds in the model instead of painted stripes, gloves with fingers and cuffs, display moved out from under the dash hood.
+- Paler and brighter sky, duller blue, softer edges on puddles, a little more film grain.
