@@ -62,7 +62,7 @@ export class CrowdLife {
   }
   /** How much of the movement before is left, 1 to 0. */
   rest(i: number): number { const v = 1 - (this.time - this.last[i]) / this.melt[i]; return v <= 0 ? 0 : v >= 1 ? 1 : v * v * (3 - 2 * v); }
-  /** Somewhere between 0 and 1, the same for the same person. */
+  /** Mood, movement and gaze of one person, decided a few times a second. */
   private think(i: number, car: Passer, speed: number): void {
     const q = this.seats[i], t = this.time, x = q.x + this.ox[i], z = q.z + this.oz[i], dx = car.x - x, dz = car.z - z, d = Math.hypot(dx, dz) + 0.01, closing = -(dx * car.vx + dz * car.vz) / d, standing = speed < 2.5, heard = d < this.hear[i] && (closing > 2 || d < 48 && standing || d < 30), soon = d < this.near[i] || closing > 6 && d / closing < 1.8; let m = this.mood[i] as Mood;
     if (m === Mood.back || m === Mood.home) return;

@@ -14,8 +14,8 @@ export interface Post3 { x: number; y: number; z: number }
 export interface Gathering { kind: GatheringKind; s: number; side: 1 | -1; /** Middle on the ground. */ x: number; y: number; z: number; /** Posts the tape hangs on, empty where a wall or rail does its work. */ tape: Post3[]; first: number; count: number }
 export interface CrowdSpots { seats: Seat[]; gatherings: Gathering[] }
 
-/** Closest to the edge of the road: in the open, and behind a wall or rail. */
-export const OPEN = 5, BEHIND = 2.75;
+/** Closest to the edge of the road: in the open, behind a wall or rail, and where rock faces stand beside the road, which reach that far back. */
+export const OPEN = 5, BEHIND = 2.75, ROCKY = 6.5;
 /** Steepest ground anybody stands on (rise per metre): 25 degrees. */
 export const STEEP = Math.tan(25 / 57.2958);
 /** How far below the road somebody still sees it, and how far above it people climb. */
@@ -31,16 +31,17 @@ export function drawn(stage: Stage, x: number, z: number): number { const u = (x
 
 /** Where on a stage a person can stand. Knows trees, rocks, walls, houses and every part of the road. */
 export class Room {
-  private p: RoadPoint = { s: 0, d: 0, i: 0, dist: 0 }; private boxes = new Map<number, Obstacle[]>(); private piles: ReturnType<typeof piles>; private barrier: [Uint8Array, Uint8Array]; e = 0; s = 0; side: 1 | -1 = 1; y = 0;
+  private p: RoadPoint = { s: 0, d: 0, i: 0, dist: 0 }; private boxes = new Map<number, Obstacle[]>(); private piles: ReturnType<typeof piles>; private barrier: [Uint8Array, Uint8Array]; private rock: [Uint8Array, Uint8Array]; private lamps: { x: number; z: number }[]; e = 0; s = 0; side: 1 | -1 = 1; y = 0;
   constructor(readonly stage: Stage, private scatter: Pick<Scatter, 'trees' | 'treeStart' | 'plants' | 'plantStart'>) {
     if (stage.alps) for (const o of solidEdges(stage)) for (let a = Math.floor((o.x - o.r - 4) / 16); a <= Math.floor((o.x + o.r + 4) / 16); a++) for (let b = Math.floor((o.z - o.r - 4) / 16); b <= Math.floor((o.z + o.r + 4) / 16); b++) { const k = a * 4096 + b; let l = this.boxes.get(k); if (!l) this.boxes.set(k, l = []); l.push(o); }
-    this.piles = piles(stage); this.barrier = [new Uint8Array(stage.n), new Uint8Array(stage.n)];
+    this.piles = piles(stage); this.barrier = [new Uint8Array(stage.n), new Uint8Array(stage.n)]; this.rock = [new Uint8Array(stage.n), new Uint8Array(stage.n)]; this.lamps = (stage.alps?.lamps ?? []).map(l => stage.place(l.s, l.side * (stage.at(stage.w, l.s) / 2 + (l.s < stage.data.startS + 20 && l.s > stage.data.startS + 10 || l.s > stage.data.finishS - 10 ? 3.4 : 2.5))));
+    for (const g of stage.alps?.edges ?? []) if (g.kind === 'rock') this.rock[g.side > 0 ? 0 : 1].fill(1, Math.max(0, Math.round(g.from) - 5), Math.min(stage.n, Math.round(g.to) + 5));
     for (const g of stage.alps?.edges ?? []) if (g.kind === 'wall' || g.kind === 'rail') for (let i = Math.max(0, Math.round(g.from) + 1); i < Math.min(stage.n, g.to); i++) this.barrier[g.side > 0 ? 0 : 1][i] = 1;
   }
   /** Is there a wall or rail between the road and this side, all along the metres around `s`? */
   walled(s: number, side: number, reach = 5): boolean { const b = this.barrier[side > 0 ? 0 : 1]; for (let i = Math.max(0, Math.round(s) - reach); i <= Math.min(this.stage.n - 1, Math.round(s) + reach); i++) if (!b[i]) return false; return true; }
   /** Closest allowed distance from the edge of the road at a place along it. */
-  least(s: number, side: number): number { return this.walled(s, side) ? BEHIND : OPEN; }
+  least(s: number, side: number): number { return this.rock[side > 0 ? 0 : 1][Math.max(0, Math.min(this.stage.n - 1, Math.round(s)))] ? ROCKY : this.walled(s, side) ? BEHIND : OPEN; }
   /** Metres to the nearest thing in the way, at most 4: trunks, low branches, rocks, stumps, timber, walls and houses. */
   gap(x: number, z: number): number {
     const { trees, treeStart, plants, plantStart } = this.scatter, c0 = Math.floor((x - 4 + 1024) / CHUNK), c1 = Math.floor((x + 4 + 1024) / CHUNK), r0 = Math.floor((z - 4 + 1024) / CHUNK), r1 = Math.floor((z + 4 + 1024) / CHUNK); let m = 4;
@@ -50,6 +51,7 @@ export class Room {
       for (let i = plantStart[k] * STRIDE; i < plantStart[k + 1] * STRIDE; i += STRIDE) { const kind = plants[i + 5], h = plants[i + 3], r = kind >= 12 && kind < 25 ? (h > 0.14 ? h * 1.0 : -1) : kind === 25 || kind === 26 ? h * 0.7 : kind === 27 || kind === 28 ? h * 1.6 : kind >= 8 && kind < 12 ? h * 0.35 : -1; if (r > 0) m = Math.min(m, Math.hypot(plants[i] - x, plants[i + 2] - z) - r); }
     }
     for (const q of this.piles) { const dx = x - q.x, dz = z - q.z; if (Math.abs(dx) + Math.abs(dz) < 14) { const c = Math.cos(q.yaw), n = Math.sin(q.yaw), u = Math.abs(dx * c - dz * n) - 2.5, v = Math.abs(dx * n + dz * c) - q.n * 0.2; m = Math.min(m, Math.hypot(Math.max(0, u), Math.max(0, v)) || Math.max(u, v)); } }
+    for (const q of this.lamps) if (Math.abs(q.x - x) + Math.abs(q.z - z) < 6) m = Math.min(m, Math.hypot(q.x - x, q.z - z) - 0.5);
     const l = this.boxes.get(Math.floor(x / 16) * 4096 + Math.floor(z / 16)); return l ? Math.min(m, boxRoom(l, x, z, this.stage.shape(x, z) + 0.1)) : m;
   }
   /** Steepness of the ground, metres per metre, as wide as a person stands. */
@@ -98,7 +100,7 @@ function everybody(stage: Stage, scatter: Pick<Scatter, 'trees' | 'treeStart' | 
     }
     owed += w.want - got; if (!got) continue; left -= got; const here = seats.slice(first), lo = Math.min(...here.map(q => q.s)), hi = Math.max(...here.map(q => q.s)), mid = here.reduce((a, q) => [a[0] + q.x / got, a[1] + q.y / got, a[2] + q.z / got], [0, 0, 0]), tape: Post3[] = [];
     if (!pair) {
-      const a = Math.max(4, lo - 1.6), b = Math.min(stage.n - 5, hi + 1.6), n = Math.max(2, Math.ceil((b - a) / 3.1)); for (let k = 0; k <= n; k++) { const s = a + (b - a) * k / n; if (room.walled(s, w.side, 1)) continue; const p = stage.place(s, w.side * (stage.at(stage.w, s) / 2 + OPEN - 0.55)); if (room.gap(p.x, p.z) > 0.12) tape.push({ x: p.x, y: drawn(stage, p.x, p.z), z: p.z }); }
+      const a = Math.max(4, lo - 1.6), b = Math.min(stage.n - 5, hi + 1.6), n = Math.max(2, Math.ceil((b - a) / 3.1)); for (let k = 0; k <= n; k++) { const s = a + (b - a) * k / n; if (room.walled(s, w.side, 1)) continue; const p = stage.place(s, w.side * (stage.at(stage.w, s) / 2 + room.least(s, w.side) - 0.55)); if (room.gap(p.x, p.z) > 0.12) tape.push({ x: p.x, y: drawn(stage, p.x, p.z), z: p.z }); }
       // Marshals keep an eye on both ends, two medics wait at the start
       const ends: ['marshal' | 'medic', number][] = [['marshal', a - 0.9]]; if (got > 9) ends.push(['marshal', b + 0.9]); if (w.kind === 'start' && got > 14) ends.push(['medic', b + 2.4], ['medic', b + 3.3]);
       for (const [job, s0] of ends) for (let t = 0; t < 14 && left > 0; t++) { const s = Math.max(3, Math.min(stage.n - 4, s0 + (t ? (R() - 0.5) * t * 0.7 : 0))), p = stage.place(s, w.side * (stage.at(stage.w, s) / 2 + room.least(s, w.side) + 0.25 + R() * (0.3 + t * 0.12))); if (put(p.x, p.z, g, job, knots, p.x, p.z, (R() - 0.5) * 0.3)) { knots++; left--; break; } }

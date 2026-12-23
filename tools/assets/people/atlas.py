@@ -25,7 +25,7 @@ def cell(kind, code):
     i = HAIR.index(code); return i * 256, 1792, 256, 256
 # Cloth: x, y, w, h
 ACC = {'puffer': (2304, 1408, 512, 384), 'puffer_arm': (2816, 1408, 256, 384), 'shell': (3072, 1408, 512, 384), 'shell_arm': (3584, 1408, 256, 384), 'vest': (3840, 1024, 256, 384), 'knit': (3840, 1408, 256, 128), 'scarf': (3840, 1536, 256, 256), 'bag': (2560, 1792, 256, 256), 'strap': (2816, 1792, 32, 256), 'cap': (2848, 1792, 224, 224), 'flag_se': (3072, 1792, 256, 160), 'flag_fr': (3328, 1792, 256, 160), 'flag_grus': (3584, 1792, 256, 160), 'flag_it': (3840, 1792, 256, 160), 'solid': (3072, 1952, 1024, 96)}
-SOLID = {'black': (.02, .02, .022), 'dark': (.07, .07, .075), 'steel': (.45, .46, .47), 'brass': (.42, .29, .10), 'white': (.75, .75, .73), 'red': (.50, .03, .025), 'orange': (.70, .17, .02), 'yellow': (.72, .60, .03), 'blue': (.02, .08, .30), 'green': (.03, .16, .06), 'wood': (.30, .19, .10), 'glass': (.012, .013, .016), 'screen': (.35, .42, .50), 'flame': (.9, .12, .05), 'lamp': (.95, .93, .85), 'grey': (.22, .22, .23)}
+SOLID = {'black': (.02, .02, .022), 'dark': (.07, .07, .075), 'steel': (.45, .46, .47), 'brass': (.42, .29, .10), 'white': (.75, .75, .73), 'red': (.50, .03, .025), 'orange': (.70, .17, .02), 'yellow': (.72, .60, .03), 'blue': (.02, .08, .30), 'green': (.03, .16, .06), 'wood': (.30, .19, .10), 'glass': (.045, .026, .016), 'screen': (.35, .42, .50), 'flame': (.9, .12, .05), 'lamp': (.95, .93, .85), 'grey': (.22, .22, .23)}
 def rect(name, pad=2):
     """Texture rectangle for `sheet`: u left, v at the bottom row, u right, v at the top row."""
     x, y, w, h = ACC[name]; return (x + pad) / W, (y + h - pad) / H, (x + w - pad) / W, (y + pad) / H
@@ -82,9 +82,9 @@ def calm(c):
 
 
 def head(code):
-    P = person(NAMES[code])['head']; n = 768; C = lin(np.asarray(tga(code, 'head', 'color').convert('RGB').resize((n, n), Image.LANCZOS), 'f4') / 255); hat = P.slot == SECOND; s = cover(P, n, P.slot); has = s >= 0; C = spread(C, has); s = spread(s, has); mask = (s == SECOND).astype(float); C = calm(C) * (1 - mask[..., None]) + C * mask[..., None]
+    P = person(NAMES[code])['head']; n = 768; C = lin(np.asarray(tga(code, 'head', 'color').convert('RGB').resize((n, n), Image.LANCZOS), 'f4') / 255); s = cover(P, n, P.slot); has = s >= 0; C = spread(C, has); s = spread(s, has); mask = (s == SECOND).astype(float); mask *= gaussian_filter(1 - sst(.030, .075, lum(C)), 1.0) if code == 'm112' else 1; C = calm(C) * (1 - mask[..., None]) + C * mask[..., None]
     if mask.any(): Y = lum(C); m = (Y * mask).sum() / mask.sum(); det = np.clip((Y / m) ** .75, 0, 2.2); det /= (det * mask).sum() / mask.sum(); C = C * (1 - mask[..., None]) + (det * MEAN)[..., None] * mask[..., None]
-    del hat; return C, mask
+    return C, mask
 
 
 def hair(code):
