@@ -12,6 +12,15 @@ const INSIDE = new Set(['lining', 'door_cards', 'sills_top', 'dash', 'gauge_face
 
 const CABIN = new Set(['cage', 'suit', 'glove', 'dash', 'lining', 'fabric', 'suede', 'yellow', 'harness', 'white']);
 
+/**
+ * Light from the surroundings, turned into the car's own frame. Diffuse light, metallic base and lacquer each ask for
+ * their own direction and sharpness through the build context, so the lacquer mirrors the trees while the base stays soft.
+ */
+class Surroundings extends (THREE as unknown as { TempNode: new (type: string) => any }).TempNode {
+  constructor(private env: THREE.Texture, private gain: N) { super('vec3'); }
+  setup(b: { context: { getUV(n: unknown, b: unknown): N; getTextureLevel(n: unknown): N } }): N { return pmremTexture(this.env, U.carInv.mul(vec4(b.context.getUV(this, b), 0)).xyz, b.context.getTextureLevel(this)).mul(this.gain); }
+}
+
 /** What the car reflects: sky above a wall of trees with a gap along the road, gravel below. */
 function reflectionMap(sky: SkyInfo, imp: THREE.Texture): THREE.DataTexture {
   const w = 1024, h = 512, src = sky.texture.image.data as unknown as Float32Array, sw = sky.texture.image.width, sh = sky.texture.image.height, sc = src.length / (sw * sh), out = new Float32Array(w * h * 4), c = new OffscreenCanvas(w, h), g = c.getContext('2d', { willReadFrequently: true })!; let seed = 5; const R = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
@@ -66,7 +75,7 @@ export class CarModel {
   private materials(livery: THREE.Texture, env: THREE.Texture): Record<string, THREE.Material> {
     const L = U.carInv.mul(vec4(positionWorld, 1)).xyz, vc = vertexColor(), mrtN = carMRT();
     // Reflections turn with the car, so the gap in the trees stays along the road
-    const envFor = (rough: N, nw: N = normalWorld) => { const r = reflect(normalize(positionWorld.sub(cameraPosition)), nw), q = U.carInv.mul(vec4(r, 0)).xyz; return pmremTexture(env, q, rough); };
+    const surroundings = (gain: N = float(1)): N => new Surroundings(env, gain);
     // Dirt: thrown up behind the wheels and along the sills, settling on flat surfaces, caked at the tail
     const n1 = noiseAt(vec2(L.x.add(L.z), L.y).mul(0.55)), n2 = noiseAt(vec2(L.z.sub(L.x.mul(0.7)), L.y.mul(1.2)).mul(2.6)), arch = (z: number) => smoothstep(0.62, 0.30, vec2(L.z.sub(z), L.y.sub(0.80)).length()).mul(smoothstep(0.5, 0.75, L.x.abs()));
     const low = smoothstep(0.78, 0.20, L.y).add(arch(1.05).mul(0.9)).add(arch(-1.55).mul(1.1)).add(smoothstep(-1.75, -2.25, L.z).mul(0.75)).add(smoothstep(0.55, 1, normalWorld.y).mul(0.30));
@@ -74,14 +83,14 @@ export class CarModel {
     const M: Record<string, any> = {};
     const std = (name: string, col: N, rough: N, metal = 0, o: { dirt?: number; side?: THREE.Side; coat?: number; emissive?: N } = {}) => {
       const m = o.coat ? new THREE.MeshPhysicalNodeMaterial({ side: o.side ?? THREE.FrontSide }) : new THREE.MeshStandardNodeMaterial({ side: o.side ?? THREE.FrontSide }), k = dirt.mul(o.dirt ?? 1);
-      m.colorNode = vec4(mix(col, mud, k), 1); m.roughnessNode = mix(typeof rough === 'number' ? float(rough) : rough, float(0.93), k); m.metalnessNode = float(metal).mul(k.oneMinus()); const shade = CABIN.has(name) ? 0.62 : 1; m.aoNode = vc.x.mul(U.ambient).mul(shade); m.envNode = envFor(m.roughnessNode as N); (m as { mrtNode: N }).mrtNode = mrtN;
+      m.colorNode = vec4(mix(col, mud, k), 1); m.roughnessNode = mix(typeof rough === 'number' ? float(rough) : rough, float(0.93), k); m.metalnessNode = float(metal).mul(k.oneMinus()); const shade = CABIN.has(name) ? 0.62 : 1; m.aoNode = vc.x.mul(U.ambient).mul(shade); m.envNode = surroundings(); (m as { mrtNode: N }).mrtNode = mrtN;
       if (o.coat) { (m as THREE.MeshPhysicalNodeMaterial).clearcoatNode = float(o.coat).mul(k.oneMinus()); (m as THREE.MeshPhysicalNodeMaterial).clearcoatRoughnessNode = mix(float(0.035), float(0.5), dirt.add(amount.mul(0.12)).min(1)); }
       if (o.emissive) m.emissiveNode = o.emissive.mul(k.mul(0.8).oneMinus()); M[name] = m; return m;
     };
     const lt = texture(livery, uv()), lv = vec4(lt.xyz, lt.w.sub(0.25).div(0.75).clamp(0, 1)).toVar(), facing = abs(normalWorld.dot(normalize(cameraPosition.sub(positionWorld))));
     // Metallic base under lacquer: darker and deeper at glancing angles; stickers stay flat colour
     std('paint', lv.xyz.mul(mix(float(1), float(1.05), lv.w)).mul(mix(float(1), facing.mul(0.75).add(0.55), lv.w)), mix(float(0.42), float(0.30), lv.w), 0, { coat: 1 }); // Metallic base: most of what you see is the surroundings, coloured by the pigment
-    M.paint.metalnessNode = lv.w.mul(0.78).mul(dirt.oneMinus()); M.paint.envNode = envFor(M.paint.roughnessNode as N).mul(1.55);
+    M.paint.metalnessNode = lv.w.mul(0.78).mul(dirt.oneMinus()); M.paint.envNode = surroundings();
     std('black_plastic', vec3(0.016), 0.62); std('black_gloss', vec3(0.008), 0.16, 0, { coat: 0.6, side: THREE.DoubleSide }); std('rubber', vec3(0.021, 0.020, 0.019), 0.88, 0, { side: THREE.FrontSide }); std('gold', vec3(0.62, 0.40, 0.13), 0.34, 0.95); std('steel', vec3(0.40, 0.40, 0.41), 0.36, 1, { side: THREE.DoubleSide }); std('alu', vec3(0.68, 0.68, 0.70), 0.40, 1); std('red', vec3(0.46, 0.022, 0.016), 0.48); std('chrome', vec3(0.86, 0.87, 0.88), 0.10, 1, { dirt: 0, side: THREE.DoubleSide }); std('mirror', vec3(0.9), 0.13, 1, { dirt: 0.3 });
     std('flap', vec3(0.40, 0.018, 0.014), 0.6, 0, { side: THREE.DoubleSide }); std('lamp_black', vec3(0.02), 0.35, 0, { dirt: 0, side: THREE.DoubleSide }); std('carbon', vec3(0.022), 0.34, 0, { dirt: 0, side: THREE.DoubleSide }); std('dash', vec3(0.017), 0.95, 0, { dirt: 0 }); std('lining', vec3(0.030, 0.031, 0.033), 0.92, 0, { dirt: 0, side: THREE.DoubleSide }); std('fabric', vec3(0.022), 0.95, 0, { dirt: 0, side: THREE.DoubleSide }); std('harness', vec3(0.42, 0.02, 0.018), 0.8, 0, { dirt: 0, side: THREE.DoubleSide }); std('cage', vec3(0.20, 0.205, 0.215), 0.50, 0, { dirt: 0 }); std('suede', vec3(0.018), 0.96, 0, { dirt: 0 }); std('yellow', vec3(0.75, 0.62, 0.03), 0.6, 0, { dirt: 0 });
     const fold = noiseAt(vec2(L.x.add(L.y.mul(0.6)).mul(3.1), L.z.mul(5.3))), cloth = std('suit', vec3(0.017, 0.027, 0.085).mul(fold.x.mul(0.9).add(0.45)), 0.92, 0, { dirt: 0 }); cloth.normalNode = toView(normalize(normalWorld.add(vec3(fold.y.sub(0.5), fold.x.sub(0.5), fold.z.sub(0.5)).mul(0.9)))); std('glove', vec3(0.030, 0.030, 0.034), 0.85, 0, { dirt: 0 }); std('helmet', vec3(0.78, 0.79, 0.80), 0.18, 0, { dirt: 0, coat: 1 }); std('white', vec3(0.72), 0.7, 0, { dirt: 0 });
@@ -91,7 +100,7 @@ export class CarModel {
     const glass = (name: string, tint: N, alpha: number, o: { inside?: number; dirt?: number } = {}) => {
       const m = new THREE.MeshStandardNodeMaterial({ transparent: true, side: THREE.DoubleSide, depthWrite: false }), nv = normalWorld, f = float(1).sub(abs(nv.dot(normalize(cameraPosition.sub(positionWorld))))).pow(5).mul(0.96).add(0.04), k = dirt.mul(o.dirt ?? 0.6).add(amount.mul(0.10)).min(0.8);
       // Seen from inside the glass is nearly clear
-      const out = frontFacing.select(float(1), float(0.12)); m.colorNode = vec4(mix(tint, mud, k), max(f.mul(out), float(alpha).mul(out.mul(0.75).add(0.25)), k.mul(0.75))); m.roughnessNode = mix(float(0.03), float(0.9), k); m.metalnessNode = float(0); m.envNode = envFor(m.roughnessNode as N).mul(out); m.aoNode = U.ambient; (m as { mrtNode: N }).mrtNode = mrtN; M[name] = m; return m;
+      const out = frontFacing.select(float(1), float(0.12)); m.colorNode = vec4(mix(tint, mud, k), max(f.mul(out), float(alpha).mul(out.mul(0.75).add(0.25)), k.mul(0.75))); m.roughnessNode = mix(float(0.03), float(0.9), k); m.metalnessNode = float(0); m.envNode = surroundings(out); m.aoNode = U.ambient; (m as { mrtNode: N }).mrtNode = mrtN; M[name] = m; return m;
     };
     glass('glass', vec3(0.004), 0.42); glass('glass_front', vec3(0.006), 0.10, { dirt: 0.5 }); glass('lens', vec3(0.02), 0.10); const lr = glass('lens_red', vec3(0.35, 0.006, 0.005), 0.62); lr.emissiveNode = vec3(1, 0.02, 0.01).mul(U.brake.mul(0.5).add(U.lamps.mul(0.06))); glass('lens_orange', vec3(0.8, 0.22, 0.02), 0.7);
     const screen = (name: string, w: number, h: number): CanvasRenderingContext2D => { const c = document.createElement('canvas'); c.width = w; c.height = h; const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const m = std(name, vec3(0.01), 0.25, 0, { dirt: 0 }); m.emissiveNode = texture(t, vec2(uv().x, uv().y)).xyz.mul(1.1); if (name === 'gauge') this.gaugeTex = t; else this.tripTex = t; return c.getContext('2d')!; };
