@@ -100,6 +100,28 @@ def tall(P, N, U, kind, extra=3):
         if k: c2 = c2 - er * r.uniform(-.25, 1.0, (nc, 1)) * np.minimum(rad * 1.6, 1.0) + et * r.uniform(-.5, .5, (nc, 1)) * np.minimum(1, rad) + np.array([0, 0, 1.0]) * r.uniform(-.28, .22, (nc, 1))
         ca, sa = np.cos(a)[part][:, None], np.sin(a)[part][:, None]; rot = lambda v: np.stack([v[..., 0] * ca - v[..., 1] * sa, v[..., 0] * sa + v[..., 1] * ca, v[..., 2]], -1); d = p - cen[part][:, None, :]; out.append([c2[part][:, None, :] + rot(d) * 1.12, rot(n), u])
     kd = np.concatenate([np.zeros(len(W[0]), int)] + [np.full(len(p), 2)] * (extra + 1)); return np.concatenate([o[0] for o in out]).astype('f'), np.concatenate([o[1] for o in out]).astype('f'), np.concatenate([o[2] for o in out]).astype('f'), kd
+def spire(P, kind):
+    """Pull the upper crown in to the narrow point that spruces and firs have against the sky."""
+    leaf = kind == 2; H = P[..., 2].max(); q = P[leaf].reshape(-1, 3); r = np.hypot(q[:, 0], q[:, 1]); b = np.clip((q[:, 2] / H * 40).astype(int), 0, 39); mid = np.arange(40) + .5
+    w = np.array([np.percentile(r[b == i], 95) if (b == i).sum() > 20 else .3 for i in range(40)]); w = np.convolve(np.pad(w, 2, 'edge'), np.ones(5) / 5, 'valid'); t = mid / 40
+    want = w.max() * 1.02 * np.clip((1.0 - t) / .52, 0, 1) ** .92 + .05; f = np.minimum(1, want / np.maximum(w, .05)); k = np.interp(P[..., 2] / H * 40, mid, f); k[kind == 1] = 1; Q = P.copy(); Q[..., :2] *= k[..., None]; return Q
+def openness(cen, tris, out):
+    """Share of the sky each twig sees past the branches around it. A card lets about half the light through its gaps."""
+    from mathutils.bvhtree import BVHTree
+    from mathutils import Vector
+    v = tris.reshape(-1, 3); tree = BVHTree.FromPolygons(v.tolist(), np.arange(len(v)).reshape(-1, 3).tolist(), all_triangles=True); r = np.random.default_rng(2); D = r.normal(size=(20, 3)); D[:, 2] = np.abs(D[:, 2]) * .9 + .12; D /= np.linalg.norm(D, axis=1, keepdims=True); res = np.empty(len(cen))
+    for i, c in enumerate(cen):
+        o = Vector(c + out[i] * .06); tot = 0.0
+        for d in D:
+            dv = Vector(d); p, left, tr = o + dv * .10, 2.2, 1.0
+            for _ in range(3):
+                h = tree.ray_cast(p, dv, left)
+                if h[0] is None: break
+                tr *= .52; left -= h[3] + .02; p = h[0] + dv * .02
+                if left <= 0: break
+            tot += tr
+        res[i] = tot / len(D)
+    return res
 M_WOOD, M_LEAF = mat(J['prefix'] + '_wood'), mat(J['prefix'] + '_leaf')
 exported = []
 for letter in ('abc' if JOB != 'pine' else ''):
@@ -108,6 +130,7 @@ for letter in ('abc' if JOB != 'pine' else ''):
     kind = np.array([2 if ('twig' in n) else 1 if ('trunk' in n) else 0 for n in names])[tm]
     P, N, U = co[tv], ln[tl], uv[tl]
     if JOB == 'tall': P, N, U, kind = tall(P, N, U, kind)
+    if JOB in ('fir', 'spruce', 'tall'): P = spire(P, kind)
     leaf = kind == 2; H = P[..., 2].max()
     # Crown radius as a function of height, for occlusion and rounded normals
     lp = P[leaf].reshape(-1, 3); r = np.hypot(lp[:, 0], lp[:, 1]); zb = np.clip((lp[:, 2] / H * 40).astype(int), 0, 39)
@@ -116,6 +139,7 @@ for letter in ('abc' if JOB != 'pine' else ''):
     LP, LN, LU = P[leaf], N[leaf], U[leaf]; key = np.round(LP.reshape(-1, 3), 4); _, inv = np.unique(key, axis=0, return_inverse=True); inv = inv.reshape(-1, 3)
     g = coo_matrix((np.ones(len(inv) * 2), (np.r_[inv[:, 0], inv[:, 1]], np.r_[inv[:, 1], inv[:, 2]])), shape=(inv.max() + 1,) * 2); nc, lab = connected_components(g, directed=False); part = lab[inv[:, 0]]
     size = np.bincount(part, minlength=nc); cen = np.stack([np.bincount(part, LP.mean(1)[:, k], nc) for k in range(3)], 1) / size[:, None]
+    od = np.stack([cen[:, 0], cen[:, 1], np.full(nc, .4)], 1); od /= np.linalg.norm(od, axis=1, keepdims=True); seen = openness(cen, LP, od); print('openness', np.percentile(seen, (5, 25, 50, 75, 95)).round(2))
     print(letter, 'H %.1f' % H, 'tris', len(P), 'leaf', leaf.sum(), 'parts', nc, 'mean size %.1f' % size.mean())
     order = rng.permutation(nc)
     for lod, (tT, tB, tL) in enumerate(J['lod']):
@@ -149,7 +173,7 @@ for letter in ('abc' if JOB != 'pine' else ''):
         hz = np.clip(p[..., 2] / H, 0, 1); cr = np.interp(hz * 40, np.arange(40) + 0.5, crown); rr = np.hypot(p[..., 0], p[..., 1]) / np.maximum(cr, 0.3)
         out = np.stack([p[..., 0], p[..., 1], np.full_like(rr, 0.35) * np.maximum(cr, 0.3)], -1); out /= np.linalg.norm(out, axis=-1, keepdims=True) + 1e-6
         flip = np.sign((n * out).sum(-1, keepdims=True)); flip[flip == 0] = 1; nn = n * flip * 0.45 + out * 0.75; nn /= np.linalg.norm(nn, axis=-1, keepdims=True)
-        ao = np.clip(0.16 + 0.84 * np.clip(rr, 0, 1) ** 1.7, 0, 1) * (0.62 + 0.38 * hz)
+        ao = np.clip((seen[part[s]][:, None] - .10) / .62, .10, 1) * np.clip(.45 + .55 * np.clip(rr, 0, 1) ** 1.4, 0, 1)
         C = np.stack([ao, np.clip(rr, 0, 1), hz, np.ones_like(hz)], -1)
         o = mesh_from(p, nn, u, C, f"{J['prefix']}_{letter}_L{lod}_leaf", M_LEAF); exported.append(o)
         print('  LOD', lod, 'wood', nw, 'leaf', s.sum(), 'share %.2f grow %.2f' % (share, grow))
@@ -183,6 +207,7 @@ for letter in 'abc':
     src = bpy.data.objects[J['imp'].format(letter)]; co, tl, tv, tm, ln, uv, names = arrays(src); src = None
     kind = np.array([2 if ('twig' in n) else 1 if ('trunk' in n) else 0 for n in names])[tm]; P, N, U = co[tv].astype('f'), ln[tl], uv[tl].copy()
     if JOB == 'tall': P, N, U, kind = tall(P, N, U, kind)
+    if JOB in ('fir', 'spruce', 'tall'): P = spire(P, kind)
     H = float(P[..., 2].max()); R = float(np.percentile(np.hypot(P[..., 0], P[..., 1]), 99.7)); half = max(R * 1.04, H / 4 * 0.5); 
     trunk = kind == 1; a = np.arctan2(P[trunk][..., 1], P[trunk][..., 0]) / (2 * np.pi); a0 = a[:, :1]; U[trunk] = np.stack([(a0 + (a - a0 + .5) % 1 - .5) * 2, P[trunk][..., 2] * .62], -1)
     leaf = kind == 2; lp = P[leaf].reshape(-1, 3); r = np.hypot(lp[:, 0], lp[:, 1]); zb = np.clip((lp[:, 2] / H * 40).astype(int), 0, 39); crown = np.array([np.percentile(r[zb == b], 92) if (zb == b).sum() > 20 else .5 for b in range(40)])
