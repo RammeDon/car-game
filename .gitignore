@@ -5,3 +5,4 @@ dist/
 .cache/
 __pycache__/
 *.blend1
+tools/blender/__pycache__/
