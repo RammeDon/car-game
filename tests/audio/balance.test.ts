@@ -1,6 +1,6 @@
 /** Balance between the parts, as loud as ears hear them. Plain level says too little: wind sits where ears are most sensitive. */
 import { expect, it } from 'vitest';
-import { CarSynth, defaultState, type SoundState } from '../../src/audio/synth.ts';
+import { CarSynth, defaultState, Limiter, type SoundState } from '../../src/audio/synth.ts';
 import { FEEL, rush } from '../../src/game/speedfeel.ts';
 import { loudness, spectrum, SR } from './analyse.ts';
 import { SoundFeed } from '../../src/audio/feed.ts';
@@ -31,4 +31,17 @@ it('S16 no hole when the driver lifts: the sound goes down evenly while the revs
   const e = new Engine(), y = new CarSynth(SR), n = 128, L = new Float32Array(n), R = new Float32Array(n), lv: number[] = []; let q = 0, k = 0, rpm = 0; const h = n / SR;
   for (let i = 0; i < 4.2 / h; i++) { const t = i * h, gas = t < 1.6 ? 1 : 0; for (let j = 0; j < 4; j++) { const T = e.update(h / 4, gas, false); e.omega = Math.max(110, e.omega + T / 0.17 * h / 4 * 0.35); } if (i % 6 === 0) y.set({ ...defaultState(), rpm: e.rpm, load: e.load, throttle: gas, turbo: e.spin, cut: 0, contact: 1 }); y.render(L, R); for (const v of L) { q += v * v; k++; } if (k >= SR / 10) { if (t > 1.75) lv.push(10 * Math.log10(q / k)); q = k = 0; } rpm = e.rpm; }
   expect(rpm).toBeLessThan(5500); for (let i = 1; i < lv.length; i++) expect(Math.abs(lv[i] - lv[i - 1]), `after ${(0.15 + i / 10).toFixed(1)} s`).toBeLessThan(4); expect(Math.min(...lv)).toBeGreaterThan(-40);
+});
+/** One driving state for two seconds: loudness, how much the limiter had to do, and the sound at a level where it has nothing to do. */
+function drive(st: Partial<SoundState>, volume = 0.8): { lufs: number; busy: number; low: number; L: Float32Array } { const y = new CarSynth(SR), n = Math.floor(SR * 2 / 128), L = new Float32Array(n * 128), R = new Float32Array(n * 128); y.set({ ...defaultState(), ...st, volume }); let busy = 0, low = 1; for (let i = 0; i < n; i++) { y.render(L.subarray(i * 128, i * 128 + 128), R.subarray(i * 128, i * 128 + 128)); if (i > n / 4) { if (y.lim < 0.98) busy++; low = Math.min(low, y.lim); } } return { lufs: loudness(L, R), busy: busy / n / 0.75, low, L }; }
+const slide = (kmh: number, inside: number) => ({ speed: kmh / 3.6, slipL: 9, slipR: 9, loose: 0.9, rough: 0.4, shaft: kmh * 2.2, ratio: 1.3, inside, contact: 1, gale: FEEL.wind * rush(kmh / 3.6) });
+for (const inside of [0, 1]) it(`S17 sliding on gravel stays below the engine at any speed, and nothing is squeezed: ${inside ? 'cockpit' : 'outside'}`, () => {
+  const engine = drive({ ...GAS, contact: 0, inside }).lufs; let last = -99; for (const kmh of [60, 100, 140, 180, 210]) {
+    const s = slide(kmh, inside), road = drive({ rpm: 900, load: 0, ...s }).lufs, all = drive({ ...GAS, ...s }); expect(engine - road, `${kmh} km/h`).toBeGreaterThan(3); expect(road, `${kmh} km/h`).toBeGreaterThan(last - 0.6); last = road; expect(all.busy, `limiter at ${kmh} km/h`).toBeLessThan(0.15); expect(all.low).toBeGreaterThan(0.85);
+    if (kmh === 210) { const calm = drive({ ...GAS, ...s }, 0.02).L; let xy = 0, yy = 0, xx = 0; for (let i = SR / 2; i < calm.length; i++) { xy += all.L[i] * calm[i]; yy += calm[i] ** 2; xx += all.L[i] ** 2; } let e = 0; for (let i = SR / 2; i < calm.length; i++) e += (all.L[i] - xy / yy * calm[i]) ** 2; expect(10 * Math.log10(e / xx), 'distortion').toBeLessThan(-34); }
+  }
+}, 60_000);
+it('S18 the limiter keeps the ceiling, leaves everything below it alone, and never jumps', () => {
+  const q = new Limiter(SR, 0.5), n = SR, a = new Float32Array(n).map((_, i) => (i > SR * 0.4 && i < SR * 0.45 ? 1.6 : 0.3) * Math.sin(i * 0.31)), L = a.slice(), R = a.map(v => v * 0.5); let jump = 0, was = 1; for (let i = 0; i < n; i++) { q.run(L, R, i); jump = Math.max(jump, Math.abs(q.gain - was)); was = q.gain; }
+  const wait = Math.round(SR * 0.004); expect(Math.max(...L.map(Math.abs))).toBeLessThanOrEqual(0.5001); expect(jump).toBeLessThan(0.02); for (let i = wait; i < SR * 0.39; i++) expect(Math.abs(L[i] - a[i - wait])).toBeLessThan(1e-6);
 });
