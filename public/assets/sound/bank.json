@@ -1,0 +1,83 @@
+{
+"bangL": [
+"bangL0.flac",
+"bangL1.flac",
+"bangL2.flac",
+"bangL3.flac",
+"bangL4.flac"
+],
+"bangM": [
+"bangM0.flac",
+"bangM1.flac",
+"bangM2.flac",
+"bangM3.flac",
+"bangM4.flac",
+"bangM5.flac"
+],
+"bangS": [
+"bangS0.flac",
+"bangS1.flac",
+"bangS2.flac",
+"bangS3.flac",
+"bangS4.flac",
+"bangS5.flac"
+],
+"thud": [
+"thud0.flac",
+"thud1.flac",
+"thud2.flac",
+"thud3.flac",
+"thud4.flac",
+"thud5.flac"
+],
+"dent": [
+"dent0.flac",
+"dent1.flac",
+"dent2.flac",
+"dent3.flac",
+"dent4.flac",
+"dent5.flac"
+],
+"crash": [
+"crash0.flac",
+"crash1.flac",
+"crash2.flac",
+"crash3.flac",
+"crash4.flac",
+"crash5.flac"
+],
+"wood": [
+"wood0.flac",
+"wood1.flac",
+"wood2.flac",
+"wood3.flac",
+"wood4.flac"
+],
+"twig": [
+"twig0.flac",
+"twig1.flac",
+"twig2.flac",
+"twig3.flac"
+],
+"stone": [
+"stone0.flac",
+"stone1.flac",
+"stone2.flac"
+],
+"gravel": [
+"gravel0.flac",
+"gravel1.flac",
+"gravel2.flac",
+"gravel3.flac",
+"gravel4.flac"
+],
+"knock": [
+"knock0.flac",
+"knock1.flac",
+"knock2.flac"
+],
+"scrape": [
+"scrape0.flac",
+"scrape1.flac"
+]
+}

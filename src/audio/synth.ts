@@ -1,5 +1,5 @@
 /**
- * All car sound, computed sample by sample. No recordings.
+ * Engine, turbo, gears, tyres on gravel and wind, computed sample by sample. Bangs and collisions are recordings, see bank.ts.
  * Runs in an AudioWorklet in the game and as plain code in tests.
  */
 export interface SoundState {
@@ -11,7 +11,7 @@ export interface SoundState {
   inside: number; volume: number;
 }
 export const defaultState = (): SoundState => ({ rpm: 1100, load: 0.1, throttle: 0, boost: 0, turbo: 0.1, cut: 0, shaft: 0, torque: 0, ratio: 1, speed: 0, slipL: 0, slipR: 0, loose: 0.4, wet: 0, contact: 1, rough: 0, inside: 0, volume: 0.8 });
-export type SoundEvent = { type: 'pop' | 'blowoff' | 'thump' | 'shift' | 'scrape'; amount: number };
+export type SoundEvent = { type: 'blowoff' | 'shift'; amount: number };
 
 const TAU = 2 * Math.PI;
 class Rand { s = 22222; next(): number { this.s = (Math.imul(this.s, 1664525) + 1013904223) | 0; return this.s / 2147483648; } }
@@ -31,8 +31,8 @@ interface Cylinder { phase: number; delay: number; gain: number; age: number; am
 
 export class CarSynth {
   s = defaultState(); private t = defaultState(); private rnd = new Rand(); private crank = 0; private cyl: Cylinder[]; private pipe: Delay; private pipe2: Delay; private pLP: LP; private p2LP: LP; private turboLP: LP; private out: LP; private outHP: LP; private body: SVF[]; private flowBP: SVF; private raspBP: SVF; private intakeA: SVF; private intakeB: SVF; private mechBP: SVF; private inLP: LP; private inLP2: LP; private bark: SVF;
-  private popEnv = 0; private popAmt = 0; private popLP: SVF; private bo = 0; private boPhase = 0; private boBP: SVF; private wp1 = 0; private wp2 = 0; private wnBP: SVF; private gp = 0; private dp = 0; private gearLP: LP;
-  private roll: { lo: SVF; mid: SVF; hi: SVF; scrub: SVF; pan: Modes; tick: SVF; hit: number; crunch: number; lp: LP }[]; private wind: LP; private wind2: SVF; private thump: Modes; private thumpIn = 0; private clunk: Modes; private clunkIn = 0; private scrapeBP: SVF; private scrapeA = 0; private tail: Delay[]; private tailLP: LP[]; private dcL = 0; private dcR = 0; private dxL = 0; private dxR = 0; private lim = 1; private limSlow = 1; private idleHunt = 0; private pops: number[] = [];
+  private bo = 0; private boPhase = 0; private boBP: SVF; private wp1 = 0; private wp2 = 0; private wnBP: SVF; private gp = 0; private dp = 0; private gearLP: LP;
+  private roll: { lo: SVF; mid: SVF; hi: SVF; scrub: SVF; pan: Modes; tick: SVF; hit: number; crunch: number; lp: LP }[]; private wind: LP; private wind2: SVF; private clunk: Modes; private clunkIn = 0; private tail: Delay[]; private tailLP: LP[]; private dcL = 0; private dcR = 0; private dxL = 0; private dxR = 0; private lim = 1; private limSlow = 1; private idleHunt = 0;
 
   constructor(readonly sr: number) {
     // Firing order 1-3-2-4. Cylinders 1 and 3 sit on one bank with short pipes, 2 and 4 have the long way round under the engine.
@@ -40,14 +40,15 @@ export class CarSynth {
     this.cyl = order.map((o, i) => ({ phase: o / 720, delay: len[i] / c * sr, gain: gain[i], age: 1e9, amp: 0, rise: 1, fall: 1, line: new Delay(sr * 0.01), lp: new LP(sr, [3200, 2800, 1100, 1400][i]), jitter: 0 }));
     this.pipe = new Delay(sr * 0.05); this.pipe2 = new Delay(sr * 0.05); this.pLP = new LP(sr, 1500); this.p2LP = new LP(sr, 2400); this.turboLP = new LP(sr, 1500); this.out = new LP(sr, 5200); this.outHP = new LP(sr, 55);
     this.body = [new SVF(sr, 72, 2.4), new SVF(sr, 138, 3.0), new SVF(sr, 235, 3.2), new SVF(sr, 480, 2.0), new SVF(sr, 940, 1.6)]; this.flowBP = new SVF(sr, 900, 0.7); this.raspBP = new SVF(sr, 2700, 0.9); this.intakeA = new SVF(sr, 165, 2.2); this.intakeB = new SVF(sr, 620, 1.1); this.mechBP = new SVF(sr, 3400, 1.2); this.inLP = new LP(sr, 900); this.inLP2 = new LP(sr, 1500); this.bark = new SVF(sr, 1050, 0.9);
-    this.popLP = new SVF(sr, 900, 0.6); this.boBP = new SVF(sr, 1900, 0.9); this.wnBP = new SVF(sr, 7000, 9); this.gearLP = new LP(sr, 3800);
-    const pan = (k: number): [number, number, number][] => [[172 * k, 0.030, 0.8], [318 * k, 0.022, 0.7], [540 * k, 0.016, 0.6], [910 * k, 0.010, 0.5], [1650 * k, 0.006, 0.4]];
+    this.boBP = new SVF(sr, 1900, 0.9); this.wnBP = new SVF(sr, 7000, 9); this.gearLP = new LP(sr, 3800);
+    // Stones against the floor: short and dry. Long ringing here sounds like someone hitting a bucket, most of all off the throttle
+    const pan = (k: number): [number, number, number][] => [[172 * k, 0.0085, 0.8], [318 * k, 0.0065, 0.7], [540 * k, 0.0050, 0.6], [910 * k, 0.0040, 0.5], [1650 * k, 0.0030, 0.4]];
     this.roll = [1, 1.09].map(k => ({ lo: new SVF(sr, 105 * k, 0.8), mid: new SVF(sr, 760 * k, 0.6), hi: new SVF(sr, 3100 * k, 0.7), scrub: new SVF(sr, 520 * k, 0.9), pan: new Modes(sr, pan(k)), tick: new SVF(sr, 4300 * k, 1.4), hit: 0, crunch: 0, lp: new LP(sr, 6500) }));
-    this.wind = new LP(sr, 420); this.wind2 = new SVF(sr, 1100, 0.5); this.thump = new Modes(sr, [[48, 0.10, 1.2], [83, 0.07, 0.9], [140, 0.04, 0.5]]); this.clunk = new Modes(sr, [[210, 0.018, 0.8], [465, 0.012, 0.7], [1240, 0.006, 0.5]]); this.scrapeBP = new SVF(sr, 1400, 0.8);
+    this.wind = new LP(sr, 420); this.wind2 = new SVF(sr, 1100, 0.5); this.clunk = new Modes(sr, [[210, 0.0075, 0.8], [465, 0.0055, 0.7], [1240, 0.0040, 0.5]]); // a dry clack, not a ring
     this.tail = [1511, 1867, 2293, 2777].map(n => new Delay(Math.round(n * sr / 48000) + 8)); this.tailLP = this.tail.map((_, i) => new LP(sr, 2600 - i * 300));
   }
   set(s: Partial<SoundState>): void { Object.assign(this.t, s); }
-  event(e: SoundEvent): void { if (e.type === 'pop') this.pops.push(e.amount); else if (e.type === 'blowoff') { this.bo = Math.max(this.bo, e.amount); this.boPhase = 0; } else if (e.type === 'thump') this.thumpIn += e.amount; else if (e.type === 'shift') this.clunkIn += e.amount; else this.scrapeA = Math.max(this.scrapeA, e.amount); }
+  event(e: SoundEvent): void { if (e.type === 'blowoff') { this.bo = Math.max(this.bo, e.amount); this.boPhase = 0; } else this.clunkIn += e.amount; }
 
   render(L: Float32Array, R: Float32Array, n = L.length): void {
     const s = this.s, t = this.t, sr = this.sr, rnd = this.rnd, k = 1 - Math.exp(-n / sr / 0.018), kf = 1 - Math.exp(-n / sr / 0.010); const rpm0 = s.rpm;
@@ -66,14 +67,10 @@ export class CarSynth {
         const c = this.cyl[j]; let p = c.phase + c.jitter * dph; if (p >= 1) p -= 1; else if (p < 0) p += 1;
         if (last <= ph ? (p > last && p <= ph) : (p > last || p <= ph)) { // exhaust valve opens
           const miss = s.cut ? 0.05 : 1; c.age = 0; c.amp = c.gain * miss * fire * (1 + rnd.next() * (0.07 + 0.22 * lowRev)); const deg = 1 / (rpm * 6) * sr; c.rise = Math.max(3, deg * (13 - 7 * Math.min(1, load))); c.fall = deg * 27 + sr * 0.00038; c.jitter = rnd.next() * (0.7 + 3 * lowRev) * 0.004 / Math.max(1e-7, dph) * 0.02;
-          if (this.pops.length && rnd.next() > -0.4) { this.popAmt = this.pops.shift()!; this.popEnv = 1; }
         }
         let v = 0; if (c.age < c.rise + c.fall * 7) { const a = c.age++; v = a < c.rise ? 0.5 - 0.5 * Math.cos(Math.PI * a / c.rise) : Math.exp(-(a - c.rise) / c.fall) * (1 - 0.35 * Math.sin(Math.min(3, (a - c.rise) / c.fall))); v *= c.amp; flow += v; if (a < c.rise * 2) inEv += c.amp; }
         c.line.push(v); ex += c.lp.run(c.line.read(c.delay));
       }
-      // Late combustion in the hot manifold
-      let pop = 0; if (this.popEnv > 0.001) { const e = this.popEnv; pop = this.popAmt * (e * e * 3.6 * (0.55 + 0.45 * w) + this.popLP.band(w) * e * 5.0); this.popEnv *= 1 - 1 / (sr * 0.0062); }
-      ex += pop; flow += Math.abs(pop) * 0.5;
       let x = this.turboLP.run(ex) * 0.75 + ex * 0.25; // the turbine smooths the pulses
       x += this.flowBP.band(w) * flow * (0.30 + 0.75 * load); // turbulent gas, loudest inside each pulse
       // Exhaust pipe: waves run to the open end, flip and come back
@@ -91,14 +88,14 @@ export class CarSynth {
       for (let q = 0; q < 2; q++) {
         const z = this.roll[q], slip = q ? s.slipR : s.slipL, wn = rnd.next(), sl = Math.min(1.2, slip / 9); if (Math.abs(rnd.next()) < crunchRate + sl * 0.05) z.crunch = rnd.next() * (0.5 + 0.5 * Math.abs(rnd.next())); z.crunch *= 0.80; if (Math.abs(rnd.next()) < hitRate * (1 + 2.5 * sl)) z.hit = (0.12 + 0.88 * Math.abs(rnd.next()) ** 3) * Math.sign(wn) * (0.35 + 0.65 * spN);
         const h = z.hit; z.hit = 0; const lo = z.lo.band(wn) * spN * (0.9 + 1.2 * s.rough) * con, md = z.mid.band(z.crunch * 1.6 + wn * 0.22) * (0.16 + 0.9 * spN) * Math.min(1, sp / 3) * con, hi = z.hi.band(z.crunch) * spN * dryness * con, sc = z.scrub.band(wn * 0.7 + z.crunch) * sl * con * (0.55 + 0.45 * s.loose), pan = z.pan.run(h * 5.2), tick = z.tick.band(h * 9) * dryness;
-        const out = lo * (0.50 + 0.75 * ins) + md * (0.60 - 0.22 * ins) + hi * (0.55 - 0.35 * ins) + sc * 0.95 + pan * (0.30 + 0.85 * ins) + tick * (0.40 + 0.25 * ins); if (q) rr = z.lp.run(out); else rl = z.lp.run(out);
+        const out = lo * (0.50 + 0.75 * ins) + md * (0.60 - 0.22 * ins) + hi * (0.55 - 0.35 * ins) + sc * 0.95 + pan * (0.085 + 0.09 * ins) + tick * (0.40 + 0.25 * ins); if (q) rr = z.lp.run(out); else rl = z.lp.run(out);
       }
-      // ---- Wind, landings, gearbox knocks, scrapes ----
-      const wd = (this.wind.run(w) * 1.6 + this.wind2.band(w) * 0.12) * spN * spN * (0.30 + 0.30 * ins); const th = this.thump.run(this.thumpIn * 30); this.thumpIn = 0; const cl = this.clunk.run(this.clunkIn * 14); this.clunkIn = 0; const scr = this.scrapeA > 0.002 ? this.scrapeBP.band(w) * this.scrapeA * 0.8 : 0; this.scrapeA *= 1 - 1 / (sr * 0.10);
+      // ---- Wind, gearbox knocks ----
+      const wd = (this.wind.run(w) * 1.6 + this.wind2.band(w) * 0.12) * spN * spN * (0.30 + 0.30 * ins); const cl = this.clunk.run(this.clunkIn * 9); this.clunkIn = 0;
       // ---- Mix ----
-      const bk = this.bark.band(e), exOut = e * 0.95 + bk * 1.5 + rasp * 0.55, engIn = this.inLP.run(e) * 0.42 + bk * 2.0 + cab * 0.85 + this.inLP2.run(intake) * 0.55 + rasp * 0.10 + pop * 0.05, eng = exOut * (1 - ins) + engIn * ins + intake * (0.32 * (1 - ins)) + mech * (0.14 + 0.60 * ins), common = eng * 0.66 + tb * (0.80 + 0.35 * ins) + gear * (0.045 + 0.155 * ins) + wd + th * (0.55 + 0.35 * ins) + cl * (0.10 + 0.26 * ins) + scr * 0.6;
+      const bk = this.bark.band(e), exOut = e * 0.95 + bk * 1.5 + rasp * 0.55, engIn = this.inLP.run(e) * 0.42 + bk * 2.0 + cab * 0.85 + this.inLP2.run(intake) * 0.55 + rasp * 0.10, eng = exOut * (1 - ins) + engIn * ins + intake * (0.32 * (1 - ins)) + mech * (0.14 + 0.60 * ins), common = eng * 0.66 + tb * (0.80 + 0.35 * ins) + gear * (0.045 + 0.155 * ins) + wd + cl * (0.10 + 0.26 * ins);
       // Trees around the road scatter the sound back, only heard outside
-      let wet = 0; const dry = (exOut * 0.5 + (rl + rr) * 0.12 + pop * 0.12) * (1 - ins); for (let q = 0; q < 4; q++) { const y = this.tailLP[q].run(this.tail[q].read(this.tail[q].buf.length > 4 ? Math.round([1511, 1867, 2293, 2777][q] * sr / 48000) : 1)); this.tail[q].push(dry * 0.5 + y * 0.46 * (q & 1 ? -1 : 1) + wet * 0.12); wet += y * (q < 2 ? 1 : 0.8); }
+      let wet = 0; const dry = (exOut * 0.5 + (rl + rr) * 0.12) * (1 - ins); for (let q = 0; q < 4; q++) { const y = this.tailLP[q].run(this.tail[q].read(this.tail[q].buf.length > 4 ? Math.round([1511, 1867, 2293, 2777][q] * sr / 48000) : 1)); this.tail[q].push(dry * 0.5 + y * 0.46 * (q & 1 ? -1 : 1) + wet * 0.12); wet += y * (q < 2 ? 1 : 0.8); }
       let l = common + rl * 0.80 + rr * 0.30 + wet * 0.11, r = common + rr * 0.80 + rl * 0.30 + wet * -0.09;
       // Remove DC, then a gentle limiter
       const yl = l - this.dxL + 0.9985 * this.dcL; this.dxL = l; this.dcL = yl; const yr = r - this.dxR + 0.9985 * this.dcR; this.dxR = r; this.dcR = yr; l = yl * s.volume * 0.62; r = yr * s.volume * 0.62; const pk = Math.max(Math.abs(l), Math.abs(r)); const want = pk > 0.72 ? 0.72 / pk : 1; this.lim = want < this.lim ? want : this.lim + (1 - this.lim) * (1 / (sr * 0.12)); L[i] = Math.tanh(l * this.lim * 1.08); R[i] = Math.tanh(r * this.lim * 1.08);

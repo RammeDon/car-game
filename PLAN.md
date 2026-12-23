@@ -13,7 +13,8 @@ average gravel friction 0.6-0.8 gives 49-65 m from 100 km/h, and a traction limi
 | ID | Goal | Target |
 |---|---|---|
 | H1 | 0-100 km/h, gravel, standing start | 4.0-5.5 s |
-| H2 | 100-0 km/h, gravel, full brake | 50-65 m |
+| H2 | 100-0 km/h, gravel, full brake | 43-52 m (was 50-65 m, shortened after the first test drive) |
+| H2b | Braking kept at full steering, through the player's controls | at least 78 %, path turns at least 6 degrees in 1 s, no spin |
 | H3 | Catch a 30 degree slide at 80 km/h with countersteer | under 2.5 s, no spin |
 | H4 | Lateral grip on gravel, steady state | 0.60-0.80 g |
 | H5 | Weight transfer against hand calculation | within 5 % |
@@ -45,6 +46,10 @@ average gravel friction 0.6-0.8 gives 49-65 m from 100 km/h, and a traction limi
 | S3 | Load changes tone | spectral centroid rises at least 25 % from closed to full throttle |
 | S4 | No clipping, no clicks | peak below -0.5 dBFS |
 | S5 | Audio thread cost | below 25 % of real time on one core |
+| S6 | Lift-off at high revs | burst of 2-8 shots, hardest first, irregular spacing, then dying away |
+| S7 | Gear changes at full throttle | most of them bang, steady driving does not |
+| S8 | Collision | one sound per crash, louder with speed, from the side that was hit, tree, rock and landing differ |
+| S9 | Clips | never the same one twice in a row; no single tone above 20 % of the energy (`tools/assets/sounds.py check`) |
 
 ## Loop
 

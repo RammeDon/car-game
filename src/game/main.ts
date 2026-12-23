@@ -3,7 +3,7 @@ import { loadWorld } from '../render/assets.ts';
 import { DEFAULTS, makePose, type Options, savePose, View } from '../render/view.ts';
 import type { CameraMode } from '../render/cameras.ts';
 import { U } from '../render/shared.ts';
-import { Sound } from '../audio/sound.ts';
+import { fetchClips, Mixer, Sound } from '../audio/sound.ts';
 import * as THREE from 'three/webgpu';
 import { AutoDriver } from './autodriver.ts';
 import { Bench } from './bench.ts';
@@ -17,7 +17,7 @@ const params = new URLSearchParams(location.search), canvas = document.querySele
 type State = 'loading' | 'ready' | 'countdown' | 'driving' | 'finished' | 'paused' | 'demo';
 
 class Game {
-  sound = new Sound(); /** For the screenshot tests. */ readonly debug = { U, THREE }; private bench: Bench | null = null;
+  sound = new Sound(); /** For the picture and sound tests. */ readonly debug = { U, THREE, Mixer, fetchClips }; private bench: Bench | null = null;
   state: State = 'loading'; stage!: Stage; sim!: Sim; view!: View; control = new Control(); hud: Hud; input: Input; auto!: AutoDriver; time = 0; count = 0; private acc = 0; private last = 0; private prev = makePose(); private rp: RoadPoint = { s: 0, d: 0, i: 0, dist: 0 }; s = 0; private before: State = 'driving'; private fpsOn = params.has('fps'); private frames: number[] = []; private best = Number(localStorage.getItem('gravel-best') ?? 0); private penalty = 0; private splitText = ''; private splits: number[] = []; manualLoop = params.has('test'); opt: Options;
   constructor() {
     this.hud = new Hud(() => this.start(), (k, v) => this.setting(k, v)); this.input = new Input(a => this.action(a)); const q = this.hud.settings.quality ?? 'high';

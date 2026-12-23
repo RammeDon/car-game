@@ -18,7 +18,8 @@ export function lerpTable(xs: number[], ys: number[], x: number): number {
 export const fullTorque = (rpm: number) => lerpTable(RPM, TORQUE, rpm);
 const friction = (rpm: number) => 16 + 0.0062 * rpm;
 
-export interface EngineEvents { pops: number; blowOff: number }
+/** `bangs`: strength 0-1 of every shot from the exhaust since the last look. */
+export interface EngineEvents { bangs: number[]; blowOff: number }
 
 export class Engine {
   readonly inertia = 0.17;
@@ -35,9 +36,10 @@ export class Engine {
   torque = 0;
   /** 0-1, current combustion load, used by sound. */
   load = 0;
-  events: EngineEvents = { pops: 0, blowOff: 0 };
+  events: EngineEvents = { bangs: [], blowOff: 0 };
   private limiterTimer = 0;
-  private popClock = 0;
+  /** Shots on their way (seconds until each fires, strength), how much fuel went through lately, and time off the throttle. */
+  private shots: { t: number; a: number }[] = []; private fuel = 0; private lifted = 9; private wasCut = false; private limitClock = 0;
   private lastThrottle = 0;
   private seed = 1234567;
 
@@ -45,6 +47,27 @@ export class Engine {
   get boost(): number { return this.charge - 1; }
 
   private rnd(): number { this.seed = (Math.imul(this.seed, 1103515245) + 12345) & 0x7fffffff; return this.seed / 0x7fffffff; }
+
+  /**
+   * Unburnt fuel going off in the hot exhaust, the way a WRC car with anti-lag does it: one hard shot on most full-throttle
+   * gear changes, an irregular burst when the driver lifts at high revs with the first shot the hardest, then a few crackles that
+   * die away. Rapid small shots on the limiter. Only makes events for the sound, the torque does not know about it.
+   */
+  private bang(h: number, throttle: number, cut: boolean, limiting: boolean, overrun: boolean, rpm: number): void {
+    const heat = Math.min(1, 0.25 + this.turbo) * Math.min(1, Math.max(0, (rpm - 1800) / 3600)), shots = this.shots, r = () => this.rnd();
+    if (cut && !this.wasCut && throttle > 0.6 && rpm > 3800 && r() < 0.85) { shots.push({ t: 0.012 + r() * 0.02, a: (0.72 + 0.28 * r()) * heat }); if (r() < 0.3) shots.push({ t: 0.07 + r() * 0.05, a: (0.3 + 0.25 * r()) * heat }); }
+    this.wasCut = cut;
+    if (throttle > 0.2) { if (this.lifted > 0.05) shots.length = Math.min(shots.length, 1); this.lifted = 0; } else {
+      if (this.lifted === 0 && this.antiLag && rpm > 3000) {
+        if (this.fuel > 0.42) { const n = 2 + Math.round(3 * heat * r()); let t = 0.035 + r() * 0.06, a = (0.78 + 0.22 * r()) * heat; for (let i = 0; i < n; i++) { shots.push({ t, a }); t += 0.055 + r() * r() * 0.26; a *= 0.55 + 0.42 * r(); } }
+        else if (this.fuel > 0.05 && r() < 0.6) shots.push({ t: 0.02 + r() * 0.05, a: (0.35 + 0.3 * r()) * heat }); // the blip of a downshift
+      }
+      this.lifted += h; if (overrun && this.antiLag && rpm > 2500 && this.lifted > 0.35 && r() < h * 5.5 * Math.exp(-(this.lifted - 0.35) / 0.75)) shots.push({ t: 0, a: (0.08 + 0.22 * r()) * heat });
+    }
+    this.fuel += (throttle - this.fuel) * Math.min(1, h / 0.28);
+    if (limiting) { this.limitClock -= h; if (this.limitClock <= 0) { this.limitClock = 0.055 + r() * 0.06; if (r() < 0.75) shots.push({ t: 0, a: (0.25 + 0.4 * r()) * Math.max(0.5, heat) }); } }
+    for (let i = shots.length - 1; i >= 0; i--) if ((shots[i].t -= h) <= 0) { if (shots[i].a > 0.05 && this.events.bangs.length < 8) this.events.bangs.push(Math.min(1, shots[i].a)); shots.splice(i, 1); }
+  }
 
   /** Advances turbo and manifold, returns the crank torque in Nm. */
   update(h: number, throttleIn: number, cutIgnition: boolean): number {
@@ -90,14 +113,7 @@ export class Engine {
     if (cut || overrun) ti = 0;
     this.load = ti / 640;
 
-    // Unburnt fuel igniting in the hot exhaust: overrun, ignition cuts, limiter.
-    this.popClock -= h;
-    if (this.popClock <= 0) {
-      this.popClock = 0.03 + this.rnd() * 0.07;
-      const heat = Math.min(1, this.turbo * 1.2) * Math.min(1, rpm / 4500);
-      const chance = limiting ? 0.75 : cutIgnition ? 0.9 : overrun && rpm > 2300 ? (this.antiLag ? 0.55 : 0.2) : 0;
-      if (this.rnd() < chance * heat) this.events.pops = Math.max(this.events.pops, 0.35 + 0.65 * this.rnd() * heat);
-    }
+    this.bang(h, throttleIn, cutIgnition, limiting, overrun, rpm);
     this.torque = ti - fric - (overrun ? 12 + rpm * 0.002 : 0);
     return this.torque;
   }

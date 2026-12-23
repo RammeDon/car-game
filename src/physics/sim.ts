@@ -6,7 +6,8 @@ export const DT = 1 / 120;
 
 export interface Obstacle { x: number; y: number; z: number; r: number; h: number }
 
-export interface Impact { speed: number; x: number; y: number; z: number }
+/** What was hit, how hard (change of speed in m/s) and on which side of the car (-1 left to 1 right). */
+export interface Impact { speed: number; x: number; y: number; z: number; kind: 'tree' | 'rock' | 'ground'; side: number }
 
 /**
  * The physics world: one car and static obstacles. The ground is not in Rapier: wheels and bodywork both
@@ -72,8 +73,12 @@ export class Sim {
       const d = [l.x - v[0], l.y - v[1], l.z - v[2]], spin = Math.hypot(pw[0], pw[1], pw[2]), into = -(v[0] * d[0] + v[1] * d[1] + v[2] * d[2]) / dv, k = Math.min(1, (Math.max(0, into) * 1.15 + Math.min(2.2, spin * 1.4) + 0.5) / dv);
       if (k < 0.999) { c.vx = v[0] + d[0] * k; c.vy = v[1] + d[1] * k; c.vz = v[2] + d[2] * k; c.wx = pw[0] + (w.x - pw[0]) * k; c.wy = pw[1] + (w.y - pw[1]) * k; c.wz = pw[2] + (w.z - pw[2]) * k; b.setLinvel({ x: c.vx, y: c.vy, z: c.vz }, true); b.setAngvel({ x: c.wx, y: c.wy, z: c.wz }, true); dv *= k; }
     }
-    const hit = c.groundHit; if (hit.dv > dv) dv = hit.dv;
+    const hit = c.groundHit, ground = hit.dv > dv; if (ground) dv = hit.dv;
     this.bodyScrape += ((dv > 0.004 ? Math.min(1, c.speed / 20) : 0) - this.bodyScrape) * 0.15;
-    this.lastImpact = dv > 0.35 ? { speed: dv, x: t.x, y: t.y, z: t.z } : null;
+    this.lastImpact = null; if (dv > 0.35) {
+      // Only trees and rocks are solid objects, so the nearest one is what we hit
+      let at: { x: number; z: number } = hit, kind: Impact['kind'] = 'ground'; if (!ground) { let best = 1e9; for (const o of this.live.keys()) { const d = Math.hypot(o.x - t.x, o.z - t.z) - o.r; if (d < best) { best = d; at = o; kind = o.h > 2 ? 'tree' : 'rock'; } } }
+      const x = at.x - t.x, z = at.z - t.z, right = -(x * c.L[0] + z * c.L[2]); this.lastImpact = { speed: dv, x: t.x, y: t.y, z: t.z, kind, side: Math.max(-1, Math.min(1, right / 1.1)) };
+    }
   }
 }

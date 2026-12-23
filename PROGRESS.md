@@ -138,3 +138,20 @@
 - 60 fps at 1080p, stutter, loading time and heat on the target PC. WebGPU drawing to a visible window.
 - Flicker and trails in real motion: only single pictures and short frame series were examined.
 - How the car feels. The drivers in the tests are programs. Real gamepads and vibration are untested.
+
+## Feedback round 1, after the first real test drive
+The player liked the engine, the gravel and the handling. To fix: bangs like a bucket, collisions that go "bonk", brakes slightly too weak.
+- **The bucket was mostly not the exhaust.** The simulated stones against the floor rang at five fixed tones, about 15 times a second, and off the
+  throttle were 11 dB louder than everything else together. Now short and dry. The gearbox knock had the same fault and rang louder than the engine.
+- **Bangs** are layered from real gunshots with a forest echo, in three sizes. Pattern of a WRC car: one on most full-throttle gear changes, an irregular
+  burst on lift-off, then crackles. The old pops had 20 % of their energy in one tone, the new ones 4 %, and the spectrum matches a real shotgun recording.
+- **Collisions** know what was hit, how hard and on which side, and are layered from real crashes, wood, stones and gravel. A tree hit and a landing used to
+  be 73-75 % one single tone, now 4-7 %. One crash makes one sound.
+- The guess in the plan that bangs need 15 % of their energy above 4 kHz was wrong: real shots have 3-5 %. The real recordings became the yardstick.
+- **Brakes:** they were limited by tyre grip, so more brake force would have done nothing. Tyres now bite while braking (packed gravel +18 %, loose +17 %).
+  100-0 km/h: packed 54 to 46 m, loose 55 to 48 m. Cornering and acceleration are unchanged.
+- The brake foot of the driving aid let go when the unloaded inner front wheel locked. It now weighs every wheel by its load and watches both axles.
+  Braking at full steering: 0.57 to 0.74 g on packed, 0.53 to 0.64 g on loose gravel. That is 84 and 80 % of straight-line braking; the goal was 85 %.
+  Pushing it further made the tail step out, so it stays there.
+- The first version made the simulated keyboard player spin more often under braking. Brake balance moved from 66 to 70 % front; over eight extra paces it now
+  needs 3 resets, exactly as many as before.

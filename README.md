@@ -31,6 +31,7 @@ browser saves `benchmark.json`. Add `&fixed` to switch off dynamic resolution, `
     npx tsx tests/visual/play.ts                                        plays the game with real key presses
     npx tsx tests/visual/smoothing.ts                                   is the moving car as smooth as the parked one
     npx tsx tests/visual/shots.ts --taa sweeper                         a picture from a fixed place
+    npx tsx tests/visual/mix.ts out                                     the game's sound in ten scenes as WAV files
     npx tsx tests/visual/tour.ts                                        twelve pictures along the stage
 
 [PLAN.md](PLAN.md) has the goals, [PROGRESS.md](PROGRESS.md) the log, [CREDITS.md](CREDITS.md) the sources and licences.
