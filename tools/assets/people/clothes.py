@@ -96,8 +96,8 @@ def glasses(bind, head, rect):
 
 def rucksack(bind, body, over, rect, strap, fine=1.0):
     """Sits on the back of what is worn, with two straps over the shoulders."""
-    W = over if over is not None else body; tr = tree(W); c = J(bind, 'Spine2') + [0, -.05, 0]; h = tr.ray_cast(Vector((0, c[1], -.6)), Vector((0, 0, 1)), 1); back = h[0][2] if h[0] is not None else c[2] - .12; M, R = (16, 8) if fine >= 1 else (8, 5); b = np.arange(M) / M * 2 * np.pi; q = np.linspace(0, 1, R); P = np.zeros((R, M, 3)); sq = lambda x, p: np.sign(x) * np.abs(x) ** p
-    for j, s in enumerate(q): y = c[1] - .25 + .47 * s; k = (1 - abs(2 * s - 1) ** 6) ** .5 * .9 + .1; wide, deep = .155 * k * (1 - .12 * s), .095 * k * (1.05 - .35 * s); P[j] = np.stack([wide * sq(np.sin(b), .6), np.full(M, y), back - .085 + deep * sq(np.cos(b), .65)], 1)
+    W = over if over is not None else body; tr = tree(W); c = J(bind, 'Spine2') + [0, -.05, 0]; h = tr.ray_cast(Vector((0, c[1], -.6)), Vector((0, 0, 1)), 1); back = h[0][2] if h[0] is not None else c[2] - .12; M, R = (16, 9) if fine >= 1 else (8, 6); b = np.arange(M) / M * 2 * np.pi; q = np.array([0, .04, .16, .32, .50, .68, .84, .95, 1.]) if fine >= 1 else np.array([0, .08, .35, .65, .92, 1.]); P = np.zeros((R, M, 3)); sq = lambda x, p: np.sign(x) * np.abs(x) ** p
+    for j, s in enumerate(q): y = c[1] - .25 + .47 * s; k = (1 - abs(2 * s - 1) ** (5 if s < .5 else 3.2)) ** .5 * .86 + .14; wide, deep = .150 * k * (1 - .10 * s), k * (.105 + .030 * np.exp(-((s - .28) / .17) ** 2) - .030 * s); P[j] = np.stack([wide * sq(np.sin(b), .62), np.full(M, y), back - .008 - np.minimum(.07, deep) * .35 - deep * .75 + deep * sq(np.cos(b), .7)], 1)   # straight at the back, a pocket low in front, round at the top
     src = body.pick((body.weight('Spine1', 'Spine2') > .6)); out = [sheet(P, rect, q, SECOND, src, k=30)]
     for s in (1, -1):
         L = np.linspace(0, 1, 13 if fine >= 1 else 6); Q = np.zeros((len(L), 2, 3)); x0 = .085 * s; ang = np.radians(-75 + 250 * L); o = np.array([0, J(bind, 'L UpperArm')[1] - .11, J(bind, 'Spine2')[2]])

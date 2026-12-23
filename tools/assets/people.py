@@ -76,7 +76,7 @@ def build():
     os.makedirs(OUT, exist_ok=True); col, rel = atlas.build(lambda *a: None); a = np.array(col); a[..., 3] = np.round(38 + a[..., 3] / 255 * 217); from PIL import Image
     Image.fromarray(a, 'RGBA').save(OUT + 'people.webp', quality=92, alpha_quality=90, method=6, exact=True); rel.save(OUT + 'relief.webp', quality=88, method=6)
     parts, cast, things = [], [], []; add = lambda p, k: (parts.append(corners(p, shade(p) if k else np.ones(len(p.v)), 3)), len(parts) - 1)[1]
-    for name, (land, how) in models.CAST.items(): lv = models.person_model(**how); cast.append(dict(name=name, sex=0 if how['head'][0] == 'm' else 1, land=land, crew=name in models.CREW, levels=[add(p, True) for p in lv]))
+    for name, (land, how) in models.CAST.items(): lv = models.person_model(**how); cast.append(dict(name=name, sex=0 if how['head'][0] == 'm' else 1, land=land, crew=name in models.CREW, face=how['head'], levels=[add(p, True) for p in lv]))
     both = [props.build(s) for s in 'mf']
     for name in both[0]: things.append(dict(name=name, levels=[add(b[name], False) for b in both]))
     keys = ('pos', 'nor', 'uv', 'bone', 'wei', 'slot', 'ao', 'tri'); nv = [len(p['pos']) for p in parts]; nt = [len(p['tri']) for p in parts]; table, frames = moves.bake(); most = [max(nt[c['levels'][k]] for c in cast) for k in range(3)]; most[2] = max(most[2], max(nt[k] for t in things for k in t['levels']))

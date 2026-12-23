@@ -68,7 +68,8 @@ def body(code):
         if not reg.any(): continue
         rest = np.zeros((n, n))
         for rgb, tol, shade in seeds: s = lab(lin(np.array(rgb, float) / 255)); d = np.sqrt(((L[..., 0] - s[0]) * shade) ** 2 + (L[..., 1] - s[1]) ** 2 + (L[..., 2] - s[2]) ** 2); rest = np.maximum(rest, 1 - sst(tol, tol * 1.5, d))
-        rest = gaussian_filter(rest, 1.0) * reg; Y = lum(C); mean = (Y * rest).sum() / rest.sum(); det = (np.maximum(Y, 1e-4) / mean) ** (.72 if mean < .06 else .85)
+        rest = gaussian_filter(rest, 1.0) * reg   # folds in black cloth would look twice as deep once it takes a lighter colour
+        Y = lum(C); mean = (Y * rest).sum() / rest.sum(); det = (np.maximum(Y, 1e-4) / mean) ** (.50 if mean < .03 else .62 if mean < .07 else .85)
         if code == 'm154p':   # the reflective stripes become seams in the same cloth
             grey = reg & (rest < .5) & (Y > .12); gm = gaussian_filter(grey.astype(float), 9); loc = gaussian_filter(Y * grey, 9) / np.maximum(.02, gm); gg = gaussian_filter(grey.astype(float), 1.2); det = det * (1 - gg) + np.clip(Y / np.maximum(.05, loc), .5, 1.3) * .97 * gg; rest = np.maximum(rest, gg * reg)
         det = np.clip(det / ((det * rest).sum() / rest.sum()), 0, 2.2); C = C * (1 - rest[..., None]) + (det * MEAN)[..., None] * rest[..., None]; mask = np.maximum(mask, rest)
