@@ -9,7 +9,7 @@ export interface EngineParams {
   /** Torque that counts as full load, for the sound. */ peak: number;
   /** How readily fuel goes off in the exhaust without a turbo, 0-1. With one it depends on boost. */ crackle: number;
   /** Automatic gearbox. `up`: change up at this speed, plus this much more at full throttle. `brake`, `roll`: change down if the lower gear stays below the first figure and the engine has fallen below the second (`roll`: plus the third at full throttle). */
-  shift: { up: [number, number]; brake: [number, number]; roll: [number, number, number] };
+  shift: { up: [number, number]; brake: [number, number]; roll: [number, number, number]; /** Seconds in which a shift is not taken back, unless the engine really asks for it. Without it the gearbox answers every blink of the throttle. */ hold?: number };
   /** Rev limit at the start line. Clutch: where it begins to bite, over how many rpm it closes, and the speeds at which it stays closed. */ launch: number; clutch: [number, number, number, number];
 }
 
@@ -30,12 +30,12 @@ export const BOXER: EngineParams = {
 /** 2.3 litres, four in line, no turbo, a throttle for each cylinder: number 30. Pulls evenly and gives its best between 6000 and 8000. */
 export const HOWLER: EngineParams = {
   rpm: [0, 1000, 2000, 3000, 4000, 5000, 6000, 6500, 7000, 7500, 8000, 8500, 9000], torque: [0, 112, 168, 212, 248, 276, 294, 300, 297, 284, 258, 210, 140], press: null, inertia: 0.135, limiter: 8300, idle: 1050, friction: [14, 0.0050], fill: 0.018, peak: 335, crackle: 0.55,
-  shift: { up: [5100, 2750], brake: [7250, 5600], roll: [6800, 3100, 2400] }, launch: 5000, clutch: [1700, 2900, 2450, 1900],
+  shift: { up: [5100, 2750], brake: [7250, 5600], roll: [6800, 3100, 2400], hold: 1.3 }, launch: 5000, clutch: [1700, 2900, 2450, 1900],
 };
 /** 1.6 litres, four in line, no turbo: number 6. Hardly anything below 5500, then a scream up to 9600. */
 export const SCREAMER: EngineParams = {
   rpm: [0, 1000, 2000, 3000, 4000, 5000, 6000, 7000, 7500, 8000, 8500, 9000, 9500, 10000], torque: [0, 56, 80, 102, 122, 142, 164, 180, 184, 184, 180, 171, 154, 120], press: null, inertia: 0.075, limiter: 9600, idle: 1700, friction: [10, 0.0034], fill: 0.015, peak: 204, crackle: 0.75,
-  shift: { up: [5900, 3400], brake: [8500, 6650], roll: [7900, 3850, 3050] }, launch: 7000, clutch: [2500, 3500, 3400, 2700],
+  shift: { up: [5900, 3400], brake: [8500, 6650], roll: [7900, 3850, 3050], hold: 1.3 }, launch: 7000, clutch: [2500, 3500, 3400, 2700],
 };
 
 export function lerpTable(xs: number[], ys: number[], x: number): number {

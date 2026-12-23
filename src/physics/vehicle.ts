@@ -83,8 +83,6 @@ for (const s of [-1, 1]) {
 }
 /** Points given for one side, and those in the middle. */
 const both = (side: Points, mid: Points = []): Points => [...side.flatMap(([x, y, z]) => [[x, y, z], [-x, y, z]] as Points), ...mid];
-/** The same shape stretched to another car's size. */
-const fit = (p: Points, w: number, l: number, h: number): Points => p.map(([x, y, z]) => [x * w, 0.24 + (y - 0.24) * h, z * l]);
 
 /** Turbo and four driven wheels. */
 export const CAR17: CarPhysics = { id: 'car17', vehicle: RALLY_CAR, engine: BOXER, drive: { ...RALLY_DRIVETRAIN, frontShare: RALLY_CAR.frontShare }, body: { touch: HULL, lower: LOWER, cabin: CABIN } };
@@ -101,9 +99,11 @@ export const CAR30: CarPhysics = {
 };
 /** Everything happens at the front: pulls wide on power, comes round when the throttle closes. */
 export const CAR6: CarPhysics = {
-  id: 'car6', engine: SCREAMER, drive: FRONT_DRIVE, body: { touch: fit(HULL, 0.97, 0.87, 0.99), lower: fit(LOWER, 0.98, 0.88, 0.99), cabin: fit(CABIN, 0.99, 0.92, 1.0) },
+  id: 'car6', engine: SCREAMER, drive: FRONT_DRIVE, 
+  body: { touch: both([[0.7, 0.22, 1.7], [0.7, 0.22, 0.7], [0.7, 0.22, -0.7], [0.7, 0.26, -1.6], [0.48, 0.28, 1.952], [0.881, 0.4, 1.7], [0.5, 0.33, -1.785], [0.884, 0.42, -1.62], [0.818, 0.42, 0.62], [0.823, 0.42, -0.62], [0.68, 0.745, 1.68], [0.735, 0.9, -1.52], [0.47, 1.317, 0.02], [0.5, 1.338, -0.5], [0.48, 1.314, -1.05], [0.5, 1.4, -1.7]], [[0, 0.21, 1.2], [0, 0.21, 0], [0, 0.22, -1.4]]),
+    lower: both([[0.66, 0.2, 1.72], [0.66, 0.24, -1.6], [0.52, 0.42, 1.94], [0.56, 0.42, -1.77], [0.86, 0.55, 1.62], [0.86, 0.6, -1.56], [0.66, 0.74, 1.72], [0.7, 0.97, -1.58]]), cabin: both([[0.74, 0.82, 0.8], [0.68, 0.9, -1.55], [0.5, 1.35, 0.03], [0.48, 1.32, -1.32], [0.54, 1.375, -0.5]]) },
   vehicle: {
-    mass: 1160, inertia: [1290, 1250, 385], cgHeight: 0.49, wheelbase: 2.445, frontWeight: 0.625, trackF: 1.50, trackR: 1.49, maxSteer: 0.62, steerRate: 3.3, ackermann: 0.40,
+    mass: 1160, inertia: [1290, 1250, 385], cgHeight: 0.49, wheelbase: 2.445, frontWeight: 0.625, trackF: 1.48, trackR: 1.48, maxSteer: 0.62, steerRate: 3.3, ackermann: 0.40,
     brakeTorque: 3500, brakeBias: 0.735, handbrakeTorque: 2500, arbF: 6_000, arbR: 21_000, rearGrip: 0.87, frontShare: 1, springs: [0.92, 0.80], dampers: [0.90, 0.80], tyreRadius: 0.305, unsprung: 31, antiRoll: 20_000,
     dragArea: 0.72, liftF: 0.14, liftR: 0.16, centreLock: { power: 0, coast: 0, brake: 0 },
   },
@@ -136,6 +136,7 @@ export class Vehicle {
   readonly substeps = 8;
   /** Speed taken out by body contact with the ground during the last step, and where. */
   groundHit = { dv: 0, x: 0, y: 0, z: 0 };
+  /** Automatic gearbox: the throttle as it was lately, and which way the last shift went. */ private wish = 0; private lastShift = 0;
   private touching: number[] = []; private hs = makeSample();
 
   private ext = new Float64Array(4);
@@ -285,12 +286,12 @@ export class Vehicle {
     } else if (this.autoShift && this.gear > 0) {
       const rpmRoad = this.speedForward / this.tyre.radius * d.ratio(this.gear) * 30 / Math.PI;
       const sliding = Math.abs(this.driftAngle) > 0.35;
-      const S = e.p.shift, up = S.up[0] + S.up[1] * inp.throttle, braking = inp.brake > 0.2;
-      if (this.gear < d.p.gears.length && e.rpm > up && rpmRoad > up * 0.80 && !sliding && this.sinceShift > 0.22 && inp.throttle > 0.15) this.shift(1);
+      const S = e.p.shift, hold = S.hold ?? 0, braking = inp.brake > 0.2; this.wish = hold ? Math.max(inp.throttle, this.wish - dt / 0.9) : inp.throttle; /* a foot that only blinks does not ask for another gear */ const up = S.up[0] + S.up[1] * this.wish, fresh = this.sinceShift < hold;
+      if (this.gear < d.p.gears.length && e.rpm > up && rpmRoad > up * 0.80 && !sliding && this.sinceShift > 0.22 && inp.throttle > 0.15 && !(fresh && this.lastShift < 0 && e.rpm < S.up[0] + S.up[1])) { this.shift(1); this.lastShift = 1; }
       else if (this.gear > 1 && this.sinceShift > 0.18) {
         const lower = rpmRoad * d.ratio(this.gear - 1) / d.ratio(this.gear);
         // Back into the power band: earlier when braking for a corner or with the foot down, late when just rolling
-        if (lower < (braking ? S.brake[0] : S.roll[0]) && rpmRoad < (braking ? S.brake[1] : S.roll[1] + S.roll[2] * inp.throttle)) this.shift(-1);
+        if (lower < (braking ? S.brake[0] : S.roll[0]) && rpmRoad < (braking ? S.brake[1] : S.roll[1] + S.roll[2] * inp.throttle) && !(fresh && this.lastShift > 0 && !braking && rpmRoad > S.roll[1] * 0.7)) { this.shift(-1); this.lastShift = -1; }
       }
     }
     // Launch: hold the handbrake and full throttle to arm, release to go.

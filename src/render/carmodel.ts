@@ -11,7 +11,7 @@ import { LAYER_CAR } from './sky.ts';
 import { abs, cameraPosition, float, frontFacing, max, mix, normalize, normalWorld, pmremTexture, positionGeometry, positionWorld, reflect, smoothstep, texture, uniform, uv, vec2, vec3, vec4, vertexColor } from './tsl.ts';
 
 const HUB = ['tyre', 'rim', 'nuts', 'disc', 'disc_holes', 'caliper', 'knuckle', 'damper', 'spring', 'arms'], SPIN = new Set(['tyre', 'rim', 'nuts', 'disc', 'disc_holes']), STEER = ['steer_rim', 'steer_mark', 'steer_hub', 'steer_buttons'], ARM = ['arm_upper', 'arm_fore', 'glove'];
-export const INSIDE = new Set(['lining', 'door_cards', 'sills_top', 'dash', 'gauge_face', 'gauge_box', 'trip_face', 'console', 'switches', 'toggles', 'red_bits', 'levers', 'knobs', 'pedals', 'tub', 'int_mirror_body', 'int_mirror', 'seat_shell', 'seat_pad', 'seat_rails', 'belts', 'cage', 'notes', 'suitL', 'suitR', 'bootsL', 'bootsR', 'helmetL', 'helmetR', 'visorL', 'visorR', 'dials', 'dial_rims', 'dial_needles', 'door_shell', 'door_bits', 'door_pocket', 'door_strap', 'cage_pads']);
+export const INSIDE = new Set(['lining', 'door_cards', 'sills_top', 'dash', 'gauge_face', 'gauge_box', 'trip_face', 'console', 'switches', 'toggles', 'red_bits', 'levers', 'knobs', 'pedals', 'tub', 'int_mirror_body', 'int_mirror', 'seat_shell', 'seat_pad', 'seat_rails', 'belts', 'cage', 'notes', 'suitL', 'suitR', 'bootsL', 'bootsR', 'helmetL', 'helmetR', 'visorL', 'visorR', 'dials', 'dial_rims', 'dial_needles', 'door_shell', 'door_bits', 'door_pocket', 'door_strap', 'cage_pads', 'spare_tyre', 'spare_rim', 'spare_straps', 'sunstrip_in']);
 
 /** Parts that move or belong to the hands: they are handled on their own. */
 export const OTHER = new Set([...HUB, ...STEER, ...ARM]);
