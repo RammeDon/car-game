@@ -65,7 +65,8 @@ None of the artists has anything to do with this game or has endorsed it.
 ## Assets
 
 All from [Poly Haven](https://polyhaven.com), licence CC0. Downloaded by `tools/assets/fetch.ts`, reduced and
-repacked by `tools/blender/trees.py`, `tools/blender/props.py`, `tools/blender/garage.py` and `tools/assets/pack.py`.
+repacked by `tools/blender/trees.py`, `tools/blender/props.py`, `tools/blender/garage.py`, `tools/blender/alps.py`, `tools/assets/pack.py` and
+`tools/assets/alps.py`.
 
 | Asset | Used for |
 |---|---|
@@ -75,6 +76,14 @@ repacked by `tools/blender/trees.py`, `tools/blender/props.py`, `tools/blender/g
 | `tree_stump_01`, `tree_stump_02`, `dead_tree_trunk`, `dead_tree_trunk_02`, `dry_branches_medium_01` | Dead wood |
 | `grass_path_3`, `forest_ground_04`, `brown_mud_rocks_01`, `brown_mud_03`, `forrest_ground_01`, `forest_leaves_02` | Ground textures |
 | `asphalt_02`, `snow_02`, `rock_face_03`, `snow_floor`, `withered_grass`, `gravel_floor_02` | Ground of the mountain stages |
+| `stone_wall`, `rock_boulder_dry`, `plaster_stone_wall_02` | Dry-stone walls, their coping, milestones |
+| `rock_face_01`, `rock_face_02`, `mountainside`, `namaqualand_cliff_02`, `coastal_cliff_02` | Shapes of the cliffs beside the mountain roads |
+| `namaqualand_boulder_03`, `namaqualand_boulder_04`, `namaqualand_boulder_06` | Shapes of the boulders |
+| `marble_cliff_02`, `rock_face_03` | Surface of cliffs and boulders |
+| `concrete_wall_003`, `plastered_wall_04`, `plaster_stone_wall_02`, `rock_boulder_dry` | Plaster and stone of the village houses |
+| `weathered_planks`, `weathered_brown_planks`, `roof_slates_02`, `green_rough_planks`, `rough_pine_door`, `pine_bark` | Timber, shingles, shutters, doors, firewood |
+| `corrugated_iron`, `plastered_wall_04`, `rusty_metal_02` | Guard rails, lamps, lighting masts |
+| `fir_sapling_medium` | Branches of the larches; their twigs are drawn by `tools/assets/alps.py` |
 | `kloofendal_28d_misty_puresky`, `syferfontein_18d_clear_puresky`, `snow_field_puresky`, `qwantani_night_puresky` | Skies and lighting, by day and at night |
 | `garage_floor`, `factory_brick`, `painted_worn_brick`, `corrugated_iron_02`, `concrete_wall_006`, `painted_metal_shutter`, `rusty_metal_02` | Walls, floor and doors of the garage |
 | `overhead_crane`, `metal_tool_chest`, `metal_toolbox`, `drawer_cabinet`, `metal_office_desk`, `metal_stool_01`, `industrial_storage_cart`, `power_box_01`, `modular_industrial_pipes_01`, `industrial_wall_lamp`, `ladder_sectioned_01`, `hand_truck` | Furniture of the garage |
