@@ -18,6 +18,8 @@ const BOX: Record<string, [number, number, number, boolean]> = {
 };
 const PAINT: [number, number, number][] = [[0.42, 0.43, 0.44], [0.62, 0.62, 0.60], [0.030, 0.032, 0.036], [0.33, 0.030, 0.026], [0.045, 0.085, 0.19], [0.055, 0.115, 0.075], [0.40, 0.34, 0.24], [0.12, 0.13, 0.145], [0.30, 0.16, 0.05], [0.10, 0.20, 0.24]];
 const PLATE = { round: 'plate_round', triangle: 'plate_triangle', square: 'plate_square', wide: 'plate_wide' } as const; export type Shape = keyof typeof PLATE;
+/** Heights of the clamps behind each plate, see things.json. */
+const CLAMPS: Record<Shape, number[]> = {round: [-0.13, 0.13], triangle: [-0.26, 0.11], square: [-0.18, 0.18], wide: [-0.13, 0.13]};
 const shapeOf = (f: string): Shape => /_(\d\d|closed)$|^chains$/.test(f) ? 'round' : /_(left|right|bends|narrow|ice|moose|cross|steep|rocks)$/.test(f) ? 'triangle' : /place|ways|private|shut|public|danger/.test(f) ? 'wide' : 'square';
 
 /** Collects things, sees to it that none stand in each other, in a tree or on the road. */
@@ -25,8 +27,9 @@ class Site {
   readonly things: Thing[] = []; readonly wires: Wire[] = []; readonly solid: Obstacle[] = []; readonly taken: Obstacle[] = [];
   constructor(readonly stage: Way, readonly room: Room | null) {}
   y(x: number, z: number): number { return this.stage.shape(x, z); }
+  /** Metres to the nearest side road, for everything that does not belong on one. */ lanes: ((x: number, z: number) => number) | null = null;
   /** Is there room for a circle of this size? */
-  free(x: number, z: number, r: number): boolean { if (this.taken.some(o => Math.hypot(o.x - x, o.z - z) < o.r + r)) return false; return !this.room || this.room.gap(x, z) >= Math.min(3.9, r); }
+  free(x: number, z: number, r: number): boolean { if (this.lanes && this.lanes(x, z) < r + 0.3) return false; if (this.taken.some(o => Math.hypot(o.x - x, o.z - z) < o.r + r)) return false; return !this.room || this.room.gap(x, z) >= Math.min(3.9, r); }
   /** Does this thing fit here, along its whole length and with `air` around it? */
   fits(name: string, x: number, z: number, yaw: number, air = 0.25): boolean { const b = BOX[name], r = Math.min(b[0], b[2]) + air, long = Math.max(b[0], b[2]) + air - r, a = b[2] >= b[0] ? yaw : yaw + Math.PI / 2, n = Math.max(1, Math.ceil(long / 0.8)); for (let i = -n; i <= n; i++) { const u = long * i / n; if (!this.free(x + Math.sin(a) * u, z + Math.cos(a) * u, r)) return false; } return true; }
   add(name: string, x: number, z: number, yaw: number, o: Partial<Thing> = {}): Thing {
@@ -36,7 +39,7 @@ class Site {
   park(name: string, x: number, z: number, yaw: number, tint?: [number, number, number]): void { const f = [Math.sin(yaw) * 1.4, Math.cos(yaw) * 1.4], l = [Math.cos(yaw) * 0.75, -Math.sin(yaw) * 0.75], pitch = -Math.atan2(this.y(x + f[0], z + f[1]) - this.y(x - f[0], z - f[1]), 2.8), roll = Math.atan2(this.y(x + l[0], z + l[1]) - this.y(x - l[0], z - l[1]), 1.5); this.add(name, x, z, yaw, { pitch, roll, tint }); }
   /** A post with signs, top one first. `yaw`: the way they look. */
   post(x: number, z: number, yaw: number, faces: string[], back: string[] = []): void {
-    const y = this.y(x, z); this.add('sign_post', x, z, yaw, { y: y - 0.05 }); let h = 2.62; for (const list of [faces, back]) { h = 2.62; const turn = list === back ? Math.PI : 0; for (const f of list) { const s = shapeOf(f), H = { round: 0.62, triangle: 0.80, square: 0.62, wide: 0.55 }[s], a = yaw + turn; this.add(PLATE[s], x + Math.sin(a) * 0.045, z + Math.cos(a) * 0.045, a, { y: y + h - H / 2, face: f, ...(s === 'wide' ? { size: [1.1, 1.1, 1] as [number, number, number] } : {}) }); h -= H + 0.06; } }
+    const y = this.y(x, z); this.add('sign_post', x, z, yaw, { y: y - 0.05 }); let h = 2.62; for (const list of [faces, back]) { h = 2.62; const turn = list === back ? Math.PI : 0; for (const f of list) { const s = shapeOf(f), H = { round: 0.62, triangle: 0.80, square: 0.62, wide: 0.55 }[s], a = yaw + turn; const mid = y + h - H / 2, k = s === 'wide' ? 1.1 : 1; this.add(PLATE[s], x, z, a, { y: mid, face: f, ...(k > 1 ? { size: [k, k, 1] as [number, number, number] } : {}) }); for (const c of CLAMPS[s]) this.add('sign_clamp', x, z, a, { y: mid + c * k }); h -= H + 0.06; } }
   }
   /** A low board on two stakes, to be read by those who come along. */
   board(x: number, z: number, yaw: number, face: string): void { this.add('board_small', x, z, yaw, { face, crop: [0, 1] }); }
@@ -55,7 +58,7 @@ export function roadWorld(stage: Stage, scatter: Pick<Scatter, 'trees' | 'treeSt
   stage.lanes.forEach((l: Lane, k) => {
     const at = (t: number, d: number) => onLane(l, t, d), a = at(4.4, 0), help = k === Math.floor(stage.lanes.length / 2);
     if (k % 3 === 2) { const g = at(5.2, 0); S.add('gate', g.x, g.z, g.yaw); } else for (const d of [-1.15, 1.15]) { const q = at(4.4 + R() * 0.4, d * 1.12); S.add('barrier', q.x, q.z, a.yaw + (R() - 0.5) * 0.16); }
-    { const q = at(6.0, 0.1), y = S.y(q.x, q.z); for (const o of [-0.5, 0.5]) S.add('tape_post', q.x + Math.cos(q.yaw) * o, q.z - Math.sin(q.yaw) * o, q.yaw); for (const turn of [0, Math.PI]) S.add('plate_wide', q.x + Math.sin(q.yaw + turn) * 0.05, q.z + Math.cos(q.yaw + turn) * 0.05, q.yaw + turn, { y: y + 0.95, face: 'se_shut', size: [1.3, 1.3, 1] }); }
+    { const q = at(6.0, 0.1), y = S.y(q.x, q.z); for (const o of [-0.5, 0.5]) S.add('tape_post', q.x + Math.cos(q.yaw) * o, q.z - Math.sin(q.yaw) * o, q.yaw); for (const turn of [0, Math.PI]) S.add('plate_wide', q.x, q.z, q.yaw + turn, { y: y + 0.95, face: 'se_shut', size: [1.3, 1.3, 1] }); }
     for (const d of [-3.6, 3.6]) { const q = at(1.6, d * (0.9 + R() * 0.2)); S.add('cone', q.x, q.z, R() * 6.28); } { const q = at(9, -(l.half + 0.9)); if (S.free(q.x, q.z, 0.3)) S.post(q.x, q.z, q.yaw, ['se_closed'], l.home ? ['se_private'] : []); }
     if (l.home) { const q = at(3.2, 4.9); if (S.free(q.x, q.z, 0.6)) S.add(R() < 0.6 ? 'letterbox_b' : 'letterbox_a', q.x, q.z, l.hd[0] + Math.PI + 0.2); } else if (k % 4 === 1) { const q = at(8.5, l.half + 2.1); if (S.free(q.x, q.z, 1.1)) S.add('bin_glass', q.x, q.z, q.yaw + Math.PI / 2); }
     // Parked in the lay-by, nose out or in, not quite in line
@@ -65,10 +68,11 @@ export function roadWorld(stage: Stage, scatter: Pick<Scatter, 'trees' | 'treeSt
       const e = at(l.n - 1, 0), h = l.hd[l.n - 1], c = { x: e.x + Math.sin(h) * (YARD - 3.4), z: e.z + Math.cos(h) * (YARD - 3.4) }; S.add(k % 4 === 0 ? 'cottage_a' : 'cottage_b', c.x, c.z, h + Math.PI + (R() - 0.5) * 0.3, { y: S.y(e.x, e.z) - 0.05 }); const side = l.bay; const inward = (name: string, t: number, d: number, yaw: number, o: Partial<Thing> = {}, wheels = false) => { for (let k = 0; k < 9; k++) { const q = at(t, d * (1 - k * 0.07)); if (!S.fits(name, q.x, q.z, yaw, 0.1)) continue; if (wheels) S.park(name, q.x, q.z, yaw, o.tint); else S.add(name, q.x, q.z, yaw, o); return; } }; inward('shed', l.n - 3, side * (YARD - 1.2), h - side * Math.PI / 2, { y: S.y(e.x, e.z) - 0.05 }); inward('woodstore', l.n - 5, -side * (YARD - 2), h + side * Math.PI / 2); inward(R() < 0.4 ? 'tractor' : pick(cars), l.n - 2, -side * 3.6, h + 0.6 + R(), { tint: pick(PAINT) }, true);
     } else { const q = at(BAY.to + 5, 0); const name = k % 2 ? 'trailer_open' : 'pickup'; if (S.fits(name, q.x, q.z, q.yaw, 0.1)) S.park(name, q.x, q.z, q.yaw + Math.PI, pick(PAINT)); }
     // Told in good time on the road itself, both ways
-    sign(l.s - 95, 1, ['se_cross']); sign(l.s + 95, -1, ['se_cross']); const right = l.side < 0; sign(l.s - 13, 1, [right ? 'se_ways1' : 'se_ways2']); sign(l.s + 13, -1, [right ? 'se_ways2' : 'se_ways1']);
+    S.lanes = (x, z) => stage.laneRoom(x, z); sign(l.s - 95, 1, ['se_cross']); sign(l.s + 95, -1, ['se_cross']); const right = l.side < 0; sign(l.s - 13, 1, [right ? 'se_ways1' : 'se_ways2']); sign(l.s + 13, -1, [right ? 'se_ways2' : 'se_ways1']); S.lanes = null;
   });
 
   // ---- Signs of a public road ----
+  S.lanes = (x, z) => stage.laneRoom(x, z);
   const last = [-999, -999]; const once = (s: number, dir: 1 | -1, gap: number) => { const i = dir > 0 ? 0 : 1; if (Math.abs(s - last[i]) < gap) return false; last[i] = s; return true; };
   for (const n of D.notes) if (n.dir && n.grade <= 4) { const end = Math.min(stage.n - 10, n.s + n.radius * n.angle / 57.3); if (once(n.s, 1, 170)) sign(n.s - 62, 1, [`${land}_${n.dir > 0 ? 'left' : 'right'}`, ...(n.grade <= 2 ? [`${land}_30`] : n.grade === 3 ? [`${land}_50`] : [])]); if (once(end, -1, 170)) sign(end + 62, -1, [`${land}_${n.dir > 0 ? 'right' : 'left'}`, ...(n.grade <= 2 ? [`${land}_30`] : [])]); }
   for (let s = 300; s < stage.n - 200; s += 780 + R() * 260) { sign(s, 1, [`${land}_70`]); sign(s + 60, -1, [`${land}_70`]); }

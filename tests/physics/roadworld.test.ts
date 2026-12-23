@@ -27,6 +27,7 @@ for (const f of ['stage', 'fast', 'givre', 'neiges']) describe(`beside the close
       expect(stage.lanes.length).toBeGreaterThanOrEqual(8); const raw = new Stage(data(f)) as unknown as { side: null; shape(x: number, z: number): number }; raw.side = null;
       for (const l of stage.lanes) { for (let t = 3; t < l.n - 2; t += 0.5) { const a = onLane(l, t, 0.75), b = onLane(l, t + 0.5, 0.75); expect(Math.abs(stage.shape(a.x, a.z) - stage.shape(b.x, b.z))).toBeLessThan(0.16); } for (let s = l.s - 25; s < l.s + 25; s++) for (let d = -1; d <= 1; d += 0.1) { const q = stage.place(s, d * stage.at(stage.w, s) / 2); expect(stage.shape(q.x, q.z)).toBe(raw.shape(q.x, q.z)); } }
     });
+    it('W7 nothing but what belongs there stands on a side road', () => { for (const t of W.things) if (/^(billboard|sign_post|pole|bus|gazebo|mast|kiosk|banner)/.test(t.name)) { const on = stage.laneRoom(t.x, t.z); if (t.name === 'sign_post') expect(on).toBeGreaterThan(-0.1); else expect(on).toBeGreaterThan(0.2); } });
     it('W6 keeps the side roads clear of trees', () => { for (let i = 0; i < scatter.trees.length; i += STRIDE) expect(stage.laneRoom(scatter.trees[i], scatter.trees[i + 2])).toBeGreaterThan(0.5); });
   }
 });

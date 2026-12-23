@@ -42,7 +42,7 @@ export const SPOTS: Record<string, Spot> = {
   glowFront: { s: 700, cam: 'free', kmh: 0, dirt: 0.05, heat: 0.75, eye: [2.5, 0.6, 3.6], at: [0.6, 0.45, 1.2], fov: 38, note: 'The same from the front' },
   top: { s: 4300, cam: 'chase', kmh: 80, run: 1.2, dirt: 0.2, note: 'Near the top' },
   mountain: { s: 2600, cam: 'free', kmh: 70, run: 1.0, dirt: 0.2, eye: [5.5, 2.2, 8], at: [0, 0.6, 0], fov: 46, note: 'The car with the valley behind it' },
-  junction: { s: 192, cam: 'free', kmh: 0, dirt: 0.2, eye: [-1.2, 1.9, -5.5], at: [7.5, 0.4, 15], fov: 58, note: 'A side road, blocked for the rally' },
+  junction: { s: 197, cam: 'free', kmh: 0, dirt: 0.2, eye: [-0.6, 2.0, -3.2], at: [8.0, 0.6, 12], fov: 62, note: 'A side road, blocked for the rally' },
   junctionTop: { s: 196, cam: 'free', kmh: 0, dirt: 0.2, eye: [-7, 17, -9], at: [13, 0, 16], fov: 62, note: 'The same from above' },
   forest: { s: 3900, cam: 'chase', kmh: 90, run: 1.2, dirt: 0.5, note: 'Dense forest' },
 };

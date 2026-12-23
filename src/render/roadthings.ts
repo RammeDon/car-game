@@ -23,7 +23,7 @@ export class RoadThings {
   /** Things that make a sound when one rushes past them. */ readonly posts: { x: number; z: number }[] = [];
   get ready(): boolean { return this.faces !== null; }
   async load(): Promise<void> {
-    if (this.faces) return; const [glb, map, relief, signs, prints, faces] = await Promise.all([loadGLB('road/things.glb'), tex('road/things.webp', true, false), tex('road/things_n.webp', false, false), tex('road/signs.webp', true, false), tex('road/prints.webp', true, false), fetch(`${BASE}road/signs.json`).then(r => r.json() as Promise<Faces>)]);
+    if (this.faces) return; const [glb, map, relief, signs, prints, faces] = await Promise.all([loadGLB('road/things.glb'), tex('road/things.webp', true), tex('road/things_n.webp', false), tex('road/signs.webp', true, false), tex('road/prints.webp', true, false), fetch(`${BASE}road/signs.json`).then(r => r.json() as Promise<Faces>)]);
     for (const [n, m] of glb) { const k = n.split('__')[0], l = this.models.get(k) ?? []; l.push({ geometry: even(m.geometry), material: (m.material as THREE.Material).name }); this.models.set(k, l); }
     this.dress(map, relief, signs, prints); this.faces = faces;
   }
