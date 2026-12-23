@@ -82,6 +82,7 @@ The options have a setting for the speed effects (strong, normal, off). Their st
     npx tsx tests/visual/mix.ts out                                     the game's sound in many scenes as WAV files
     npx tsx tests/visual/music.ts                                       the soundtrack in a real browser: playing, crossfades, memory (needs no build)
     python tools/assets/music.py check                                  loudness, peaks and tags of the songs
+    npx tsx tests/visual/carchange.ts                                   how long a car change takes and how long the picture stands still
     npx tsx tests/visual/finale.ts                                      pictures of the slow motion after the finish
     npx tsx tests/visual/tour.ts                                        twelve pictures along the stage
 

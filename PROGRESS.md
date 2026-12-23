@@ -267,3 +267,8 @@ The player liked the engine, the gravel and the handling. To fix: bangs like a b
 - **Gear change:** the old sound was three low tones, a bonk. Now two clicks from recordings of a real gear lever and of rifle bolts, at the moments when lever and gear really move.
 - **Menus:** left and right changed values and up and down never left their column, so half of the options could not be reached with a controller. A test now walks to every button.
 - **Tuning:** the figures beside the sliders are measured, not made up. A worker drives the car round a test track after every change, which takes about a second.
+- **Car change:** every car brought about 40 materials, and the browser translated them anew each time while the picture stood still. Now all cars share three materials that read their
+  colours from a table, and wheels, hands and steering wheel are moved by the graphics card. On the test machine the longest standstill fell from 4 to 10 seconds to that of an ordinary
+  picture. The files shrank from 9.6 to 2 MB, are unpacked beside the game, and the cars next to the chosen one are fetched ahead. Draw calls in the car park: 46 instead of 218.
+- **Lost dirt:** after the change the cars were spotless. They had been made before the noise picture that shapes the dirt. Only the comparison with the old pictures showed it.
+- **The car under trees** now really gets darker. The value that should do it had no effect in three.js, found by the audit.

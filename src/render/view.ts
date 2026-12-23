@@ -5,6 +5,8 @@ import { mountainMaterial, tarmacMaterial } from './alps.ts';
 import { BASE, blankWorld, type GroundTextures, loadGround, loadSky, noiseTexture, type Progress, type SkyInfo, tex, type World } from './assets.ts';
 import { Cameras } from './cameras.ts';
 import { CarModel } from './carmodel.ts';
+import { surround } from './carsky.ts';
+import { foresee, leave, take } from './carstore.ts';
 import { loadShape } from './carshape.ts';
 import { Dome } from './dome.ts';
 import { type LandId, LANDS, NIGHT } from './lands.ts';
@@ -50,12 +52,12 @@ export class View {
   private ground = (x: number, z: number): number => this.stage && this.crew.parent === this.scene ? this.stage.shape(x, z) : 0;
   /** Graphics, light and the car: enough for the garage. `car` only lends its measurements. */
   async prepare(car: Vehicle, progress: Progress): Promise<void> {
-    const R = this.renderer; await R.init(); progress('graphics', 0.4); const [sky, impTex] = await Promise.all([this.skyOf('forest'), tex('trees/imp.webp', true, false)]); this.sky = sky; this.world = blankWorld(); setWorld(this.world, sky); setNoise(noiseTexture());
+    const R = this.renderer; await R.init(); progress('graphics', 0.4); const [sky, impTex] = await Promise.all([this.skyOf('forest'), tex('trees/imp.webp', true, false)]); this.sky = sky; this.world = blankWorld(); setWorld(this.world, sky); setNoise(noiseTexture()); this.car = new CarModel(); /* its skin reads the noise */
     const S = this.scene; S.environment = sky.texture; S.environmentIntensity = 1; const dir = normalize(positionWorld.sub(cameraPosition)); this.heaven = new Dome(sky.texture); this.dome = this.heaven.mesh; S.add(this.dome); S.fogNode = fog(hazeColor(dir), hazeAmount(positionWorld)) as never;
     // Sun: warm, softened by the mist
     const e = (sky.haze.r + sky.haze.g + sky.haze.b) / 3, sun = this.sun = new THREE.DirectionalLight(sky.sunColor.clone(), e * LANDS.forest.sun); U.sunColor.value.copy(sky.sunColor).multiplyScalar(e * 1.35); sun.position.copy(sky.sun).multiplyScalar(100); sun.castShadow = true;
     this.shadows = new StageShadowNode(sun, U.sunDir.value, this.opt.shadow); (sun.shadow as unknown as { shadowNode: unknown }).shadowNode = this.shadows; S.add(sun, sun.target);
-    this.impTex = impTex; await Promise.all([this.loadCar(car).then(() => progress('car', 1)), this.withGarage ? this.garage.load(R).then(() => progress('garage', 1)) : null]);
+    this.impTex = impTex; surround(R, sky, impTex, LANDS.forest); await Promise.all([this.loadCar(car).then(() => progress('car', 1)), this.withGarage ? this.garage.load(R).then(() => progress('garage', 1)) : null]);
     this.effects = new Effects(this.ground); this.flames = new Flames(this.ground, (x, y, z, vx, vy, vz, a) => this.effects.puff(x, y, z, vx, vy, vz, a)); this.crew.add(this.effects.group, this.flames.group); S.add(this.crew); this.streaks = new Streaks(); this.wear(); S.add(this.streaks.group, this.ghost.root); this.night = new Night(this.opt.shadow.near / 2); this.night.join(S); this.night.wear(this.car.shape.headlamps); this.mirror = new Mirror(R);
     this.post = new Post(R, S, this.camera, { taa: this.opt.taa, samples: this.opt.blur, scale: this.opt.scale }); progress('graphics', 1);
   }
@@ -68,14 +70,19 @@ export class View {
   }
   /** Turn day into night or back, for the landscape that stands. */
   async daylight(dark: boolean): Promise<void> {
-    const id = this.land, L = LANDS[id], name = `${id} ${dark ? 'night' : 'day'}`; if (this.lit === name) return; const [day, black] = await Promise.all([this.skyOf(id), dark ? this.skyOf('night') : null]), sky = black ?? day; this.lit = name; this.sky = sky; setWorld(this.world, sky); this.scene.environment = sky.texture; this.heaven.show(sky.texture, dark ? { ...L, ...NIGHT } : L); CarModel.surround(this.renderer, sky, this.impTex, dark ? { ...L, ...NIGHT } : L);
+    const id = this.land, L = LANDS[id], name = `${id} ${dark ? 'night' : 'day'}`; if (this.lit === name) return; const [day, black] = await Promise.all([this.skyOf(id), dark ? this.skyOf('night') : null]), sky = black ?? day; this.lit = name; this.sky = sky; setWorld(this.world, sky); this.scene.environment = sky.texture; this.heaven.show(sky.texture, dark ? { ...L, ...NIGHT } : L); surround(this.renderer, sky, this.impTex, dark ? { ...L, ...NIGHT } : L);
     const e = (day.haze.r + day.haze.g + day.haze.b) / 3; this.sun.visible = !dark; this.sun.color.copy(day.sunColor); this.sun.intensity = e * L.sun; this.sun.position.copy(day.sun).multiplyScalar(100); U.sunColor.value.copy(day.sunColor).multiplyScalar(dark ? 0 : e * 1.35 * L.sun / LANDS.forest.sun); U.fogDensity.value = dark ? NIGHT.fog : L.fog; this.exposureBase = dark ? NIGHT.exposure : L.exposure; this.beamsBase = dark ? 0 : L.beams; U.frost.value.set(...L.frost); if (dark) { U.haze.value.setRGB(...NIGHT.air); U.glow.value.setRGB(0, 0, 0); } this.night.set(dark); glow.value = dark ? 1 : 0; this.cut();
   }
   private beamsBase = LANDS.forest.beams;
   private impTex!: THREE.Texture; private wanted = '';
   /** Fetches the model for a car. The one before stays in the picture until it is there; when several are asked for, the last one counts. */
   async loadCar(v: Vehicle): Promise<boolean> {
-    const id = v.spec.id; this.wanted = id; if (this.car?.shape.id === id) return true; const m = new CarModel(await loadShape(id)); await m.load(this.renderer, this.sky, this.impTex, v, LANDS[this.land]); if (this.wanted !== id) { m.dispose(); return false; } this.car?.dispose(); this.car = m; if (this.effects) this.wear(); return true;
+    const id = v.spec.id; this.wanted = id; if (this.car.id === id) { this.car.fit(v.p); return true; } const set = await take(id); if (this.wanted !== id || this.car.id === id) { leave(id); return this.wanted === id; }
+    // Onto the graphics card in small steps, a picture apart, while the car before is still being shown
+    if (this.car.id) { this.renderer.initTexture(set.livery); await pause(); if (this.wanted !== id) { leave(id); return false; } } const was = this.car.id; this.car.put(set, v.p); if (was) leave(was); if (this.effects) this.wear(); return true;
+  }
+  /** Fetch cars that may be chosen next. */
+  foresee(ids: string[]): void { void foresee(ids);
   }
   /** Everything that hangs on the car goes to where the new one has it. */
   private wear(): void { const s = this.car.shape; this.crew.add(this.car.root); this.flames.pipe.set(...s.tailpipes[0]); this.streaks.setLamps(this.car.tailLamps); U.carHalf.value.set(s.width / 2 - 0.13, s.length / 2 - 0.13); this.night?.wear(s.headlamps); if (this.cameras) { this.cameras.eye = s.eye; this.cameras.bonnet = s.bonnetCam; } this.cut(); }
@@ -84,7 +91,7 @@ export class View {
   place(where: 'garage' | 'stage'): void { const s = where === 'garage' ? this.garage.scene : this.scene; if (this.crew.parent !== s) { s.add(this.crew); this.effects.clear(); this.flames.clear(); this.cut(); if (where === 'stage' && this.withGarage) this.garage.sleep(); } this.post.show(s); }
   /** One picture of the garage. */
   hall(sim: Sim, prev: PoseState, a: number, dt: number): void {
-    const c = sim.car, cam = this.camera, P = this.pos.set(prev.px + (c.px - prev.px) * a, prev.py + (c.py - prev.py) * a, prev.pz + (c.pz - prev.pz) * a), Q = this.quat.set(c.qx, c.qy, c.qz, c.qw); U.time.value += dt; this.car.setView(false); this.car.update(c, P, Q, c.wheels.map(w => w.comp), c.wheels.map(w => w.spin), dt, { distance: 0, time: 0 }); this.garage.update(dt, cam); this.flames.update(dt, this.car.body.matrixWorld, this.vel.set(0, 0, 0)); this.effects.update(dt, cam.position); this.effects.amount = this.post.rush.value = 0; this.mirror.enabled = false; this.motion(cam); this.carSky(1); this.post.exposure.value = 1.42; this.post.beamStrength.value = 0; this.post.setShutter(dt); this.renderer.info.reset(); this.clock.begin(); this.post.render(); this.clock.end(); if (this.dynamic && this.scaler.update(dt)) this.setScale(this.scaler.scale);
+    const c = sim.car, cam = this.camera, P = this.pos.set(prev.px + (c.px - prev.px) * a, prev.py + (c.py - prev.py) * a, prev.pz + (c.pz - prev.pz) * a), Q = this.quat.set(c.qx, c.qy, c.qz, c.qw); U.time.value += dt; this.car.setView(false); this.car.update(c, P, Q, c.wheels.map(w => w.comp), c.wheels.map(w => w.spin), dt, { distance: 0, time: 0 }); this.garage.update(dt, cam); this.flames.update(dt, this.car.body.matrixWorld, this.vel.set(0, 0, 0)); this.effects.update(dt, cam.position); this.effects.amount = this.post.rush.value = 0; this.mirror.enabled = false; this.motion(cam); this.post.exposure.value = 1.42; this.post.beamStrength.value = 0; this.post.setShutter(dt); this.renderer.info.reset(); this.clock.begin(); this.post.render(); this.clock.end(); if (this.dynamic && this.scaler.update(dt)) this.setScale(this.scaler.scale);
   }
   /** Where everything was in the last picture and is now: for smoothing and motion blur. */
   private motion(cam: THREE.PerspectiveCamera): void {
@@ -139,7 +146,7 @@ export class View {
   }
   private frustum = new THREE.Frustum(); private drawn = 0; private beams = false; private lastEye = new THREE.Vector3(1e9, 0, 0); private sinceCut = 0; private dome!: THREE.Mesh; private mirror!: Mirror;
   exposureBase = LANDS.forest.exposure; private stones!: THREE.Mesh;
-  private carSky(v: number): void { this.car.root.traverse(o => { const m = (o as THREE.Mesh).material as THREE.MeshStandardNodeMaterial | undefined; if (m && 'envMapIntensity' in m) m.envMapIntensity = 0.45 + 0.55 * v; }); }
+  private carSky(v: number): void { U.canopy.value = 0.45 + 0.55 * v; }
   private skyAt(x: number, z: number): number { const n = 1024, i = Math.max(0, Math.min(n - 1, Math.floor((x + 1024) / 2))), j = Math.max(0, Math.min(n - 1, Math.floor((z + 1024) / 2))); return this.world.scatter.sky[j * n + i] / 255; }
 }
 
