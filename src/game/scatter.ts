@@ -4,8 +4,8 @@ import type { Obstacle } from '../physics/sim.ts';
 import type { RoadPoint, Stage } from './stage.ts';
 
 /** Tree kinds in the order of the impostor atlas rows. */
-export const TREE_KINDS = ['fir_a', 'fir_b', 'fir_c', 'spruce_a', 'spruce_b', 'spruce_c', 'pine_a', 'pine_b', 'pine_c', 'tall_a', 'tall_b', 'tall_c'];
-export const TREE_HEIGHT = [18.9, 14.0, 14.5, 8.8, 7.8, 5.8, 20.3, 14.8, 17.5, 17.5, 15.5, 11.5];
+export const TREE_KINDS = ['fir_a', 'fir_b', 'fir_c', 'spruce_a', 'spruce_b', 'spruce_c', 'pine_a', 'pine_b', 'pine_c', 'tall_a', 'tall_b', 'tall_c', 'larch_a', 'larch_b', 'larch_c'];
+export const TREE_HEIGHT = [18.9, 14.0, 14.5, 8.8, 7.8, 5.8, 20.3, 14.8, 17.5, 17.5, 15.5, 11.5, 17.5, 15.5, 11.5];
 export const PLANT_KINDS = ['grass_0', 'grass_1', 'grass_2', 'grass_3', 'fern_0', 'fern_1', 'fern_2', 'fern_3', 'shrub_0', 'shrub_1', 'shrub_2', 'shrub_3',
   'rock1_0', 'rock1_1', 'rock1_2', 'rock1_3', 'rock1_4', 'rock1_5', 'rock2_0', 'rock2_1', 'rock2_2', 'rock2_3', 'rock2_4', 'rock2_5', 'rock2_6',
   'stump1_0', 'stump2_0', 'log1_0', 'log2_0', 'branch_0', 'branch_1', 'branch_2'];

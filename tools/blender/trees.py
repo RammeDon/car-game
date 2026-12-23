@@ -1,5 +1,5 @@
 """Builds game trees from the Poly Haven source models: 3 mesh LODs as GLB plus an impostor atlas.
-Usage: python trees.py <job> ; job = fir | spruce | pine     (reads .cache/src/model, writes .cache/build/trees)"""
+Usage: python trees.py <job> ; job = fir | spruce | tall | larch | pine     (reads .cache/src/model, writes .cache/build/trees)"""
 import bpy, sys, os, math
 import numpy as np
 from scipy.sparse import coo_matrix
@@ -16,6 +16,9 @@ JOBS = {
     # Tall spruce: the sapling's structure at double size, but needles at their real size and four times as many twigs
     'tall': dict(src='fir_sapling_medium', mesh='fir_sapling_medium_{}_LOD1', imp='fir_sapling_medium_{}_LOD1', bark='fir_sapling_medium_branches', twig='fir_sapling_medium_twigs', prefix='tall',
                  lod=[(0, 150, 15000), (0, 45, 4400)]),
+    # Larch in winter: the tall spruce's branches with bare twigs, drawn by `tools/assets/alps.py larch`
+    'larch': dict(src='fir_sapling_medium', mesh='fir_sapling_medium_{}_LOD1', imp='fir_sapling_medium_{}_LOD1', bark='fir_sapling_medium_branches', twig='larch_twig', prefix='larch', drawn='.cache/build/alps/',
+                  lod=[(0, 170, 15000), (0, 60, 4600)]),
     'pine': dict(src='pine_tree_01', mesh='pine_tree_01_{}_LOD2', imp='pine_tree_01_{}_LOD2', bark='pine_tree_01_bark', twig='pine_tree_01_twig', prefix='pine',
                 lod=[(1300, 2600, 13000), (420, 800, 4200), (90, 0, 1000)]),
 }
@@ -129,8 +132,8 @@ for letter in ('abc' if JOB != 'pine' else ''):
     co, tl, tv, tm, ln, uv, names = arrays(src)
     kind = np.array([2 if ('twig' in n) else 1 if ('trunk' in n) else 0 for n in names])[tm]
     P, N, U = co[tv], ln[tl], uv[tl]
-    if JOB == 'tall': P, N, U, kind = tall(P, N, U, kind)
-    if JOB in ('fir', 'spruce', 'tall'): P = spire(P, kind)
+    if JOB in ('tall', 'larch'): P, N, U, kind = tall(P, N, U, kind)
+    if JOB in ('fir', 'spruce', 'tall', 'larch'): P = spire(P, kind)
     leaf = kind == 2; H = P[..., 2].max()
     # Crown radius as a function of height, for occlusion and rounded normals
     lp = P[leaf].reshape(-1, 3); r = np.hypot(lp[:, 0], lp[:, 1]); zb = np.clip((lp[:, 2] / H * 40).astype(int), 0, 39)
@@ -148,12 +151,12 @@ for letter in ('abc' if JOB != 'pine' else ''):
         for k, tgt in ((1, tT), (0, tB)):
             sel = kind == k
             if sel.sum() == 0 or tgt == 0: continue
-            if k == 0: p, n, u = tubes(P[sel], tgt, 4 if lod == 0 else 2, .36 if JOB == 'tall' else .62)
+            if k == 0: p, n, u = tubes(P[sel], tgt, 4 if lod == 0 else 2, .36 if JOB in ('tall', 'larch') else .62)
             else: p, n, u = decimate(P[sel], U[sel], tgt, 'w')
             if k == 1: # trunk: wrap the tiling bark around it
                 a = np.arctan2(p[..., 1], p[..., 0]) / (2 * np.pi); a0 = a[:, :1]; a = a0 + (a - a0 + 0.5) % 1.0 - 0.5; u = np.stack([a * 2.0, p[..., 2] * 0.62], -1)
             wp.append(p); wn.append(n); wu.append(u)
-        if JOB in ('spruce', 'tall'): # explicit tapered trunk
+        if JOB in ('spruce', 'tall', 'larch'): # explicit tapered trunk
             n = 6 if lod == 0 else 4; segs = 6; r0 = 0.0115 * H; tp, tn, tu = [], [], []
             for k in range(segs):
                 for a in range(n):
@@ -187,7 +190,7 @@ if exported:
 VIEWS, TW, TH = 8, 256, 512
 sc = bpy.context.scene; T = f".cache/src/model/{J['src']}/textures/"
 for o in list(bpy.data.objects): o.hide_render = True
-def image(n, cs): i = bpy.data.images.load(os.path.abspath(T + n + '_1k.png')); i.colorspace_settings.name = cs; return i
+def image(n, cs): i = bpy.data.images.load(os.path.abspath((J['drawn'] if n.startswith(J['twig']) and 'drawn' in J else T) + n + '_1k.png')); i.colorspace_settings.name = cs; return i
 def shader(name, img, alpha, mode):
     m = bpy.data.materials.new(name); m.use_nodes = True; nt = m.node_tree; nt.nodes.clear(); L = nt.links.new
     out, em, tr, mx = [nt.nodes.new(t) for t in ('ShaderNodeOutputMaterial', 'ShaderNodeEmission', 'ShaderNodeBsdfTransparent', 'ShaderNodeMixShader')]
@@ -206,8 +209,8 @@ meta = {}
 for letter in 'abc':
     src = bpy.data.objects[J['imp'].format(letter)]; co, tl, tv, tm, ln, uv, names = arrays(src); src = None
     kind = np.array([2 if ('twig' in n) else 1 if ('trunk' in n) else 0 for n in names])[tm]; P, N, U = co[tv].astype('f'), ln[tl], uv[tl].copy()
-    if JOB == 'tall': P, N, U, kind = tall(P, N, U, kind)
-    if JOB in ('fir', 'spruce', 'tall'): P = spire(P, kind)
+    if JOB in ('tall', 'larch'): P, N, U, kind = tall(P, N, U, kind)
+    if JOB in ('fir', 'spruce', 'tall', 'larch'): P = spire(P, kind)
     H = float(P[..., 2].max()); R = float(np.percentile(np.hypot(P[..., 0], P[..., 1]), 99.7)); half = max(R * 1.04, H / 4 * 0.5); 
     trunk = kind == 1; a = np.arctan2(P[trunk][..., 1], P[trunk][..., 0]) / (2 * np.pi); a0 = a[:, :1]; U[trunk] = np.stack([(a0 + (a - a0 + .5) % 1 - .5) * 2, P[trunk][..., 2] * .62], -1)
     leaf = kind == 2; lp = P[leaf].reshape(-1, 3); r = np.hypot(lp[:, 0], lp[:, 1]); zb = np.clip((lp[:, 2] / H * 40).astype(int), 0, 39); crown = np.array([np.percentile(r[zb == b], 92) if (zb == b).sum() > 20 else .5 for b in range(40)])

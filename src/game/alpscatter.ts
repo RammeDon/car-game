@@ -12,6 +12,8 @@ export function alpScatter(stage: Stage): Scatter {
   const town = (s: number) => A.lamps.length > 0 && s > A.houses[0].s - 25 && s < Math.max(...A.houses.map(h => h.s)) + 20, crowd = (s: number) => Math.abs(s - D.startS) < 14 || Math.abs(s - D.finishS) < 14, end = Math.max(...A.houses.map(h => h.s)) + 20, begin = Math.min(...A.houses.map(h => h.s)) - 25; void town; const village = (s: number) => s > begin && s < end;
   /** How wooded a place is, 0-1. */
   const wood = (x: number, z: number, y: number) => (1 - sst(A.treeline - 55, A.treeline + 25, y + 34 * vnoise(x / 90, z / 90, 45))) * Math.max(0, Math.min(1, 0.66 + 0.95 * vnoise(x / 150, z / 150, 41) + 0.35 * vnoise(x / 48, z / 48, 42)));
+  /** Larches, bare in winter, stand in groups among the spruces and take over towards the tree line. Settled by the place alone, so that nothing else about the wood changes. */
+  const larch = (x: number, z: number, kind: number, high: number) => (kind < 3 || kind > 5) && vnoise(x / 62, z / 62, 63) + 0.5 * vnoise(x / 5, z / 5, 64) + 0.45 * high > 0.32 ? 12 + kind % 3 : kind;
   const slope = (x: number, z: number, y: number) => Math.hypot(stage.shape(x + 0.6, z) - y, stage.shape(x, z + 0.6) - y) / 0.6, step = 3.3;
   for (let gz = -half + 8; gz < half - 8; gz += step) for (let gx = -half + 8; gx < half - 8; gx += step) {
     const fd = far[Math.floor((gz + half) / cs) * cn + Math.floor((gx + half) / cs)]; if (fd > 380) continue; const x = gx + (R() - 0.5) * step, z = gz + (R() - 0.5) * step, u = R(), near = stage.project(x, z, p); if (!near && u > (fd < 160 ? 0.34 : 0.20)) continue;
@@ -20,7 +22,7 @@ export function alpScatter(stage: Stage): Scatter {
     if (near) { const drop = stage.shape(...at(stage, p.s, Math.sign(p.d) * (stage.at(stage.w, p.s) / 2 + 12))) < stage.at(stage.py, p.s) - 3; if (R() > den * (drop ? (e < 26 ? 0.10 : 0.34) : e < 6 ? 0.26 : 0.62)) continue; if (e < 22 && slope(x, z, y) > 1.15) continue; } else if (R() > 0.15 + 0.85 * den) continue;
     const high = sst(A.treeline - 90, A.treeline, y), t = R(); let kind: number, scale: number; if (!near) { kind = t < 0.55 ? 6 + Math.floor(R() * 3) : Math.floor(R() * 3); scale = (0.75 + R() * 0.45) * (1 - 0.45 * high); } else if (e < SMALL || t < 0.22 + 0.4 * high) { kind = 3 + Math.floor(R() * 3); scale = 0.45 + R() * 0.75; } else if (t < 0.80) { kind = Math.floor(R() * 2.9); scale = (0.62 + R() * 0.48) * (1 - 0.35 * high); } else { kind = 9 + Math.floor(R() * 3); scale = 0.55 + R() * 0.45; }
     if (near && e < SMALL) { kind = 3 + Math.floor(R() * 3); const tall = 1.4 + 2.8 * R(); scale = tall / TREE_HEIGHT[kind]; trees.push(x, y - 0.1 * scale, z, scale, R() * 6.2832, kind, R(), ++id); obstacles.push({ x, y, z, r: 0.03 + 0.012 * tall, h: tall, id }); continue; }
-    trees.push(x, y - 0.14 * scale, z, scale, R() * 6.2832, kind, R(), 0); if (near && e < SOLID) obstacles.push({ x, y: y - 0.5, z, r: kind < 3 || kind > 5 ? 0.17 * scale : 0.095 * scale, h: 4 });
+    trees.push(x, y - 0.14 * scale, z, scale, R() * 6.2832, larch(x, z, kind, high), R(), 0); if (near && e < SOLID) obstacles.push({ x, y: y - 0.5, z, r: kind < 3 || kind > 5 ? 0.17 * scale : 0.095 * scale, h: 4 });
   }
   const plant = (x: number, z: number, y: number, kind: number, scale: number) => plants.push(x, y, z, scale, R() * 6.2832, kind, R(), 0);
   for (let s = 5; s < stage.n - 5; s++) for (const side of [-1, 1]) {

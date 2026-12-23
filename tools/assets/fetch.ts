@@ -15,6 +15,9 @@ export const MODELS_BLEND = ['fir_tree_01', 'pine_tree_01', 'fir_sapling_medium'
 const FINE: [string, string[]][] = [['fir_tree_01', ['twig_diff', 'twig_alpha', 'twig_nor_gl']], ['fir_sapling_medium', ['twigs_diff', 'twigs_alpha', 'twigs_nor_gl']]];
 /** The winter mountain: see tools/assets/alps_ground.py. */
 export const ALPS_TEXTURES = ['asphalt_02', 'snow_02', 'rock_face_03', 'snow_floor', 'withered_grass', 'gravel_floor_02'];
+/** Walls, houses and cliffs beside the mountain roads, see tools/assets/alps.py and tools/blender/alps.py. */
+const ALPS_MODEL_TEXTURES = ['stone_wall', 'marble_cliff_02', 'rock_face_03', 'rock_boulder_dry', 'plaster_stone_wall_02', 'concrete_wall_003', 'weathered_planks', 'weathered_brown_planks', 'roof_slates_02', 'green_rough_planks', 'rough_pine_door', 'pine_bark', 'corrugated_iron', 'plastered_wall_04', 'rusty_metal_02'];
+const ALPS_MODELS = ['rock_face_01', 'rock_face_02', 'mountainside', 'namaqualand_cliff_02', 'coastal_cliff_02', 'namaqualand_boulder_03', 'namaqualand_boulder_04', 'namaqualand_boulder_06'];
 const HDRIS = ['kloofendal_28d_misty_puresky', 'syferfontein_18d_clear_puresky', 'snow_field_puresky', 'qwantani_night_puresky'];
 
 async function get(url: string, file: string): Promise<void> {
@@ -33,11 +36,11 @@ type Files = Record<string, any>;
 const files = async (id: string): Promise<Files> => (await fetch(`https://api.polyhaven.com/files/${id}`, { headers: { 'User-Agent': 'asset-fetch/1.0' } })).json() as Promise<Files>;
 
 const jobs: Record<string, () => Promise<void>> = {};
-for (const [id, group] of [...TEXTURES.map(t => [t, 'tex']), ...GARAGE_TEXTURES.map(t => [t, 'garage-tex']), ...ALPS_TEXTURES.map(t => [t, 'alps-tex'])]) jobs[`${group}:${id}`] = async () => {
+for (const [id, group] of [...TEXTURES.map(t => [t, 'tex']), ...GARAGE_TEXTURES.map(t => [t, 'garage-tex']), ...ALPS_TEXTURES.map(t => [t, 'alps-tex']), ...ALPS_MODEL_TEXTURES.map(t => [t, 'alps-model-tex'])]) jobs[`${group}:${id}`] = async () => {
   const f = await files(id);
   for (const m of ['Diffuse', 'nor_gl', 'arm', 'Displacement']) { const e = f[m]?.['2k']?.jpg ?? f[m]?.['2k']?.png; if (e) await get(e.url, join(ROOT, 'tex', id, m + (e.url.endsWith('png') ? '.png' : '.jpg'))); }
 };
-for (const [id, group] of [...MODELS_GLTF.map(t => [t, 'gltf']), ...GARAGE_MODELS.map(t => [t, 'garage-gltf'])]) jobs[`${group}:${id}`] = async () => {
+for (const [id, group] of [...MODELS_GLTF.map(t => [t, 'gltf']), ...GARAGE_MODELS.map(t => [t, 'garage-gltf']), ...ALPS_MODELS.map(t => [t, 'alps-gltf'])]) jobs[`${group}:${id}`] = async () => {
   const g = (await files(id)).gltf['1k'].gltf, d = join(ROOT, 'model', id);
   await get(g.url, join(d, id + '.gltf')); for (const [p, v] of Object.entries<any>(g.include)) await get(v.url, join(d, p));
 };
