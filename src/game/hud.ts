@@ -1,10 +1,11 @@
 import type { Note } from './layout.ts';
+import { type Crossing, signed } from './sectors.ts';
 
 const CSS = `
 :root{color-scheme:dark}*{box-sizing:border-box}html,body{margin:0;height:100%;background:#0b0d0c;overflow:hidden;font-family:"Barlow Condensed","Roboto Condensed","Arial Narrow",system-ui,sans-serif;color:#f3f5f2}
 canvas#view{position:fixed;inset:0;width:100vw;height:100vh;display:block}
-.hud{position:fixed;inset:0;pointer-events:none;text-shadow:0 1px 3px rgba(0,0,0,.55);font-variant-numeric:tabular-nums}
-.time{position:absolute;left:34px;top:26px;font-size:46px;font-weight:600;letter-spacing:.5px;line-height:1}.time small{display:block;font-size:17px;font-weight:500;opacity:.85;margin-top:7px}
+.hud{position:fixed;inset:0;pointer-events:none;text-shadow:0 0 2px rgba(0,0,0,.55),0 1px 5px rgba(0,0,0,.55),0 0 16px rgba(0,0,0,.28);font-variant-numeric:tabular-nums}
+.time{position:absolute;left:34px;top:26px;font-size:46px;font-weight:600;letter-spacing:.5px;line-height:1}.time small{display:block;font-size:17px;font-weight:500;opacity:.85;margin-top:6px}.time small:empty{display:none}
 .prog{position:absolute;left:34px;right:34px;bottom:22px;height:3px;background:rgba(255,255,255,.22)}.prog i{display:block;height:100%;width:0;background:#f2e21f}
 .drive{position:absolute;right:38px;bottom:42px;display:flex;align-items:flex-end;gap:20px}.gear{font-size:104px;font-weight:700;line-height:.78;min-width:58px;text-align:right}.speed{font-size:54px;font-weight:600;line-height:.9;text-align:right}.speed small{display:block;font-size:17px;font-weight:500;opacity:.8;margin-top:5px}
 .rpm{position:absolute;right:38px;bottom:154px;width:228px;height:7px;background:rgba(0,0,0,.35)}.rpm i{display:block;height:100%;width:0;background:#f3f5f2}.rpm.hot i{background:#ff4a2e}
@@ -12,9 +13,9 @@ canvas#view{position:fixed;inset:0;width:100vw;height:100vh;display:block}
 .msg{position:absolute;top:36%;left:0;right:0;text-align:center;font-size:84px;font-weight:700}.msg small{display:block;font-size:26px;font-weight:500;margin-top:6px;opacity:.95}
 .warn{position:absolute;left:0;right:0;top:25%;text-align:center;font-size:44px;font-weight:700;color:#ffd23c;opacity:0}.warn.on{opacity:1}.pen{color:#ff8a6b}.fade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none}
 .fps{position:absolute;right:34px;top:26px;font:500 14px ui-monospace,monospace;text-align:right;white-space:pre;opacity:.85}.assist{position:absolute;left:34px;bottom:42px;font-size:18px;opacity:.82;line-height:1.45}
-.panel{position:fixed;inset:0;display:grid;place-items:safe center;overflow:auto;padding:20px;background:linear-gradient(180deg,rgba(9,12,11,.55),rgba(9,12,11,.88));transition:opacity .5s}.panel[hidden]{display:none}.panel>div{width:min(620px,92vw)}.panel h1{font-size:64px;font-weight:700;margin:0;line-height:1}.panel p{font-size:20px;line-height:1.45;opacity:.9;margin:12px 0 22px;max-width:52ch}
-.bar{height:4px;background:rgba(255,255,255,.18)}.bar i{display:block;height:100%;width:0;background:#f2e21f;transition:width .25s}.panel button{font-family:inherit;font-size:26px;font-weight:600;line-height:1;color:#10120f;background:#f2e21f;border:0;padding:15px 30px;cursor:pointer;border-radius:3px}.panel button:focus-visible{outline:3px solid #fff;outline-offset:3px}.panel button[hidden]{display:none}
-.keys{display:grid;grid-template-columns:repeat(2,auto 1fr);gap:7px 16px;font-size:18px;margin:24px 0 0}.keys b{font-weight:600}.keys span{opacity:.82}.set{display:flex;flex-wrap:wrap;gap:12px 26px;font-size:18px;margin:22px 0 0}.set label{display:flex;gap:9px;align-items:center;pointer-events:auto}.set select,.set input{font:inherit;color:inherit;accent-color:#f2e21f}.set select{background:#1b211e;border:1px solid #46504b;border-radius:3px;padding:4px 8px}`;
+.prog b{position:absolute;top:-3px;width:2px;height:9px;background:rgba(255,255,255,.65)}
+.secs{position:absolute;left:34px;top:122px;display:grid;grid-template-columns:auto auto auto;gap:3px 14px;font-size:19px;line-height:1.2}.secs div{display:contents}.secs span{opacity:.55}.secs .done span{opacity:.95}.secs .now span{opacity:.9}.secs .now span:first-child{color:#f2e21f;opacity:1}
+.cross{position:absolute;top:17%;left:0;right:0;text-align:center;font-size:27px;font-weight:600}.cross b{display:block;font-size:54px;font-weight:700;line-height:1.05}.gain,.secs .gain{color:#7fe08a}.loss,.secs .loss{color:#ff8a6b}`;
 
 const arrow = (n: Note): string => {
   if (!n.dir) return `<svg viewBox="0 0 64 64" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round"><path d="M6 46 Q32 ${n.extra === 'jump' ? 4 : 18} 58 46"/>${n.extra === 'jump' ? '<path d="M32 22V8M24 15l8-8 8 8" stroke-width="5"/>' : ''}</svg>`;
@@ -25,18 +26,22 @@ const label = (n: Note): string => n.extra ? (n.extra === 'jump' ? 'Jump' : 'Cre
 export const clock = (t: number): string => `${Math.floor(t / 60)}:${(t % 60).toFixed(2).padStart(5, '0')}`;
 
 export class Hud {
-  private q = <T extends HTMLElement>(s: string) => document.querySelector<T>(s)!; private noteKey = ''; readonly settings: Record<string, string> = JSON.parse(localStorage.getItem('gravel-settings') ?? '{}');
-  constructor(onStart: () => void, private onSetting: (k: string, v: string) => void) {
-    const st = document.createElement('style'); st.textContent = CSS; document.head.append(st); const sel = (k: string, name: string, o: [string, string][], d: string) => `<label>${name}<select data-k="${k}">${o.map(([v, t]) => `<option value="${v}"${(this.settings[k] ?? d) === v ? ' selected' : ''}>${t}</option>`).join('')}</select></label>`;
-    document.body.insertAdjacentHTML('beforeend', `<div class="fade"></div><div class="hud" hidden><div class="time">0:00.00<small></small><small class="pen"></small></div><div class="notes"></div><div class="rpm"><i></i></div><div class="drive"><div class="speed">0<small>km/h</small></div><div class="gear">1</div></div><div class="prog"><i></i></div><div class="msg"></div><div class="warn"></div><div class="fps"></div><div class="assist"></div></div>
-    <div class="panel"><div><h1>Skogslandet</h1><p class="status">Building the forest</p><div class="bar"><i></i></div><button hidden>Drive</button>
-    <div class="set">${sel('quality', 'Quality', [['high', 'High'], ['medium', 'Medium'], ['low', 'Low']], 'high')}${sel('feel', 'Speed effects', [['strong', 'Strong'], ['normal', 'Normal'], ['off', 'Off']], 'strong')}${sel('assistKeys', 'Steering help, keyboard', [['1', 'Full'], ['0.6', 'Some'], ['0', 'Off']], '1')}${sel('assistPad2', 'Steering help, gamepad', [['1', 'Full'], ['0.6', 'Some'], ['0', 'Off']], '1')}${sel('gearbox', 'Gearbox', [['auto', 'Automatic'], ['manual', 'Manual']], 'auto')}<label>Volume<input type="range" min="0" max="1" step="0.05" data-k="volume" value="${this.settings.volume ?? '0.8'}"></label></div>
-    <div class="keys"><b>Arrows / WASD</b><span>Steer, throttle, brake</span><b>Space</b><span>Handbrake</span><b>C</b><span>Camera</span><b>E / Q</b><span>Gear up / down, also left Shift / Ctrl</span><b>R</b><span>Back to the road</span><b>L</b><span>Lamps</span><b>P</b><span>Pause</span><b>F</b><span>Frame rate</span></div></div></div>`);
-    this.q('.panel button').addEventListener('click', onStart); document.querySelectorAll<HTMLInputElement>('[data-k]').forEach(e => { e.addEventListener('input', () => { this.settings[e.dataset.k!] = e.value; localStorage.setItem('gravel-settings', JSON.stringify(this.settings)); this.onSetting(e.dataset.k!, e.value); }); });
+  private q = <T extends HTMLElement>(s: string) => document.querySelector<T>(s)!; private noteKey = ''; private secKey = '';
+  constructor() {
+    const st = document.createElement('style'); st.textContent = CSS; document.head.append(st);
+    document.body.insertAdjacentHTML('beforeend', `<div class="fade"></div><div class="hud" hidden><div class="time">0:00.00<small></small><small class="pen"></small></div><div class="secs"></div><div class="notes"></div><div class="rpm"><i></i></div><div class="drive"><div class="speed">0<small>km/h</small></div><div class="gear">1</div></div><div class="prog"><i></i>${[1, 2, 3].map(k => `<b style="left:${k * 25}%"></b>`).join('')}</div><div class="msg"></div><div class="cross"></div><div class="warn"></div><div class="fps"></div><div class="assist"></div></div>`);
   }
-  progress(v: number, text: string): void { this.q('.bar i').style.width = `${v * 100}%`; this.q('.status').textContent = text; }
-  ready(text: string, button = 'Drive'): void { this.q('.bar').style.visibility = 'hidden'; this.q('.status').textContent = text; const b = this.q<HTMLButtonElement>('.panel button'); b.hidden = false; b.textContent = button; b.focus(); }
-  panel(on: boolean): void { this.q('.panel').hidden = !on; this.q('.hud').hidden = false; }
+  show(on: boolean): void { this.q('.hud').hidden = !on; }
+  /** The list under the clock: driven sectors with gain or loss, then what there is to beat. */
+  sectors(done: { time: number; gain: number | null }[], rival: number[] | null, count: number): void {
+    const key = `${done.length}|${done[0]?.time ?? 0}|${rival?.[0] ?? 0}`; if (key === this.secKey) return; this.secKey = key;
+    this.q('.secs').innerHTML = Array.from({ length: count }, (_, i) => { const d = done[i], g = d?.gain ?? null; return `<div class="${d ? 'done' : i === done.length ? 'now' : ''}"><span>S${i + 1}</span><span>${d ? clock(d.time) : rival ? clock(rival[i]) : ''}</span><span class="${g === null ? '' : g < 0 ? 'gain' : 'loss'}">${g === null ? '' : signed(g)}</span></div>`; }).join('');
+  }
+  private crossId = 0;
+  /** A sector has just been completed. */
+  crossing(c: Crossing): void {
+    const e = this.q('.cross'), k = ++this.crossId, cls = (v: number | null) => v === null ? '' : v < 0 ? 'gain' : 'loss'; e.innerHTML = `Sector ${c.index + 1}<b class="${cls(c.gain)}">${c.gain === null ? clock(c.time) : signed(c.gain)}</b>${c.lead !== null && c.index > 0 ? `<span class="${cls(c.lead)}">${signed(c.lead)} overall</span>` : c.gain !== null ? clock(c.time) : ''}`; setTimeout(() => { if (k === this.crossId) e.textContent = ''; }, 3200);
+  }
   message(t: string, sub = ''): void { this.until++; const m = this.q('.msg'); m.textContent = t; if (sub) { const s = document.createElement('small'); s.textContent = sub; m.append(s); } }
   private until = 0;
   /** A message that goes away by itself, unless another one has replaced it. */
@@ -44,8 +49,8 @@ export class Hud {
   private dark = -1; fade(v: number): void { if (v !== this.dark) { this.dark = v; this.q('.fade').style.opacity = v.toFixed(3); } }
   warn(t: string): void { const w = this.q('.warn'); if (t) w.textContent = t; w.classList.toggle('on', !!t); }
   fps(t: string): void { this.q('.fps').textContent = t; }
-  update(o: { time: number; kmh: number; gear: number; rpm: number; progress: number; s: number; notes: Note[]; assist: string; split: string; penalty: number }): void {
-    const t = this.q('.time'); t.firstChild!.textContent = clock(o.time); t.querySelector('small')!.textContent = o.split; t.querySelector('.pen')!.textContent = o.penalty ? `Includes ${o.penalty} s penalty` : ''; this.q('.speed').firstChild!.textContent = String(Math.round(o.kmh)); this.q('.gear').textContent = o.gear > 0 ? String(o.gear) : o.gear < 0 ? 'R' : 'N'; const r = this.q('.rpm'); r.classList.toggle('hot', o.rpm > 6700); (r.firstChild as HTMLElement).style.width = `${Math.min(100, o.rpm / 75)}%`; this.q<HTMLElement>('.prog i').style.width = `${o.progress * 100}%`; this.q('.assist').textContent = o.assist;
+  update(o: { time: number; kmh: number; gear: number; rpm: number; progress: number; s: number; notes: Note[]; assist: string; best: number; penalty: number }): void {
+    const t = this.q('.time'); t.firstChild!.textContent = clock(o.time); t.querySelector('small')!.textContent = o.best ? `Best ${clock(o.best)}` : ''; t.querySelector('.pen')!.textContent = o.penalty ? `Includes ${o.penalty} s penalty` : ''; this.q('.speed').firstChild!.textContent = String(Math.round(o.kmh)); this.q('.gear').textContent = o.gear > 0 ? String(o.gear) : o.gear < 0 ? 'R' : 'N'; const r = this.q('.rpm'); r.classList.toggle('hot', o.rpm > 6700); (r.firstChild as HTMLElement).style.width = `${Math.min(100, o.rpm / 75)}%`; this.q<HTMLElement>('.prog i').style.width = `${o.progress * 100}%`; this.q('.assist').textContent = o.assist;
     const next = o.notes.filter(n => n.s > o.s - 6).slice(0, 3), key = next.map(n => n.s).join(); const box = this.q('.notes'); if (key !== this.noteKey) { this.noteKey = key; box.innerHTML = next.map((n, i) => `<div class="note${i === 0 ? ' now' : ''}">${arrow(n)}<b>${label(n)}</b><span></span></div>`).join(''); }
     [...box.children].forEach((e, i) => { const d = next[i].s - o.s; e.lastElementChild!.textContent = d > 15 ? `${Math.round(d / 10) * 10} m` : ''; });
   }

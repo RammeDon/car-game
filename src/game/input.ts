@@ -1,21 +1,65 @@
 import type { RawInput } from './control.ts';
 
+export type PadKind = 'xbox' | 'playstation' | 'nintendo' | 'other';
+/** What the buttons on this controller look like. The browser tells the maker in the name. */
+export function padKind(id: string): PadKind {
+  if (/054c|dualsense|dualshock|playstation|ps[345]\b|^wireless controller/i.test(id)) return 'playstation';
+  if (/057e|nintendo|pro controller|joy-?con|switch/i.test(id)) return 'nintendo';
+  return /045e|xbox|xinput|x-box/i.test(id) ? 'xbox' : 'other';
+}
+/** Any controller in the same order: buttons 0-15 by position (bottom, right, left, top of the four, shoulders, triggers, small buttons, sticks, cross), both sticks. */
+export interface PadState { b: number[]; lx: number; ly: number; rx: number; ry: number }
+interface PadLike { id: string; mapping: string; axes: readonly number[]; buttons: readonly { pressed: boolean; value: number }[] }
+export function readPad(p: PadLike): PadState {
+  const v = (i: number) => { const b = p.buttons[i]; return b ? Math.max(b.value, b.pressed ? 1 : 0) : 0; }, a = (i: number) => p.axes[i] ?? 0;
+  if (p.mapping === 'standard' || padKind(p.id) !== 'playstation') return { b: Array.from({ length: 16 }, (_, i) => v(i)), lx: a(0), ly: a(1), rx: a(2), ry: a(3) };
+  // PlayStation controllers that the browser passes on as they are: square, cross, circle, triangle; the cross is one axis that turns clockwise from up
+  const b = [1, 2, 0, 3, 4, 5, 6, 7, 8, 9, 10, 11].map(v), h = a(9), turn = p.axes.length > 9 && h > -1.1 && h < 1.1 ? Math.round((h + 1) * 3.5) : -1, trig = p.axes.length > 5;
+  if (trig) { b[6] = Math.max(b[6], a(3) !== 0 ? (a(3) + 1) / 2 : 0); b[7] = Math.max(b[7], a(4) !== 0 ? (a(4) + 1) / 2 : 0); }
+  b.push(+[7, 0, 1].includes(turn), +[3, 4, 5].includes(turn), +[5, 6, 7].includes(turn), +[1, 2, 3].includes(turn)); return { b, lx: a(0), ly: a(1), rx: a(2), ry: trig ? a(5) : a(3) };
+}
+
+/** Button by position -> what it does on the road, and in a menu. Button 0 (handbrake) and the triggers are read directly. */
+export const PAD_ACTIONS: Record<number, string> = { 1: 'up', 2: 'down', 3: 'camera', 4: 'down', 5: 'up', 8: 'reset', 9: 'pause', 12: 'lamps' };
+const PAD_MENU: Record<number, string> = { 0: 'menu-ok', 1: 'menu-back', 9: 'menu-back', 12: 'menu-up', 13: 'menu-down', 14: 'menu-left', 15: 'menu-right' };
+const KEYMAP: Record<string, string> = { KeyC: 'camera', KeyR: 'reset', KeyE: 'up', KeyQ: 'down', ShiftLeft: 'up', ControlLeft: 'down', KeyM: 'gearbox', KeyL: 'lamps', KeyH: 'assist', KeyP: 'pause', Escape: 'pause', KeyF: 'fps' };
+const dead = (v: number, d: number) => Math.abs(v) < d ? 0 : (v - Math.sign(v) * d) / (1 - d);
+
 export class Input {
-  private keys = new Set<string>(); readonly raw: RawInput = { left: 0, right: 0, up: 0, down: 0, handbrake: 0, analogue: false, steer: 0, throttle: 0, brake: 0 }; private pressed = new Set<string>(); private padPrev: boolean[] = []; padName = '';
+  private keys = new Set<string>(); readonly raw: RawInput = { left: 0, right: 0, up: 0, down: 0, handbrake: 0, analogue: false, steer: 0, throttle: 0, brake: 0 };
+  private padPrev: boolean[] = []; private stickWait = 0; padName = ''; onPad: (k: PadKind) => void = () => undefined;
+  /** A menu is open: buttons move through it, the car gets nothing. */
+  menu = true;
+  /** Right stick, -1 to 1, and mouse movement in pixels since the last look. */
+  readonly look = { x: 0, y: 0, mouseX: 0, mouseY: 0 };
   constructor(private onAction: (a: string) => void) {
-    addEventListener('keydown', e => { if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault(); if (!e.repeat) { this.keys.add(e.code); const a = KEYMAP[e.code]; if (a) this.onAction(a); this.raw.analogue = false; } });
-    addEventListener('keyup', e => this.keys.delete(e.code)); addEventListener('blur', () => this.keys.clear());
+    addEventListener('keydown', e => {
+      if (this.menu) { if (!e.repeat && (e.code === 'Escape' || e.code === 'KeyP')) this.onAction('pause'); return; }
+      if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
+      if (!e.repeat) { this.keys.add(e.code); const a = KEYMAP[e.code]; if (a) this.onAction(a); this.raw.analogue = false; }
+    });
+    addEventListener('keyup', e => this.keys.delete(e.code)); addEventListener('blur', () => this.release());
+    addEventListener('mousemove', e => { if (!this.menu) { this.look.mouseX += e.movementX; this.look.mouseY += e.movementY; } });
   }
+  /** Let go of everything, so that no key stays down behind a menu. */
+  release(): void { this.keys.clear(); Object.assign(this.raw, { left: 0, right: 0, up: 0, down: 0, handbrake: 0, steer: 0, throttle: 0, brake: 0 }); this.look.x = this.look.y = this.look.mouseX = this.look.mouseY = 0; }
   private k(...c: string[]): number { return c.some(x => this.keys.has(x)) ? 1 : 0; }
-  poll(): void {
-    const r = this.raw; r.left = this.k('ArrowLeft', 'KeyA'); r.right = this.k('ArrowRight', 'KeyD'); r.up = this.k('ArrowUp', 'KeyW'); r.down = this.k('ArrowDown', 'KeyS'); r.handbrake = this.k('Space');
-    const p = navigator.getGamepads?.().find(g => g && g.connected && g.axes.length >= 2); if (!p) return; this.padName = p.id;
-    const dz = (v: number, d: number) => Math.abs(v) < d ? 0 : (v - Math.sign(v) * d) / (1 - d), st = -dz(p.axes[0], 0.07), th = p.buttons[7]?.value ?? 0, br = p.buttons[6]?.value ?? 0; if (Math.abs(st) > 0.05 || th > 0.05 || br > 0.05) r.analogue = true;
-    if (r.analogue) { r.steer = st; r.throttle = th; r.brake = br; r.handbrake = Math.max(r.handbrake, p.buttons[0]?.pressed || p.buttons[1]?.pressed ? 1 : 0); }
-    const MAP: Record<number, string> = { 5: 'up', 4: 'down', 3: 'camera', 9: 'pause', 8: 'reset', 2: 'up' }; p.buttons.forEach((b, i) => { if (b.pressed && !this.padPrev[i] && MAP[i]) this.onAction(MAP[i]); this.padPrev[i] = b.pressed; });
+  /** Once per picture, also while a menu is open. */
+  poll(dt = 1 / 60): void {
+    const r = this.raw; if (!this.menu) { r.left = this.k('ArrowLeft', 'KeyA'); r.right = this.k('ArrowRight', 'KeyD'); r.up = this.k('ArrowUp', 'KeyW'); r.down = this.k('ArrowDown', 'KeyS'); r.handbrake = this.k('Space'); }
+    const p = navigator.getGamepads?.().find(g => g && g.connected && g.axes.length >= 2); if (!p) { this.look.x = this.look.y = 0; this.padPrev = []; return; }
+    if (this.padName !== p.id) { this.padName = p.id; this.onPad(padKind(p.id)); }
+    const s = readPad(p), on = s.b.map(v => v > 0.5), first = this.padPrev.length === 0, map = this.menu ? PAD_MENU : PAD_ACTIONS;
+    if (this.menu) { // the left stick also moves through the menu, repeating while held
+      this.stickWait -= dt; const a = s.ly < -0.6 ? 'menu-up' : s.ly > 0.6 ? 'menu-down' : s.lx < -0.7 ? 'menu-left' : s.lx > 0.7 ? 'menu-right' : ''; if (!a) this.stickWait = 0; else if (this.stickWait <= 0) { this.stickWait = 0.24; this.onAction(a); } this.look.x = this.look.y = 0;
+    } else {
+      const st = -dead(s.lx, 0.07), th = s.b[7], br = s.b[6]; if (Math.abs(st) > 0.05 || th > 0.05 || br > 0.05) r.analogue = true; if (r.analogue) { r.steer = st; r.throttle = th; r.brake = br; r.handbrake = Math.max(r.handbrake, on[0] ? 1 : 0); }
+      this.look.x = dead(s.rx, 0.15); this.look.y = dead(s.ry, 0.15);
+    }
+    // One press, one action. The button that closed a menu must not act on the road as well
+    const was = this.padPrev; this.padPrev = on; if (!first) on.forEach((b, i) => { if (b && !was[i] && map[i]) this.onAction(map[i]); });
   }
   rumble(strong: number, weak: number): void {
     const p = navigator.getGamepads?.().find(g => g && g.connected) as (Gamepad & { vibrationActuator?: { playEffect(t: string, o: object): Promise<unknown> } }) | undefined; if (!this.raw.analogue || !p?.vibrationActuator) return; p.vibrationActuator.playEffect('dual-rumble', { duration: 60, strongMagnitude: Math.min(1, strong), weakMagnitude: Math.min(1, weak) }).catch(() => undefined);
   }
 }
-const KEYMAP: Record<string, string> = { KeyC: 'camera', KeyR: 'reset', KeyE: 'up', KeyQ: 'down', ShiftLeft: 'up', ControlLeft: 'down', KeyM: 'gearbox', KeyL: 'lamps', KeyH: 'assist', KeyP: 'pause', Escape: 'pause', KeyF: 'fps', Enter: 'start' };

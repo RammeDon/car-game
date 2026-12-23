@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
-import { AutoDriver, KeyboardBot, PadBot } from '../../src/game/autodriver.ts';
+import { AutoDriver, KeyboardBot, PadBot, SkilledBot } from '../../src/game/autodriver.ts';
+import type { Aids } from '../../src/game/aids.ts';
 import { Control } from '../../src/game/control.ts';
 import { Limits } from '../../src/game/limits.ts';
 import { Stage } from '../../src/game/stage.ts';
@@ -7,17 +8,17 @@ import { DT, Sim } from '../../src/physics/sim.ts';
 
 export const loadStage = () => new Stage(JSON.parse(readFileSync('public/assets/stage/stage.json', 'utf8')));
 
-export async function drive(kind: 'ideal' | 'keyboard' | 'pad', pace: number, limit = 420, trace = false, tune: Partial<Control['tune']> = {}, lead?: number, assist?: number) {
+export async function drive(kind: 'ideal' | 'keyboard' | 'pad' | 'skilled', pace: number, limit = 420, trace = false, tune: Partial<Control['tune']> = {}, lead?: number, aids?: Partial<Aids>) {
   const stage = loadStage(), sim = await Sim.create(stage), car = sim.car;
   const p = stage.place(stage.data.startS, 0); car.reset(p.x, p.z, p.yaw);
-  const ctl = new Control(); Object.assign(ctl.tune, tune); const bot = kind === 'ideal' ? new AutoDriver(stage, car, pace) : kind === 'pad' ? new PadBot(stage, car, pace) : new KeyboardBot(stage, car, pace, () => ctl.intent);
-  if (assist !== undefined) ctl.assistPad = assist;
+  const ctl = new Control(); Object.assign(ctl.tune, tune); const bot = kind === 'ideal' ? new AutoDriver(stage, car, pace) : kind === 'pad' ? new PadBot(stage, car, pace) : kind === 'skilled' ? new SkilledBot(stage, car, pace) : new KeyboardBot(stage, car, pace, () => ctl.intent);
+  if (aids) Object.assign(ctl.aids, aids);
   if (lead !== undefined && bot instanceof KeyboardBot) bot.lead = lead;
   let t = 0, maxOff = 0, offTime = 0, maxDrift = 0, air = 0, top = 0, spins = 0, nan = false, resets = 0, slideTime = 0; const log: string[] = []; let spun = false; const limits = new Limits(stage); limits.reset(stage.data.startS); let sent = 0, warned = 0;
   while (t < limit && bot.s < stage.data.finishS) {
     bot.update(DT);
     if (bot instanceof KeyboardBot) ctl.update(car, { left: +bot.left, right: +bot.right, up: +bot.up, down: +bot.down, handbrake: 0, analogue: false, steer: 0, throttle: 0, brake: 0 }, DT);
-    if (bot instanceof PadBot) ctl.update(car, { left: 0, right: 0, up: 0, down: 0, handbrake: 0, analogue: true, steer: bot.steer, throttle: bot.throttle, brake: bot.brake }, DT);
+    if (bot instanceof PadBot || bot instanceof SkilledBot) ctl.update(car, { left: 0, right: 0, up: 0, down: 0, handbrake: 0, analogue: true, steer: bot.steer, throttle: bot.throttle, brake: bot.brake }, DT);
     sim.step(); t += DT;
     if (!Number.isFinite(car.px + car.vy + car.wy)) { nan = true; break; }
     const verdict = limits.update(car, DT); if (verdict === 'warn') warned += DT; else if (verdict !== 'ok') { sent++; log.push(`${verdict} s=${bot.s.toFixed(0)}`); limits.reset(bot.s); }

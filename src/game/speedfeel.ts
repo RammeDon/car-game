@@ -5,8 +5,8 @@
 export const LEVELS: Record<string, number> = { off: 0, normal: 0.5, strong: 1 };
 export const FROM = 50 / 3.6, FULL = 140 / 3.6;
 export const FEEL = {
-  /** Lens: degrees wider. Camera: metres closer and lower. */
-  fov: 10, closer: 0.95, lower: 0.34, ahead: 2.2,
+  /** Lens: degrees wider. Camera: metres closer, and higher, so that the road ahead stays in view over the roof. */
+  fov: 10, closer: 0.80, higher: 0.26, ahead: 2.2,
   /** Metres the camera falls back per m/s2 of acceleration, and closes in under braking. */
   spring: 0.055,
   /** Radians of lean per m/s2 in corners, fine shake from the gravel, slow sway, nod on gear changes and bangs. */
@@ -18,7 +18,7 @@ export const FEEL = {
   /** Specks in the air (how visible), leaves whirled up per second. */
   specks: 0.38, leaves: 30,
   /** Sound: extra wind, air rushing past trees and poles. */
-  wind: 1.9, pass: 1,
+  wind: 0.35, pass: 1,
 };
 /** 0..level for a speed in m/s. */
 export function rush(speed: number, level = 1): number { const t = Math.max(0, Math.min(1, (speed - FROM) / (FULL - FROM))); return level * t * t * (3 - 2 * t); }

@@ -32,6 +32,8 @@ class Modes { private r: { a: number; b: number; g: number; y1: number; y2: numb
 interface Cylinder { phase: number; delay: number; gain: number; age: number; amp: number; rise: number; fall: number; line: Delay; lp: LP; jitter: number }
 
 export class CarSynth {
+  /** Set to 0 to measure how loud the wind is. */
+  windLevel = 1;
   s = defaultState(); private t = defaultState(); private rnd = new Rand(); private crank = 0; private cyl: Cylinder[]; private pipe: Delay; private pipe2: Delay; private pLP: LP; private p2LP: LP; private turboLP: LP; private out: LP; private outHP: LP; private body: SVF[]; private flowBP: SVF; private raspBP: SVF; private intakeA: SVF; private intakeB: SVF; private mechBP: SVF; private inLP: LP; private inLP2: LP; private bark: SVF;
   private bo = 0; private boPhase = 0; private boBP: SVF; private wp1 = 0; private wp2 = 0; private wnBP: SVF; private gp = 0; private dp = 0; private gearLP: LP;
   private roll: { lo: SVF; mid: SVF; hi: SVF; scrub: SVF; pan: Modes; tick: SVF; hit: number; crunch: number; lp: LP }[]; private wind: LP; private wind2: SVF; private air = new Rand(); private rushL: SVF; private rushR: SVF; private gust = 0; private gustTo = 0; private clunk: Modes; private clunkIn = 0; private tail: Delay[]; private tailLP: LP[]; private dcL = 0; private dcR = 0; private dxL = 0; private dxR = 0; private lim = 1; private limSlow = 1; private idleHunt = 0;
@@ -83,8 +85,8 @@ export class CarSynth {
       const cab = this.body[0].band(e) * 1.15 + this.body[1].band(e) * 0.95 + this.body[2].band(e) * 0.62 + this.body[3].band(e) * 0.46 + this.body[4].band(e) * 0.62;
       // ---- Intake, valve gear, turbo ----
       const intake = (this.intakeA.band(inEv * 0.5 + w * 0.25) * 0.9 + this.intakeB.band(w * (0.3 + inEv)) * 0.9) * (0.10 + 0.90 * load) * (0.25 + 0.75 * rev); const mech = this.mechBP.band(w * (0.35 + 1.4 * inEv)) * (0.030 + 0.075 * rev);
-      this.wp1 += whistle / sr; if (this.wp1 > 1) this.wp1 -= 1; this.wp2 += whistle * 0.503 / sr; if (this.wp2 > 1) this.wp2 -= 1; let tb = (Math.sin(TAU * this.wp1) * 0.55 + Math.sin(TAU * this.wp2) * 0.22 + this.wnBP.band(w) * 2.2) * wAmp;
-      if (this.bo > 0.003) { this.boPhase += 27 / sr; const fl = 0.35 + 0.65 * Math.max(0, Math.sin(TAU * this.boPhase)) ** 0.6; tb += this.boBP.band(rnd.next()) * this.bo * fl * 0.55; this.bo *= 1 - 1 / (sr * 0.15); }
+      this.wp1 += whistle / sr; if (this.wp1 > 1) this.wp1 -= 1; this.wp2 += whistle * 0.503 / sr; if (this.wp2 > 1) this.wp2 -= 1; let blow = 0; const tb = (Math.sin(TAU * this.wp1) * 0.55 + Math.sin(TAU * this.wp2) * 0.22 + this.wnBP.band(w) * 2.2) * wAmp;
+      if (this.bo > 0.003) { this.boPhase += 27 / sr; const fl = 0.35 + 0.65 * Math.max(0, Math.sin(TAU * this.boPhase)) ** 0.6; blow = this.boBP.band(rnd.next()) * this.bo * fl * 0.55; this.bo *= 1 - 1 / (sr * 0.15); }
       // ---- Straight-cut gears ----
       this.gp += mesh / sr; if (this.gp > 1) this.gp -= 1; this.dp += diff / sr; if (this.dp > 1) this.dp -= 1; const g1 = Math.sin(TAU * this.gp + 0.35 * Math.sin(TAU * this.dp)), gear = this.gearLP.run((g1 * 0.55 + Math.sin(TAU * 2 * this.gp + 0.6) * 0.30 + Math.sin(TAU * 3 * this.gp) * 0.13 + Math.sin(TAU * this.dp) * 0.35) * gAmp);
       // ---- Road: rolling roar, crunch, stones against the floor ----
@@ -95,9 +97,9 @@ export class CarSynth {
         const out = lo * (0.50 + 0.75 * ins) + md * (0.60 - 0.22 * ins) + hi * (0.55 - 0.35 * ins) + sc * 0.95 + pan * (0.085 + 0.09 * ins) + tick * (0.40 + 0.25 * ins); if (q) rr = z.lp.run(out); else rl = z.lp.run(out);
       }
       // ---- Wind, gearbox knocks ----
-      const wd = (this.wind.run(w) * 1.6 + this.wind2.band(w) * 0.12) * spN * spN * (0.30 + 0.30 * ins) * (1 + s.gale * (1 + this.gust)); const pl = flow ? this.rushL.band(this.air.next()) * s.passL * spN * (3.0 - 0.9 * ins) : 0, pr = flow ? this.rushR.band(this.air.next()) * s.passR * spN * (3.0 - 0.9 * ins) : 0; const cl = this.clunk.run(this.clunkIn * 9); this.clunkIn = 0;
+      const wd = (this.wind.run(w) * 1.6 + this.wind2.band(w) * 0.12) * spN * spN * (0.126 + 0.050 * ins) * (1 + s.gale * (1 + this.gust)) * this.windLevel; const pl = flow ? this.rushL.band(this.air.next()) * s.passL * spN * (0.62 - 0.22 * ins) : 0, pr = flow ? this.rushR.band(this.air.next()) * s.passR * spN * (0.62 - 0.22 * ins) : 0; const cl = this.clunk.run(this.clunkIn * 9); this.clunkIn = 0;
       // ---- Mix ----
-      const bk = this.bark.band(e), exOut = e * 0.95 + bk * 1.5 + rasp * 0.55, engIn = this.inLP.run(e) * 0.42 + bk * 2.0 + cab * 0.85 + this.inLP2.run(intake) * 0.55 + rasp * 0.10, eng = exOut * (1 - ins) + engIn * ins + intake * (0.32 * (1 - ins)) + mech * (0.14 + 0.60 * ins), common = eng * 0.66 + tb * (0.80 + 0.35 * ins) + gear * (0.045 + 0.155 * ins) + wd + cl * (0.10 + 0.26 * ins);
+      const bk = this.bark.band(e), exOut = e * 0.95 + bk * 1.5 + rasp * 0.55, engIn = this.inLP.run(e) * 0.42 + bk * 2.0 + cab * 0.85 + this.inLP2.run(intake) * 0.55 + rasp * 0.10, eng = exOut * (1 - ins) + engIn * ins + intake * (0.32 * (1 - ins)) + mech * (0.14 + 0.60 * ins), common = eng * 0.66 + tb * (2.6 - 1.45 * ins) + blow * (1.35 - 0.20 * ins) + gear * (0.045 + 0.155 * ins) + wd + cl * (0.10 + 0.26 * ins);
       // Trees around the road scatter the sound back, only heard outside
       let wet = 0; const dry = (exOut * 0.5 + (rl + rr) * 0.12) * (1 - ins); for (let q = 0; q < 4; q++) { const y = this.tailLP[q].run(this.tail[q].read(this.tail[q].buf.length > 4 ? Math.round([1511, 1867, 2293, 2777][q] * sr / 48000) : 1)); this.tail[q].push(dry * 0.5 + y * 0.46 * (q & 1 ? -1 : 1) + wet * 0.12); wet += y * (q < 2 ? 1 : 0.8); }
       let l = common + rl * 0.80 + rr * 0.30 + wet * 0.11 + pl + pr * 0.18, r = common + rr * 0.80 + rl * 0.30 + wet * -0.09 + pr + pl * 0.18;

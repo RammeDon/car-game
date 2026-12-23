@@ -75,6 +75,18 @@ export class PadBot {
   }
 }
 
+/** A practised driver with every aid off: finds the opposite lock alone, 0.15 s late, through a stick that moves the wheel directly. */
+export class SkilledBot {
+  steer = 0; throttle = 0; brake = 0; private ideal: AutoDriver; private queue: [number, number, number][] = [];
+  constructor(stage: Stage, private car: Vehicle, pace: number, private delay = 0.15) { this.ideal = new AutoDriver(stage, car, pace); }
+  get s(): number { return this.ideal.s; } get offRoad(): number { return this.ideal.offRoad; } get stuck(): boolean { return this.ideal.stuck; }
+  update(dt: number): void {
+    const c = this.car, keep = { ...c.input }; this.ideal.update(dt); const w = { ...c.input }; Object.assign(c.input, keep);
+    this.queue.push([Math.sign(w.steer) * Math.abs(w.steer) ** (1 / 1.35), w.throttle * 0.9, w.brake * 0.8]);
+    if (this.queue.length > this.delay / dt) { const q = this.queue.shift()!, k = Math.min(1, dt / 0.04); this.steer += (q[0] - this.steer) * k; this.throttle += (q[1] - this.throttle) * k; this.brake += (q[2] - this.brake) * k; }
+  }
+}
+
 /**
  * A person on a keyboard: on/off keys, about 0.2 s reaction, nine decisions per second.
  * Tests that the car is drivable without analogue control.

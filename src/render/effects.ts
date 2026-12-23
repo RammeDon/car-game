@@ -17,7 +17,7 @@ function puffTexture(): THREE.CanvasTexture {
   g.putImageData(im, 0, 0); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.NoColorSpace; t.flipY = false; return t;
 }
 
-class Pool {
+export class Pool {
   readonly mesh: THREE.Mesh; readonly a: THREE.InstancedBufferAttribute; readonly b: THREE.InstancedBufferAttribute; readonly geo: THREE.InstancedBufferGeometry; n = 0;
   constructor(base: THREE.BufferGeometry, mat: THREE.Material, readonly cap: number) {
     const g = this.geo = new THREE.InstancedBufferGeometry(); g.index = base.index; for (const k of Object.keys(base.attributes)) g.setAttribute(k, base.attributes[k]);
@@ -64,6 +64,8 @@ export class Effects {
 
   clear(): void { this.puffs.length = this.stones.length = this.leaves.length = 0; for (const t of this.trail) { t.pos.fill(0); t.col.fill(0); t.mesh.geometry.attributes.position.needsUpdate = true; t.mesh.geometry.attributes.mark.needsUpdate = true; t.last.set(1e9, 0, 0); } }
 
+  /** A small dark puff, for the exhaust. */
+  puff(x: number, y: number, z: number, vx: number, vy: number, vz: number, a: number): void { if (this.puffs.length < this.maxPuffs) this.puffs.push({ x, y, z, vx, vy, vz, age: 0, life: 0.7 + this.R() * 0.6, s0: 0.16, s1: 0.75 + 0.5 * a, rot: this.R() * 6.28, vr: this.R() - 0.5, a: 0.30 * a, f: Math.floor(this.R() * 4), wet: 1 }); }
   /** Called after every physics step. */
   emit(car: Vehicle): void {
     const R = () => this.R(), sp = car.speed;

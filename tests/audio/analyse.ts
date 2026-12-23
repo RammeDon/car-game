@@ -14,3 +14,9 @@ export function spectrum(x: Float32Array, N = 8192): Float64Array {
 function fft(re: Float64Array, im: Float64Array): void { const n = re.length; for (let i = 1, j = 0; i < n; i++) { let b = n >> 1; for (; j & b; b >>= 1) j ^= b; j ^= b; if (i < j) { [re[i], re[j]] = [re[j], re[i]]; [im[i], im[j]] = [im[j], im[i]]; } } for (let l = 2; l <= n; l <<= 1) { const a = -2 * Math.PI / l, wr = Math.cos(a), wi = Math.sin(a); for (let i = 0; i < n; i += l) { let cr = 1, ci = 0; for (let k = 0; k < l / 2; k++) { const p = i + k, q = p + l / 2, tr = re[q] * cr - im[q] * ci, ti = re[q] * ci + im[q] * cr; re[q] = re[p] - tr; im[q] = im[p] - ti; re[p] += tr; im[p] += ti; const nr = cr * wr - ci * wi; ci = cr * wi + ci * wr; cr = nr; } } } }
 export const centroid = (P: Float64Array, N = 8192): number => { let a = 0, b = 0; for (let i = 2; i < P.length; i++) { const m = Math.sqrt(P[i]); a += m * i * SR / N; b += m; } return a / b; };
 export const rms = (x: Float32Array) => Math.sqrt(x.reduce((a, v) => a + v * v, 0) / x.length);
+
+/** Loudness in LUFS, as ears weigh it (ITU-R BS.1770, 48 kHz), without the first second. */
+export function loudness(l: Float32Array, r: Float32Array): number {
+  const bq = (x: Float32Array, b: number[], a: number[]) => { const y = new Float32Array(x.length); let x1 = 0, x2 = 0, y1 = 0, y2 = 0; for (let i = 0; i < x.length; i++) { const v = b[0] * x[i] + b[1] * x1 + b[2] * x2 - a[0] * y1 - a[1] * y2; x2 = x1; x1 = x[i]; y2 = y1; y1 = v; y[i] = v; } return y; }; let q = 0;
+  for (const c of [l, r]) { const f = bq(bq(c, [1.53512485958697, -2.69169618940638, 1.19839281085285], [-1.69065929318241, 0.73248077421585]), [1, -2, 1], [-1.99004745483398, 0.99007225036621]); for (let i = SR; i < f.length; i++) q += f[i] ** 2 / (f.length - SR); } return -0.691 + 10 * Math.log10(q + 1e-12);
+}

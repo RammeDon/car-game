@@ -1,4 +1,5 @@
 import type { Vehicle } from '../physics/vehicle.ts';
+import { type Aids, PRESETS } from './aids.ts';
 
 export interface RawInput {
   /** Digital keys, 0/1. */
@@ -12,7 +13,7 @@ export interface RawInput {
  * (how hard to turn), the hands find the wheel angle: the angle the corner needs at this speed, plus
  * opposite lock when the car slides more than the player is asking for. That is also what the car
  * itself does: caster and tyre trail pull the front wheels towards the direction of travel.
- * `assist` sets how large a slide may get before it is caught.
+ * How much of this happens is up to the player, see `aids.ts`. With everything off the wheel simply follows the keys or the stick.
  */
 export class Control {
   steer = 0; throttle = 0; brake = 0;
@@ -20,9 +21,9 @@ export class Control {
   intent = 0;
   /** How far the driver's foot has eased off to keep the wheels turning. */
   foot = 1;
-  assistKeys = 1; assistPad = 1;
-  /** Slide angle accepted at full request (rad), extra lock per m/s2, and how firmly a slide within that limit is held. */
-  tune = { slide: 0.32, lock: 0.024, hold: 0.30, damp: 0.08, grip: 8.2 };
+  aids: Aids = { ...PRESETS.full }; private ease = 1; private aim = 0;
+  /** Extra lock per m/s2, how firmly a slide within the allowed angle is held, yaw damping, and the cornering the tyres can give. */
+  tune = { lock: 0.024, hold: 0.30, damp: 0.08, grip: 8.2, /** Slides: share of the travel direction the wheels follow, how hard they turn the car, how quickly the angle is reached. */ follow: 0.60, turn: 0.42, reach: 3.6, /** Limits: rad/s of extra turning, rad/s of change in the wanted angle. */ quick: 1.0, swing: 1.2 };
   update(car: Vehicle, raw: RawInput, dt: number): void {
     const v = Math.max(0.1, car.speed), max = car.p.maxSteer, L = car.p.wheelbase;
     const key = raw.left - raw.right;
@@ -32,22 +33,32 @@ export class Control {
     } else {
       // A tap is a small correction, holding builds to full. Reversing is quicker than winding on.
       const reversing = key !== 0 && Math.sign(key) !== Math.sign(this.intent);
-      const st = (key === 0 ? 4.2 : reversing ? 6.5 : 2.7) * dt;
+      const st = (key === 0 ? 4.2 : reversing ? 6.5 : 2.7) * dt * (1 - 0.35 * (1 - this.aids.limit) * Math.min(1, v / 35)); // unlimited lock needs calmer hands at speed
       this.intent += Math.max(-st, Math.min(st, key - this.intent));
     }
-    const u = this.intent, assist = raw.analogue ? this.assistPad : this.assistKeys;
-    const kMax = Math.tan(max) / L, kGrip = this.tune.grip / (v * v);
+    const u = this.intent, A = this.aids, T = this.tune;
+    const kMax = Math.tan(max) / L, kGrip = T.grip / (v * v);
     const kappa = u * kMax * kGrip / Math.hypot(kMax, kGrip);
-    const base = Math.atan(L * kappa) + this.tune.lock * kappa * v * v;
     const fade = Math.min(1, Math.max(0, (v - 3) / 6)) * (car.speedForward > 0 ? 1 : 0);
-    // Caster pulls the front wheels towards the direction of travel in any car. Steering into the corner holds a slide against
-    // that pull: about 18 degrees with full help, far more with less, down to a spin if the player asks for it.
-    const allowed = -u * this.tune.slide * (1 + 2.2 * (1 - assist)), slide = car.driftAngle;
-    const excess = slide * allowed > 0 ? Math.sign(slide) * Math.max(0, Math.abs(slide) - Math.abs(allowed)) : slide;
-    // The corner request fades as the slide grows past that, so holding the key never forces a spin
-    const over = Math.min(1, Math.abs(excess) / 0.45) * assist;
-    const hands = (excess + (slide - excess) * this.tune.hold - (car.yawRate - kappa * v) * this.tune.damp * (0.4 + 0.6 * assist)) * fade;
-    const want = Math.max(-1, Math.min(1, (base * (1 - over) + hands) / max));
+    // Caster pulls the front wheels towards the direction of travel in any car. Steering into the corner holds a slide against that pull, up to the allowed angle.
+    const allowed = -u * A.angle, slide = car.driftAngle, into = slide * allowed > 0;
+    const excess = into ? Math.sign(slide) * Math.max(0, Math.abs(slide) - Math.abs(allowed)) : slide;
+    const grip = Math.atan(L * kappa) + T.lock * kappa * v * v, base = grip * A.limit + u * max * (1 - A.limit); let want: number;
+    if (A.angle > 0.4 && A.counter > 0) {
+      // Slides: up to half the request is clean cornering, beyond that it asks for a slide angle, a little less at high speed. The hands turn
+      // the car into the corner until the angle is there and hold it there; letting go of the wheel asks for zero and straightens the car.
+      // The handbrake asks for more: the tail comes round until the car points where the road goes.
+      const q = Math.abs(u), yank = raw.handbrake > 0.5 && q > 0.3 ? 1 : 0, big = yank || Math.max(0, Math.min(1, (q - 0.45) / 0.5)), wish = -Math.sign(u) * (0.15 * Math.min(1, q / 0.45) + (A.angle * (1 + 0.35 * yank) * Math.max(0.5, Math.min(1, 1 - (v - 24) / 45)) - 0.15) * big * big * (3 - 2 * big));
+      // The angle builds up instead of jumping, and the car never turns faster than hands can catch, or it swings round on the way back
+      const sure = raw.analogue ? 1.5 : 1, quick = T.quick * (sure + yank), swing = T.swing * (raw.analogue ? 2.5 : 1 + 1.5 * yank) * dt; /* a key is all or nothing, a full stick is meant */ this.aim += Math.max(-swing, Math.min(swing, wish - this.aim)); const spinUp = Math.max(-quick, Math.min(quick, T.reach * (slide - this.aim)));
+      const path = (car.accelLat * Math.cos(slide) - car.accelLong * Math.sin(slide)) / Math.max(4, v), servo = T.follow * slide + T.turn * (path - car.yawRate + spinUp) + grip * (1 - Math.min(1, Math.abs(slide) / 0.3)) * (1 - big);
+      want = (servo * fade + base * (1 - fade)) * A.counter / max + u * (1 - A.counter);
+    } else {
+      // The corner request fades as the slide grows past the allowed angle, so holding the key never forces a spin
+      const over = Math.min(1, Math.abs(excess) / 0.45) * A.counter, hands = (excess + (slide - excess) * T.hold - (car.yawRate - kappa * v) * T.damp) * fade * A.counter;
+      want = (base * (1 - over) + hands) / max;
+    }
+    want = Math.max(-1, Math.min(1, want));
     const step = 3.4 * dt; this.steer += Math.max(-step, Math.min(step, want - this.steer));
     const tgtT = raw.analogue ? raw.throttle : raw.up, tgtB = raw.analogue ? raw.brake : raw.down;
     const ramp = (cur: number, t: number, up: number, dn: number) => cur + Math.max(-dn * dt, Math.min(up * dt, t - cur));
@@ -58,8 +69,10 @@ export class Control {
     // nothing about how hard the car can still brake.
     const axle = (a: number): number => { let q = 0, n = 1; for (let k = a; k < a + 2; k++) { const w = car.wheels[k]; q += (1 - Math.max(0, car.drive.w[k]) * car.tyre.radius / Math.max(1, Math.abs(car.speedForward))) * w.fz; n += w.fz; } return q / n; };
     const turn = Math.min(1, Math.abs(u)), slideNow = Math.min(1, Math.max(0, Math.abs(car.driftAngle) - 0.10) / 0.25), slip = Math.max(axle(0), axle(2)), best = (0.40 - 0.17 * turn) * (1 - 0.8 * slideNow);
-    if (v > 3) this.foot = Math.max(0.40 - 0.35 * slideNow, Math.min(1, this.foot + Math.max(-12, Math.min(5, (best - slip) * 40)) * dt * assist)); else this.foot = Math.min(1, this.foot + 4 * dt);
-    if (this.brake < 0.05) this.foot = 1;
+    if (v > 3) this.foot = Math.max(0.40 - 0.35 * slideNow, Math.min(1, this.foot + Math.max(-12, Math.min(5, (best - slip) * 40)) * dt * A.brake)); else this.foot = Math.min(1, this.foot + 4 * dt);
+    if (this.brake < 0.05 || A.brake === 0) this.foot = 1;
+    // Throttle foot: a little wheelspin is quick on gravel, a lot only digs
+    { let q = 0, n = 1; for (let k = 0; k < 4; k++) { const w = car.wheels[k]; q += (car.drive.w[k] * car.tyre.radius - car.speedForward) / Math.max(4, Math.abs(car.speedForward)) * w.fz; n += w.fz; } const spin = q / n; this.ease = Math.max(0.25, Math.min(1, this.ease + Math.max(-9, Math.min(3.5, (0.13 - spin) * 45)) * dt)); if (A.traction === 0 || this.throttle < 0.05) this.ease = 1; }
     const i = car.input; i.steer = this.steer; i.handbrake = raw.handbrake;
     // Reverse: brake pedal at standstill selects reverse, as players expect with an automatic gearbox
     if (car.autoShift) {
@@ -69,6 +82,6 @@ export class Control {
       else if (car.gear === 0) car.shift(this.brake > 0.5 ? -1 : 1);
       if (car.gear === -1) { i.throttle = this.brake; i.brake = this.throttle; return; }
     }
-    i.throttle = this.throttle; i.brake = this.brake * this.foot;
+    i.throttle = this.throttle * (1 - (1 - this.ease) * A.traction); i.brake = this.brake * this.foot;
   }
 }
