@@ -8,6 +8,7 @@ import { crash, jump, lift, type Scene, stage } from '../audio/scenes.ts';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const SCENES: Record<string, [boolean, () => Promise<Scene>]> = {
   bangs: [false, () => lift(11)], bangs_cockpit: [true, () => lift(11, 3.2, true)], stage: [false, () => stage(45, 24)], stage_cockpit: [true, () => stage(45, 24, true)],
+  fast: [false, () => stage(3320, 13)], fast_cockpit: [true, () => stage(3320, 13, true)],
   tree_25: [false, () => crash(25)], tree_60: [false, () => crash(60)], tree_60_cockpit: [true, () => crash(60, 'tree', 0.4, true)], rock_60: [false, () => crash(60, 'rock')], jump: [false, () => jump()], jump_cockpit: [true, () => jump(90, true)],
 };
 const out = process.argv[2] ?? '.shots', names = process.argv.length > 3 ? process.argv.slice(3) : Object.keys(SCENES); mkdirSync(out, { recursive: true });

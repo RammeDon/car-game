@@ -115,6 +115,13 @@ export function buildScatter(stage: Stage): Scatter {
     else { if (m < -0.35 || Y() > 1.12 - den * 0.8) continue; kind = vnoise(q.x / 23, q.z / 23, 53) + (Y() - 0.5) * 0.9 > 0.3 ? 2 : Y() < 0.5 ? 0 : 1; scale = (den < 0.42 ? 0.85 : 0.7) + sc * 0.65; }
     plants.push(q.x, y, q.z, scale, Y() * 6.2832, kind, Y(), 0);
   }
+  // Tall grass, ferns and twigs right at the edge, close enough to rush past the window
+  for (let s = 6; s < stage.n - 6; s++) for (const side of [-1, 1]) {
+    if (spectators(s)) continue; for (let k = 0; k < 3; k++) {
+      const u = Y(), e = u < 0.80 ? 0.35 + Y() * 0.75 : 0.9 + Y() * 1.4, q = stage.place(s + Y() - 0.5, side * (stage.at(stage.w, s) / 2 + e)), m = vnoise(q.x / 7, q.z / 7, 51); if (m < -0.4 || !stage.project(q.x, q.z, p) || p.dist < stage.at(stage.w, p.s) / 2 + 0.3) continue;
+      const kind = u < 0.80 ? (vnoise(q.x / 23, q.z / 23, 53) + (Y() - 0.5) > 0 ? 2 : 1) : u < 0.90 ? 4 + Math.floor(Y() * 4) : u < 0.95 ? 8 + Math.floor(Y() * 4) : 29 + Math.floor(Y() * 3); plants.push(q.x, stage.shape(q.x, q.z) - 0.02, q.z, kind < 3 ? 0.95 + Y() * 0.45 : kind < 8 ? 0.7 + Y() * 0.5 : 0.35 + Y() * 0.4, Y() * 6.2832, kind, Y(), 0);
+    }
+  }
   // Canopy density to open-sky fraction, two blur radii: the crowns overhead and the walls of trees beside
   const gn = WORLD / 2, dens = new Float32Array(gn * gn);
   for (let i = 0; i < trees.length; i += STRIDE) {

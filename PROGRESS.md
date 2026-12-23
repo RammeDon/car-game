@@ -155,3 +155,19 @@ The player liked the engine, the gravel and the handling. To fix: bangs like a b
   Pushing it further made the tail step out, so it stays there.
 - The first version made the simulated keyboard player spin more often under braking. Brake balance moved from 66 to 70 % front; over eight extra paces it now
   needs 3 resets, exactly as many as before.
+
+## Feedback round 2: walls, stage limit, sense of speed
+- **The earth walls** came from one term in the ground formula. The road has a slight crown, so its height falls with the square of the distance from the middle.
+  That was never limited to the road: 40 m out the ground lay 19 m too low, and there the drawing changed over to the natural hills. 88 % of the roadside had
+  a step of more than 10 m. The tyres followed the low ground, the eyes saw the high one. My tests only looked at the road itself, so I never noticed.
+- Now the crown ends with the road, and drawing and tyres use one rule everywhere. Between two legs of a hairpin the ground passes smoothly from one road height
+  to the other. About 4,000 places where parts of the stage meet fit within 1 cm.
+- About 20,000 trees that were buried in the walls stand on the hills again. Clearings are overgrown with grass, young trees and stumps. Plants reach 36 m instead
+  of 15 m. The longest stretch without a tree went from 90 m to under 30 m.
+- **Stage limit:** warning at 11 m from the road edge, fade and return at 15 m, +10 s. The same for shortcuts (more than 30 m gained), three seconds on the roof, and the
+  R key. Split times include penalties. The simulated keyboard and gamepad players are never sent back.
+- **Speed:** every strength is in `src/game/speedfeel.ts`. Zero up to 50 km/h, complete at 140. Compared with the version before: camera identical at 30 and 50 km/h,
+  the picture rushes past 14 % faster at 100 and 28 % faster at 140 km/h. Engine and gravel sound are identical sample by sample.
+- First try of the light trails looked like laser beams (too long, hard edges). Now soft, fading within 2.4 m, brighter under braking.
+- Passing trees were first 20 dB too quiet to hear beside the engine. Measured and raised.
+- Cost: 7 to 29 % more triangles than before, draw calls about the same. The real frame rate only shows on the player's PC.

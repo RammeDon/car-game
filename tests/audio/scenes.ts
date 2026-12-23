@@ -5,19 +5,22 @@ import type { SoundEvent, SoundState } from '../../src/audio/synth.ts';
 import { DT, type Obstacle, Sim } from '../../src/physics/sim.ts';
 import { TestGround } from '../../src/physics/surface.ts';
 import { loadStage } from '../physics/stagedrive.ts';
+import { Passing } from '../../src/audio/passing.ts';
+import { buildScatter } from '../../src/game/scatter.ts';
 export interface Frame { state: Partial<SoundState>; synth: SoundEvent[]; clips: ClipEvent[] }
 export interface Scene { frames: Frame[]; log: { t: number; e: ClipEvent; rpm: number; kmh: number }[] }
 
 /** Rapier's clean-up can crash when finished worlds are collected while others run, so hold on to them. */
 const keep: Sim[] = [];
-async function run(sim: Sim, secs: number, inside: boolean, drive: (t: number) => void): Promise<Scene> {
-  keep.push(sim); const feed = new SoundFeed(), frames: Frame[] = [], log: Scene['log'] = [];
+async function run(sim: Sim, secs: number, inside: boolean, drive: (t: number) => void, beside: Passing | null = null): Promise<Scene> {
+  keep.push(sim); const feed = new SoundFeed(); feed.passing = beside; const frames: Frame[] = [], log: Scene['log'] = [];
   for (let i = 0; i < secs / DT; i++) { const t = i * DT; drive(t); sim.step(); feed.step(sim); if (i % 2) { const e = feed.take(); for (const q of e.clips) log.push({ t: t - DT + q.at, e: q, rpm: sim.car.engine.rpm, kmh: sim.car.speed * 3.6 }); frames.push({ state: { ...feed.state(sim, inside), volume: 0.8 }, synth: e.synth, clips: e.clips }); } }
   return { frames, log };
 }
-/** The scripted driver on the real stage. */
+let beside: Passing | undefined;
+/** The scripted driver on the real stage, with the trees that stand beside it. */
 export async function stage(from: number, secs: number, inside = false, pace = 0.92): Promise<Scene> {
-  const st = loadStage(), sim = await Sim.create(st), c = sim.car, p = st.place(from, 0), bot = new AutoDriver(st, c, pace); c.reset(p.x, p.z, p.yaw, from > 60 ? 22 : 0, from > 60 ? 3 : 1); return run(sim, secs, inside, () => bot.update(DT));
+  const st = loadStage(), sim = await Sim.create(st), c = sim.car, p = st.place(from, 0), bot = new AutoDriver(st, c, pace); c.reset(p.x, p.z, p.yaw, from > 60 ? 22 : 0, from > 60 ? 3 : 1); beside ??= new Passing(buildScatter(st).obstacles.filter(o => o.h > 2).map(o => ({ x: o.x, z: o.z, size: Math.min(1, 0.35 + o.r * 4) }))); return run(sim, secs, inside, () => bot.update(DT), beside);
 }
 /** Straight road: full throttle through the gears, lift at `lift` seconds, again after two more. */
 export async function lift(secs = 7, at = 3.2, inside = false, v = 14): Promise<Scene> { const sim = await Sim.create(new TestGround(0, 1)), c = sim.car; c.reset(0, 0, 0, v, 2); return run(sim, secs, inside, t => { const q = t % (at + 2.2); c.input.throttle = q < at ? 1 : 0; }); }

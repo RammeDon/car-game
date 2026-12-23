@@ -25,13 +25,17 @@ export function furniture(stage: Stage): THREE.Group {
   const board = (i: number, w: number, h: number, m: THREE.Matrix4, both = false) => { for (const back of [false, true]) { const c = back && !both ? 10 : i, g = new THREE.PlaneGeometry(w, h).toNonIndexed(), t = g.attributes.uv; for (let k = 0; k < t.count; k++) t.setXY(k, (c % 4 + 0.01 + t.getX(k) * 0.98) / 4, (Math.floor(c / 4) + 0.01 + (1 - t.getY(k)) * 0.98) / 4); g.translate(0, 0, 0.012); if (back) g.applyMatrix4(new THREE.Matrix4().makeRotationY(Math.PI)); g.applyMatrix4(m); print.push(g); } };
   const box = new THREE.BoxGeometry(1, 1, 1), pole = new THREE.CylinderGeometry(1, 1, 1, 7), wood = [0.23, 0.17, 0.105], white = [0.62, 0.62, 0.60], red = [0.52, 0.035, 0.03];
   const at = (s: number, d: number) => { const p = stage.place(s, d); return { ...p, yaw: p.yaw }; };
-  const post = (x: number, y: number, z: number, h: number, col = wood, r = 0.03) => paint(pole, col, M4(x, y + h / 2 - 0.1, z, 0, r, h, r, (R() - 0.5) * 0.08, (R() - 0.5) * 0.08));
+  const posts: { x: number; z: number }[] = group.userData.posts = [];
+  const post = (x: number, y: number, z: number, h: number, col = wood, r = 0.03) => { posts.push({ x, z }); stake(x, y, z, h, col, r); };
+  const stake = (x: number, y: number, z: number, h: number, col = wood, r = 0.03) => paint(pole, col, M4(x, y + h / 2 - 0.1, z, 0, r, h, r, (R() - 0.5) * 0.08, (R() - 0.5) * 0.08));
   // Arrow boards on the outside of tighter corners, facing the oncoming car
   for (const n of stage.data.notes) if (n.dir && n.grade <= 4) {
     const w = stage.at(stage.w, n.s) / 2; for (let k = 0; k < (n.grade <= 2 ? 4 : 2); k++) { const s = n.s + 12 + k * (n.grade <= 2 ? 5 : 11), p = at(s, -n.dir * (w + 2.1)), y0 = p.y; board(n.dir > 0 ? 1 : 0, 1.15, 0.48, M4(p.x, y0 + 0.98, p.z, p.yaw + Math.PI - n.dir * 0.35)); const c = Math.cos(p.yaw), sn = Math.sin(p.yaw); for (const o of [-0.42, 0.42]) post(p.x + c * o + sn * 0.05, y0, p.z - sn * o + c * 0.05, 1.3); }
   }
   // Snow poles
   for (let s = 70; s < stage.n - 90; s += 46) { const side = (s / 46 | 0) % 2 ? 1 : -1, w = stage.at(stage.w, s) / 2, p = at(s + R() * 8, side * (w + 0.75 + R() * 0.25)); post(p.x, p.y, p.z, 1.25, [0.60, 0.26, 0.045], 0.018); paint(pole, white, M4(p.x, p.y + 1.02, p.z, 0, 0.0195, 0.14, 0.0195)); }
+  // And one more between every two, on the other side: near things rushing past are what speed looks like. Own random numbers, so everything else stays put
+  { const Q = rng(78); for (let s = 93; s < stage.n - 90; s += 46) { const side = ((s - 23) / 46 | 0) % 2 ? -1 : 1, w = stage.at(stage.w, s) / 2, p = at(s + Q() * 8, side * (w + 0.75 + Q() * 0.25)); posts.push({ x: p.x, z: p.z }); paint(pole, [0.60, 0.26, 0.045], M4(p.x, p.y + 0.525, p.z, 0, 0.018, 1.25, 0.018, (Q() - 0.5) * 0.08, (Q() - 0.5) * 0.08)); paint(pole, white, M4(p.x, p.y + 1.02, p.z, 0, 0.0195, 0.14, 0.0195)); } }
   // Start and finish: posts with a banner across the road, boards beside it
   for (const [s, i] of [[stage.data.startS + 7, 2], [stage.data.finishS, 3]]) {
     const w = stage.at(stage.w, s) / 2 + 1.1, a = at(s, w), b = at(s, -w), y = Math.max(a.y, b.y) + 4.5, mid = at(s, 0); for (const p of [a, b]) paint(pole, [0.32, 0.33, 0.34], M4(p.x, (p.y + y) / 2 + 0.2, p.z, 0, 0.06, y - p.y + 0.9, 0.06)); board(i, w * 2 - 0.2, 1.05, M4(mid.x, y, mid.z, mid.yaw + Math.PI), true); for (const [d, q] of [[w + 0.4, 9], [-w - 0.4, 4]]) { const p = at(s - 9, d); board(q, 2.2, 0.95, M4(p.x, p.y + 0.62, p.z, p.yaw + Math.PI + (d > 0 ? 0.45 : -0.45)), true); }

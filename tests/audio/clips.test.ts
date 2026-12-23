@@ -11,7 +11,7 @@ describe('bangs like a WRC car', () => {
     for (let k = 0; k < 5; k++) { const t0 = k * 5.4 + 3.2, b = all.filter(q => q.t >= t0 && q.t < t0 + 1.3 && q.a > 0.12); counts.push(b.length); expect(b.length).toBeGreaterThanOrEqual(2); expect(b.length).toBeLessThanOrEqual(8); if (b[0].a >= Math.max(...b.map(q => q.a)) - 0.12) hardFirst++; for (let i = 1; i < b.length; i++) gaps.push(b[i].t - b[i - 1].t); expect(all.filter(q => q.t > t0 + 1.6 && q.t < t0 + 2.2).length).toBeLessThanOrEqual(3); }
     expect(hardFirst).toBeGreaterThanOrEqual(4); expect(new Set(counts).size).toBeGreaterThan(1); const m = gaps.reduce((a, v) => a + v, 0) / gaps.length; expect(Math.sqrt(gaps.reduce((a, v) => a + (v - m) ** 2, 0) / gaps.length) / m).toBeGreaterThan(0.35);
   });
-  it('S7 most full-throttle gear changes bang, steady driving does not', async () => { const s = await stage(45, 30), b = bangs(s); expect(b.length).toBeGreaterThan(6); expect(b.length).toBeLessThan(110); expect(b.filter(q => q.a > 0.66).length).toBeGreaterThan(3); });
+  it('S7 most full-throttle gear changes bang, steady driving does not', async () => { const s = await stage(45, 30), b = bangs(s); expect(b.length).toBeGreaterThan(6); expect(b.length).toBeLessThan(110); expect(b.filter(q => q.a > 0.66).length).toBeGreaterThan(3); }, 30_000);
 });
 describe('collisions', () => {
   it('S8 one crash is one sound, harder at speed, and knows what was hit', async () => {

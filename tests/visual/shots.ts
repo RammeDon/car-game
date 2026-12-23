@@ -23,7 +23,10 @@ export const SPOTS: Record<string, Spot> = {
   plume: { s: 1500, cam: 'free', kmh: 95, run: 1.6, dirt: 0.5, eye: [5.5, 1.5, -9], at: [0, 0.9, -2], fov: 50, note: 'Dust behind the car' },
   rear: { s: 1500, cam: 'free', kmh: 80, run: 1.0, dirt: 0.35, eye: [2.6, 1.5, -4.6], at: [0, 0.7, -0.4], fov: 38, note: 'Rear three-quarter' },
   walls: { s: 3611, cam: 'chase', kmh: 0, dirt: 0.9, note: 'Where the earth walls stood in the second feedback round' },
-  fast: { s: 700, cam: 'chase', kmh: 140, run: 1.2, dirt: 0.4, note: 'High speed' },
+  fast: { s: 3548, cam: 'chase', kmh: 145, run: 0.35, dirt: 0.35, note: 'High speed' },
+  quick: { s: 4712, cam: 'chase', kmh: 100, run: 0.35, dirt: 0.35, note: 'Medium speed' },
+  slow: { s: 3548, cam: 'chase', kmh: 30, run: 0.35, dirt: 0.35, note: 'Walking the car: must look calm' },
+  inside: { s: 3548, cam: 'cockpit', kmh: 140, run: 0.35, dirt: 0.35, note: 'High speed from the driver seat' },
   forest: { s: 3900, cam: 'chase', kmh: 90, run: 1.2, dirt: 0.5, note: 'Dense forest' },
 };
 const args = process.argv.slice(2), opt = (k: string, d: string) => { const i = args.indexOf(k); return i < 0 ? d : args.splice(i, 2)[1]; }, flag = (k: string) => { const i = args.indexOf(k); if (i >= 0) args.splice(i, 1); return i >= 0; };

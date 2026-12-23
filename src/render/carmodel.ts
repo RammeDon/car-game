@@ -47,6 +47,12 @@ export class CarModel {
   /** Car origin: on the ground, midway between the axles. The physics origin is the centre of gravity. */
   private offset = new THREE.Vector3(); private envM = U.carInv; private steerShown = 0;
 
+  /** Centres of the four rear lamps, in the space of `body`. */
+  readonly tailLamps: THREE.Vector3[] = [];
+  private findLamps(g: THREE.BufferGeometry): void {
+    const p = g.attributes.position, order = Array.from({ length: p.count }, (_, i) => i).sort((a, b) => p.getX(a) - p.getX(b)); let box = new THREE.Box3(), last = -1e9; const done = () => { if (!box.isEmpty()) this.tailLamps.push(box.getCenter(new THREE.Vector3())); box = new THREE.Box3(); };
+    for (const i of order) { const x = p.getX(i); if (x - last > 0.05) done(); last = x; box.expandByPoint(new THREE.Vector3(x, p.getY(i), p.getZ(i))); } done();
+  }
   async load(renderer: THREE.WebGPURenderer, sky: SkyInfo, imp: THREE.Texture, car: Vehicle): Promise<void> {
     const [m, livery] = await Promise.all([loadGLB('car/car.glb'), tex('car/livery.webp', true, false)]); livery.flipY = false; livery.anisotropy = 16;
     const p = car.p; this.offset.set(0, -p.cgHeight, p.wheelbase * (1 - p.frontWeight) - p.wheelbase / 2);
@@ -58,7 +64,7 @@ export class CarModel {
       if (HUB.includes(name) || STEER.includes(name) || ARM.includes(name)) continue; const mat = (mesh.material as THREE.Material).name, solo = ['helmetL', 'visorL'].includes(name) ? name : name.startsWith('pod_') ? 'pod' : '', key = `${INSIDE.has(name) ? 'in' : 'out'}|${mat}|${solo}`; let l = groups.get(key); if (!l) groups.set(key, l = []); l.push(mesh.geometry);
     }
     for (const [key, list] of groups) {
-      const [where, mat, solo] = key.split('|'), g = mergeGeometries(list, false)!, mesh = new THREE.Mesh(g, mats[mat] ?? mats.black_plastic); mesh.name = key; mesh.receiveShadow = true; mesh.frustumCulled = false;
+      const [where, mat, solo] = key.split('|'), g = mergeGeometries(list, false)!, mesh = new THREE.Mesh(g, mats[mat] ?? mats.black_plastic); mesh.name = key; if (mat === 'emit_brake') this.findLamps(g); mesh.receiveShadow = true; mesh.frustumCulled = false;
       if (!mat.startsWith('glass') && !mat.startsWith('lens')) { mesh.castShadow = where === 'out' || ['cage', 'fabric', 'carbon', 'helmet', 'suit', 'lining'].includes(mat); mesh.layers.enable(LAYER_CAR); } else mesh.renderOrder = 5;
       this.body.add(mesh); if (solo === 'pod') this.pods.push(mesh); else if (solo) this.driverHead.push(mesh);
     }

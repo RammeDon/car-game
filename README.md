@@ -18,17 +18,20 @@ browser saves `benchmark.json`. Add `&fixed` to switch off dynamic resolution, `
 |---|---|---|
 | Arrows / WASD | Left stick, triggers | Steer, throttle, brake |
 | Space | A / B | Handbrake |
-| E / Q | RB, X / LB | Gear up / down |
+| E / Q, left Shift / Ctrl | RB, X / LB | Gear up / down |
 | C | Y | Camera: chase, cockpit, bonnet, trackside |
 | R | View | Back to the road, 10 s penalty |
 | P / Esc | Menu | Pause |
 | M, H, L, F | | Gearbox, steering help, lamps, frame rate |
 
+Leaving the road by more than 15 m, taking a shortcut or lying on the roof for three seconds brings the car back as well, also for 10 s each.
+The menu has a setting for the speed effects (strong, normal, off). Their strengths are in `src/game/speedfeel.ts`.
+
 ## Checks
 
     npm test                                                            physics, stage drives, sound, dynamic resolution
     npm run build && npx vite preview --port 4173                       needed for the checks below
-    npx tsx tests/visual/play.ts                                        plays the game with real key presses
+    npx tsx tests/visual/play.ts                                        plays the game with real key presses (add `url menu.png drive` or `limits` for one half)
     npx tsx tests/visual/smoothing.ts                                   is the moving car as smooth as the parked one
     npx tsx tests/visual/shots.ts --taa sweeper                         a picture from a fixed place
     npx tsx tests/visual/mix.ts out                                     the game's sound in ten scenes as WAV files

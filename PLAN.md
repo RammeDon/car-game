@@ -51,6 +51,20 @@ average gravel friction 0.6-0.8 gives 49-65 m from 100 km/h, and a traction limi
 | S8 | Collision | one sound per crash, louder with speed, from the side that was hit, tree, rock and landing differ |
 | S9 | Clips | never the same one twice in a row; no single tone above 20 % of the energy (`tools/assets/sounds.py check`) |
 
+## Added after the second feedback round
+
+| | Ground (`tests/physics/terrain.test.ts`), stage limit (`tests/physics/limits.test.ts`), speed (`tests/visual/speed.test.ts`) | Goal |
+|---|---|---|
+| T1 | Seams where two parts of the stage meet or the corridor ends | below 5 cm, everywhere |
+| T2 | Slopes beside the road | below 40 degrees, 99 % below 32 |
+| T3 | Ground you see against ground the tyres feel | within 12 cm |
+| T4 | Trees and plants | none buried or floating, no gap without a tree above 30 m |
+| L1-L3 | Leaving the road | warning at 11 m, back at 15 m, running wide is free, crossing a hairpin is not |
+| L4-L5 | Roof, return | after 3 s; the car moves once, while the picture is black |
+| V1-V2 | Speed effects up to 50 km/h | exactly none, in every camera |
+| V3 | Picture rushing past at 140 km/h | at least 22 % faster than without |
+| V6 | Extra wind and passing trees | none up to 50 km/h or when switched off |
+
 ## Loop
 
 Score handling, visuals, sound and cost, improve the weakest, run tests, take the fixed shots, critique against real footage,

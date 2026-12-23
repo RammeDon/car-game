@@ -3,6 +3,7 @@ import { loadWorld } from '../render/assets.ts';
 import { DEFAULTS, makePose, type Options, savePose, View } from '../render/view.ts';
 import type { CameraMode } from '../render/cameras.ts';
 import { U } from '../render/shared.ts';
+import { Passing } from '../audio/passing.ts';
 import { fetchClips, Mixer, Sound } from '../audio/sound.ts';
 import * as THREE from 'three/webgpu';
 import { AutoDriver } from './autodriver.ts';
@@ -11,6 +12,7 @@ import { Control } from './control.ts';
 import { clock, Hud } from './hud.ts';
 import { Input } from './input.ts';
 import { LIMIT, Limits, Return, type Verdict } from './limits.ts';
+import { LEVELS } from './speedfeel.ts';
 import type { RoadPoint } from './stage.ts';
 import { Stage } from './stage.ts';
 
@@ -19,20 +21,23 @@ type State = 'loading' | 'ready' | 'countdown' | 'driving' | 'finished' | 'pause
 
 class Game {
   sound = new Sound(); /** For the picture and sound tests. */ readonly debug = { U, THREE, Mixer, fetchClips }; private bench: Bench | null = null;
-  state: State = 'loading'; stage!: Stage; sim!: Sim; view!: View; control = new Control(); hud: Hud; input: Input; auto!: AutoDriver; time = 0; count = 0; private acc = 0; private last = 0; private prev = makePose(); private rp: RoadPoint = { s: 0, d: 0, i: 0, dist: 0 }; s = 0; private before: State = 'driving'; private fpsOn = params.has('fps'); private frames: number[] = []; private best = Number(localStorage.getItem('gravel-best') ?? 0); penalty = 0; limits!: Limits; private back = new Return(); private warned = false; private splitText = ''; private splits: number[] = []; manualLoop = params.has('test'); opt: Options;
+  state: State = 'loading'; stage!: Stage; sim!: Sim; view!: View; control = new Control(); hud: Hud; input: Input; auto!: AutoDriver; time = 0; count = 0; private acc = 0; private last = 0; private prev = makePose(); private rp: RoadPoint = { s: 0, d: 0, i: 0, dist: 0 }; s = 0; private before: State = 'driving'; private fpsOn = params.has('fps'); private frames: number[] = []; private best = Number(localStorage.getItem('gravel-best') ?? 0); penalty = 0; limits!: Limits; private back = new Return(); private warned = false; private shifts = 0; private splitText = ''; private splits: number[] = []; manualLoop = params.has('test'); opt: Options;
   constructor() {
     this.hud = new Hud(() => this.start(), (k, v) => this.setting(k, v)); this.input = new Input(a => this.action(a)); const q = this.hud.settings.quality ?? 'high';
-    this.opt = { ...DEFAULTS, webgl: params.has('webgl') }; if (q === 'medium') Object.assign(this.opt, { scale: 0.67, quality: 0.8, blur: 6, shadow: { car: 1024, near: 2048, far: 4096 } }); if (q === 'low') Object.assign(this.opt, { scale: 0.55, quality: 0.6, blur: 0, ground: 1024, shadow: { car: 512, near: 1536, far: 4096 } });
+    this.opt = { ...DEFAULTS, webgl: params.has('webgl') }; if (q === 'medium') Object.assign(this.opt, { scale: 0.67, quality: 0.8, blur: 8, shadow: { car: 1024, near: 2048, far: 4096 } }); if (q === 'low') Object.assign(this.opt, { scale: 0.55, quality: 0.6, blur: 0, ground: 1024, shadow: { car: 512, near: 1536, far: 4096 } });
     for (const k of ['scale', 'blur', 'ground', 'quality'] as const) if (params.has(k)) this.opt[k] = Number(params.get(k)); if (params.has('notaa')) this.opt.taa = false; if (params.has('shadow')) { const s = Number(params.get('shadow')); this.opt.shadow = { car: s / 4, near: s / 2, far: s }; }
   }
-  setting(k: string, v: string): void { if (k === 'assistKeys') this.control.assistKeys = Number(v); if (k === 'assistPad2') this.control.assistPad = Number(v); if (k === 'volume') this.sound.volume = Number(v); if (k === 'gearbox' && this.sim) this.sim.car.autoShift = v !== 'manual'; if (k === 'quality') this.hud.ready('Reload the page to use the new quality level.', this.state === 'paused' ? 'Continue' : 'Drive'); }
+  setting(k: string, v: string): void { if (k === 'assistKeys') this.control.assistKeys = Number(v); if (k === 'assistPad2') this.control.assistPad = Number(v); if (k === 'volume') this.sound.volume = Number(v); if (k === 'feel') this.feel(v); if (k === 'gearbox' && this.sim) this.sim.car.autoShift = v !== 'manual'; if (k === 'quality') this.hud.ready('Reload the page to use the new quality level.', this.state === 'paused' ? 'Continue' : 'Drive'); }
+
+  /** Speed effects: off, normal or strong. */
+  feel(v: string): void { const l = LEVELS[v] ?? 1; if (this.view?.cameras) this.view.cameras.level = l; this.sound.feed.level = l; }
 
   async load(): Promise<void> {
     const part: Record<string, number> = {}, w: Record<string, number> = { stage: 0.45, ground: 0.2, graphics: 0.1, forest: 0.1, car: 0.1, physics: 0.05 }, names: Record<string, string> = { stage: 'Building the forest', ground: 'Laying the gravel', graphics: 'Starting the graphics', forest: 'Planting trees', car: 'Rolling out the car', physics: 'Setting up the suspension' };
     const prog = (k: string, v: number) => { part[k] = v; this.hud.progress(Object.entries(w).reduce((a, [n, x]) => a + x * (part[n] ?? 0), 0), names[k]); };
     const world = await loadWorld(prog); this.stage = new Stage(world.stage); this.limits = new Limits(this.stage);
     this.sim = await Sim.create(this.stage, { obstacles: world.scatter.obstacles }); prog('physics', 1); this.sim.car.autoShift = this.hud.settings.gearbox !== 'manual'; this.control.assistKeys = Number(this.hud.settings.assistKeys ?? 1); this.control.assistPad = Number(this.hud.settings.assistPad2 ?? 1);
-    this.view = new View(canvas, this.opt); await this.view.load(world, this.stage, this.sim, prog); this.auto = new AutoDriver(this.stage, this.sim.car, 0.86); this.place(this.stage.data.startS, 0); this.resize(); addEventListener('resize', () => this.resize());
+    this.view = new View(canvas, this.opt); await this.view.load(world, this.stage, this.sim, prog); this.auto = new AutoDriver(this.stage, this.sim.car, 0.86); this.feel(params.get('feel') ?? this.hud.settings.feel ?? 'strong'); this.sound.feed.passing = new Passing([...world.scatter.obstacles.filter(o => o.h > 2).map(o => ({ x: o.x, z: o.z, size: Math.min(1, 0.35 + o.r * 4) })), ...this.view.posts.map(o => ({ ...o, size: 0.5 }))]); this.place(this.stage.data.startS, 0); this.resize(); addEventListener('resize', () => this.resize());
   }
   resize(): void { const w = params.has('w') ? Number(params.get('w')) : innerWidth, h = params.has('h') ? Number(params.get('h')) : innerHeight; this.view.resize(w, h, params.has('w') ? 1 : Math.min(devicePixelRatio, 1920 / w)); }
   place(s: number, speed: number, d = 0): void { const p = this.stage.place(s, d); this.sim.car.reset(p.x, p.z, p.yaw, speed, speed > 25 ? 4 : speed > 15 ? 3 : speed > 6 ? 2 : 1); savePose(this.sim, this.prev); this.s = s; this.limits.reset(s); this.view?.cameras.reset(); this.view?.cut(); this.control.steer = 0; this.control.intent = 0; }
@@ -55,7 +60,7 @@ class Game {
   step(): void {
     const car = this.sim.car, st = this.state; savePose(this.sim, this.prev);
     if (st === 'demo') this.auto.update(DT); else { this.input.poll(); this.control.update(car, st === 'finished' ? { ...this.input.raw, analogue: true, throttle: 0, brake: 0.55, steer: 0, handbrake: 0 } : this.input.raw, DT); if (st === 'countdown') { car.input.handbrake = 1; car.input.brake = 0; } if (st === 'ready' || st === 'loading') { car.input.throttle = 0; car.input.handbrake = 1; } }
-    this.sim.step(); this.sound.step(this.sim); this.view.effects.emit(car); if (st === 'driving') { this.watch(); this.s = this.limits.here; } else if (this.stage.project(car.px, car.pz, this.rp)) this.s = this.rp.s;
+    this.sim.step(); for (const a of car.engine.events.bangs) this.view.cameras.knock(a * 0.4); if (car.shiftCount !== this.shifts) { this.shifts = car.shiftCount; this.view.cameras.knock(0.6); } this.sound.step(this.sim); this.view.effects.emit(car); if (st === 'driving') { this.watch(); this.s = this.limits.here; } else if (this.stage.project(car.px, car.pz, this.rp)) this.s = this.rp.s;
     // Dirt builds up with distance, faster through mud
     const mud = this.stage.at(this.stage.mud, this.s); U.dirt.value = Math.min(1, U.dirt.value + car.speed * DT * (0.00020 + mud * 0.0011)); U.wet.value += ((mud > 0.3 ? 1 : 0) - U.wet.value) * DT * (mud > 0.3 ? 0.8 : 0.03);
     if (st === 'countdown') { this.count -= DT; if (this.count <= 0) { this.state = 'driving'; this.hud.flash('Go', '', 0.9); } else this.hud.message(String(Math.ceil(this.count)), 'Hold the throttle, release on Go'); }

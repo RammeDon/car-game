@@ -51,7 +51,7 @@ export async function fetchClips(): Promise<Clips> {
 
 /** The game's sound. Starts on the first click, as browsers require. */
 export class Sound {
-  ctx: AudioContext | null = null; mixer: Mixer | null = null; private feed = new SoundFeed(); private files = fetchClips().catch((e: unknown) => { console.error('No recorded sounds', e); return null; }); volume = 0.8;
+  ctx: AudioContext | null = null; mixer: Mixer | null = null; readonly feed = new SoundFeed(); private files = fetchClips().catch((e: unknown) => { console.error('No recorded sounds', e); return null; }); volume = 0.8;
   async start(): Promise<void> { if (this.ctx) { void this.ctx.resume(); return; } const c = this.ctx = new AudioContext({ latencyHint: 'interactive' }), m = new Mixer(c); await m.load(await this.files); this.mixer = m; }
   step(sim: Sim): void { this.feed.step(sim); }
   frame(sim: Sim, inside: boolean, muted: boolean): void { const e = this.feed.take(); this.mixer?.frame({ ...this.feed.state(sim, inside), volume: muted ? 0 : this.volume }, e.synth, e.clips, inside); }

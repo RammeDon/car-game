@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { taau } from 'three/addons/tsl/display/TAAUNode.js';
+import { FEEL } from '../game/speedfeel.ts';
 import { type N, staticVelocity, U } from './shared.ts';
 import { convertToTexture, getViewPosition, projectionDepth, viewZToPerspectiveDepth, dot, float, Fn, fract, Loop, luminance, mix, mrt, normalize, output, pass, renderOutput, rtt, screenCoordinate, screenUV, smoothstep, uniform, vec2, vec3, vec4 } from './tsl.ts';
 import type { StageShadowNode } from './sky.ts';
@@ -17,7 +18,7 @@ function depthBefore(r: N, at: N, nf: N): N {
 
 /** Scene at reduced resolution -> temporal upscaling -> motion blur -> bloom -> film response -> lens and grain. */
 export class Post {
-  readonly pipeline: THREE.RenderPipeline; private scenePass: N; private compose: (shafts: N | null) => N; private depthTex: N; private shutter = uniform(0.34); /** Share of each new frame in the smoothed picture. */ readonly blend = uniform(0.03); readonly exposure = uniform(1); private grain = uniform(0.5); scale = 1;
+  readonly pipeline: THREE.RenderPipeline; private scenePass: N; private compose: (shafts: N | null) => N; private depthTex: N; private shutter = uniform(0.34); /** Speed effects, 0..1. */ readonly rush = uniform(0); /** Share of each new frame in the smoothed picture. */ readonly blend = uniform(0.03); readonly exposure = uniform(1); private grain = uniform(0.5); scale = 1;
   constructor(renderer: THREE.WebGPURenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, opt: { taa: boolean; samples: number; scale: number }) {
     const sp = this.scenePass = pass(scene, camera, { samples: 0 }); // Motion follows each material's own blending, so see-through dust can leave the motion behind it untouched
     const targets = mrt({ output, velocity: vec4(staticVelocity(), 0, 1) }); targets.setBlendMode('velocity', new (THREE as unknown as { BlendMode: new (b: number) => object }).BlendMode((THREE as unknown as { MaterialBlending: number }).MaterialBlending)); sp.setMRT(targets); this.setScale(opt.scale);
@@ -27,16 +28,17 @@ export class Post {
       const px = vec2(1).div(vec2(depth.size())), near = [[0, 0], [1, 1], [-1, 1], [1, -1], [-1, -1], [1, 0], [-1, 0], [0, 1], [0, -1]].map(([x, y]) => depth.sample(screenUV.add(px.mul(vec2(x, y)))).r as N).reduce((a, b) => a.min(b)), share = float(1).sub(near).toVar(); aa.depthThreshold = share.mul(0.009).add(2e-6); aa.edgeDepthDiff = share.mul(0.12).add(3e-6); aa.currentFrameWeight = this.blend; aa._reprojection.getPreviousDepth = (at: N, nf: N): N => depthBefore(aa._reprojection, at, nf); }
     // Motion blur: samples along the pixel's own motion, ignoring things that move much less (the car against the background)
     const n = opt.samples, blurred = Fn(() => {
-      const v0 = vel.sample(screenUV).xy.mul(vec2(0.5, -0.5)).mul(this.shutter).toVar(), l = v0.length().toVar(), v = v0.mul(l.min(0.055).div(l.max(1e-5))).toVar(), j = fract(dot(screenCoordinate.xy, vec2(0.7548, 0.5698)).add(U.time.mul(3.7))).sub(0.5).toVar(), len = v.length().toVar(), fast = smoothstep(0.005, 0.014, len).toVar(), /* strongly blurred parts read the plain picture: ground that was hidden a frame ago carries the upscaler's grid */ c = src.sample(screenUV).toVar(), sum = c.xyz.toVar(), wt = float(1).toVar();
-      for (let i = 0; i < n; i++) { const o = screenUV.add(v.mul(float((i + 0.5) / n - 0.5).add(j.div(n)))), w = smoothstep(0.25, 0.6, vel.sample(o).xy.mul(vec2(0.5, 0.5)).mul(this.shutter).length().min(0.055).div(len.max(1e-5))).mul(smoothstep(0.0004, 0.0012, len)); sum.addAssign(mix(src.sample(o).xyz, col.sample(o).xyz, fast).mul(w)); wt.addAssign(w); }
+      // Speed: longer streaks towards the edges, along the real motion, so the middle of the road stays sharp
+      const eu = screenUV.sub(0.5).mul(vec2(1.25, 1)), more = smoothstep(0.16, 0.62, eu.length()).mul(this.rush.mul(FEEL.edge)).add(1).mul(this.shutter).toVar(), cap = this.rush.mul(FEEL.streak).add(0.055).toVar(), v0 = vel.sample(screenUV).xy.mul(vec2(0.5, -0.5)).mul(more).toVar(), l = v0.length().toVar(), v = v0.mul(l.min(cap).div(l.max(1e-5))).toVar(), j = fract(dot(screenCoordinate.xy, vec2(0.7548, 0.5698)).add(U.time.mul(3.7))).sub(0.5).toVar(), len = v.length().toVar(), fast = smoothstep(0.005, 0.014, len).toVar(), /* strongly blurred parts read the plain picture: ground that was hidden a frame ago carries the upscaler's grid */ c = src.sample(screenUV).toVar(), sum = c.xyz.toVar(), wt = float(1).toVar();
+      for (let i = 0; i < n; i++) { const o = screenUV.add(v.mul(float((i + 0.5) / n - 0.5).add(j.div(n)))), w = smoothstep(0.25, 0.6, vel.sample(o).xy.mul(vec2(0.5, 0.5)).mul(more).length().min(cap).div(len.max(1e-5))).mul(smoothstep(0.0004, 0.0012, len)); sum.addAssign(mix(src.sample(o).xyz, col.sample(o).xyz, fast).mul(w)); wt.addAssign(w); }
       return vec4(sum.div(wt), 1);
     })();
     const base: N = n > 0 ? convertToTexture(blurred) : src, glow = (bloom as unknown as (...a: N[]) => N)(base, 0.16, 0.55, 1.6);
     this.depthTex = depth;
     this.compose = (shafts: N | null) => Fn(() => {
-      const u = screenUV.sub(0.5).toVar(), r2 = dot(u, u).toVar(), ca = u.mul(r2).mul(0.0045); const c = vec3(base.sample(screenUV.add(ca)).x, base.sample(screenUV).y, base.sample(screenUV.sub(ca)).z).add(glow.xyz).toVar();
+      const u = screenUV.sub(0.5).toVar(), r2 = dot(u, u).toVar(), ca = u.mul(r2).mul(this.rush.mul(FEEL.fringe).add(0.0045)); const c = vec3(base.sample(screenUV.add(ca)).x, base.sample(screenUV).y, base.sample(screenUV.sub(ca)).z).add(glow.xyz).toVar();
       if (shafts) { const px = vec2(1).div(vec2(shafts.size())).toVar(), s = vec3(0).toVar(); for (const [x, y] of [[-1.2, -0.5], [0.5, -1.2], [1.2, 0.5], [-0.5, 1.2], [0, 0]]) s.addAssign(shafts.sample(screenUV.add(px.mul(vec2(x, y)))).xyz); c.addAssign(s.mul(0.145)); }
-      c.mulAssign(this.exposure.mul(float(1).sub(r2.mul(0.55))));
+      c.mulAssign(this.exposure.mul(float(1).sub(r2.mul(this.rush.mul(FEEL.vignette).add(0.55)))));
       const o = renderOutput(vec4(c, 1), THREE.AgXToneMapping, THREE.SRGBColorSpace).xyz.toVar();
       // Grade: deeper shadows, a little more colour, warm highlights
       const g0 = o.sub(0.47).mul(1.41).add(0.466).clamp(0, 1).toVar(), g = g0.add(smoothstep(0.60, 0.92, luminance(g0)).mul(0.09)).min(1).toVar(), y = luminance(g), s = mix(vec3(y), g, 0.98).mul(mix(vec3(0.91, 1.0, 1.07), vec3(0.985, 1.0, 1.01), smoothstep(0.0, 0.7, y))).toVar();

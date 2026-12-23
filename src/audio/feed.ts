@@ -1,5 +1,7 @@
 import type { Sim } from '../physics/sim.ts';
+import { FEEL, rush } from '../game/speedfeel.ts';
 import type { HitKind } from './bank.ts';
+import type { Passing } from './passing.ts';
 import type { SoundEvent, SoundState } from './synth.ts';
 
 /** Short events for the recorded clips. `at` is the time inside the current frame, so quick shots keep their rhythm. */
@@ -8,6 +10,8 @@ export type ClipEvent = { at: number } & ({ type: 'bang'; amount: number } | { t
 const STEP = 1 / 120;
 /** Turns physics into what the synthesiser and the clip player need. Shared by the game and the offline tests. */
 export class SoundFeed {
+  /** Strength of the speed effects, and what stands beside the road. */
+  level = 1; passing: Passing | null = null;
   events: SoundEvent[] = []; clips: ClipEvent[] = []; private n = 0; private air = 0; private fall = 0; private lastShift = 0;
   /** One crash spreads over several physics steps: collect them for a moment, sound once, then ignore the rest unless it gets much worse. */
   private hits = new Map<HitKind, { sum: number; side: number; age: number; done: number }>();
@@ -27,8 +31,9 @@ export class SoundFeed {
     for (const [k, h] of this.hits) { h.age += STEP; if (!h.done && h.age > 0.024) { h.done = Math.max(0.01, h.sum); h.age = 0; clip({ at, type: 'hit', kind: k, speed: h.sum, side: h.side }); } else if (h.done && h.age > (k === 'bottom' ? 0.16 : 0.28)) this.hits.delete(k); }
   }
   state(sim: Sim, inside: boolean): Partial<SoundState> {
+    const k = rush(sim.car.speed, this.level); if (this.passing && k > 0) this.passing.update(sim.car);
     const c = sim.car, w = c.wheels, d = c.drive, con = w.filter(q => q.contact).length / 4, g = w.reduce((a, q) => a + q.ground.loose, 0) / 4, wet = w.filter(q => q.ground.kind === 2).length / 4, bump = w.reduce((a, q) => a + Math.abs(q.compVel), 0) / 4;
-    return { rpm: c.engine.rpm, load: c.engine.load, throttle: c.input.throttle, boost: c.engine.boost, turbo: c.engine.turbo, cut: c.engine.cut ? 1 : 0, shaft: d.inputSpeed() / Math.max(1, Math.abs(d.ratio()) || 1) * 4.44, torque: d.clutchTorque / 500, ratio: Math.abs(d.ratio()) / 4.44, speed: c.speed, slipL: (w[0].force.slipSpeed + w[2].force.slipSpeed) / 2, slipR: (w[1].force.slipSpeed + w[3].force.slipSpeed) / 2, loose: g, wet, contact: con, rough: Math.min(1, bump * 1.4), inside: inside ? 1 : 0 };
+    return { rpm: c.engine.rpm, load: c.engine.load, throttle: c.input.throttle, boost: c.engine.boost, turbo: c.engine.turbo, cut: c.engine.cut ? 1 : 0, shaft: d.inputSpeed() / Math.max(1, Math.abs(d.ratio()) || 1) * 4.44, torque: d.clutchTorque / 500, ratio: Math.abs(d.ratio()) / 4.44, speed: c.speed, slipL: (w[0].force.slipSpeed + w[2].force.slipSpeed) / 2, slipR: (w[1].force.slipSpeed + w[3].force.slipSpeed) / 2, loose: g, wet, contact: con, rough: Math.min(1, bump * 1.4), inside: inside ? 1 : 0, gale: FEEL.wind * k, passL: (this.passing?.left ?? 0) * FEEL.pass * k, passR: (this.passing?.right ?? 0) * FEEL.pass * k };
   }
   take(): { synth: SoundEvent[]; clips: ClipEvent[] } { const r = { synth: this.events, clips: this.clips }; this.events = []; this.clips = []; this.n = 0; return r; }
 }
