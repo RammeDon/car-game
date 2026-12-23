@@ -63,7 +63,7 @@ def aero():
     # Bonnet scoop, grown out of the bonnet surface
     xs, ys = np.linspace(.90, 1.27, 26), np.linspace(-.262, .262, 40); X, Y = np.meshgrid(xs, ys, indexing='ij'); hgt = lambda x, y: .078 * smooth(.262, .205, np.abs(y)) * smooth(.88, 1.16, x) * (1 - .16 * (y / .26) ** 2); Z = topz(X, Y) + hgt(X, Y) - .0005; outer = np.stack([X, Y, Z], -1)
     sc = fix_up(grid(outer)); fr = outer[-1]; inn = fr.copy(); inn[:, 1] *= .955; inn[:, 2] -= .010 * (hgt(1.27, ys) > .02); base = topz(np.full(40, 1.27), inn[:, 1]) + .006; inn[:, 2] = np.maximum(inn[:, 2], base)
-    lip = grid(np.stack([fr, fr * [1, .985, 1] + [.006, 0, -.004], inn], 0)); lip = Soup(lip.P, lip.N * np.sign(lip.N[..., :1].mean() or 1), lip.U); back = inn + np.array([-.16, 0, -.02]); tun = grid(np.stack([inn, back], 0)); add('scoop', cat(sc, fix(lip)), 'paint', paint_uv); add('scoop_in', cat(tun, tun.flip(), box(1.11, 0, .945, .01, .50, .10)), 'black_plastic')
+    lip = grid(np.stack([fr, fr * [1, .985, 1] + [.006, 0, -.004], inn], 0)); lip = Soup(lip.P, lip.N * np.sign(lip.N[..., :1].mean() or 1), lip.U); back = inn + np.array([-.16, 0, -.02]); tun = grid(np.stack([inn, back], 0)); add('scoop', cat(sc, fix(lip)), 'paint', paint_uv); add('scoop_in', cat(tun, tun.flip(), box(1.11, 0, .935, .01, .40, .06)), 'black_plastic')
     # Bonnet vents: louvres over a black tray
     lou, tray = [], []
     for s in (1, -1):
@@ -72,7 +72,7 @@ def aero():
             y = np.linspace(.18, .43, 9); z = topz(np.full(9, x), y); z2 = topz(np.full(9, x - .030), y); lou.append(fix_up(grid(np.stack([np.stack([np.full(9, x), y * s, z + .003], 1), np.stack([np.full(9, x - .012), y * s, z * .6 + z2 * .4 + .012], 1), np.stack([np.full(9, x - .031), y * s, z2 + .0135], 1)], 0))))
     add('vent_tray', cat(*tray), 'black_plastic'); add('louvres', cat(*lou), 'black_gloss')
     # Roof vent
-    xs, ys = np.linspace(-.52, -.12, 20), np.linspace(-.17, .17, 24); X, Y = np.meshgrid(xs, ys, indexing='ij'); Z = roofz(X, Y) + .055 * smooth(.17, .115, np.abs(Y)) * smooth(-.54, -.24, X) - .0005; o = np.stack([X, Y, Z], -1); fr = o[-1]; inn = fr * [1, .94, 1] - [0, 0, .007]; inn[:, 2] = np.maximum(inn[:, 2], roofz(np.full(24, -.12), inn[:, 1]) + .004); add('roofvent', cat(fix_up(grid(o)), fix(grid(np.stack([fr, inn], 0)))), 'paint', paint_uv); t = grid(np.stack([inn, inn + [-.12, 0, -.005]], 0)); add('roofvent_in', cat(t, t.flip(), box(-.23, 0, 1.44, .01, .32, .06)), 'black_plastic')
+    xs, ys = np.linspace(-.52, -.12, 20), np.linspace(-.17, .17, 24); X, Y = np.meshgrid(xs, ys, indexing='ij'); Z = roofz(X, Y) + .055 * smooth(.17, .115, np.abs(Y)) * smooth(-.54, -.24, X) - .0005; o = np.stack([X, Y, Z], -1); fr = o[-1]; inn = fr * [1, .94, 1] - [0, 0, .007]; inn[:, 2] = np.maximum(inn[:, 2], roofz(np.full(24, -.12), inn[:, 1]) + .004); add('roofvent', cat(fix_up(grid(o)), fix(grid(np.stack([fr, inn], 0)))), 'paint', paint_uv); t = grid(np.stack([inn, inn + [-.12, 0, -.005]], 0)); add('roofvent_in', cat(t, t.flip(), box(-.23, 0, 1.435, .01, .24, .04)), 'black_plastic')
 
 def fix_up(s): N = s.N * np.sign(s.N[..., 2:3] + 1e-9); return fix(Soup(s.P, N, s.U))
 

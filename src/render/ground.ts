@@ -80,19 +80,19 @@ export class Road {
     const wob = n1.x.sub(0.5).mul(0.35).add(n1.w.sub(0.5).mul(0.15)).toVar();
     const g = (c: number, wd: number) => x.sub(c).add(wob).div(wd).pow(2).pow(1.6).negate().exp();
     // Wheel lines swept clean by traffic, streaky along the road
-    const lines = g(0.80, 0.50).add(g(-0.80, 0.50)).add(g(0, 1.55).mul(0.32)).clamp(0, 1).mul(n2.y.mul(0.75).add(0.55)).clamp(0, 1).toVar();
+    const lines = g(0.80, 0.50).add(g(-0.80, 0.50)).add(g(0, 1.55).mul(0.32)).clamp(0, 1).mul(n2.y.mul(0.85).add(0.60)).clamp(0, 1).toVar();
     const edge = smoothstep(-0.35, 0.55, e.add(n3.x.sub(0.5).mul(0.9))).toVar(), mud = sf.z.mul(edge.oneMinus()).toVar();
     const pk = layer(0, p, 2.3, true), lo = layer(1, p, 2.0, true), sn = layer(2, p, 1.7, false), mu = layer(3, p, 2.6, false), vg = wild(p, nMap, sf.w.max(0.55), { stones: smoothstep(0.9, 0.1, e).mul(0.55) });
     const berm = smoothstep(0.62, 0.18, e.abs()).add(smoothstep(0.34, 0.10, x.add(wob).abs()).mul(0.6)).mul(n2.x.add(0.35)).clamp(0, 1).toVar();
     const mudW = smoothstep(0.30, 0.75, mud.add(n3.y.sub(0.5).mul(0.5))).toVar(), road = edge.oneMinus().toVar();
     const wp = hblend(lines.mul(mudW.oneMinus()).mul(road), pk.a.w, 0.5), wl = hblend(lines.oneMinus().mul(berm.mul(0.75).oneMinus()).mul(mudW.oneMinus()).mul(road), lo.a.w, 0.6), wn = hblend(berm.mul(lines.oneMinus()).mul(mudW.oneMinus()).mul(road), sn.a.w, 0.7), wm = hblend(mudW.mul(road), mu.a.w, 0.4), wv = hblend(edge, vg.b.w, 0.3), t = wp.add(wl).add(wn).add(wm).add(wv).max(1e-3);
     const grey = (c: N, k: number, tint: N) => mix(c, lum(c).mul(tint), k);
-    const cp = grey(pk.a.xyz, 0.80, vec3(1.06, 1.0, 0.90)).mul(1.75), cl = grey(lo.a.xyz, 0.55, vec3(1.05, 0.98, 0.87)).mul(1.28), cn = grey(sn.a.xyz, 0.70, vec3(1.05, 1.0, 0.92)).mul(1.75), cm = mu.a.xyz.mul(vec3(0.80, 0.70, 0.58)).mul(0.85);
+    const cp = grey(pk.a.xyz, 0.80, vec3(1.06, 1.0, 0.91)).mul(2.25), cl = grey(lo.a.xyz, 0.55, vec3(1.05, 0.98, 0.87)).mul(1.02), cn = grey(sn.a.xyz, 0.70, vec3(1.05, 1.0, 0.92)).mul(1.45), cm = mu.a.xyz.mul(vec3(0.80, 0.70, 0.58)).mul(0.85);
     const damp = smoothstep(0.50, 0.85, n4.x.add(n1.z.mul(0.25))).mul(0.42).mul(road).toVar();
     let c: N = cp.mul(wp).add(cl.mul(wl)).add(cn.mul(wn)).add(cm.mul(wm)).add(vg.a.mul(wv)).div(t); const b = pk.b.mul(wp).add(lo.b.mul(wl)).add(sn.b.mul(wn)).add(mu.b.mul(wm)).add(vg.b.mul(wv)).div(t).toVar();
     c = c.mul(n4.y.mul(0.35).add(0.83)).mul(n2.z.mul(0.28).add(0.86)).mul(damp.oneMinus());
     // Standing water in the lowest parts of the muddy sections
-    const pud = smoothstep(0.50, 0.62, mud.mul(1.05).add(n3.z.sub(0.5).mul(0.9)).add(mu.a.w.oneMinus().sub(0.5).mul(0.35)).add(lines.mul(0.12))).mul(smoothstep(0.35, 0.6, mud)).toVar();
+    const pud = smoothstep(0.74, 0.82, n3.z.mul(0.62).add(n1.y.mul(0.30)).add(mu.a.w.oneMinus().mul(0.20)).add(lines.mul(0.10))).mul(smoothstep(0.25, 0.6, mud)).toVar();
     const rough = mix(mix(b.z.mul(0.30).add(0.66), float(0.42), mudW.mul(0.8).add(damp.mul(0.5)).min(1)), float(0.06), pud);
     finish(m, { color: mix(c, vec3(0.030, 0.026, 0.020), pud.mul(0.85)), normal: nrm(mix(nMap, vec3(0, 1, 0), pud.mul(0.8)), b, pud.oneMinus().mul(mix(float(1.15), float(1.5), wn.div(t)))), rough, ao: mix(b.w, float(1), pud) }, p, carShade(positionWorld));
     const { nA, nS } = d, seg = 128;

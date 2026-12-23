@@ -31,7 +31,7 @@ interface Stone { x: number; y: number; z: number; vx: number; vy: number; vz: n
 
 export class Effects {
   readonly group = new THREE.Group(); private puffs: P[] = []; private stones: Stone[] = []; private dust: Pool; private rocks: Pool; private acc = [0, 0, 0, 0]; private sacc = [0, 0, 0, 0]; private seed = 3;
-  private trail: { mesh: THREE.Mesh; pos: Float32Array; col: Float32Array; head: number; last: THREE.Vector3; on: boolean[] }[] = []; readonly maxPuffs = 520; private order: number[] = []; readonly SEG = 360;
+  private trail: { mesh: THREE.Mesh; pos: Float32Array; col: Float32Array; head: number; last: THREE.Vector3; on: boolean[] }[] = []; readonly maxPuffs = 640; private order: number[] = []; readonly SEG = 360;
   /** Wind carries the dust sideways between the trees. */
   drift = new THREE.Vector3(0.55, 0, 0.35);
   constructor(private ground: (x: number, z: number) => number) {
@@ -59,11 +59,11 @@ export class Effects {
     const R = () => this.R(), sp = car.speed;
     for (let i = 0; i < 4; i++) {
       const w = car.wheels[i]; if (!w.contact) { this.trail[i].last.set(1e9, 0, 0); continue; }
-      const g = w.ground, wet = g.kind === 2 ? 1 : 0, slip = w.force.slipSpeed, dry = g.loose * (1 - wet * 0.8), rear = i > 1 ? 1 : 0.55, rate = dry * rear * (Math.min(1, sp / 26) * 26 + Math.min(1, slip / 9) * 62 + (sp > 6 ? 5 : 0));
+      const g = w.ground, wet = g.kind === 2 ? 1 : 0, slip = w.force.slipSpeed, dry = g.loose * (1 - wet * 0.8), rear = i > 1 ? 1 : 0.55, rate = dry * rear * (Math.min(1, sp / 24) * 40 + Math.min(1, slip / 9) * 60 + (sp > 6 ? 6 : 0));
       this.acc[i] += rate * DT;
       while (this.acc[i] > 1) {
         this.acc[i] -= 1; if (this.puffs.length >= this.maxPuffs) this.puffs.shift(); const h = Math.min(1, slip / 10), k = 0.10 + 0.14 * R(), up = 0.45 + R() * (0.7 + h * 1.1);
-        this.puffs.push({ x: w.px + (R() - 0.5) * 0.35 - car.F[0] * 0.25, y: w.py + 0.14 + R() * 0.12, z: w.pz + (R() - 0.5) * 0.35 - car.F[2] * 0.25, vx: car.vx * k + w.slipX * -0.16 + (R() - 0.5) * 1.5, vy: up, vz: car.vz * k + w.slipZ * -0.16 + (R() - 0.5) * 1.5, age: 0, life: 2.6 + R() * 3.4, s0: 0.42 + R() * 0.3, s1: 2.8 + R() * 2.9 + h * 1.0, rot: R() * 6.28, vr: (R() - 0.5) * 0.7, a: (0.20 + 0.26 * R()) * (0.55 + 0.45 * h) * dry * (0.45 + 0.55 * Math.min(1, sp / 20)), f: Math.floor(R() * 4), wet });
+        this.puffs.push({ x: w.px + (R() - 0.5) * 0.35 - car.F[0] * 0.25, y: w.py + 0.14 + R() * 0.12, z: w.pz + (R() - 0.5) * 0.35 - car.F[2] * 0.25, vx: car.vx * k + w.slipX * -0.16 + (R() - 0.5) * 1.5, vy: up, vz: car.vz * k + w.slipZ * -0.16 + (R() - 0.5) * 1.5, age: 0, life: 2.6 + R() * 3.4, s0: 0.60 + R() * 0.45, s1: 3.4 + R() * 3.2 + h * 1.2, rot: R() * 6.28, vr: (R() - 0.5) * 0.7, a: (0.30 + 0.34 * R()) * (0.62 + 0.38 * h) * Math.min(1, dry * 1.25) * (0.45 + 0.55 * Math.min(1, sp / 18)), f: Math.floor(R() * 4), wet });
       }
       this.sacc[i] += g.loose * (Math.min(1, slip / 8) * 40 + (sp > 12 ? 3 : 0)) * DT;
       while (this.sacc[i] > 1) { this.sacc[i] -= 1; if (this.stones.length > 250) this.stones.shift(); const v = 1.5 + slip * 0.55 * R() + sp * 0.12, l = Math.hypot(w.slipX, w.slipZ) || 1; this.stones.push({ x: w.px, y: w.py + 0.05, z: w.pz, vx: car.vx * 0.35 - w.slipX / l * v + (R() - 0.5) * 2.4, vy: 1.2 + R() * (1.6 + slip * 0.22), vz: car.vz * 0.35 - w.slipZ / l * v + (R() - 0.5) * 2.4, age: 0, s: 0.006 + R() * R() * 0.017, r: R() * 6, vr: (R() - 0.5) * 40 }); }
@@ -83,7 +83,7 @@ export class Effects {
       p.age += dt; const k = Math.exp(-dt * 1.7); p.vx = D.x + (p.vx - D.x) * k; p.vz = D.z + (p.vz - D.z) * k; p.vy = 0.10 + (p.vy - 0.10) * Math.exp(-dt * 1.3); p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.rot += p.vr * dt * Math.exp(-p.age);
     }
     this.puffs = this.puffs.filter(p => p.age < p.life); const o = this.order; o.length = this.puffs.length; for (let i = 0; i < o.length; i++) o[i] = i; const dist = (p: P) => (p.x - cam.x) ** 2 + (p.y - cam.y) ** 2 + (p.z - cam.z) ** 2; o.sort((a, b) => dist(this.puffs[b]) - dist(this.puffs[a]));
-    for (const i of o) { const p = this.puffs[i], t = p.age / p.life, s = p.s0 + (p.s1 - p.s0) * (1 - Math.exp(-p.age * 1.05)), al = p.a * Math.min(1, p.age * 9) * (1 - t) ** 1.5; this.dust.put(n++, p.x, p.y + s * 0.16, p.z, s, p.rot, al, p.f, p.wet); } this.dust.flush(n); n = 0;
+    for (const i of o) { const p = this.puffs[i], t = p.age / p.life, s = p.s0 + (p.s1 - p.s0) * (1 - Math.exp(-p.age * 1.7)), al = p.a * Math.min(1, p.age * 9) * (1 - t) ** 1.5; this.dust.put(n++, p.x, p.y + s * 0.16, p.z, s, p.rot, al, p.f, p.wet); } this.dust.flush(n); n = 0;
     for (const q of this.stones) { q.age += dt; q.vy -= 9.81 * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt; q.r += q.vr * dt; if (q.vy < 0) { const h = this.ground(q.x, q.z) + q.s * 0.6; if (q.y < h) { q.y = h; q.vy *= -0.32; q.vx *= 0.55; q.vz *= 0.55; q.vr *= 0.5; } } }
     this.stones = this.stones.filter(q => q.age < 2.2); for (const q of this.stones) this.rocks.put(n++, q.x, q.y, q.z, q.s, q.r, 0.7 + (q.s * 731 % 0.6), 0, 0); this.rocks.flush(n);
   }

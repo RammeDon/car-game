@@ -20,7 +20,7 @@ export class View {
   cameras!: Cameras; car = new CarModel(); effects!: Effects; vegetation = new Vegetation(); private terrain!: Terrain; private road!: Road; private sun!: THREE.DirectionalLight; private shadows!: StageShadowNode; post!: Post; private exposure = 1; world!: World; target: THREE.RenderTarget | null = null; scaleNow: number;
   private pos = new THREE.Vector3(); private quat = new THREE.Quaternion(); private sinceShadow = 0;
   constructor(canvas: HTMLCanvasElement, readonly opt: Options) {
-    this.renderer = new THREE.WebGPURenderer({ canvas, antialias: false, forceWebGL: opt.webgl, powerPreference: 'high-performance', trackTimestamp: new URLSearchParams(location.search).has('bench') } as never); this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = THREE.PCFShadowMap; this.renderer.toneMapping = THREE.NoToneMapping; this.scaleNow = opt.scale;
+    this.renderer = new THREE.WebGPURenderer({ canvas, antialias: false, forceWebGL: opt.webgl, powerPreference: 'high-performance', trackTimestamp: new URLSearchParams(location.search).has('bench') } as never); this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = THREE.PCFShadowMap; this.renderer.toneMapping = THREE.NoToneMapping; this.renderer.info.autoReset = false; this.scaleNow = opt.scale;
   }
   get backend(): string { return (this.renderer.backend as { isWebGPUBackend?: boolean }).isWebGPUBackend ? 'WebGPU' : 'WebGL2'; }
 
@@ -41,6 +41,12 @@ export class View {
   setScale(s: number): void { if (Math.abs(s - this.scaleNow) < 0.01) return; this.scaleNow = s; this.post.setScale(s); }
 
   /** a = 0..1 between the last two physics states. */
+  private bucket = 0; private good = 0; private hold = 2; private fails = 0; dynamic = true;
+  /** Keeps 60 fps by trading resolution. Drops quickly, recovers slowly, and stops retrying a level that failed. */
+  private adapt(dt: number): void {
+    if (!this.dynamic) return; this.hold -= dt; this.bucket += (dt - this.bucket) * 0.06; if (this.hold > 0) return; const max = this.opt.scale, min = 0.5;
+    if (this.bucket > 0.0182 && this.scaleNow > min) { this.setScale(Math.max(min, this.scaleNow - 0.07)); this.hold = 1.2; this.good = 0; this.fails++; } else if (this.bucket < 0.0171 && this.scaleNow < max) { this.good += dt; if (this.good > 5 + this.fails * 6) { this.setScale(Math.min(max, this.scaleNow + 0.07)); this.hold = 1.5; this.good = 0; } } else this.good = 0;
+  }
   frame(sim: Sim, prev: PoseState, a: number, dt: number, info: { distance: number; time: number; s: number }): void {
     const c = sim.car, P = this.pos.set(prev.px + (c.px - prev.px) * a, prev.py + (c.py - prev.py) * a, prev.pz + (c.pz - prev.pz) * a), Q = this.quat.set(prev.qx, prev.qy, prev.qz, prev.qw).slerp(new THREE.Quaternion(c.qx, c.qy, c.qz, c.qw), a);
     U.time.value += dt; this.car.update(c, P, Q, c.wheels.map((w, i) => prev.comp[i] + (w.comp - prev.comp[i]) * a), c.wheels.map((w, i) => prev.spin[i] + (w.spin - prev.spin[i]) * a), dt, info);
@@ -50,7 +56,7 @@ export class View {
     const moved = this.shadows.follow(P, new THREE.Vector3(c.F[0], c.F[1], c.F[2])); this.vegetation.update(cam, U.viewProj.value, moved ? this.shadows.nearCentre : null, this.opt.quality);
     // Eyes adapt to how much sky is above; the car's ambient light follows the clearing it is in
     const sky = this.skyAt(P.x, P.z), se = this.skyAt(cam.position.x, cam.position.z), want = 1.0 / (0.30 + 0.70 * se); this.exposure += (want - this.exposure) * Math.min(1, dt * 1.6 + (this.sinceShadow++ < 3 ? 1 : 0)); U.ambient.value = 1; this.post.exposure.value = this.exposure * this.exposureBase; this.carSky(sky); this.post.setShutter(dt);
-    this.post.render();
+    this.renderer.info.reset(); this.post.render(); this.adapt(dt);
   }
   exposureBase = 1;
   private carSky(v: number): void { this.car.root.traverse(o => { const m = (o as THREE.Mesh).material as THREE.MeshStandardNodeMaterial | undefined; if (m && 'envMapIntensity' in m) m.envMapIntensity = 0.45 + 0.55 * v; }); }

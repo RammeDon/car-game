@@ -39,7 +39,7 @@ const worldNormal = (): N => varying(rotY(normalGeometry, ib()));
 
 /** Light that shines through leaves and needles when looking towards the sun. */
 function through(color: N, wp: N, amount: number): N {
-  const v = normalize(wp.sub(cameraPosition)), f = v.dot(U.sunDir).max(0).pow(3); return color.mul(U.sunColor).mul(f.mul(amount)).mul(skyAt(wp.xz).pow(1.4));
+  const v = normalize(wp.sub(cameraPosition)), f = v.dot(U.sunDir).max(0).pow(3); return color.mul(U.sunColor).mul(f.mul(amount * 0.55)).mul(skyAt(wp.xz).pow(1.4)).min(vec3(1.4));
 }
 
 function treeMaterials(kind: 'fir' | 'spruce', t: Record<string, THREE.Texture>, fade: boolean): { wood: THREE.Material; leaf: THREE.Material } {
