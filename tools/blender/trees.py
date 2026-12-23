@@ -168,7 +168,8 @@ def shader(name, img, alpha, mode):
     m = bpy.data.materials.new(name); m.use_nodes = True; nt = m.node_tree; nt.nodes.clear(); L = nt.links.new
     out, em, tr, mx = [nt.nodes.new(t) for t in ('ShaderNodeOutputMaterial', 'ShaderNodeEmission', 'ShaderNodeBsdfTransparent', 'ShaderNodeMixShader')]
     if mode == 'albedo': t = nt.nodes.new('ShaderNodeTexImage'); t.image = img; L(t.outputs[0], em.inputs[0])
-    else: a = nt.nodes.new('ShaderNodeVertexColor'); a.layer_name = 'Bake'; L(a.outputs[0], em.inputs[0])
+    else: # normal in red and green, ray-traced occlusion between the branches in blue
+        a = nt.nodes.new('ShaderNodeVertexColor'); a.layer_name = 'Bake'; sp, cb, ao, mu = [nt.nodes.new(t) for t in ('ShaderNodeSeparateColor', 'ShaderNodeCombineColor', 'ShaderNodeAmbientOcclusion', 'ShaderNodeMath')]; mu.operation = 'MULTIPLY'; ao.samples = 3; ao.inputs['Distance'].default_value = 1.6; L(a.outputs[0], sp.inputs[0]); L(sp.outputs[0], cb.inputs[0]); L(sp.outputs[1], cb.inputs[1]); L(sp.outputs[2], mu.inputs[0]); L(ao.outputs['AO'], mu.inputs[1]); L(mu.outputs[0], cb.inputs[2]); L(cb.outputs[0], em.inputs[0])
     if alpha: t2 = nt.nodes.new('ShaderNodeTexImage'); t2.image = alpha; L(t2.outputs[0], mx.inputs[0])
     else: mx.inputs[0].default_value = 1
     L(tr.outputs[0], mx.inputs[1]); L(em.outputs[0], mx.inputs[2]); L(mx.outputs[0], out.inputs[0]); return m
@@ -186,7 +187,7 @@ for letter in 'abc':
     trunk = kind == 1; a = np.arctan2(P[trunk][..., 1], P[trunk][..., 0]) / (2 * np.pi); a0 = a[:, :1]; U[trunk] = np.stack([(a0 + (a - a0 + .5) % 1 - .5) * 2, P[trunk][..., 2] * .62], -1)
     leaf = kind == 2; lp = P[leaf].reshape(-1, 3); r = np.hypot(lp[:, 0], lp[:, 1]); zb = np.clip((lp[:, 2] / H * 40).astype(int), 0, 39); crown = np.array([np.percentile(r[zb == b], 92) if (zb == b).sum() > 20 else .5 for b in range(40)])
     hz = np.clip(P[..., 2] / H, 0, 1); cr = np.maximum(np.interp(hz * 40, np.arange(40) + .5, crown), .3); rr = np.hypot(P[..., 0], P[..., 1]) / cr
-    ao = np.where(leaf[:, None], np.clip(.16 + .84 * np.clip(rr, 0, 1) ** 1.7, 0, 1) * (.62 + .38 * hz), .75)
+    ao = np.where(leaf[:, None], np.clip(.42 + .58 * np.clip(rr, 0, 1) ** 1.4, 0, 1) * (.70 + .30 * hz), .85)
     out = np.stack([P[..., 0], P[..., 1], .35 * cr], -1); out /= np.linalg.norm(out, axis=-1, keepdims=True) + 1e-6; fl = np.sign((N * out).sum(-1, keepdims=True)); fl[fl == 0] = 1
     NN = np.where(leaf[:, None, None], N * fl * .45 + out * .75, N); NN /= np.linalg.norm(NN, axis=-1, keepdims=True) + 1e-6
     obs = {}

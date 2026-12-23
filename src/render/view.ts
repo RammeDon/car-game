@@ -51,13 +51,13 @@ export class View {
     U.time.value += dt; this.car.update(c, P, Q, c.wheels.map((w, i) => prev.comp[i] + (w.comp - prev.comp[i]) * a), c.wheels.map((w, i) => prev.spin[i] + (w.spin - prev.spin[i]) * a), dt, info);
     if (sim.lastImpact) this.cameras.bump(sim.lastImpact.speed * 0.2); this.cameras.update(c, P, Q, info.s, dt); this.car.setView(this.cameras.mode === 'cockpit');
     const cam = this.camera; U.prevViewProj.value.copy(U.viewProj.value); U.viewProj.value.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse.copy(cam.matrixWorld).invert()); U.invViewProj.value.copy(U.viewProj.value).invert(); U.eye.value.copy(cam.position);
-    this.dome.position.copy(cam.position); this.terrain.update(cam.position); this.road.update(cam.position); this.effects.update(dt, cam.position);
+    this.dome.position.copy(cam.position); this.frustum.setFromProjectionMatrix(U.viewProj.value, this.renderer.coordinateSystem); this.terrain.update(cam.position, this.frustum); this.road.update(cam.position, this.frustum); this.effects.update(dt, cam.position);
     const moved = this.shadows.follow(P, new THREE.Vector3(c.F[0], c.F[1], c.F[2])); this.vegetation.update(cam, U.viewProj.value, moved ? this.shadows.nearCentre : null, this.opt.quality);
     // Eyes adapt to how much sky is above; the car's ambient light follows the clearing it is in
     const sky = this.skyAt(P.x, P.z), se = this.skyAt(cam.position.x, cam.position.z), want = 1.0 / (0.30 + 0.70 * se); this.exposure += (want - this.exposure) * Math.min(1, dt * 1.6 + (this.sinceShadow++ < 3 ? 1 : 0)); U.ambient.value = 1; this.post.exposure.value = this.exposure * this.exposureBase; this.carSky(sky); this.post.setShutter(dt);
     this.renderer.info.reset(); this.post.render(); if (this.drawn++ === 0) this.post.enableShafts(this.shadows, this.backend === 'WebGL2'); if (this.drawn === 3) this.vegetation.warm = this.effects.warm = false; if (this.dynamic && this.scaler.update(dt)) this.setScale(this.scaler.scale);
   }
-  private drawn = 0; private dome!: THREE.Mesh;
+  private frustum = new THREE.Frustum(); private drawn = 0; private dome!: THREE.Mesh;
   exposureBase = 1.14;
   private carSky(v: number): void { this.car.root.traverse(o => { const m = (o as THREE.Mesh).material as THREE.MeshStandardNodeMaterial | undefined; if (m && 'envMapIntensity' in m) m.envMapIntensity = 0.45 + 0.55 * v; }); }
   private skyAt(x: number, z: number): number { const n = 1024, i = Math.max(0, Math.min(n - 1, Math.floor((x + 1024) / 2))), j = Math.max(0, Math.min(n - 1, Math.floor((z + 1024) / 2))); return this.world.scatter.sky[j * n + i] / 255; }

@@ -7,8 +7,8 @@ import { dither, heightAt, type N, skyAt, toView, U, W } from './shared.ts';
 import { LAYER_FAR, LAYER_NEAR } from './sky.ts';
 import { abs, attribute, cameraPosition, cos, cross, float, Fn, fract, max, mix, normalize, normalGeometry, positionGeometry, sin, smoothstep, step, texture, uv, varying, vec2, vec3, vec4, vertexColor, uniform } from './tsl.ts';
 
-/** Trees turn from meshes into pictures over this distance. */
-const FADE0 = 52, FADE1 = 60;
+/** Trees turn from meshes into pictures over this distance, where a picture has as many pixels as the screen shows. Long lenses push it out. */
+const FADE = { from: 38, to: 46 }, fadeU = uniform(new THREE.Vector2(FADE.from, FADE.to));
 
 /** Many copies of one mesh. Per copy: a = position + scale, b = cos, sin, tint, kind. */
 class Copies {
@@ -49,7 +49,7 @@ function through(color: N, wp: N, amount: number): N {
 
 function treeMaterials(kind: 'fir' | 'spruce', t: Record<string, THREE.Texture>, fade: boolean): { wood: THREE.Material; leaf: THREE.Material } {
   const vc = vertexColor(), wood = new THREE.MeshStandardNodeMaterial(), leaf = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide }), dist = varying(ia().xyz.sub(cameraPosition).length());
-  const cut = fade ? dither().greaterThan(smoothstep(FADE0, FADE1, dist)) : float(1).greaterThan(0.5);
+  const cut = fade ? dither().greaterThan(smoothstep(fadeU.x, fadeU.y, dist)) : float(1).greaterThan(0.5);
   wood.positionNode = place(vc.y.mul(0.5), 0.20); const bark = texture(t.bark, uv()), wp = varying(place(vc.y.mul(0.5), 0));
   // Moss creeps up the shady side
   const wn = worldNormal(), moss = smoothstep(0.45, 0.75, noiseAt(wp.xz.mul(0.31).add(wp.y.mul(0.23))).x.add(wn.z.mul(-0.12))).mul(smoothstep(4.5, 0.2, wp.y.sub(varying(ia().y)))).mul(0.75);
@@ -73,29 +73,29 @@ function impostorMaterial(alb: THREE.Texture, nor: THREE.Texture, meta: Record<s
   // Azimuth in the tree's own frame picks the picture
   const lx = flat.x.mul(b.x).sub(flat.z.mul(b.y)), lz = flat.z.mul(b.x).add(flat.x.mul(b.y)), view = fract(lx.atan(lz).div(6.28318)).mul(8).add(0.5).floor().mod(8);
   const right = vec3(flat.z, 0, flat.x.negate()), d = cameraPosition.sub(a.xyz).length();
-  const pos = Fn(() => { const g = positionGeometry, h = g.y.mul(size.y).sub(size.z.mul(0.02)), p = a.xyz.add(right.mul(g.x.mul(size.x)).add(vec3(0, 1, 0).mul(h)).mul(a.w)).toVar(); const keep = forShadow ? float(1) : step(FADE0 - 4, d); return mix(a.xyz.sub(vec3(0, 50, 0)), p, keep); })();
-  m.positionNode = pos; const u = varying(vec2(view.add(positionGeometry.x.add(0.5).mul(0.996).add(0.002)).div(8), kind.add(positionGeometry.y.oneMinus().mul(0.996).add(0.002)).div(rows))), c = texture(alb, u).bias(-1.1);
+  const pos = Fn(() => { const g = positionGeometry, h = g.y.mul(size.y).sub(size.z.mul(0.02)), p = a.xyz.add(right.mul(g.x.mul(size.x)).add(vec3(0, 1, 0).mul(h)).mul(a.w)).toVar(); const keep = forShadow ? float(1) : step(fadeU.x.sub(3), d); return mix(a.xyz.sub(vec3(0, 50, 0)), p, keep); })();
+  m.positionNode = pos; const u = varying(vec2(view.add(positionGeometry.x.add(0.5).mul(0.996).add(0.002)).div(8), kind.add(positionGeometry.y.oneMinus().mul(0.996).add(0.002)).div(rows))), c = texture(alb, u).bias(-0.8);
   if (forShadow) { m.colorNode = vec4(0, 0, 0, c.w); m.alphaTest = 0.4; return m; }
   const n = texture(nor, u).xyz.toVar(), nx = n.x.sub(0.5).mul(2), ny = n.y.sub(0.5).mul(2), nz = float(1).sub(nx.mul(nx)).sub(ny.mul(ny)).max(0.05).sqrt(), vr = varying(right), vf = varying(flat), wn = vr.mul(nx).add(vec3(0, ny, 0)).add(vf.mul(nz));
   const tint = varying(b.z), wp = varying(pos), col = c.xyz.mul(mix(vec3(0.62, 0.80, 0.72), vec3(0.88, 0.92, 0.62), tint)).toVar(), vd = varying(d);
-  // Mip levels shrink thin branches, so the cut-off drops with distance
-  m.colorNode = vec4(col, c.w); m.alphaTest = 0.46; m.maskNode = dither().lessThan(smoothstep(FADE0, FADE1, vd)); m.normalNode = toView(normalize(wn)); m.roughnessNode = float(0.8); m.aoNode = n.z.mul(skyAt(wp.xz).pow(1.35).mul(0.80).add(0.08)).mul(U.ambient); m.emissiveNode = through(col, wp, 0.8).mul(n.z); return m;
+  // A noisy cut-off that the upscaler averages gives soft fringes instead of paper edges
+  m.colorNode = vec4(col, 1); m.maskNode = dither().lessThan(smoothstep(fadeU.x, fadeU.y, vd)).and(c.w.greaterThan(fract(dither().mul(7.13).add(0.37)).mul(0.62).add(0.20))); m.normalNode = toView(normalize(wn)); m.roughnessNode = float(0.8); m.aoNode = n.z.mul(skyAt(wp.xz).pow(1.35).mul(0.80).add(0.08)).mul(U.ambient); m.emissiveNode = through(col, wp, 0.8).mul(n.z); return m;
 }
 
 function cardMaterial(alb: THREE.Texture, nor: THREE.Texture): THREE.MeshStandardNodeMaterial {
   const m = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide }), b = ib(), k = b.w, cell = varying(vec2(k.mod(4), k.div(4).floor())), u = vec2(uv().x.mul(0.99).add(0.005), uv().y.oneMinus().mul(0.99).add(0.005)), c = texture(alb, cell.add(u).div(vec2(4, 2)));
   const h = uv().y, wp = varying(place(h, 0)), d = varying(ia().xyz.sub(cameraPosition).length()); m.positionNode = Fn(() => { const q = place(h, 0.12).toVar(); return vec3(q.x, q.y.add(heightAt(q.xz).sub(ia().y).sub(0.03)), q.z); })(); // the foot follows the slope
   const n = texture(nor, cell.add(u).div(vec2(4, 2))), wn = varying(rotY(normalGeometry, b)); m.colorNode = vec4(c.xyz.mul(mix(vec3(0.85, 0.95, 0.75), vec3(1.15, 1.05, 0.8), varying(b.z))), c.w.mul(smoothstep(-0.02, 0.20, h.add(noiseAt(wp.xz.mul(0.7).add(uv().x.mul(0.35))).x.sub(0.5).mul(0.35))))); m.alphaTest = 0.35;
-  m.maskNode = dither().lessThan(smoothstep(26, 32, d).mul(smoothstep(135, 105, d))); m.normalNode = toView(normalize(vec3(wn.x.mul(0.3).add(n.x.sub(0.5).mul(0.8)), 1, wn.z.mul(0.3)))); m.roughnessNode = float(0.85); m.aoNode = n.z.mul(skyAt(wp.xz)).mul(U.ambient); m.emissiveNode = through(c.xyz, wp, 0.7).mul(h); return m;
+  m.maskNode = dither().lessThan(smoothstep(21, 27, d).mul(smoothstep(135, 105, d))); m.normalNode = toView(normalize(vec3(wn.x.mul(0.3).add(n.x.sub(0.5).mul(0.8)), 1, wn.z.mul(0.3)))); m.roughnessNode = float(0.85); m.aoNode = n.z.mul(skyAt(wp.xz)).mul(U.ambient); m.emissiveNode = through(c.xyz, wp, 0.7).mul(h); return m;
 }
 
 function grassMaterial(): THREE.MeshStandardNodeMaterial {
   const m = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide }), vc = vertexColor(), b = ib(), wp = varying(place(vc.w, 0)), d = varying(ia().xyz.sub(cameraPosition).length()); m.positionNode = place(vc.w, 0.13);
-  const col = vc.xyz.mul(mix(vec3(0.86, 0.95, 0.74), vec3(1.18, 1.05, 0.80), varying(b.z))).toVar(); m.colorNode = vec4(col, 1); m.maskNode = dither().greaterThan(smoothstep(26, 32, d)); m.normalNode = toView(normalize(worldNormal().mul(vec3(0.7, 1, 0.7)).add(vec3(0, 0.6, 0)))); m.roughnessNode = float(0.62); m.aoNode = vc.w.mul(0.75).add(0.25).mul(skyAt(wp.xz)).mul(U.ambient); m.emissiveNode = through(col, wp, 0.9).mul(vc.w); return m;
+  const col = vc.xyz.mul(mix(vec3(0.86, 0.95, 0.74), vec3(1.18, 1.05, 0.80), varying(b.z))).toVar(); m.colorNode = vec4(col, 1); m.maskNode = dither().greaterThan(smoothstep(21, 27, d)); m.normalNode = toView(normalize(worldNormal().mul(vec3(0.7, 1, 0.7)).add(vec3(0, 0.6, 0)))); m.roughnessNode = float(0.62); m.aoNode = vc.w.mul(0.75).add(0.25).mul(skyAt(wp.xz)).mul(U.ambient); m.emissiveNode = through(col, wp, 0.9).mul(vc.w); return m;
 }
 function leafyMaterial(map: THREE.Texture, tint: N, flex: number): THREE.MeshStandardNodeMaterial {
   const m = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide }), vc = vertexColor(), wp = varying(place(vc.y, 0)), c = texture(map, uv()).xyz.mul(tint).toVar(), d = varying(ia().xyz.sub(cameraPosition).length()); m.positionNode = place(vc.y, flex);
-  m.colorNode = vec4(c, 1); m.maskNode = dither().greaterThan(smoothstep(26, 32, d)); m.normalNode = toView(normalize(worldNormal().add(vec3(0, 0.5, 0)))); m.roughnessNode = float(0.6); m.aoNode = vc.x.mul(skyAt(wp.xz)).mul(U.ambient); m.emissiveNode = through(c, wp, 0.7).mul(vc.x); return m;
+  m.colorNode = vec4(c, 1); m.maskNode = dither().greaterThan(smoothstep(21, 27, d)); m.normalNode = toView(normalize(worldNormal().add(vec3(0, 0.5, 0)))); m.roughnessNode = float(0.6); m.aoNode = vc.x.mul(skyAt(wp.xz)).mul(U.ambient); m.emissiveNode = through(c, wp, 0.7).mul(vc.x); return m;
 }
 function solidMaterial(map: THREE.Texture, mossy: number): THREE.MeshStandardNodeMaterial {
   const m = new THREE.MeshStandardNodeMaterial(), vc = vertexColor(), wp = varying(place(float(0), 0)), wn = worldNormal(); m.positionNode = place(float(0), 0);
@@ -113,7 +113,7 @@ const CARD_OF = [[2, 2], [0, 1], [3, 0], [2, 2], [5, 5], [4, 4], [4, 5], [5, 5],
 
 export class Vegetation {
   readonly group = new THREE.Group();
-  private near: { L0: [Copies, Copies]; L1: [Copies, Copies]; S: [Copies, Copies] }[] = []; private byKind: (typeof this.near)[number][] = []; private plants: Copies[] = []; private cards!: Copies; private cardData = new Float32Array(STRIDE);
+  private near: { L0: [Copies, Copies]; L1: [Copies, Copies]; S: [Copies, Copies] }[] = []; private byKind: (typeof this.near)[number][] = []; private plants: Copies[] = []; private cards!: Copies; private shade!: Copies; private cardData = new Float32Array(STRIDE);
   private frustum = new THREE.Frustum(); private box = new THREE.Box3(); stats = { trees: 0, plants: 0 };
 
   set warm(on: boolean) { Copies.warm = on; }
@@ -131,6 +131,7 @@ export class Vegetation {
     // Every tree in the world as a picture, and once more facing the sun for the far shadow map
     const all = W.scatter.trees, n = all.length / STRIDE, one = quad(1), far = new Copies(one, impostorMaterial(imp as THREE.Texture, impN as THREE.Texture, meta, false), n, false), sh = new Copies(one, impostorMaterial(imp as THREE.Texture, impN as THREE.Texture, meta, true), n, false);
     for (let i = 0; i < n; i++) { far.push(all, i * STRIDE); sh.push(all, i * STRIDE); } far.end(); sh.end(); sh.mesh.layers.set(LAYER_FAR); sh.mesh.castShadow = true; sh.mesh.receiveShadow = false; this.group.add(far.mesh, sh.mesh);
+    this.shade = new Copies(one, sh.mesh.material as THREE.Material, 1600); this.shade.mesh.layers.set(LAYER_NEAR); this.shade.mesh.castShadow = true; this.shade.mesh.receiveShadow = false; this.group.add(this.shade.mesh);
     const gm = grassMaterial(), fm = leafyMaterial(T.fern, vec3(0.95, 1.0, 0.62), 0.10), sm = leafyMaterial(T.shrub, mix(vec3(1.55, 0.80, 0.34), vec3(0.95, 0.98, 0.55), smoothstep(0.25, 0.75, varying(ib().z))), 0.05), solid: Record<string, THREE.Material> = {};
     for (const k of PLANT_KINDS) {
       const base = k.split('_')[0], m = base === 'grass' ? gm : base === 'fern' ? fm : base === 'shrub' ? sm : (solid[base] ??= solidMaterial(T[base], base.startsWith('rock') ? 0.85 : base === 'branch' ? 0.2 : 0.55)), c = new Copies(props.get(k)!.geometry, m, base === 'grass' ? 2600 : base === 'fern' ? 260 : 160); this.plants.push(c); this.group.add(c.mesh);
@@ -149,21 +150,23 @@ export class Vegetation {
 
   /** Pick what to draw this frame. `shadowAt` refreshes the casters of the near shadow map. */
   update(cam: THREE.PerspectiveCamera, viewProj: THREE.Matrix4, shadowAt: THREE.Vector3 | null, quality = 1): void {
-    this.frustum.setFromProjectionMatrix(viewProj); const e = cam.position, { trees, treeStart, plants, plantStart } = W.scatter, l0 = 20 * quality;
+    this.frustum.setFromProjectionMatrix(viewProj); const e = cam.position, { trees, treeStart, plants, plantStart } = W.scatter, zoom = Math.max(1, Math.min(2.6, 0.55 / Math.tan(cam.fov * Math.PI / 360))), l0 = 16 * quality * zoom, end = FADE.to * zoom + 2; fadeU.value.set(FADE.from * zoom, FADE.to * zoom);
     for (const t of this.near) for (const c of [...t.L0, ...t.L1]) c.begin(); for (const c of this.plants) c.begin(); this.cards.begin(); let nt = 0, np = 0;
-    this.chunks(e, FADE1 + 2, true, q => { for (let i = treeStart[q]; i < treeStart[q + 1]; i++) { const o = i * STRIDE, k = trees[o + 5]; if (!this.byKind[k]) continue; const d = Math.hypot(trees[o] - e.x, trees[o + 1] + 4 - e.y, trees[o + 2] - e.z); if (d > FADE1 + 2) continue; const s = d < l0 ? this.byKind[k].L0 : this.byKind[k].L1; s[0].push(trees, o); s[1].push(trees, o); nt++; } });
-    const pr = 33, cr = 136, D = this.cardData;
+    this.chunks(e, end, true, q => { for (let i = treeStart[q]; i < treeStart[q + 1]; i++) { const o = i * STRIDE, k = trees[o + 5]; if (!this.byKind[k]) continue; const d = Math.hypot(trees[o] - e.x, trees[o + 1] + 4 - e.y, trees[o + 2] - e.z); if (d > end) continue; const s = d < l0 ? this.byKind[k].L0 : this.byKind[k].L1; s[0].push(trees, o); s[1].push(trees, o); nt++; } });
+    const pr = 28, cr = 136, D = this.cardData;
     this.chunks(e, cr, true, q => { for (let i = plantStart[q]; i < plantStart[q + 1]; i++) {
       const o = i * STRIDE, k = plants[o + 5], d = Math.hypot(plants[o] - e.x, plants[o + 2] - e.z);
-      if (k < 12) { if (d < pr) { this.plants[k].push(plants, o); np++; } if (d > 25 && d < cr && (i % 5 < 2 || k > 3)) { const v = CARD_OF[k][i & 1]; for (let j = 0; j < STRIDE; j++) D[j] = plants[o + j]; D[3] *= CARD_W[v] * (k === 3 ? 0.42 : k > 3 ? 0.95 : 0.9); D[5] = v; this.cards.push(D, 0); } }
+      if (k < 12) { if (d < pr) { this.plants[k].push(plants, o); np++; } if (d > 20 && d < cr && (i % 5 < 2 || k > 3)) { const v = CARD_OF[k][i & 1]; for (let j = 0; j < STRIDE; j++) D[j] = plants[o + j]; D[3] *= CARD_W[v] * (k === 3 ? 0.42 : k > 3 ? 0.95 : 0.9); D[5] = v; this.cards.push(D, 0); } }
       else if (d < (plants[o + 3] > 0.3 ? cr : 60)) { this.plants[k].push(plants, o); np++; }
     } });
     for (const t of this.near) for (const c of [...t.L0, ...t.L1]) c.end(); for (const c of this.plants) c.end(); this.cards.end(); this.stats.trees = nt; this.stats.plants = np;
     if (shadowAt) {
-      for (const t of this.near) for (const c of t.S) c.begin();
+      for (const t of this.near) for (const c of t.S) c.begin(); this.shade.begin();
       // Trees up to a shadow's length towards the sun can still reach the map
-      const s = U.sunDir.value, c = shadowAt.clone().add(new THREE.Vector3(s.x, 0, s.z).multiplyScalar(18)); this.chunks(c, 72, false, q => { for (let i = treeStart[q]; i < treeStart[q + 1]; i++) { const o = i * STRIDE, k = trees[o + 5]; if (!this.byKind[k] || Math.hypot(trees[o] - c.x, trees[o + 2] - c.z) > 72) continue; this.byKind[k].S[0].push(trees, o); this.byKind[k].S[1].push(trees, o); } });
-      for (const t of this.near) for (const q of t.S) q.end();
+      const s = U.sunDir.value, c = shadowAt.clone().add(new THREE.Vector3(s.x, 0, s.z).multiplyScalar(18)); this.chunks(c, 72, false, q => { for (let i = treeStart[q]; i < treeStart[q + 1]; i++) { const o = i * STRIDE, k = trees[o + 5]; const d = Math.hypot(trees[o] - c.x, trees[o + 2] - c.z); if (d > 72) continue;
+        // Full shape only where its shadow falls close to the car, a picture facing the sun elsewhere
+        if (!this.byKind[k] || Math.hypot(trees[o] - shadowAt.x, trees[o + 2] - shadowAt.z) > 27) { this.shade.push(trees, o); continue; } this.byKind[k].S[0].push(trees, o); this.byKind[k].S[1].push(trees, o); } });
+      for (const t of this.near) for (const q of t.S) q.end(); this.shade.end();
     }
   }
 }

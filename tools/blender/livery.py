@@ -37,7 +37,7 @@ text(X(1.755), Y(0), 'NORRSKEN', XB, 84, WHITE, rot=90); text(X(-.74), Y(0), '17
 fx = lambda y: (y + .90) * M * .94 + 16; rx = lambda y: (.90 - y) * M * .94 + 1638; fz = lambda z: (1.02 - z) * M * .62 + 3571.7
 
 for g in (1, -1):
-    for a, b, c in ((.30, .44, YEL), (.22, .27, CYAN)): r = sorted((fx(g * a), fx(g * b))); d.rectangle((r[0], fz(1.02), r[1], fz(.700)), fill=c); v.rectangle((r[0], fz(1.02), r[1], fz(.700)), fill=0)
+    for a, b, c in ((.30, .44, YEL), (.22, .27, CYAN)): r = sorted((fx(g * a), fx(g * b))); d.rectangle((r[0], fz(1.02), r[1], fz(.640)), fill=c); v.rectangle((r[0], fz(1.02), r[1], fz(.640)), fill=0)
     text(fx(g * .42), fz(.522), 'ÅSKA', BC, 34, WHITE, stretch=1.5)
 d.rectangle((rx(.92), fz(.47), rx(-.92), fz(.10)), fill=YEL); v.rectangle((rx(.92), fz(.47), rx(-.92), fz(.10)), fill=0); d.rectangle((rx(.92), fz(.495), rx(-.92), fz(.47)), fill=CYAN); text(rx(0), fz(.425), 'BOREAL OIL', XB, 50, DEEP, stretch=1.7); text(rx(0), fz(.865), 'KORPILA', SB, 46, WHITE, stretch=1.7)
 # Plates and spare patches

@@ -47,7 +47,7 @@ const verge = (road: N): N => smoothstep(0.0, 0.7, road).mul(0.5);
 
 /** Rings of terrain around the camera, finer near it. Vertices read the height map. */
 export class Terrain {
-  readonly group = new THREE.Group(); private rings: { mesh: THREE.Mesh; cell: number }[] = [];
+  readonly group = new THREE.Group(); private rings: { mesh: THREE.Mesh; cell: number; qx: number; qz: number }[] = []; private box = new THREE.Box3();
   constructor(levels = 8, private half = 64) {
     const m = new THREE.MeshStandardNodeMaterial();
     const wp = Fn(() => {
@@ -60,23 +60,24 @@ export class Terrain {
     m.positionNode = wp();
     const p = positionWorld.xz, nMap = mapNormal(p).toVar(), sf = texture(W.surfTex, mapUV(p)).toVar(), w = wild(p, nMap, sf.w, { stones: verge(sf.y) }), cav = texture(W.normalTex, mapUV(p)).z;
     finish(m, { color: w.a, normal: nrm(nMap, w.b, float(0.9)), rough: w.rough, ao: w.b.w.mul(cav.mul(0.9).add(0.55).min(1)) }, p, carShade(positionWorld));
-    for (let l = 0; l < levels; l++) {
-      const mesh = new THREE.Mesh(this.ring(l === 0 ? 0 : half / 2 - 3), m), cell = 0.25 * 2 ** l; mesh.scale.set(cell, 1, cell); mesh.frustumCulled = false; mesh.receiveShadow = true; mesh.castShadow = false; this.group.add(mesh); this.rings.push({ mesh, cell });
+    // Quarters, so the part behind the camera is skipped
+    for (let l = 0; l < levels; l++) for (const [qx, qz] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
+      const mesh = new THREE.Mesh(this.ring(l === 0 ? 0 : half / 2 - 3, qx, qz), m), cell = 0.25 * 2 ** l; mesh.scale.set(cell, 1, cell); mesh.frustumCulled = false; mesh.receiveShadow = true; mesh.castShadow = false; this.group.add(mesh); this.rings.push({ mesh, cell, qx, qz });
     }
   }
-  private ring(hole: number): THREE.BufferGeometry {
+  private ring(hole: number, qx: number, qz: number): THREE.BufferGeometry {
     const h = this.half, n = 2 * h + 1, pos = new Float32Array(n * n * 3), idx: number[] = [];
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { pos[(j * n + i) * 3] = i - h; pos[(j * n + i) * 3 + 2] = j - h; }
-    for (let j = 0; j < n - 1; j++) for (let i = 0; i < n - 1; i++) { if (hole && Math.abs(i - h + 0.5) < hole && Math.abs(j - h + 0.5) < hole) continue; const a = j * n + i; if ((i + j) & 1) idx.push(a, a + n, a + 1, a + 1, a + n, a + n + 1); else idx.push(a, a + n, a + n + 1, a, a + n + 1, a + 1); }
+    for (let j = qz * h; j < h + qz * h; j++) for (let i = qx * h; i < h + qx * h; i++) { if (hole && Math.abs(i - h + 0.5) < hole && Math.abs(j - h + 0.5) < hole) continue; const a = j * n + i; if ((i + j) & 1) idx.push(a, a + n, a + 1, a + 1, a + n, a + n + 1); else idx.push(a, a + n, a + n + 1, a, a + n + 1, a + 1); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(pos.length).map((_, i) => i % 3 === 1 ? 1 : 0), 3)); g.setIndex(idx); return g;
   }
-  update(cam: THREE.Vector3): void { for (const { mesh, cell } of this.rings) { const s = cell * 2; mesh.position.set(Math.round(cam.x / s) * s, 0, Math.round(cam.z / s) * s); } }
+  update(cam: THREE.Vector3, view: THREE.Frustum): void { const h = this.half; for (const { mesh, cell, qx, qz } of this.rings) { const s = cell * 2, x = Math.round(cam.x / s) * s, z = Math.round(cam.z / s) * s; mesh.position.set(x, 0, z); this.box.min.set(x + (qx - 1) * h * cell, -70, z + (qz - 1) * h * cell); this.box.max.set(x + qx * h * cell, 80, z + qz * h * cell); mesh.visible = view.intersectsBox(this.box); } }
 }
 
 /** The road itself, with coordinates along and across, so wheel lines, loose ridges and puddles stay sharp. */
 export class Road {
   readonly group = new THREE.Group(); private parts: { mesh: THREE.Mesh; c: THREE.Vector3; r: number }[] = [];
-  readonly material = new THREE.MeshStandardNodeMaterial();
+  readonly material = new THREE.MeshStandardNodeMaterial(); private ball = new THREE.Sphere();
   constructor(d: StripData) {
     const m = this.material, r = varying(attribute('road', 'vec4')), p = positionWorld.xz, s = r.x, x = r.y, w = r.w, e = r.z.abs().sub(w).toVar();
     const sf = texture(W.surfTex, mapUV(p)).toVar(), nMap = mapNormal(p).toVar(), n1 = noiseAt(vec2(s.mul(0.013), x.mul(0.55))), n2 = noiseAt(vec2(s.mul(0.045), x.mul(1.9))), n3 = noiseAt(p.mul(0.09)), n4 = noiseAt(p.mul(0.011));
@@ -107,6 +108,6 @@ export class Road {
       geo.setIndex(idx); geo.computeBoundingSphere(); const mesh = new THREE.Mesh(geo, m); mesh.receiveShadow = true; this.group.add(mesh); this.parts.push({ mesh, c: geo.boundingSphere!.center, r: geo.boundingSphere!.radius });
     }
   }
-  update(cam: THREE.Vector3): void { for (const q of this.parts) q.mesh.visible = q.c.distanceTo(cam) - q.r < 620; }
+  update(cam: THREE.Vector3, view: THREE.Frustum): void { for (const q of this.parts) { this.ball.set(q.c, q.r); q.mesh.visible = q.c.distanceTo(cam) - q.r < 620 && view.intersectsSphere(this.ball); } }
 }
 export { cameraPosition, vec3 };

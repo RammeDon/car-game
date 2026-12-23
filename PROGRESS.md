@@ -36,7 +36,7 @@
 ## Round 3: visuals, judged blind (clear improvement)
 - A fresh reviewer compared round 1 and 2 without labels: preferred new in 2 of 3 decided pairs. The trackside dust had become a flat dome, a step back.
 - Then: darker and colder forest, brighter sky, ragged tree tops, billowing dust, grass that follows the slope, damp sheen, signs, tape, timber, spectators.
-- Second blind review: new version preferred in all 4 pairs (two with medium or higher confidence, one slight).
+- Second blind review: new version preferred in all 4 pairs (three with medium or higher confidence, one only slightly).
 - The sky had no motion data, which streaked the tree tops when turning. It is now a dome 3 km away.
 
 ## Round 4: handling and trees
@@ -46,3 +46,9 @@
   direction of travel, and the help level sets how large a slide may get.
 - Result: keyboard, gamepad and scripted driver all finish with 0 resets and 0-1.4 m off the road, at paces from 70 to 95 %.
 - Tall spruces rebuilt with needles at real size. They used to be saplings scaled up two times.
+
+## Round 5: cost, then a look at full 1080p frames
+- Triangles per frame: median 3.0 M, worst 3.8 M (budget 4 M). Distant trees in the near shadow map are now pictures facing the sun, and terrain
+  and road pieces outside the view are skipped. About 290-325 draw calls, estimated 1.3 GB of graphics memory.
+- CPU per frame here: physics about 1.1 ms, scene preparation under 1 ms.
+- The first full-size frames showed what the small test pictures hid: paper-cut edges on distant trees, stones too pale and even, flat paint.
