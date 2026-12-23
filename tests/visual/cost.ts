@@ -1,8 +1,8 @@
-/** Main-thread time per frame and graphics memory, driving part of the stage. GPU time is not measured: there is none here. */
+/** Main-thread time per frame and graphics memory, driving part of the stage. GPU time is not measured: there is none here. tsx tests/visual/cost.ts [stage=givre&car=car30&night=1] [address] */
 import { createRequire } from 'node:module';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: 160, height: 90 } }); await p.addInitScript('window.__name = f => f');
-await p.goto('http://localhost:4173/?test&webgl&w=160&h=90&blur=0&notaa'); await p.waitForFunction('window.ready||window.failed', null, { timeout: 60_000 });
+await p.goto(`${process.argv[3] ?? 'http://localhost:4173/'}?test&webgl&w=160&h=90&blur=0&notaa${process.argv[2] ? '&' + process.argv[2] : ''}`); await p.waitForFunction('window.ready||window.failed', null, { timeout: 100_000 });
 const r = await p.evaluate(async () => {
   const g = (window as any).game, v = g.view, T: Record<string, number[]> = {}, time = (k: string, f: () => void) => { const t = performance.now(); f(); (T[k] ??= []).push(performance.now() - t); }; g.place(1400, 28); g.state = 'demo'; v.dynamic = false;
   const wrap = (o: any, m: string, k: string) => { const f = o[m].bind(o); o[m] = (...a: unknown[]) => { let r; time(k, () => { r = f(...a); }); return r; }; }; wrap(v.vegetation, 'update', 'vegetation'); wrap(v.effects, 'update', 'effects'); wrap(v.car, 'update', 'car'); let draws = 0, tris = 0; const real = v.post.render.bind(v.post); v.post.render = () => undefined;
