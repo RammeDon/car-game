@@ -55,6 +55,26 @@ export class AutoDriver {
   get stuck(): boolean { return this.slow > 3; }
 }
 
+/** Where a person looks: how hard to turn, -1 to 1, to reach a point ahead on the line, allowing for their own reaction time. */
+function aim(st: Stage, c: Vehicle, s: number, lead: number): number {
+  const v = Math.max(4, c.speed), look = 5 + v * 0.72, sT = Math.min(st.n - 2, s + look + v * lead), yaw = st.at(st.hd, sT), off = st.at(st.line, sT);
+  const tx = st.at(st.px, sT) + Math.cos(yaw) * off - c.px - c.vx * lead, tz = st.at(st.pz, sT) - Math.sin(yaw) * off - c.pz - c.vz * lead;
+  const turning = c.speed > 4 ? (c.accelLat * Math.cos(c.driftAngle) - c.accelLong * Math.sin(c.driftAngle)) / c.speed : 0, vel = (c.speed > 2 ? Math.atan2(c.vx, c.vz) : c.yaw) + Math.max(-0.12, Math.min(0.12, turning * lead)), e = Math.atan2(tx, tz) - vel;
+  return 2 * Math.sin(Math.atan2(Math.sin(e), Math.cos(e))) / Math.hypot(tx, tz) * v * v / 7.4;
+}
+
+/** A person with a gamepad: smooth input, 0.15 s late, slightly imprecise. */
+export class PadBot {
+  steer = 0; throttle = 0; brake = 0; private ideal: AutoDriver; private queue: [number, number, number][] = []; private t = 0;
+  constructor(private stage: Stage, private car: Vehicle, pace: number) { this.ideal = new AutoDriver(stage, car, pace); }
+  get s(): number { return this.ideal.s; } get offRoad(): number { return this.ideal.offRoad; } get stuck(): boolean { return this.ideal.stuck; }
+  update(dt: number): void {
+    const c = this.car, keep = { ...c.input }; this.ideal.update(dt); const w = { ...c.input }; Object.assign(c.input, keep); this.t += dt;
+    const u = Math.max(-1, Math.min(1, aim(this.stage, c, this.s, 0.18) * 1.05 + 0.05 * Math.sin(this.t * 7.3) * Math.sin(this.t * 2.1))); this.queue.push([Math.sign(u) * Math.abs(u) ** (1 / 1.35), w.throttle, w.brake]);
+    if (this.queue.length > 0.15 / dt) { const q = this.queue.shift()!, k = Math.min(1, dt / 0.05); this.steer += (q[0] - this.steer) * k; this.throttle += (q[1] - this.throttle) * k; this.brake += (q[2] - this.brake) * k; }
+  }
+}
+
 /**
  * A person on a keyboard: on/off keys, about 0.2 s reaction, nine decisions per second.
  * Tests that the car is drivable without analogue control.
@@ -70,12 +90,7 @@ export class KeyboardBot {
     this.clock -= dt; this.delay -= dt;
     if (this.clock <= 0) {
       this.clock = 0.11; this.delay = 0.10;
-      // Aim at a point on the line, like eyes on the road
-      const st = this.stage, v = Math.max(4, c.speed), look = 5 + v * 0.72, ahead = this.lead, sT = Math.min(st.n - 2, this.s + look + v * ahead), yaw = st.at(st.hd, sT), off = st.at(st.line, sT);
-      const tx = st.at(st.px, sT) + Math.cos(yaw) * off - c.px - c.vx * ahead, tz = st.at(st.pz, sT) - Math.sin(yaw) * off - c.pz - c.vz * ahead;
-      // People steer for where the car will be, not where it is
-      const turning = c.speed > 4 ? (c.accelLat * Math.cos(c.driftAngle) - c.accelLong * Math.sin(c.driftAngle)) / c.speed : 0, vel = (c.speed > 2 ? Math.atan2(c.vx, c.vz) : c.yaw) + Math.max(-0.12, Math.min(0.12, turning * this.lead)), e = Math.atan2(tx, tz) - vel;
-      const need = 2 * Math.sin(Math.atan2(Math.sin(e), Math.cos(e))) / Math.hypot(tx, tz) * v * v / 7.4, now = this.intent();
+      const need = aim(this.stage, c, this.s, this.lead), now = this.intent();
       this.pending = [need - now > 0.10, need - now < -0.10, w.throttle > 0.25, w.brake > 0.12];
     }
     if (this.delay <= 0) [this.left, this.right, this.up, this.down] = this.pending;

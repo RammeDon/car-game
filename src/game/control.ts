@@ -12,7 +12,7 @@ export interface RawInput {
  * (how hard to turn), the hands find the wheel angle: the angle the corner needs at this speed, plus
  * opposite lock when the car slides more than the player is asking for. That is also what the car
  * itself does: caster and tyre trail pull the front wheels towards the direction of travel.
- * `assist` scales the hands: 0 is raw wheel angle.
+ * `assist` sets how large a slide may get before it is caught.
  */
 export class Control {
   steer = 0; throttle = 0; brake = 0;
@@ -20,7 +20,7 @@ export class Control {
   intent = 0;
   /** How far the driver's foot has eased off to keep the wheels turning. */
   foot = 1;
-  assistKeys = 1; assistPad = 0.7;
+  assistKeys = 1; assistPad = 1;
   /** Slide angle accepted at full request (rad), extra lock per m/s2, and how firmly a slide within that limit is held. */
   tune = { slide: 0.32, lock: 0.024, hold: 0.30, damp: 0.08, grip: 8.2 };
   update(car: Vehicle, raw: RawInput, dt: number): void {
@@ -40,14 +40,14 @@ export class Control {
     const kappa = u * kMax * kGrip / Math.hypot(kMax, kGrip);
     const base = Math.atan(L * kappa) + this.tune.lock * kappa * v * v;
     const fade = Math.min(1, Math.max(0, (v - 3) / 6)) * (car.speedForward > 0 ? 1 : 0);
-    // Holding into the corner accepts a slide of up to about 14 degrees before the hands correct
-    const allowed = -u * this.tune.slide, slide = car.driftAngle;
+    // Caster pulls the front wheels towards the direction of travel in any car. Steering into the corner holds a slide against
+    // that pull: about 18 degrees with full help, far more with less, down to a spin if the player asks for it.
+    const allowed = -u * this.tune.slide * (1 + 2.2 * (1 - assist)), slide = car.driftAngle;
     const excess = slide * allowed > 0 ? Math.sign(slide) * Math.max(0, Math.abs(slide) - Math.abs(allowed)) : slide;
     // The corner request fades as the slide grows past that, so holding the key never forces a spin
-    const over = Math.min(1, Math.abs(excess) / 0.45);
-    const hands = (excess + (slide - excess) * this.tune.hold - (car.yawRate - kappa * v) * this.tune.damp) * assist * fade;
-    const raw0 = u * Math.min(max, 0.23 + 2.6 / Math.max(3, v));
-    const want = Math.max(-1, Math.min(1, (base * assist * (1 - over) + raw0 * (1 - assist) + hands) / max));
+    const over = Math.min(1, Math.abs(excess) / 0.45) * assist;
+    const hands = (excess + (slide - excess) * this.tune.hold - (car.yawRate - kappa * v) * this.tune.damp * (0.4 + 0.6 * assist)) * fade;
+    const want = Math.max(-1, Math.min(1, (base * (1 - over) + hands) / max));
     const step = 3.4 * dt; this.steer += Math.max(-step, Math.min(step, want - this.steer));
     const tgtT = raw.analogue ? raw.throttle : raw.up, tgtB = raw.analogue ? raw.brake : raw.down;
     const ramp = (cur: number, t: number, up: number, dn: number) => cur + Math.max(-dn * dt, Math.min(up * dt, t - cur));
