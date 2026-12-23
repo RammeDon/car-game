@@ -39,7 +39,7 @@ function wild(p: N, nMap: N, grassW: N, extra?: { stones: N }): { a: N; b: N; ro
   const gw = grassW.mul(mid.x.mul(1.3).add(0.35)).clamp(0, 1).mul(sw.oneMinus()).toVar(), fw = gw.oneMinus().mul(sw.oneMinus()).toVar();
   const ws = hblend(sw, st.a.w), wg = hblend(gw, gr.a.w), wf = hblend(fw, fo.a.w), t = ws.add(wg).add(wf).max(1e-3);
   // Late-summer palette: tired green and straw, brown needles and moss
-  const cs = st.a.xyz.mul(vec3(1.0, 0.94, 0.86)).mul(1.15), cg = mix(gr.a.xyz.mul(vec3(0.62, 0.70, 0.42)), lum(gr.a.xyz).mul(vec3(0.86, 0.76, 0.50)), big.y.mul(0.8)).mul(0.85), cf = mix(fo.a.xyz.mul(vec3(0.55, 0.52, 0.38)), lum(fo.a.xyz).mul(vec3(0.42, 0.52, 0.18)), smoothstep(0.45, 0.8, big.x.add(mid.z.mul(0.3)).sub(0.15))).mul(0.80);
+  const cs = st.a.xyz.mul(vec3(1.0, 0.94, 0.86)).mul(1.15), cg = mix(gr.a.xyz.mul(vec3(0.54, 0.60, 0.40)), lum(gr.a.xyz).mul(vec3(0.70, 0.62, 0.44)), big.y.mul(0.8)).mul(0.85), cf = mix(fo.a.xyz.mul(vec3(0.55, 0.52, 0.38)), lum(fo.a.xyz).mul(vec3(0.42, 0.52, 0.18)), smoothstep(0.45, 0.8, big.x.add(mid.z.mul(0.3)).sub(0.15))).mul(0.80);
   const a = cs.mul(ws).add(cg.mul(wg)).add(cf.mul(wf)).div(t).mul(big.z.mul(0.5).add(0.75)), b = st.b.mul(ws).add(gr.b.mul(wg)).add(fo.b.mul(wf)).div(t);
   return { a: a.toVar(), b: b.toVar(), rough: b.z.mul(0.35).add(0.62) };
 }

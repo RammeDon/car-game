@@ -101,7 +101,7 @@ def ball(x, y, z, r, n=14, m=8, sy=1.0, sz=1.0):
 
 def trim():
     # Mirrors
-    h = box(.43, .905, 1.010, .115, .215, .135, .048, 4); P = h.P.copy(); P[..., 0] += (P[..., 1] - .905) * -.22; P[..., 2] += (P[..., 1] - .905) * .10; h = Soup(P, h.N, h.U); add('mirrors', h.both(), 'paint', flat_uv); gm = box(.3705, .905, 1.010, .004, .188, .108, .0018); P = gm.P.copy(); P[..., 0] += (P[..., 1] - .905) * -.22; P[..., 2] += (P[..., 1] - .905) * .10; add('mirror_glass', Soup(P, gm.N, gm.U).both(), 'mirror'); add('mirror_arm', tube([(.47, .735, .955), (.45, .80, .965), (.435, .84, .985)], [.022, .018, .02], 8).both(), 'black_plastic')
+    h = box(.43, .905, 1.010, .115, .215, .135, .048, 4); P = h.P.copy(); P[..., 0] += (P[..., 1] - .905) * -.22; P[..., 2] += (P[..., 1] - .905) * .10; h = Soup(P, h.N, h.U); add('mirrors', h.both(), 'paint', flat_uv); rr = [(math.copysign(.054, c) + .034 * math.cos(q), math.copysign(.016, d) + .034 * math.sin(q)) for c, d, q0 in ((1, 1, 0), (-1, 1, 1), (-1, -1, 2), (1, -1, 3)) for q in np.linspace(q0 * math.pi / 2, (q0 + 1) * math.pi / 2, 7)]; gm = extrude(rr, -.002, .002, .0006).rot('z', 90).move(.3700, .905, 1.010); P = gm.P.copy(); P[..., 0] += (P[..., 1] - .905) * -.22; P[..., 2] += (P[..., 1] - .905) * .10; add('mirror_glass', Soup(P, gm.N, gm.U).both(), 'mirror'); add('mirror_arm', tube([(.47, .735, .955), (.45, .80, .965), (.435, .84, .985)], [.022, .018, .02], 8).both(), 'black_plastic')
     # Door handles and side repeaters
     hd = []
     for x in (-.215, -.955): y = float(sidey(x, .805)); hd += [box(x, y + .010, .808, .165, .016, .024, .008), box(x, y + .0005, .808, .19, .004, .052, .0018)]
