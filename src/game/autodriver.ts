@@ -1,3 +1,4 @@
+import { SURFACES } from '../physics/surface.ts';
 import type { Vehicle } from '../physics/vehicle.ts';
 import type { RoadPoint, Way } from './stage.ts';
 
@@ -11,7 +12,7 @@ export class AutoDriver {
   s = 0; offRoad = 0;
   private slow = 0; private foot = 1;
 
-  constructor(private stage: Way, private car: Vehicle, public pace = 1) {
+  private trim = 0; constructor(private stage: Way, private car: Vehicle, public pace = 1) {
     const n = stage.n, v = this.target = new Float32Array(n);
     const aLat = 7.6 * pace, aBrake = 6.2 * pace, aAcc = 6.5, winter = stage.grip ? smoothed(stage.grip()) : null; // on the mountain: grip along the line against dry tarmac
     for (let i = 0; i < n; i++) {
@@ -44,8 +45,10 @@ export class AutoDriver {
     const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
     const eHead = wrap(path - vel), eLat = st.at(st.line, p.s) - p.d;
     // Extra lock to generate slip at the front as cornering load rises
-    const ff = Math.atan(L * kappa) + 0.013 * kappa * speed * speed;
-    const steer = ff + eHead * 0.95 + Math.atan(eLat * 1.0 / (2.5 + speed * 0.55)) + c.driftAngle * 0.95 - (c.yawRate - kappa * speed) * 0.085;
+    const ff = Math.atan(L * kappa) + 0.013 * (this.stage.grip ? Math.min(1, (c.wheels[0].ground.latPeak + c.wheels[1].ground.latPeak) / 2 / SURFACES[0].latPeak) : 1) * kappa * speed * speed; // tarmac needs less of it
+    // Between walls it learns from staying off the line: number 6 turns in more than it is asked to when it rolls into a bend
+    this.trim = this.stage.grip ? Math.max(-0.14, Math.min(0.14, this.trim * (1 - dt * 0.8) + eLat * dt * 0.08)) : 0;
+    const steer = ff + this.trim + eHead * 0.95 + Math.atan(eLat * 1.0 / (2.5 + speed * 0.55)) + c.driftAngle * 0.95 - (c.yawRate - kappa * speed) * 0.085;
     inp.steer = Math.max(-1, Math.min(1, steer / c.p.maxSteer));
 
     const v = st.at(this.target, Math.min(st.n - 2, p.s + speed * 0.12)), dv = v - speed;
