@@ -7,6 +7,10 @@ export type CameraMode = 'chase' | 'cockpit' | 'bonnet' | 'trackside';
 export const CAMERA_MODES: CameraMode[] = ['chase', 'cockpit', 'bonnet', 'trackside'];
 
 export class Cameras {
+  /** Another hand on the camera: the shots after the finish. */
+  shot: ((p: THREE.Vector3, vx: number, vz: number, dt: number) => { eye: THREE.Vector3; at: THREE.Vector3; fov: number; tilt: number }) | null = null;
+  /** The camera sits where the driver sits. */
+  get cockpit(): boolean { return this.mode === 'cockpit' && !this.shot; }
   /** Strength of the speed effects, 0..1, and how much of it the current speed calls for. */
   level = 1; amount = 0; private surge = 0; private lean = 0; private punch = 0; private buzz = 0;
   /** Looking around, radians: to the right and up. */
@@ -21,6 +25,7 @@ export class Cameras {
   bump(a: number): void { this.kick = Math.min(1, this.kick + a); }
 
   update(car: Vehicle, p: THREE.Vector3, q: THREE.Quaternion, s: number, dt: number): void {
+    if (this.shot) { const f = this.shot(p, car.vx, car.vz, dt), c = this.cam; c.position.copy(f.eye); c.up.set(0, 1, 0); c.lookAt(f.at); c.rotateZ(f.tilt); c.fov = this.fov = f.fov; c.near = 0.08; c.updateProjectionMatrix(); c.updateMatrixWorld(true); this.amount = this.kick = 0; this.init = false; return; }
     const c = this.cam, F = new THREE.Vector3(0, 0, 1).applyQuaternion(q), Up = new THREE.Vector3(0, 1, 0), v = new THREE.Vector3(car.vx, car.vy, car.vz), sp = v.length(); this.t += dt; this.kick *= Math.exp(-dt * 5); let fov = 58, near = 0.12;
     const k = this.amount = this.mode === 'trackside' ? 0 : rush(sp, this.level), ease = (r: number) => this.init ? 1 - Math.exp(-dt * r) : 1; this.punch *= Math.exp(-dt * 9); this.surge += (THREE.MathUtils.clamp(car.accelLong, -11, 8) * FEEL.spring * Math.min(1, k * 1.6) - this.surge) * ease(4.5); this.lean += (THREE.MathUtils.clamp(car.accelLat, -9, 9) * FEEL.lean * k - this.lean) * ease(4);
     const zOff = car.p.wheelbase * (1 - car.p.frontWeight) - car.p.wheelbase / 2, local = (x: number, y: number, z: number) => new THREE.Vector3(x, y - car.p.cgHeight, z + zOff).applyQuaternion(q).add(p);

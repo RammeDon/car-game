@@ -1,6 +1,6 @@
 /**
- * AWD driveline solved with clamped impulses: engine - clutch - gearbox - planetary
- * centre differential - plated front and rear LSDs - four wheels.
+ * Driveline solved with clamped impulses: engine - clutch - gearbox - planetary centre differential - plated front and rear LSDs - four
+ * wheels. A front share of 0 or 1 makes it a car with one driven axle: nothing reaches the other one.
  * Every coupling removes a speed difference but never exceeds its torque capacity,
  * so locked, slipping and open states need no special cases.
  */
@@ -23,6 +23,19 @@ export const RALLY_DRIVETRAIN: DrivetrainParams = {
   rearLsd: { preload: 90, power: 0.42, coast: 0.30 },
   centreMax: 1500, centrePreload: 80,
   clutchMax: 950, wheelInertia: 1.25, gearboxInertia: 0.012, efficiency: 0.92,
+};
+
+/** Number 30: rear wheels only, a hard-working differential. */
+export const REAR_DRIVE: DrivetrainParams = {
+  gears: [3.40, 2.48, 1.93, 1.57, 1.31, 1.11], reverse: 3.4, final: 4.55, frontShare: 0,
+  frontLsd: { preload: 0, power: 0, coast: 0 }, rearLsd: { preload: 85, power: 0.44, coast: 0.24 },
+  centreMax: 0, centrePreload: 0, clutchMax: 620, wheelInertia: 1.10, gearboxInertia: 0.010, efficiency: 0.93,
+};
+/** Number 6: front wheels only, short gears for an engine that needs revs. */
+export const FRONT_DRIVE: DrivetrainParams = {
+  gears: [3.50, 2.57, 2.00, 1.61, 1.33, 1.11], reverse: 3.5, final: 5.15, frontShare: 1,
+  frontLsd: { preload: 100, power: 0.36, coast: 0.12 }, rearLsd: { preload: 0, power: 0, coast: 0 },
+  centreMax: 0, centrePreload: 0, clutchMax: 430, wheelInertia: 1.0, gearboxInertia: 0.007, efficiency: 0.93,
 };
 
 export class Drivetrain {
@@ -53,7 +66,7 @@ export class Drivetrain {
     ext: Float64Array, brake: Float64Array, centreCmd: number, handbrake: boolean): number {
     const p = this.p, w = this.w;
     const G = this.ratio();
-    const share = handbrake ? 1 : p.frontShare;
+    const share = handbrake && p.frontShare > 0 ? 1 : p.frontShare; // the handbrake opens the centre differential, where there is one
     const iw = 1 / (p.wheelInertia + p.gearboxInertia * G * G * 0.25);
     engineW += engineTorque / engineInertia * h;
     for (let i = 0; i < 4; i++) w[i] += ext[i] * iw * h;

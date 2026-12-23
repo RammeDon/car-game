@@ -1,6 +1,6 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
-import { Drivetrain } from './drivetrain.ts';
-import { Engine } from './engine.ts';
+import { Drivetrain, type DrivetrainParams, FRONT_DRIVE, RALLY_DRIVETRAIN, REAR_DRIVE } from './drivetrain.ts';
+import { BOXER, Engine, type EngineParams, HOWLER, SCREAMER } from './engine.ts';
 import { type CornerParams, strutForce } from './suspension.ts';
 import { type Ground, type GroundSample, makeSample } from './surface.ts';
 import { GRAVEL_TYRE, type TyreForce, type TyreParams, type TyreState, tyreForce } from './tyre.ts';
@@ -28,8 +28,9 @@ export interface VehicleParams {
   arbF: number; arbR: number;
   /** Hold against tipping over, Nm. Not a real part of a car: it only works beyond 17 degrees of roll, so that two wheels in a ditch do not end the run. */
   antiRoll: number;
-  /** Factors on springs and dampers. */
-  springs: number; dampers: number;
+  /** Factors on springs and dampers, front and rear. */
+  springs: [number, number]; dampers: [number, number];
+  tyreRadius: number; /** Weight of a wheel with everything that moves along with it, kg. */ unsprung: number;
   /** Grip of the rear tyres against the front, 1 = the same: wider footprint from less camber and toe-in. More keeps the car calm. */
   rearGrip: number;
   /** Share of the drive torque that goes to the front axle. */
@@ -43,10 +44,17 @@ export const RALLY_CAR: VehicleParams = {
   cgHeight: 0.44, wheelbase: 2.54, frontWeight: 0.54, trackF: 1.54, trackR: 1.54,
   maxSteer: 0.62, steerRate: 3.0, ackermann: 0.45,
   brakeTorque: 4460, brakeBias: 0.66, handbrakeTorque: 2600,
-  arbF: 10_000, arbR: 12_000, rearGrip: 1.11, frontShare: 0.50, springs: 1, dampers: 1, antiRoll: 24_000,
+  arbF: 10_000, arbR: 12_000, rearGrip: 1.11, frontShare: 0.50, springs: [1, 1], dampers: [1, 1], tyreRadius: 0.322, unsprung: 37, antiRoll: 24_000,
   dragArea: 0.82, liftF: 0.10, liftR: 0.34,
   centreLock: { power: 0.35, coast: 0.10, brake: 0.05 },
 };
+
+/** Points of the body in metres: x to the left, y up from the road, z forward from midway between the axles. */
+export type Points = [number, number, number][];
+/** Where the body can touch the ground, and two convex hulls for trees, rocks and walls: the lower body and the cabin. */
+export interface BodyShape { touch: Points; lower: Points; cabin: Points }
+/** One car, as far as driving is concerned. */
+export interface CarPhysics { id: string; vehicle: VehicleParams; engine: EngineParams; drive: DrivetrainParams; body: BodyShape }
 
 export interface WheelState {
   tyre: TyreState; force: TyreForce; ground: GroundSample;
@@ -62,15 +70,42 @@ export interface WheelState {
 
 const G = 9.81;
 
-/** Points on the outside of the body that can touch the ground: x left, y up from the road, z forward from midway between the axles. */
-const HULL: [number, number, number][] = [];
+const HULL: Points = [];
 for (const s of [-1, 1]) HULL.push([s * 0.72, 0.24, 1.72], [s * 0.72, 0.25, 0.75], [s * 0.72, 0.25, -0.75], [s * 0.72, 0.25, -1.70], [s * 0.50, 0.30, 2.16], [s * 0.80, 0.40, 1.98], [s * 0.55, 0.32, -2.16], [s * 0.80, 0.42, -2.02], [s * 0.87, 0.55, 0.65], [s * 0.87, 0.55, -0.65], [s * 0.72, 0.74, 1.88], [s * 0.72, 0.95, -2.02], [s * 0.60, 1.30, 0.10], [s * 0.58, 1.38, -0.70], [s * 0.55, 1.38, -0.15]);
 HULL.push([0, 0.22, 1.20], [0, 0.24, 0], [0, 0.26, -1.40]);
+/** Floor pan with chamfered nose and tail, and the cabin. */
+const LOWER: Points = [], CABIN: Points = [];
+for (const s of [-1, 1]) {
+  LOWER.push([s * 0.72, 0.24, 1.75], [s * 0.72, 0.24, -1.7], [s * 0.80, 0.42, 2.12], [s * 0.80, 0.42, -2.12], [s * 0.86, 0.75, 1.7], [s * 0.86, 0.85, -1.9], [s * 0.70, 0.72, 2.05]);
+  CABIN.push([s * 0.80, 0.80, 0.95], [s * 0.80, 0.85, -1.6], [s * 0.56, 1.40, 0.15], [s * 0.56, 1.40, -0.75]);
+}
+/** The same shape stretched to another car's size. */
+const fit = (p: Points, w: number, l: number, h: number): Points => p.map(([x, y, z]) => [x * w, 0.24 + (y - 0.24) * h, z * l]);
+
+/** Turbo and four driven wheels. */
+export const CAR17: CarPhysics = { id: 'car17', vehicle: RALLY_CAR, engine: BOXER, drive: { ...RALLY_DRIVETRAIN, frontShare: RALLY_CAR.frontShare }, body: { touch: HULL, lower: LOWER, cabin: CABIN } };
+/** Light at the back only as long as the throttle allows it: rear-wheel drive, almost even weight, softer rear bar for traction. */
+export const CAR30: CarPhysics = {
+  id: 'car30', engine: HOWLER, drive: REAR_DRIVE, body: { touch: fit(HULL, 0.97, 1.0, 0.95), lower: fit(LOWER, 0.97, 1.01, 0.95), cabin: fit(CABIN, 0.95, 0.96, 0.97) },
+  vehicle: {
+    mass: 1200, inertia: [1480, 1600, 400], cgHeight: 0.43, wheelbase: 2.565, frontWeight: 0.505, trackF: 1.45, trackR: 1.46, maxSteer: 0.68, steerRate: 3.2, ackermann: 0.45,
+    brakeTorque: 3700, brakeBias: 0.655, handbrakeTorque: 2300, arbF: 10_500, arbR: 6_000, rearGrip: 1.10, frontShare: 0, springs: [0.86, 0.84], dampers: [0.87, 0.86], tyreRadius: 0.310, unsprung: 33, antiRoll: 21_000,
+    dragArea: 0.70, liftF: 0.08, liftR: 0.26, centreLock: { power: 0, coast: 0, brake: 0 },
+  },
+};
+/** Everything happens at the front: pulls wide on power, comes round when the throttle closes. */
+export const CAR6: CarPhysics = {
+  id: 'car6', engine: SCREAMER, drive: FRONT_DRIVE, body: { touch: fit(HULL, 0.97, 0.87, 0.99), lower: fit(LOWER, 0.98, 0.88, 0.99), cabin: fit(CABIN, 0.99, 0.92, 1.0) },
+  vehicle: {
+    mass: 1160, inertia: [1290, 1380, 385], cgHeight: 0.45, wheelbase: 2.445, frontWeight: 0.625, trackF: 1.50, trackR: 1.49, maxSteer: 0.62, steerRate: 3.3, ackermann: 0.40,
+    brakeTorque: 3500, brakeBias: 0.735, handbrakeTorque: 2500, arbF: 6_000, arbR: 17_500, rearGrip: 1.02, frontShare: 1, springs: [0.92, 0.80], dampers: [0.90, 0.80], tyreRadius: 0.305, unsprung: 31, antiRoll: 20_000,
+    dragArea: 0.72, liftF: 0.14, liftR: 0.16, centreLock: { power: 0, coast: 0, brake: 0 },
+  },
+};
+export const CAR_PHYSICS: Record<string, CarPhysics> = { car17: CAR17, car30: CAR30, car6: CAR6 };
 
 export class Vehicle {
-  engine = new Engine();
-  drive = new Drivetrain();
-  tyre: TyreParams = { ...GRAVEL_TYRE }; private rearTyre: TyreParams = this.tyre;
+  engine: Engine; drive: Drivetrain; tyre: TyreParams; private rearTyre: TyreParams; private hull: Points;
   corners: CornerParams[];
   wheels: WheelState[];
   input: VehicleInput = { throttle: 0, brake: 0, handbrake: 0, steer: 0, clutch: 0 };
@@ -103,17 +138,17 @@ export class Vehicle {
 
   p: VehicleParams;
 
-  constructor(public body: RAPIER.RigidBody | null, public ground: Ground, params: VehicleParams = RALLY_CAR) {
-    const p = this.p = { ...params, centreLock: { ...params.centreLock } }; this.rearTyre = { ...this.tyre, grip: p.rearGrip }; this.drive.p = { ...this.drive.p, frontShare: p.frontShare };
+  constructor(public body: RAPIER.RigidBody | null, public ground: Ground, readonly spec: CarPhysics = CAR17) {
+    const p = this.p = { ...spec.vehicle, centreLock: { ...spec.vehicle.centreLock } }; this.engine = new Engine(spec.engine); this.drive = new Drivetrain({ ...spec.drive, frontShare: p.frontShare }); this.hull = spec.body.touch; this.tyre = { ...GRAVEL_TYRE, radius: p.tyreRadius }; this.rearTyre = { ...this.tyre, grip: p.rearGrip };
     const a = p.wheelbase * (1 - p.frontWeight), b = p.wheelbase * p.frontWeight;
-    const unsprung = 37;
+    const unsprung = p.unsprung;
     const corner = (front: boolean, left: boolean): CornerParams => {
-      const load = p.mass * (front ? p.frontWeight : 1 - p.frontWeight) / 2;
+      const load = p.mass * (front ? p.frontWeight : 1 - p.frontWeight) / 2, springs = p.springs[front ? 0 : 1], dampers = p.dampers[front ? 0 : 1];
       return {
         x: (left ? 0.5 : -0.5) * (front ? p.trackF : p.trackR), y: 0, z: front ? a : -b,
-        spring: (front ? 36_000 : 32_000) * p.springs, springProg: 70_000, preload: (load - unsprung) * G,
-        bumpLow: (front ? 3500 : 3150) * p.dampers, bumpHigh: 1300 * p.dampers, bumpKnee: 0.32,
-        reboundLow: (front ? 5900 : 5300) * p.dampers, reboundHigh: 2300 * p.dampers, reboundKnee: 0.28,
+        spring: (front ? 36_000 : 32_000) * springs, springProg: 70_000, preload: (load - unsprung) * G,
+        bumpLow: (front ? 3500 : 3150) * dampers, bumpHigh: 1300 * dampers, bumpKnee: 0.32,
+        reboundLow: (front ? 5900 : 5300) * dampers, reboundHigh: 2300 * dampers, reboundKnee: 0.28,
         bumpTravel: 0.145, droopTravel: 0.125,
         arb: front ? p.arbF : p.arbR,
         rollCentre: front ? 0.07 : 0.13, anti: front ? 0.12 : 0.16,
@@ -228,7 +263,7 @@ export class Vehicle {
   /** Which body points could reach the ground within this step. Usually none. */
   private findContacts(dt: number): void {
     this.axes(); const t = this.touching, { L, U, F } = this, oz = this.p.wheelbase * (1 - this.p.frontWeight) - this.p.wheelbase / 2, oy = this.p.cgHeight, reach = this.speed * dt + 0.04; t.length = 0; this.groundHit.dv = 0;
-    for (let i = 0; i < HULL.length; i++) { const q = HULL[i], a = q[0], b = q[1] - oy, c = q[2] + oz; if (this.py + L[1] * a + U[1] * b + F[1] * c - reach < this.ground.height(this.px + L[0] * a + U[0] * b + F[0] * c, this.pz + L[2] * a + U[2] * b + F[2] * c)) t.push(i); }
+    const H = this.hull; for (let i = 0; i < H.length; i++) { const q = H[i], a = q[0], b = q[1] - oy, c = q[2] + oz; if (this.py + L[1] * a + U[1] * b + F[1] * c - reach < this.ground.height(this.px + L[0] * a + U[0] * b + F[0] * c, this.pz + L[2] * a + U[2] * b + F[2] * c)) t.push(i); }
   }
 
   private controls(dt: number): void {
@@ -244,26 +279,26 @@ export class Vehicle {
     } else if (this.autoShift && this.gear > 0) {
       const rpmRoad = this.speedForward / this.tyre.radius * d.ratio(this.gear) * 30 / Math.PI;
       const sliding = Math.abs(this.driftAngle) > 0.35;
-      const up = 5000 + 1250 * inp.throttle;
+      const S = e.p.shift, up = S.up[0] + S.up[1] * inp.throttle, braking = inp.brake > 0.2;
       if (this.gear < d.p.gears.length && e.rpm > up && rpmRoad > up * 0.80 && !sliding && this.sinceShift > 0.22 && inp.throttle > 0.15) this.shift(1);
       else if (this.gear > 1 && this.sinceShift > 0.18) {
         const lower = rpmRoad * d.ratio(this.gear - 1) / d.ratio(this.gear);
         // Back into the power band: earlier when braking for a corner or with the foot down, late when just rolling
-        const limit = inp.brake > 0.2 ? 6100 : 5700;
-        if (lower < limit && rpmRoad < (inp.brake > 0.2 ? 4900 : 3000 + 1150 * inp.throttle)) this.shift(-1);
+        if (lower < (braking ? S.brake[0] : S.roll[0]) && rpmRoad < (braking ? S.brake[1] : S.roll[1] + S.roll[2] * inp.throttle)) this.shift(-1);
       }
     }
     // Launch: hold the handbrake and full throttle to arm, release to go.
     const slow = Math.abs(this.speedForward) < 2.5;
     this.launchArmed = slow && inp.handbrake > 0.5 && inp.throttle > 0.6 && this.gear === 1;
-    e.launchLimit = this.launchArmed ? 4600 : 0;
+    e.launchLimit = this.launchArmed ? e.p.launch : 0;
     // Automatic clutch
     let want: number;
-    if (this.shiftTimer > 0 || this.gear === 0 || this.launchArmed) want = 0;
+    // With driven rear wheels the handbrake needs the clutch as well, or it stalls the engine and the engine keeps the wheels turning
+    const C = e.p.clutch; if (this.shiftTimer > 0 || this.gear === 0 || this.launchArmed || inp.handbrake > 0.3 && this.p.frontShare === 0) want = 0;
     else {
       const inRpm = Math.abs(d.inputSpeed()) * 30 / Math.PI;
-      if (inRpm > 1900 || (inRpm > 1500 && this.clutchEngage > 0.9)) want = 1;
-      else want = Math.max(0, Math.min(1, (e.rpm - 1450) / 2300)) * (inp.throttle > 0.03 ? 1 : 0);
+      if (inRpm > C[2] || (inRpm > C[3] && this.clutchEngage > 0.9)) want = 1;
+      else want = Math.max(0, Math.min(1, (e.rpm - C[0]) / C[1])) * (inp.throttle > 0.03 ? 1 : 0);
     }
     want *= 1 - inp.clutch;
     const rate = want > this.clutchEngage ? (this.sinceShift < 0.4 ? 14 : 4.5) : 40;
@@ -413,7 +448,7 @@ export class Vehicle {
     if (this.touching.length) {
       const oz = p.wheelbase * (1 - p.frontWeight) - p.wheelbase / 2, oy = p.cgHeight, hs = this.hs; let taken = 0;
       for (const i of this.touching) {
-        const q = HULL[i], a = q[0], b = q[1] - oy, c = q[2] + oz, rx = L[0] * a + U[0] * b + F[0] * c, ry = L[1] * a + U[1] * b + F[1] * c, rz = L[2] * a + U[2] * b + F[2] * c; this.ground.sample(this.px + rx, this.pz + rz, hs); const pen = (hs.height - this.py - ry) * hs.ny; if (pen <= 0) continue;
+        const q = this.hull[i], a = q[0], b = q[1] - oy, c = q[2] + oz, rx = L[0] * a + U[0] * b + F[0] * c, ry = L[1] * a + U[1] * b + F[1] * c, rz = L[2] * a + U[2] * b + F[2] * c; this.ground.sample(this.px + rx, this.pz + rz, hs); const pen = (hs.height - this.py - ry) * hs.ny; if (pen <= 0) continue;
         const ux = this.vx + this.wy * rz - this.wz * ry, uy = this.vy + this.wz * rx - this.wx * rz, uz = this.vz + this.wx * ry - this.wy * rx, un = ux * hs.nx + uy * hs.ny + uz * hs.nz, fn = Math.min(45_000, Math.max(0, 95_000 * Math.min(pen, 0.40) - (un < 0 ? 5_200 : 3_600) * un)); if (fn <= 0) continue;
         const sx = ux - hs.nx * un, sy = uy - hs.ny * un, sz = uz - hs.nz * un, sl = Math.hypot(sx, sy, sz), k = sl > 0.01 ? 0.42 * fn * Math.min(1, sl / 0.4) / sl : 0, X = hs.nx * fn - sx * k, Y = hs.ny * fn - sy * k, Z = hs.nz * fn - sz * k;
         fpx += X; fpy += Y; fpz += Z; tx += ry * Z - rz * Y; ty += rz * X - rx * Z; tz += rx * Y - ry * X; taken += fn; this.groundHit.x = this.px + rx; this.groundHit.y = this.py + ry; this.groundHit.z = this.pz + rz;

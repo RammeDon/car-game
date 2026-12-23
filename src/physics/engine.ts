@@ -1,4 +1,17 @@
-/** Turbocharged 2.0 litre boxer with an inlet restrictor, throttle body, turbo shaft inertia and anti-lag. */
+/** Throttle body, manifold, torque and rev limiter of any engine here, and for the boxer an inlet restrictor, turbo shaft inertia and anti-lag. */
+
+/** Everything that makes one engine different from another. */
+export interface EngineParams {
+  /** Engine speeds, full-throttle torque at the crank in Nm, and for a turbo the manifold pressure (bar absolute) that goes with it. */
+  rpm: number[]; torque: number[]; press: number[] | null;
+  inertia: number; limiter: number; idle: number; /** Drag of its own: Nm, and Nm per rpm. */ friction: [number, number];
+  /** Seconds the manifold takes to fill. One throttle per cylinder is quicker. */ fill: number;
+  /** Torque that counts as full load, for the sound. */ peak: number;
+  /** How readily fuel goes off in the exhaust without a turbo, 0-1. With one it depends on boost. */ crackle: number;
+  /** Automatic gearbox. `up`: change up at this speed, plus this much more at full throttle. `brake`, `roll`: change down if the lower gear stays below the first figure and the engine has fallen below the second (`roll`: plus the third at full throttle). */
+  shift: { up: [number, number]; brake: [number, number]; roll: [number, number, number] };
+  /** Rev limit at the start line. Clutch: where it begins to bite, over how many rpm it closes, and the speeds at which it stays closed. */ launch: number; clutch: [number, number, number, number];
+}
 
 const RPM = [0, 800, 1500, 2000, 2500, 3000, 3500, 4000, 4500, 5000, 5500, 6000, 6500, 7000, 7500, 8000];
 /**
@@ -9,6 +22,22 @@ const TORQUE = [0, 90, 135, 172, 228, 345, 495, 572, 540, 488, 448, 411, 352, 25
 /** Manifold pressure (bar absolute) at which that torque is made. */
 const PRESS = [1, 1.05, 1.15, 1.3, 1.55, 2.05, 2.6, 2.9, 2.85, 2.7, 2.55, 2.4, 2.2, 2.0, 1.8, 1.6];
 
+/** Two litres, four cylinders lying flat, one turbo: number 17. */
+export const BOXER: EngineParams = {
+  rpm: RPM, torque: TORQUE, press: PRESS, inertia: 0.17, limiter: 7400, idle: 1150, friction: [16, 0.0062], fill: 0.04, peak: 640, crackle: 0,
+  shift: { up: [5000, 1250], brake: [6100, 4900], roll: [5700, 3000, 1150] }, launch: 4600, clutch: [1450, 2300, 1900, 1500],
+};
+/** 2.3 litres, four in line, no turbo, a throttle for each cylinder: number 30. Pulls evenly and gives its best between 6500 and 8300. */
+export const HOWLER: EngineParams = {
+  rpm: [0, 1000, 2000, 3000, 4000, 5000, 6000, 6500, 7000, 7500, 8000, 8500, 9000], torque: [0, 108, 160, 202, 236, 262, 282, 290, 291, 284, 266, 236, 180], press: null, inertia: 0.125, limiter: 8700, idle: 1250, friction: [14, 0.0050], fill: 0.018, peak: 325, crackle: 0.55,
+  shift: { up: [5400, 2850], brake: [7600, 5900], roll: [7100, 3300, 2500] }, launch: 5400, clutch: [1800, 3000, 2600, 2000],
+};
+/** 1.6 litres, four in line, no turbo: number 6. Hardly anything below 5000, then a scream up to 9200. */
+export const SCREAMER: EngineParams = {
+  rpm: [0, 1000, 2000, 3000, 4000, 5000, 6000, 7000, 7500, 8000, 8500, 9000, 9500], torque: [0, 60, 86, 108, 128, 148, 170, 185, 188, 186, 179, 164, 130], press: null, inertia: 0.085, limiter: 9250, idle: 1500, friction: [10, 0.0034], fill: 0.015, peak: 208, crackle: 0.75,
+  shift: { up: [5700, 3200], brake: [8200, 6400], roll: [7600, 3700, 2900] }, launch: 6700, clutch: [2300, 3400, 3200, 2500],
+};
+
 export function lerpTable(xs: number[], ys: number[], x: number): number {
   if (x <= xs[0]) return ys[0];
   for (let i = 1; i < xs.length; i++) if (x <= xs[i]) {
@@ -18,19 +47,15 @@ export function lerpTable(xs: number[], ys: number[], x: number): number {
   return ys[ys.length - 1];
 }
 
-export const fullTorque = (rpm: number) => lerpTable(RPM, TORQUE, rpm);
+export const fullTorque = (rpm: number, p: EngineParams = BOXER) => lerpTable(p.rpm, p.torque, rpm);
 /** At part throttle the turbo makes less pressure. This much of the difference is made up for by opening further. */
 const PULL = 0.1;
-const friction = (rpm: number) => 16 + 0.0062 * rpm;
 
 /** `bangs`: strength 0-1 of every shot from the exhaust since the last look. */
 export interface EngineEvents { bangs: number[]; blowOff: number }
 
 export class Engine {
-  readonly inertia = 0.17;
-  readonly limiter = 7400;
-  readonly idle = 1150;
-  omega = 1150 * Math.PI / 30;
+  readonly inertia: number; readonly limiter: number; readonly idle: number; readonly turbocharged: boolean; omega: number;
   /** Pressures in bar absolute. */
   charge = 1; manifold = 0.35;
   /** Normalised turbo shaft speed. */
@@ -54,6 +79,7 @@ export class Engine {
   private lastThrottle = 0; private vent = 0; private wasShift = false;
   private seed = 1234567;
 
+  constructor(readonly p: EngineParams = BOXER) { this.inertia = p.inertia; this.limiter = p.limiter; this.idle = p.idle; this.omega = p.idle * Math.PI / 30; this.turbocharged = p.press !== null; if (!p.press) this.turbo = this.spin = 0; }
   get rpm(): number { return this.omega * 30 / Math.PI; }
   get boost(): number { return this.charge - 1; }
 
@@ -65,7 +91,7 @@ export class Engine {
    * die away. Rapid small shots on the limiter. Only makes events for the sound, the torque does not know about it.
    */
   private bang(h: number, throttle: number, cut: boolean, limiting: boolean, overrun: boolean, rpm: number): void {
-    const heat = Math.min(1, 0.25 + this.turbo) * Math.min(1, Math.max(0, (rpm - 1800) / 3600)), shots = this.shots, r = () => this.rnd();
+    const heat = (this.turbocharged ? Math.min(1, 0.25 + this.turbo) : this.p.crackle) * Math.min(1, Math.max(0, (rpm - 1800) / 3600)), shots = this.shots, r = () => this.rnd();
     if (cut && !this.wasCut && throttle > 0.6 && rpm > 3800 && r() < 0.85) { shots.push({ t: 0.012 + r() * 0.02, a: (0.72 + 0.28 * r()) * heat }); if (r() < 0.3) shots.push({ t: 0.07 + r() * 0.05, a: (0.3 + 0.25 * r()) * heat }); }
     this.wasCut = cut;
     if (throttle > 0.2) { if (this.lifted > 0.05) shots.length = Math.min(shots.length, 1); this.lifted = 0; } else {
@@ -78,6 +104,19 @@ export class Engine {
     this.fuel += (throttle - this.fuel) * Math.min(1, h / 0.28);
     if (limiting) { this.limitClock -= h; if (this.limitClock <= 0) { this.limitClock = 0.055 + r() * 0.06; if (r() < 0.75) shots.push({ t: 0, a: (0.25 + 0.4 * r()) * Math.max(0.5, heat) }); } }
     for (let i = shots.length - 1; i >= 0; i--) if ((shots[i].t -= h) <= 0) { if (shots[i].a > 0.05 && this.events.bangs.length < 8) this.events.bangs.push(Math.min(1, shots[i].a)); shots.splice(i, 1); }
+  }
+
+  /** Turbine and compressor. */
+  private wind(h: number, rpm: number, overrun: boolean, cut: boolean): void {
+    const flow = (rpm / 7000) * (this.manifold / 2.4), target = lerpTable(this.p.rpm, this.p.press!, rpm);
+    let exhaust = flow;
+    if (this.antiLag && rpm > 2100 && (overrun || cut)) exhaust = Math.max(exhaust, 0.05 + 0.10 * (rpm / 7000));
+    const wastegate = Math.min(1, Math.max(0, (this.charge - target + 0.02) * 9));
+    const pt = 2.95 * Math.pow(exhaust, 1.12) * (1 - 0.94 * wastegate);
+    const n = this.turbo;
+    const pc = 1.15 * Math.max(flow, 0.14) * n * n + 0.30 * n * n * n + 0.012;
+    this.turbo = Math.min(1.12, Math.sqrt(Math.max(0.0025, n * n + 2 * (pt - pc) * h / 1.55)));
+    this.charge += (1 + 2.05 * this.turbo * this.turbo - this.charge) * Math.min(1, h / 0.035);
   }
 
   /** Advances turbo and manifold, returns the crank torque in Nm. */
@@ -96,27 +135,15 @@ export class Engine {
     this.cut = cut;
     const overrun = throttleIn < 0.03 && rpm > 1700;
 
-    // Turbine and compressor
-    const flow = (rpm / 7000) * (this.manifold / 2.4);
-    let exhaust = flow;
-    if (this.antiLag && rpm > 2100 && (overrun || cut)) exhaust = Math.max(exhaust, 0.05 + 0.10 * (rpm / 7000));
-    const target = lerpTable(RPM, PRESS, rpm);
-    const wastegate = Math.min(1, Math.max(0, (this.charge - target + 0.02) * 9));
-    const pt = 2.95 * Math.pow(exhaust, 1.12) * (1 - 0.94 * wastegate);
-    const n = this.turbo;
-    const pc = 1.15 * Math.max(flow, 0.14) * n * n + 0.30 * n * n * n + 0.012;
-    this.turbo = Math.min(1.12, Math.sqrt(Math.max(0.0025, n * n + 2 * (pt - pc) * h / 1.55)));
-    this.charge += (1 + 2.05 * this.turbo * this.turbo - this.charge) * Math.min(1, h / 0.035);
-
+    if (this.turbocharged) this.wind(h, rpm, overrun, cut); const target = this.p.press ? lerpTable(this.p.rpm, this.p.press, rpm) : 1;
     // Throttle body and manifold filling
     // The pedal asks for a share of the torque this engine speed can give, as the electronics of a rally car do it: half the pedal is half
     // the pull. The first bit only covers the engine's own friction. The share is taken of the air that is there, so the turbo keeps its lag
-    const pedal = Math.min(1, throttle), fric = friction(rpm), full = lerpTable(RPM, TORQUE, rpm) + fric, ask = (fric * Math.min(1, pedal / 0.08) + (full - fric) * pedal) / full, air = Math.min(this.charge, target + 0.08), most = target + 0.08;
+    const pedal = Math.min(1, throttle), fric = this.p.friction[0] + this.p.friction[1] * rpm, full = lerpTable(this.p.rpm, this.p.torque, rpm) + fric, ask = (fric * Math.min(1, pedal / 0.08) + (full - fric) * pedal) / full, over = this.turbocharged ? 0.08 : 0, air = Math.min(this.charge, target + over), most = target + over;
     const pm = Math.max(0.28, Math.min(air, 0.15 + (air + (most - air) * PULL - 0.15) * ask));
-    this.manifold += (pm - this.manifold) * Math.min(1, h / 0.04);
+    this.manifold += (pm - this.manifold) * Math.min(1, h / this.p.fill);
 
-    const gas = Math.max(0, Math.min(1, (this.manifold - 0.55) / 1.4)), press = Math.sqrt(Math.max(0, Math.min(1, (this.charge - 1) / 1.3))), aim = Math.min(1, 0.10 + 0.16 * rpm / 7000 + (0.16 + 0.66 * rpm / 7000) * press * (0.25 + 0.75 * gas));
-    this.spin += (aim - this.spin) * Math.min(1, h / (aim > this.spin ? 0.16 : 0.46));
+    if (this.turbocharged) { const gas = Math.max(0, Math.min(1, (this.manifold - 0.55) / 1.4)), press = Math.sqrt(Math.max(0, Math.min(1, (this.charge - 1) / 1.3))), aim = Math.min(1, 0.10 + 0.16 * rpm / 7000 + (0.16 + 0.66 * rpm / 7000) * press * (0.25 + 0.75 * gas)); this.spin += (aim - this.spin) * Math.min(1, h / (aim > this.spin ? 0.16 : 0.46)); }
     // The valve lets the trapped air out when the throttle closes, and a short puff on a gear change under boost
     if (throttleIn < 0.2 && this.lastThrottle >= 0.2 && this.charge > 1.25) { this.events.blowOff = Math.min(1, (this.charge - 1) / 1.5); this.vent = 0.13; } else if (cutIgnition && !this.wasShift && throttleIn > 0.5 && this.charge > 1.7) this.events.blowOff = Math.min(0.42, (this.charge - 1) / 3.4);
     this.wasShift = cutIgnition; this.vent = Math.max(0, this.vent - h);
@@ -124,7 +151,7 @@ export class Engine {
 
     let ti = full * Math.max(0, (this.manifold - 0.15) / (target - 0.15));
     if (cut || overrun) ti = 0;
-    this.load = ti / 640;
+    this.load = ti / this.p.peak;
 
     this.bang(h, throttleIn, cutIgnition, limiting, overrun, rpm);
     this.torque = ti - fric - (overrun ? 12 + rpm * 0.002 : 0);
