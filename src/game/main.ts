@@ -197,11 +197,11 @@ class Game {
     this.input.rumble(this.state === 'driving' && !this.back.active ? this.rumble.update(this.sim, dt) : null);
   }
   loop = (now: number): void => {
-    const raw = (now - this.last) / 1000; this.last = now; const dt = Math.min(0.1, Math.max(0.0005, raw)); this.tick(dt); if (this.ui.screen === 'music') this.ui.refresh(); this.bench?.frame(raw); this.frames.push(raw); if (this.frames.length > 60) this.frames.shift();
-    if (this.fpsOn) { const a = this.frames.reduce((x, y) => x + y, 0) / this.frames.length, i = this.view.renderer.info; this.hud.fps(`${(1 / a).toFixed(0)} fps  ${(a * 1000).toFixed(1)} ms\n${this.view.backend}  scale ${this.view.scaleNow.toFixed(2)}\n${i.render.drawCalls} draws  ${(i.render.triangles / 1e6).toFixed(2)} M triangles`); }
+    const raw = (now - this.last) / 1000; this.last = now; const dt = Math.min(0.1, Math.max(0.0005, raw)); if (this.bench) this.view.detail = this.bench.detail; const t0 = performance.now(); this.tick(dt); if (this.ui.screen === 'music') this.ui.refresh(); this.bench?.frame(raw, performance.now() - t0); this.frames.push(raw); if (this.frames.length > 60) this.frames.shift();
+    if (this.fpsOn) { const a = this.frames.reduce((x, y) => x + y, 0) / this.frames.length, i = this.view.renderer.info; this.hud.fps(`${(1 / a).toFixed(0)} fps  ${(a * 1000).toFixed(1)} ms\n${this.view.backend}  scale ${this.view.scaleNow.toFixed(2)}${this.view.clock.ms ? `  graphics card ${this.view.clock.ms.toFixed(1)} ms` : ''}\n${i.render.drawCalls} draws  ${(i.render.triangles / 1e6).toFixed(2)} M triangles`); }
     requestAnimationFrame(this.loop);
   };
-  startBench(): void { this.ui.hide(); this.hud.show(true); this.input.menu = false; this.place(this.way.data.startS, 0); this.state = 'demo'; this.view.dynamic = !params.has('fixed'); this.bench = new Bench(this, Number(params.get('bench')) || 100); }
+  startBench(): void { this.ui.hide(); this.hud.show(true); this.input.menu = false; this.place(this.way.data.startS, 0); this.state = 'demo'; this.view.dynamic = !params.has('fixed'); this.bench = new Bench(this, Number(params.get('bench')) || 100, !params.has('short')); }
   start(): void { this.last = performance.now(); requestAnimationFrame(this.loop); }
   setCamera(m: CameraMode): void { this.view.cameras.set(m); }
 }
