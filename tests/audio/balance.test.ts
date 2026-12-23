@@ -3,6 +3,9 @@ import { expect, it } from 'vitest';
 import { CarSynth, defaultState, type SoundState } from '../../src/audio/synth.ts';
 import { FEEL, rush } from '../../src/game/speedfeel.ts';
 import { loudness, SR } from './analyse.ts';
+import { SoundFeed } from '../../src/audio/feed.ts';
+import { DT, Sim } from '../../src/physics/sim.ts';
+import { TestGround } from '../../src/physics/surface.ts';
 const N = Math.floor(SR * 2.5 / 128);
 function play(st: Partial<SoundState>, wind = 1, blow = false): [Float32Array, Float32Array] { const y = new CarSynth(SR); y.windLevel = wind; const L = new Float32Array(N * 128), R = new Float32Array(N * 128); y.set({ ...defaultState(), ...st }); for (let i = 0; i < N; i++) { if (blow && i === Math.floor(SR * 1.1 / 128)) y.event({ type: 'blowoff', amount: 1 }); y.render(L.subarray(i * 128, i * 128 + 128), R.subarray(i * 128, i * 128 + 128)); } return [L, R]; }
 const only = (a: [Float32Array, Float32Array], b: [Float32Array, Float32Array]) => loudness(a[0].map((v, i) => v - b[0][i]), a[1].map((v, i) => v - b[1][i]));
@@ -10,3 +13,12 @@ const GAS = { rpm: 5800, load: 0.95, throttle: 1, boost: 1.6, turbo: 0.95, torqu
 it('S10 the wind stays behind the car, also off the throttle', () => { for (const inside of [0, 1]) for (const kmh of [60, 100, 140]) for (const [o, gap] of [[GAS, 12], [LIFT, 6]] as const) { const st = { ...o, ...road(kmh, inside) }, still = play(st, 0); expect(loudness(...still) - only(play(st), still), `${inside ? 'cockpit' : 'outside'} ${kmh} ${gap}`).toBeGreaterThan(gap); } }, 30_000);
 it('S11 the turbo is heard from outside too', () => { for (const kmh of [60, 100]) { const st = { ...GAS, ...road(kmh, 0) }, all = play(st), t = only(all, play({ ...st, turbo: 0.2 })), rest = loudness(...all); expect(rest - t).toBeLessThan(15); expect(rest - t).toBeGreaterThan(7); } });
 it('S12 passing trees are a swish, not a storm', () => { for (const inside of [0, 1]) { const st = { ...LIFT, ...road(130, inside) }, base = play(st), t = only(play({ ...st, passL: 0.6 }), base); expect(loudness(...base) - t).toBeGreaterThan(3); } });
+it('S13 the whistle climbs with the revs up to the red line and winds down after lifting off', async () => {
+  const sim = await Sim.create(new TestGround(0, 0)), c = sim.car, up: number[] = []; c.autoShift = false; c.reset(0, 0, 0, 13, 3); c.input.throttle = 1; for (let i = 0; i < 15 / DT && up.length < 9; i++) { sim.step(); if (c.engine.rpm > 3000 + up.length * 500) up.push(c.engine.spin); }
+  expect(up.length).toBe(9); for (let i = 1; i < up.length; i++) expect(up[i], `${3000 + i * 500} rpm`).toBeGreaterThan(up[i - 1]); expect(up[8]).toBeGreaterThan(up[0] * 2.2); c.input.throttle = 0; for (let i = 0; i < 0.6 / DT; i++) sim.step(); expect(c.engine.spin).toBeLessThan(up[8] * 0.75);
+});
+it('S14 lifting off lets the air out: clearly heard, never louder than the car at full throttle, and the first bang waits for it', async () => {
+  for (const inside of [0, 1]) { const st = { ...LIFT, ...road(100, inside) }, cut = (x: [Float32Array, Float32Array]) => [x[0].slice(0, SR * 1.5), x[1].slice(0, SR * 1.5)] as [Float32Array, Float32Array], q = cut(play(st)), b = cut(play(st, 1, true)), hiss = only(b, q), full = loudness(...cut(play({ ...GAS, ...road(100, inside) }))); expect(hiss - loudness(...q), 'above the coasting car').toBeGreaterThan(1); expect(full - hiss, 'below full throttle').toBeGreaterThan(2); }
+  const sim = await Sim.create(new TestGround(0, 0)), c = sim.car, feed = new SoundFeed(); c.autoShift = false; c.reset(0, 0, 0, 17, 3); c.input.throttle = 1; for (let i = 0; i < 1.6 / DT; i++) { sim.step(); feed.step(sim); } feed.take(); c.input.throttle = 0; let blow = -1, bang = -1; for (let i = 0; i < 0.9 / DT; i++) { sim.step(); feed.step(sim); const e = feed.take(); if (blow < 0 && e.synth.some(q => q.type === 'blowoff' && q.amount > 0.6)) blow = i * DT; if (bang < 0 && e.clips.some(q => q.type === 'bang')) bang = i * DT; }
+  expect(blow).toBeGreaterThanOrEqual(0); expect(blow).toBeLessThan(0.03); expect(bang).toBeGreaterThan(blow + 0.12);
+});

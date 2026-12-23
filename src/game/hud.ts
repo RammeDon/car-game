@@ -1,3 +1,4 @@
+import { Dial, dialArt } from './dial.ts';
 import type { Note } from './layout.ts';
 import { type Crossing, signed } from './sectors.ts';
 
@@ -7,8 +8,7 @@ canvas#view{position:fixed;inset:0;width:100vw;height:100vh;display:block}
 .hud{position:fixed;inset:0;pointer-events:none;text-shadow:0 0 2px rgba(0,0,0,.55),0 1px 5px rgba(0,0,0,.55),0 0 16px rgba(0,0,0,.28);font-variant-numeric:tabular-nums}
 .time{position:absolute;left:34px;top:26px;font-size:46px;font-weight:600;letter-spacing:.5px;line-height:1}.time small{display:block;font-size:17px;font-weight:500;opacity:.85;margin-top:6px}.time small:empty{display:none}
 .prog{position:absolute;left:34px;right:34px;bottom:22px;height:3px;background:rgba(255,255,255,.22)}.prog i{display:block;height:100%;width:0;background:#f2e21f}
-.drive{position:absolute;right:38px;bottom:42px;display:flex;align-items:flex-end;gap:20px}.gear{font-size:104px;font-weight:700;line-height:.78;min-width:58px;text-align:right}.speed{font-size:54px;font-weight:600;line-height:.9;text-align:right}.speed small{display:block;font-size:17px;font-weight:500;opacity:.8;margin-top:5px}
-.rpm{position:absolute;right:38px;bottom:154px;width:228px;height:7px;background:rgba(0,0,0,.35)}.rpm i{display:block;height:100%;width:0;background:#f3f5f2}.rpm.hot i{background:#ff4a2e}
+.dialbox{position:absolute;right:26px;bottom:34px;width:clamp(190px,17.5vw,290px);text-shadow:none}.dial{display:block;width:100%;height:auto;font-family:inherit;overflow:visible}
 .notes{position:absolute;top:24px;left:50%;transform:translateX(-50%);display:flex;gap:26px;align-items:flex-start}.note{text-align:center;opacity:.55;transform:scale(.72);transform-origin:top center;transition:transform .18s,opacity .18s}.note.now{opacity:1;transform:none}.note svg{width:74px;height:74px;display:block;margin:0 auto;filter:drop-shadow(0 1px 3px rgba(0,0,0,.6))}.note b{font-size:25px;font-weight:600;display:block;line-height:1.05}.note span{font-size:18px;opacity:.85}
 .msg{position:absolute;top:36%;left:0;right:0;text-align:center;font-size:84px;font-weight:700}.msg small{display:block;font-size:26px;font-weight:500;margin-top:6px;opacity:.95}
 .warn{position:absolute;left:0;right:0;top:25%;text-align:center;font-size:44px;font-weight:700;color:#ffd23c;opacity:0}.warn.on{opacity:1}.pen{color:#ff8a6b}.fade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none}
@@ -29,8 +29,9 @@ export class Hud {
   private q = <T extends HTMLElement>(s: string) => document.querySelector<T>(s)!; private noteKey = ''; private secKey = '';
   constructor() {
     const st = document.createElement('style'); st.textContent = CSS; document.head.append(st);
-    document.body.insertAdjacentHTML('beforeend', `<div class="fade"></div><div class="hud" hidden><div class="time">0:00.00<small></small><small class="pen"></small></div><div class="secs"></div><div class="notes"></div><div class="rpm"><i></i></div><div class="drive"><div class="speed">0<small>km/h</small></div><div class="gear">1</div></div><div class="prog"><i></i>${[1, 2, 3].map(k => `<b style="left:${k * 25}%"></b>`).join('')}</div><div class="msg"></div><div class="cross"></div><div class="warn"></div><div class="fps"></div><div class="assist"></div></div>`);
+    document.body.insertAdjacentHTML('beforeend', `<div class="fade"></div><div class="hud" hidden><div class="time">0:00.00<small></small><small class="pen"></small></div><div class="secs"></div><div class="notes"></div><div class="dialbox">${dialArt()}</div><div class="prog"><i></i>${[1, 2, 3].map(k => `<b style="left:${k * 25}%"></b>`).join('')}</div><div class="msg"></div><div class="cross"></div><div class="warn"></div><div class="fps"></div><div class="assist"></div></div>`); this.dial = new Dial(this.q('.dialbox'));
   }
+  private dial!: Dial;
   show(on: boolean): void { this.q('.hud').hidden = !on; }
   /** The list under the clock: driven sectors with gain or loss, then what there is to beat. */
   sectors(done: { time: number; gain: number | null }[], rival: number[] | null, count: number): void {
@@ -49,8 +50,8 @@ export class Hud {
   private dark = -1; fade(v: number): void { if (v !== this.dark) { this.dark = v; this.q('.fade').style.opacity = v.toFixed(3); } }
   warn(t: string): void { const w = this.q('.warn'); if (t) w.textContent = t; w.classList.toggle('on', !!t); }
   fps(t: string): void { this.q('.fps').textContent = t; }
-  update(o: { time: number; kmh: number; gear: number; rpm: number; progress: number; s: number; notes: Note[]; assist: string; best: number; penalty: number }): void {
-    const t = this.q('.time'); t.firstChild!.textContent = clock(o.time); t.querySelector('small')!.textContent = o.best ? `Best ${clock(o.best)}` : ''; t.querySelector('.pen')!.textContent = o.penalty ? `Includes ${o.penalty} s penalty` : ''; this.q('.speed').firstChild!.textContent = String(Math.round(o.kmh)); this.q('.gear').textContent = o.gear > 0 ? String(o.gear) : o.gear < 0 ? 'R' : 'N'; const r = this.q('.rpm'); r.classList.toggle('hot', o.rpm > 6700); (r.firstChild as HTMLElement).style.width = `${Math.min(100, o.rpm / 75)}%`; this.q<HTMLElement>('.prog i').style.width = `${o.progress * 100}%`; this.q('.assist').textContent = o.assist;
+  update(o: { time: number; kmh: number; gear: number; rpm: number; boost: number; progress: number; s: number; notes: Note[]; assist: string; best: number; penalty: number }): void {
+    const t = this.q('.time'); t.firstChild!.textContent = clock(o.time); t.querySelector('small')!.textContent = o.best ? `Best ${clock(o.best)}` : ''; t.querySelector('.pen')!.textContent = o.penalty ? `Includes ${o.penalty} s penalty` : ''; this.dial.update(o.rpm, o.gear, o.kmh, o.boost, performance.now() / 1000); this.q<HTMLElement>('.prog i').style.width = `${o.progress * 100}%`; this.q('.assist').textContent = o.assist;
     const next = o.notes.filter(n => n.s > o.s - 6).slice(0, 3), key = next.map(n => n.s).join(); const box = this.q('.notes'); if (key !== this.noteKey) { this.noteKey = key; box.innerHTML = next.map((n, i) => `<div class="note${i === 0 ? ' now' : ''}">${arrow(n)}<b>${label(n)}</b><span></span></div>`).join(''); }
     [...box.children].forEach((e, i) => { const d = next[i].s - o.s; e.lastElementChild!.textContent = d > 15 ? `${Math.round(d / 10) * 10} m` : ''; });
   }
