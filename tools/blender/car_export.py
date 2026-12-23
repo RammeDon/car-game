@@ -1,4 +1,4 @@
-"""Builds the car, bakes ambient occlusion into vertex colours and writes public/assets/car/car.glb."""
+"""Builds the car, bakes ambient occlusion into vertex colours and writes public/assets/car/car17.glb."""
 import sys, os, time; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bpy, numpy as np
 bpy.ops.wm.read_factory_settings(use_empty=True); t = time.time()
@@ -21,5 +21,5 @@ def bake(names, hide):
 body = [k for k in OBJ if k not in HUB + LOOSE + CLEAR]; bake(body, set(HUB + LOOSE + CLEAR)); g.hide_render = True; bake([k for k in HUB if k != 'disc_holes'], set(OBJ) - set(HUB)); print('ao %.0fs' % (time.time() - t))
 for k, o in OBJ.items():
     c = np.empty(len(o.data.vertices) * 4, 'f'); o.data.color_attributes['Color'].data.foreach_get('color', c); c = c.reshape(-1, 4); ao = np.clip(c[:, :1], 0, 1) ** .9; ao = .12 + .88 * ao; o.data.color_attributes['Color'].data.foreach_set('color', np.concatenate([ao, ao, ao, np.ones_like(ao)], 1).astype('f').ravel()); o.hide_render = False
-bpy.data.objects.remove(g); bpy.ops.object.select_all(action='SELECT'); os.makedirs('public/assets/car', exist_ok=True); f = 'public/assets/car/car.glb'
+bpy.data.objects.remove(g); bpy.ops.object.select_all(action='SELECT'); os.makedirs('public/assets/car', exist_ok=True); f = 'public/assets/car/car17.glb'
 bpy.ops.export_scene.gltf(filepath=f, use_selection=True, export_vertex_color='ACTIVE', export_image_format='NONE', export_materials='EXPORT', export_yup=True); print('EXPORT %.1f MB, %d triangles, %.0fs' % (os.path.getsize(f) / 1e6, sum(len(o.data.polygons) for o in OBJ.values()), time.time() - t))

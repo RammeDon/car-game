@@ -77,6 +77,9 @@ The options have a setting for the speed effects (strong, normal, off). Their st
 ## Building the parts again
 
     npx tsx tools/assets/fetch.ts                                       source models and materials (CC0) into .cache
+    python tools/blender/car_export.py                                  number 17; the others: tools/blender/car30/export.py, car6/export.py
+    python tools/assets/alps.py                                         mountain textures, then tools/blender/alps.py, then `alps.py pack`
+    python tools/assets/peaks.py                                        the mountains on the horizon
     python tools/blender/carpark.py bake model                          the car park, then its light: see the head of that file
     python tools/assets/garage.py                                       puts the light together for the game
     npx tsx tools/stage/fast.ts                                         the fast stage (the result is in public/assets/stage)
