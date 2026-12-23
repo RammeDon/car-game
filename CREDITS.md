@@ -38,6 +38,8 @@ Bangs and collisions are cut and layered from these recordings by `tools/assets/
 | [645349](https://freesound.org/s/645349/), [869103](https://freesound.org/s/869103/), [637912](https://freesound.org/s/637912/), [594382](https://freesound.org/s/594382/), [660471](https://freesound.org/s/660471/), [683793](https://freesound.org/s/683793/) | studio-cill, ozymandias37, kyles, Elandre01, lukabea, Elements-Library | Cracking wood and branches |
 | [179341](https://freesound.org/s/179341/), [683787](https://freesound.org/s/683787/), [669451](https://freesound.org/s/669451/), [360560](https://freesound.org/s/360560/) | lolamadeus, Elements-Library, EricsSoundschmiede, jordir | Gravel and stones |
 
+The turbo whistle is synthesised. Its pitch follows measurements of [WRX - Exhaust sounds](https://freesound.org/s/273334/) by ulose2piranha (CC0); no part of the recording is in the game.
+
 ## Original work
 
 The car, livery, grass, stage layout, physics and the synthesised engine, turbo, gear, gravel and wind sounds are made for this project.

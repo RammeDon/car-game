@@ -31,17 +31,18 @@ Other controllers use the same places. The start and pause screens show a drawin
 
 Leaving the road by more than 15 m, taking a shortcut or lying on the roof for three seconds brings the car back as well, also for 10 s each.
 Driving help: "Full" keeps the car tidy, "Slides" lets it hang out and holds it there, "Off" leaves everything to you. Every part can be set on its own.
-The stage has four sectors. The best run is kept in the browser, and every sector shows gain or loss against it.
+There are two stages, chosen on the start screen: Skogslandet (5.1 km, twisty) and Långåsen (5.6 km, long straights, six jumps). Each has four sectors. The best run is kept in the browser, and every sector shows gain or loss against it.
 The menu has a setting for the speed effects (strong, normal, off). Their strengths are in `src/game/speedfeel.ts`.
 
 ## Checks
 
     npm test                                                            physics, stage drives, sound, dynamic resolution
     npm run build && npx vite preview --port 4173                       needed for the checks below
-    npx tsx tests/visual/play.ts                                        plays the game with real key presses (add `url menu.png` and `drive`, `pad` or `limits` for one part)
+    npx tsx tests/visual/play.ts                                        plays the game with real key presses (add `url menu.png` and `drive`, `pad`, `limits` or `fast` for one part)
     npx tsx tests/visual/smoothing.ts                                   is the moving car as smooth as the parked one
     npx tsx tests/visual/shots.ts --taa sweeper                         a picture from a fixed place
     npx tsx tests/visual/mix.ts out                                     the game's sound in ten scenes as WAV files
+    npx tsx tools/stage/fast.ts                                         builds the fast stage again (the result is in public/assets/stage)
     npx tsx tests/visual/tour.ts                                        twelve pictures along the stage
 
 [PLAN.md](PLAN.md) has the goals, [PROGRESS.md](PROGRESS.md) the log, [CREDITS.md](CREDITS.md) the sources and licences.

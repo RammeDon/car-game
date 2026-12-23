@@ -23,7 +23,7 @@ export class Control {
   foot = 1;
   aids: Aids = { ...PRESETS.full }; private ease = 1; private aim = 0; private mu = 1;
   /** Extra lock per m/s2, how firmly a slide within the allowed angle is held, yaw damping, and the cornering the tyres can give. */
-  tune = { lock: 0.024, hold: 0.30, damp: 0.08, grip: 10.6, /** Without a steering limit: how far past the tyre's best angle the full stick goes. */ past: 1.5, /** Slides: share of the travel direction the wheels follow, how hard they turn the car, how quickly the angle is reached. */ follow: 0.60, turn: 0.42, reach: 3.6, /** Limits: rad/s of extra turning, rad/s of change in the wanted angle. */ quick: 1.0, swing: 1.2, /** How fast a held key winds the steering on, per second. */ keys: 2.7 };
+  tune = { lock: 0.024, hold: 0.30, damp: 0.08, grip: 10.6, /** Without a steering limit: how far past the tyre's best angle the full stick goes. */ past: 1.5, /** Slides: share of the travel direction the wheels follow, how hard they turn the car, how quickly the angle is reached. */ follow: 0.60, turn: 0.42, reach: 3.6, /** Limits: rad/s of extra turning, rad/s of change in the wanted angle. */ quick: 1.0, swing: 1.2, /** How fast a held key winds the steering on, per second. */ keys: 2.7, /** How much slower that gets from 100 to 160 km/h. */ fast: 0.55 };
   /**
    * Wheel angle for the hands alone, no help: nothing asked, nothing turned. Half the stick gives half the cornering force at any speed, as
    * a tyre needs far less than half its angle for that; the last part goes just past the best grip. When the car slides, the side it slides
@@ -49,7 +49,7 @@ export class Control {
     } else {
       // A tap is a small correction, holding builds to full. Reversing is quicker than winding on.
       const reversing = key !== 0 && Math.sign(key) !== Math.sign(this.intent);
-      const st = (key === 0 ? 4.2 : reversing ? 6.5 : T0.keys) * dt * (1 - 0.35 * (1 - this.aids.limit) * Math.min(1, v / 35)); // unlimited lock needs calmer hands at speed
+      const st = (key === 0 ? 4.2 : reversing ? 6.5 : T0.keys) * dt * (key === 0 ? 1 : 1 - T0.fast * Math.max(0, Math.min(1, (v - 27) / 17))) * (1 - 0.35 * (1 - this.aids.limit) * Math.min(1, v / 35)); // a key is all or nothing: gentler the faster the car goes, and with unlimited lock
       this.intent += Math.max(-st, Math.min(st, key - this.intent));
     }
     const u = this.intent, A = this.aids, T = this.tune;

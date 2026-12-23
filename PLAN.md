@@ -13,8 +13,8 @@ average gravel friction 0.6-0.8 gives 49-65 m from 100 km/h, and a traction limi
 | ID | Goal | Target |
 |---|---|---|
 | H1 | 0-100 km/h, gravel, standing start | 4.0-5.5 s |
-| H2 | 100-0 km/h, gravel, full brake | 43-52 m (was 50-65 m, shortened after the first test drive) |
-| H2b | Braking kept at full steering, through the player's controls | at least 78 %, path turns at least 6 degrees in 1 s, no spin |
+| H2 | 100-0 km/h, gravel, full brake | 34-39 m (50-65 m at first, 43-52 m after the first test drive) |
+| H2b | Braking at full steering, through the player's controls | at least 60 % of the force, path turns at least 12 degrees in 1 s, no spin |
 | H3 | Catch a 30 degree slide at 80 km/h with countersteer | under 2.5 s, no spin |
 | H4 | Lateral grip on gravel, steady state | 0.60-0.80 g |
 | H5 | Weight transfer against hand calculation | within 5 % |
@@ -88,3 +88,21 @@ check the budget, commit, log in PROGRESS.md. Stop after 3 rounds in a row witho
 ## What cannot be measured in the build environment
 
 There is no graphics card in the build machine. Real frame rate must be measured on the target PC with `/?bench`.
+
+## Added after the fourth feedback round
+
+Measured the way the player drives: controller, every aid off (`tests/physics/bite.test.ts`), plus `engine`, `trees`, `fast` and `tests/audio/balance.test.ts`.
+
+| | What | Goal |
+|---|---|---|
+| B1 | Full stick at 80 km/h | 0.6 g within 0.18 s (loose 0.2 s), 0.95-1.12 g in the corner |
+| B2, B8 | Stick | the whole travel is of use; half of it gives about half the cornering at any speed |
+| B3 | Full brake with half stick from 90 km/h | path turns 8 degrees in 1 s (loose 5), front wheels keep rolling |
+| B4, B7 | Calm by itself | no spin at full stick, lifting off or braking; straight again 0.55 s after a jerk at 170 km/h |
+| B5 | Still gravel | handbrake and flick bring the tail round |
+| B6 | Simulated driver with human reactions, no aids | whole stage without a reset |
+| E1-E5 | Engine | 3rd gear pulls at least twice as hard at 4500 as at 2500 rpm; right gear and shift point pay off |
+| S13-S14 | Turbo | whistle climbs up to 7000 rpm; blow-off above the coasting car, below full throttle, before the first bang |
+| F1-F5 | Small trees | 1.5-4.5 m within 8 m of the road, 2-9 km/h each, all back after starting over |
+| J1-J4 | Fast stage | 5-6 km, four straights over 350 m, three jumps of 42 m and more, every landing on the wheels, first stage unchanged |
+

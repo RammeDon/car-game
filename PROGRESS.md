@@ -187,3 +187,25 @@ The player liked the engine, the gravel and the handling. To fix: bangs like a b
 - **Controllers** of every make use the same places; the menu shows a drawing for each and can be used with a controller. Tested with made-up devices only, no real one was connected.
 - **Sectors:** four, with the best run stored in the browser. Best times from the version before are kept as total times.
 - **Exhaust flames** follow the same events as the bangs. The smoothing over frames would have swallowed them, so their pixels are marked as new and shown at full strength.
+
+## Feedback round 4: grip, engine, turbo, trees, rev counter, fast stage
+- **"Like driving on ice"** had three causes, measured with a controller and every aid off. Tyres only gripped fully at 14 degrees of slip. Full stick turned the wheels
+  36 degrees, so two thirds of its travel only scraped. Full brake locked the front wheels, and the path turned 1 degree in a second.
+- Now: 30 % more grip, best at 8.5 degrees, reaction almost twice as quick, brakes matched to the grip, and an even stick. At 80 km/h full stick turns 21 instead of
+  16 degrees per second, 0.6 g comes after 0.13 instead of 0.28 s, 100-0 takes about 38 instead of 46 m.
+- More grip brought two new problems. The raw car swung out by itself under power: more grip at the rear and an even torque split fixed it. And it rolled over in
+  ditches, because the tyre model held with 5 g on a hard landing. Gravel now shears off under extreme load, soil beside the road is soft, the car is 6 cm lower.
+  There is also a hold against tipping beyond 17 degrees of roll. That last one is not physics, it is there to keep the game friendly.
+- A simulated driver with human reactions and no aids gets round the first stage without a reset, 211 s instead of 274 s with three. One who never countersteers lost the
+  car 43 times with the new grip alone, 20 times after the balance work, and not at all with the even stick and the final brakes.
+- **Engine:** was 293-326 hp from 3500 to 6500 rpm, so the gear did not matter. Now about 80 hp at 2500, 350 from 4500 to 6000, 255 at 7000.
+- **Turbo:** the whistle used to fall above 4500 rpm. In a recording of a real Impreza WRX (Freesound 273334, CC0, used for measuring only) it runs from 5.5 to 17 kHz and winds
+  down with a time constant of 0.46 s. The game's follows the same law, one step lower so it stays pleasant.
+- **Small trees** within 8 m of the road break. Found on the way: exactly on a grid line the search for nearby trees skipped a cell, for the big ones as well. Fixed.
+- **Second stage** Långåsen: 5.6 km, average about 140 km/h for a quick simulated driver, over 200 at the top. The first attempts let the hills decide how far a car flies (37 to 74 m). Now the
+  road is a straight even slope through every jump. Big ones: 49-62 m, landings up to 7 g.
+- On the fast stage the simulated keyboard player steered itself off the edge of the jumps. A held key now winds the steering on more slowly above 100 km/h. Twenty-four
+  keyboard drives over both stages and all paces: no reset.
+- Drawing load against round 2: 4 to 11 % more triangles at three fixed places.
+- The stage of the first rounds is unchanged, byte for byte.
+
