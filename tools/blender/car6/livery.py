@@ -1,5 +1,6 @@
 """Livery of number 6. The big shapes are planes that cut through the whole car, evaluated in 3D for every texel of the atlas, so they run
-on without a step from door to roof to tailgate. Lettering is set on top. RGB colour, alpha = paint (255) or vinyl (64). Own design."""
+on without a step from door to roof to tailgate. Lettering is set on top. RGB colour, alpha = paint (255) or vinyl (64). Own design.
+Run from the root of the repository, fonts in .cache/fonts: python tools/blender/car6/livery.py public/assets/car/car6.webp"""
 import math, os, sys
 import bpy  # brings mathutils
 import numpy as np
@@ -80,7 +81,7 @@ for right in (0, 1):
     k = 'right' if right else 'left'; at = lambda x, z: tuple(np.array(B.chart_uv(k, np.array([x, 0., z]))) * [W, -W] + [0, W]); X = lambda x: at(x, 0)[0]; Z = lambda z: at(0, z)[1]
     # Door plate with the start number
     x0, x1 = sorted((X(.610), X(.070))); rect(x0, Z(.850), x1, Z(.560), WHITE, 10); rect(x0 + 9, Z(.850) + 9, x1 - 9, Z(.850) + 56, MATT, 4); text((x0 + x1) / 2, Z(.850) + 33, 'GRUS SERIEN', SB, 38, WHITE, track=5); m = (x0 + x1) / 2; text(m + 92, Z(.678), '6', XB, 222, MATT); text(m - 108, Z(.715), 'GRUS', XB, 66, ORANGE); text(m - 108, Z(.650), 'KORPILA', SB, 50, MATT); rect(m - 205, Z(.606), m - 12, Z(.598), ORANGE)
-    text(X(-.655), Z(.893), 'BOREAL OIL', XB, 62, MATT); text(X(.130), Z(.418), 'VINTERSOL   GRUSKRAFT   HJULSPOR', SB, 34, GREY, track=4, rot=3.3 if right else -3.3)
+    text(X(-.655), Z(.893), 'BOREAL OIL', XB, 62, MATT); text(X(.130), Z(.424), 'VINTERSOL   GRUSKRAFT   HJULSPOR', SB, 34, GREY, track=4, rot=-3.3 if right else 3.3)
     text(X(1.695), Z(.522), 'ÅSKA', BC, 50, MATT)
     text(X(.340), Z(.533), 'M. LINDQVIST   E. HAAPALA', SB, 27, WHITE, track=2)
     # Safety signs: fire extinguisher, main switch, jacking point
