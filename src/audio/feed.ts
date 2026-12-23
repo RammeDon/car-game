@@ -5,7 +5,7 @@ import type { Passing } from './passing.ts';
 import type { SoundEvent, SoundState } from './synth.ts';
 
 /** Short events for the recorded clips. `at` is the time inside the current frame, so quick shots keep their rhythm. */
-export type ClipEvent = { at: number } & ({ type: 'bang'; amount: number } | { type: 'hit'; kind: HitKind; speed: number; side: number });
+export type ClipEvent = { at: number } & ({ type: 'bang'; amount: number } | { type: 'hit'; kind: HitKind; speed: number; side: number; graze?: number; pace?: number });
 
 const STEP = 1 / 120;
 /** Turns physics into what the synthesiser and the clip player need. Shared by the game and the offline tests. */
@@ -14,11 +14,13 @@ export class SoundFeed {
   level = 1; passing: Passing | null = null;
   events: SoundEvent[] = []; clips: ClipEvent[] = []; private n = 0; private air = 0; private fall = 0; private lastShift = 0;
   /** One crash spreads over several physics steps: collect them for a moment, sound once, then ignore the rest unless it gets much worse. */
-  private hits = new Map<HitKind, { sum: number; side: number; age: number; done: number }>();
-  private hit(kind: HitKind, speed: number, side: number): void {
+  private hits = new Map<HitKind, { sum: number; side: number; age: number; done: number; graze: number }>();
+  /** How often each kind has sounded lately. A car that leans or hammers on a tree falls silent bit by bit, a real blow is always heard. */
+  private worn = new Map<HitKind, number>();
+  private hit(kind: HitKind, speed: number, side: number, graze = 0): void {
     if (kind === 'bottom' && this.hits.has('land')) return; // part of the landing
-    const h = this.hits.get(kind); if (!h) { this.hits.set(kind, { sum: speed, side, age: 0, done: 0 }); return; }
-    if (h.done && speed > h.done * 1.4 && speed > 1.5) { h.done = 0; h.sum = speed; h.side = side; h.age = 0; } else if (!h.done) h.sum += speed;
+    const h = this.hits.get(kind); if (!h) { this.hits.set(kind, { sum: speed, side, age: 0, done: 0, graze }); return; }
+    if (h.done && speed > 1.5 && (speed > h.done * 1.4 || h.age > 0.28)) { h.done = 0; h.sum = speed; h.side = side; h.age = 0; h.graze = graze; } else if (!h.done) { h.graze = (h.graze * h.sum + graze * speed) / (h.sum + speed); h.sum += speed; }
   }
   /** After every physics step: catch short events. */
   step(sim: Sim): void {
@@ -28,9 +30,14 @@ export class SoundFeed {
     if (c.wheels.every(w => !w.contact)) { this.air += STEP; this.fall = Math.max(this.fall, -c.vy); } else { if (this.air > 0.12 && this.fall > 0.3) this.hit('land', this.fall, 0); this.air = this.fall = 0; }
     for (let i = 0; i < 4; i++) { const w = c.wheels[i]; if (w.comp > 0.115 && w.compVel > 0.9) { this.hit('bottom', w.compVel, i % 2 ? 0.7 : -0.7); break; } }
     // Every small tree is heard on its own
-    for (const q of sim.snaps) clip({ at, type: 'hit', kind: 'sapling', speed: q.loss, side: q.side });
-    const I = sim.lastImpact; if (I) this.hit(I.kind, I.speed, I.side);
-    for (const [k, h] of this.hits) { h.age += STEP; if (!h.done && h.age > 0.024) { h.done = Math.max(0.01, h.sum); h.age = 0; clip({ at, type: 'hit', kind: k, speed: h.sum, side: h.side }); } else if (h.done && h.age > (k === 'bottom' ? 0.16 : 0.28)) this.hits.delete(k); }
+    for (const q of sim.snaps) clip({ at, type: 'hit', kind: 'sapling', speed: q.loss, side: q.side, pace: c.speed });
+    const I = sim.lastImpact; if (I) this.hit(I.kind, I.speed, I.side, I.graze);
+    for (const [k, w] of this.worn) this.worn.set(k, w * (1 - STEP / 1.6));
+    for (const [k, h] of this.hits) {
+      h.age += STEP; const solid = k === 'tree' || k === 'rock' || k === 'ground', w = solid ? this.worn.get(k) ?? 0 : 0;
+      if (!h.done && h.age > 0.024) { h.done = Math.max(0.01, h.sum); h.age = 0; this.worn.set(k, w + 1); clip({ at, type: 'hit', kind: k, speed: h.sum < 2 ? h.sum / (1 + 0.5 * w) : h.sum, side: h.side, graze: h.graze, pace: c.speed }); }
+      else if (h.done && h.age > (k === 'bottom' ? 0.16 : 0.28 + 0.4 * Math.max(0, w - 0.5))) this.hits.delete(k);
+    }
   }
   state(sim: Sim, inside: boolean): Partial<SoundState> {
     const k = rush(sim.car.speed, this.level); if (this.passing && k > 0) this.passing.update(sim.car);

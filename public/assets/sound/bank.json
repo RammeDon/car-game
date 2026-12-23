@@ -28,7 +28,8 @@
 "thud2.flac",
 "thud3.flac",
 "thud4.flac",
-"thud5.flac"
+"thud5.flac",
+"thud6.flac"
 ],
 "dent": [
 "dent0.flac",
@@ -36,7 +37,8 @@
 "dent2.flac",
 "dent3.flac",
 "dent4.flac",
-"dent5.flac"
+"dent5.flac",
+"dent6.flac"
 ],
 "crash": [
 "crash0.flac",
@@ -44,40 +46,141 @@
 "crash2.flac",
 "crash3.flac",
 "crash4.flac",
-"crash5.flac"
+"crash5.flac",
+"crash6.flac"
 ],
 "wood": [
 "wood0.flac",
 "wood1.flac",
 "wood2.flac",
 "wood3.flac",
-"wood4.flac"
+"wood4.flac",
+"wood5.flac"
 ],
 "twig": [
 "twig0.flac",
 "twig1.flac",
 "twig2.flac",
-"twig3.flac"
+"twig3.flac",
+"twig4.flac",
+"twig5.flac",
+"twig6.flac"
 ],
 "stone": [
 "stone0.flac",
 "stone1.flac",
-"stone2.flac"
+"stone2.flac",
+"stone3.flac",
+"stone4.flac",
+"stone5.flac"
 ],
 "gravel": [
 "gravel0.flac",
 "gravel1.flac",
 "gravel2.flac",
 "gravel3.flac",
-"gravel4.flac"
+"gravel4.flac",
+"gravel5.flac"
 ],
 "knock": [
 "knock0.flac",
 "knock1.flac",
-"knock2.flac"
+"knock2.flac",
+"knock3.flac",
+"knock4.flac",
+"knock5.flac"
 ],
 "scrape": [
 "scrape0.flac",
-"scrape1.flac"
+"scrape1.flac",
+"scrape2.flac",
+"scrape3.flac",
+"scrape4.flac",
+"scrape5.flac"
+],
+"crunch": [
+"crunch0.flac",
+"crunch1.flac",
+"crunch2.flac",
+"crunch3.flac",
+"crunch4.flac",
+"crunch5.flac",
+"crunch6.flac"
+],
+"snap": [
+"snap0.flac",
+"snap1.flac",
+"snap2.flac",
+"snap3.flac",
+"snap4.flac",
+"snap5.flac",
+"snap6.flac"
+],
+"brush": [
+"brush0.flac",
+"brush1.flac",
+"brush2.flac",
+"brush3.flac",
+"brush4.flac",
+"brush5.flac"
+],
+"rain": [
+"rain0.flac",
+"rain1.flac",
+"rain2.flac",
+"rain3.flac",
+"rain4.flac",
+"rain5.flac"
+],
+"trickle": [
+"trickle0.flac",
+"trickle1.flac",
+"trickle2.flac",
+"trickle3.flac",
+"trickle4.flac",
+"trickle5.flac"
+],
+"crumple": [
+"crumple0.flac",
+"crumple1.flac",
+"crumple2.flac",
+"crumple3.flac",
+"crumple4.flac",
+"crumple5.flac",
+"crumple6.flac"
+],
+"warp": [
+"warp0.flac",
+"warp1.flac",
+"warp2.flac",
+"warp3.flac",
+"warp4.flac",
+"warp5.flac",
+"warp6.flac"
+],
+"plastic": [
+"plastic0.flac",
+"plastic1.flac",
+"plastic2.flac",
+"plastic3.flac",
+"plastic4.flac",
+"plastic5.flac",
+"plastic6.flac"
+],
+"glass": [
+"glass0.flac",
+"glass1.flac",
+"glass2.flac",
+"glass3.flac",
+"glass4.flac",
+"glass5.flac"
+],
+"rattle": [
+"rattle0.flac",
+"rattle1.flac",
+"rattle2.flac",
+"rattle3.flac",
+"rattle4.flac",
+"rattle5.flac"
 ]
 }

@@ -2,8 +2,9 @@
 import { expect, it } from 'vitest';
 import { CarSynth, defaultState, type SoundState } from '../../src/audio/synth.ts';
 import { FEEL, rush } from '../../src/game/speedfeel.ts';
-import { loudness, SR } from './analyse.ts';
+import { loudness, spectrum, SR } from './analyse.ts';
 import { SoundFeed } from '../../src/audio/feed.ts';
+import { Engine } from '../../src/physics/engine.ts';
 import { DT, Sim } from '../../src/physics/sim.ts';
 import { TestGround } from '../../src/physics/surface.ts';
 const N = Math.floor(SR * 2.5 / 128);
@@ -18,7 +19,16 @@ it('S13 the whistle climbs with the revs up to the red line and winds down after
   expect(up.length).toBe(9); for (let i = 1; i < up.length; i++) expect(up[i], `${3000 + i * 500} rpm`).toBeGreaterThan(up[i - 1]); expect(up[8]).toBeGreaterThan(up[0] * 2.2); c.input.throttle = 0; for (let i = 0; i < 0.6 / DT; i++) sim.step(); expect(c.engine.spin).toBeLessThan(up[8] * 0.75);
 });
 it('S14 lifting off lets the air out: clearly heard, never louder than the car at full throttle, and the first bang waits for it', async () => {
-  for (const inside of [0, 1]) { const st = { ...LIFT, ...road(100, inside) }, cut = (x: [Float32Array, Float32Array]) => [x[0].slice(0, SR * 1.5), x[1].slice(0, SR * 1.5)] as [Float32Array, Float32Array], q = cut(play(st)), b = cut(play(st, 1, true)), hiss = only(b, q), full = loudness(...cut(play({ ...GAS, ...road(100, inside) }))); expect(hiss - loudness(...q), 'above the coasting car').toBeGreaterThan(1); expect(full - hiss, 'below full throttle').toBeGreaterThan(2); }
+  for (const inside of [0, 1]) { const st = { ...LIFT, ...road(100, inside) }, cut = (x: [Float32Array, Float32Array]) => [x[0].slice(0, SR * 1.5), x[1].slice(0, SR * 1.5)] as [Float32Array, Float32Array], q = cut(play(st)), b = cut(play(st, 1, true)), hiss = only(b, q), full = loudness(...cut(play({ ...GAS, ...road(100, inside) }))); expect(hiss - loudness(...q), 'against the whole coasting car').toBeGreaterThan(-1.5); const high = (x: Float32Array) => { const P = spectrum(x.subarray(SR * 1.1, SR * 1.35), 4096); let s = 0; for (let k = Math.ceil(2500 * 4096 / SR); k < 9000 * 4096 / SR; k++) s += P[k]; return 10 * Math.log10(s + 1e-20); }; expect(high(b[0]) - high(q[0]), 'where it hisses the engine is quiet').toBeGreaterThan(8); expect(full - hiss, 'below full throttle').toBeGreaterThan(2); }
   const sim = await Sim.create(new TestGround(0, 0)), c = sim.car, feed = new SoundFeed(); c.autoShift = false; c.reset(0, 0, 0, 17, 3); c.input.throttle = 1; for (let i = 0; i < 1.6 / DT; i++) { sim.step(); feed.step(sim); } feed.take(); c.input.throttle = 0; let blow = -1, bang = -1; for (let i = 0; i < 0.9 / DT; i++) { sim.step(); feed.step(sim); const e = feed.take(); if (blow < 0 && e.synth.some(q => q.type === 'blowoff' && q.amount > 0.6)) blow = i * DT; if (bang < 0 && e.clips.some(q => q.type === 'bang')) bang = i * DT; }
   expect(blow).toBeGreaterThanOrEqual(0); expect(blow).toBeLessThan(0.03); expect(bang).toBeGreaterThan(blow + 0.12);
+});
+it('S15 off the throttle the engine keeps its voice: 5 to 9 dB below full throttle at any speed, falling with the revs', () => {
+  for (const inside of [0, 1]) { let last = 9, top = 0; for (const rpm of [7000, 5500, 4000, 2500]) { const still = { rpm, contact: 1, inside }, full = loudness(...play({ ...still, load: 1, throttle: 1, turbo: 0.8 })), off = loudness(...play({ ...still, load: 0, turbo: 0.2 })); expect(full - off, `${rpm} rpm ${inside ? 'cockpit' : 'outside'}`).toBeGreaterThan(4.5); expect(full - off).toBeLessThan(9); expect(off, 'no jump up as the revs fall').toBeLessThan(last + 4); if (rpm === 7000) top = off; last = off; } expect(top - last).toBeGreaterThan(1.5); const idle = loudness(...play({ rpm: 1150, load: 0.08, turbo: 0.1, contact: 1, inside })); expect(last - idle).toBeGreaterThan(1.5); expect(idle).toBeGreaterThan(-36); }
+}, 30_000);
+it('S16 no hole when the driver lifts: the sound goes down evenly while the revs fall', () => {
+  // From the limiter to idle, engine alone, in windows of a tenth of a second
+  const e = new Engine(), y = new CarSynth(SR), n = 128, L = new Float32Array(n), R = new Float32Array(n), lv: number[] = []; let q = 0, k = 0, rpm = 0; const h = n / SR;
+  for (let i = 0; i < 4.2 / h; i++) { const t = i * h, gas = t < 1.6 ? 1 : 0; for (let j = 0; j < 4; j++) { const T = e.update(h / 4, gas, false); e.omega = Math.max(110, e.omega + T / 0.17 * h / 4 * 0.35); } if (i % 6 === 0) y.set({ ...defaultState(), rpm: e.rpm, load: e.load, throttle: gas, turbo: e.spin, cut: 0, contact: 1 }); y.render(L, R); for (const v of L) { q += v * v; k++; } if (k >= SR / 10) { if (t > 1.75) lv.push(10 * Math.log10(q / k)); q = k = 0; } rpm = e.rpm; }
+  expect(rpm).toBeLessThan(5500); for (let i = 1; i < lv.length; i++) expect(Math.abs(lv[i] - lv[i - 1]), `after ${(0.15 + i / 10).toFixed(1)} s`).toBeLessThan(4); expect(Math.min(...lv)).toBeGreaterThan(-40);
 });

@@ -1,24 +1,34 @@
 import type { Sim } from '../physics/sim.ts';
-import { type Bank, Picker, type Voice } from './bank.ts';
+import { type Bank, Crowd, Picker, type Voice } from './bank.ts';
 import { type ClipEvent, SoundFeed } from './feed.ts';
 import url from './engine.worklet.ts?worker&url';
 
 const DIR = `${import.meta.env.BASE_URL}assets/sound/`;
 /** Straight up to 0.72, which the engine never exceeds, then rounded: a shot may be loud, but it never cuts off hard. */
 const knee = (): Float32Array<ArrayBuffer> => { const n = 4097, c = new Float32Array(n); for (let i = 0; i < n; i++) { const x = (i / (n - 1) * 2 - 1) * 3, a = Math.abs(x), k = 0.72; c[i] = Math.sign(x) * (a < k ? a : k + (0.985 - k) * Math.tanh((a - k) / (0.985 - k))); } return c; };
+/** How the forest answers a crash: a few scattered reflections from the trunks, then a short, darkening tail. Left and right differ. */
+function forest(ctx: BaseAudioContext): AudioBuffer {
+  const sr = ctx.sampleRate, n = Math.floor(sr * 1.1), b = ctx.createBuffer(2, n, sr); let seed = 7; const rnd = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+  for (let c = 0; c < 2; c++) {
+    const d = b.getChannelData(c); let y = 0, z = 0; for (let i = 0; i < n; i++) { const t = i / sr, a = 0.10 + 0.55 * Math.exp(-t / 0.16); y += a * ((rnd() * 2 - 1) * 10 ** (-3 * t / 0.95) * Math.min(1, Math.max(0, (t - 0.016) / 0.05)) - y); z += 0.025 * (y - z); d[i] = (y - z) * 0.5; } // no bass comes back from trees
+    for (let k = 0; k < 18; k++) { const at = Math.floor((0.014 + 0.17 * rnd()) * sr), g = (rnd() * 2 - 1) * 1.4 * Math.exp(-at / sr / 0.09), w = 3 + Math.floor(rnd() * 14); for (let i = 0; i < w; i++) d[at + i] += g / w * 3; }
+  }
+  return b;
+}
 
 /**
  * Everything you hear: the engine synthesiser, and recorded clips for bangs and collisions beside it. `Mixer` works on any audio
  * context, so the tests can render the same mix to a file.
  */
 export class Mixer {
-  readonly out: GainNode; private engine: GainNode; private bangs: GainNode; private hits: GainNode; private filters: BiquadFilterNode[] = []; private clips = new Map<string, AudioBuffer>(); private picker: Picker | null = null; private node: AudioWorkletNode | null = null; private wasInside = -1;
+  readonly out: GainNode; private engine: GainNode; private bangs: GainNode; private hits: GainNode; private filters: BiquadFilterNode[] = []; private clips = new Map<string, AudioBuffer>(); private picker: Picker | null = null; private node: AudioWorkletNode | null = null; private wasInside = -1; private crowd = new Crowd(24); private wood: GainNode;
   constructor(readonly ctx: BaseAudioContext) {
     const g = (v: number) => { const n = ctx.createGain(); n.gain.value = v; return n; }, f = (type: BiquadFilterType, freq: number, gain = 0) => { const n = ctx.createBiquadFilter(); n.type = type; n.frequency.value = freq; n.gain.value = gain; n.Q.value = 0.6; this.filters.push(n); return n; };
     // The curve covers -3 to 3, so the signal is scaled to fit it
     this.out = g(1 / 3); const shape = ctx.createWaveShaper(); shape.curve = knee(); this.out.connect(shape); shape.connect(ctx.destination);
     this.engine = g(1); this.engine.connect(this.out); this.bangs = g(0); this.hits = g(0);
-    this.bangs.connect(f('lowpass', 20000)).connect(f('lowshelf', 170)).connect(this.out); this.hits.connect(f('lowpass', 20000)).connect(f('lowshelf', 150)).connect(this.out);
+    this.bangs.connect(f('lowpass', 20000)).connect(f('lowshelf', 170)).connect(this.out); const wall = f('lowpass', 20000); this.hits.connect(wall).connect(f('lowshelf', 150)).connect(this.out);
+    const echo = ctx.createConvolver(); echo.buffer = forest(ctx); this.wood = g(0); this.hits.connect(echo).connect(this.wood).connect(wall);
   }
   async load(files: Clips | null): Promise<void> {
     const c = this.ctx as BaseAudioContext & { audioWorklet: AudioWorklet }; await c.audioWorklet.addModule(url); this.node = new AudioWorkletNode(c, 'car-synth', { numberOfInputs: 0, outputChannelCount: [2] }); this.node.connect(this.engine);
@@ -28,17 +38,21 @@ export class Mixer {
   /** Inside the car everything from outside is duller and has more weight. */
   private seat(inside: boolean): void {
     if (this.wasInside === +inside) return; this.wasInside = +inside; const [a, b, c, d] = this.filters, t = this.ctx.currentTime, set = (p: AudioParam, v: number) => p.setTargetAtTime(v, t, 0.03);
-    set(a.frequency, inside ? 1900 : 20000); set(b.gain, inside ? 6 : 0); set(c.frequency, inside ? 4800 : 20000); set(d.gain, inside ? 5 : 0);
+    set(a.frequency, inside ? 1900 : 20000); set(b.gain, inside ? 6 : 0); set(c.frequency, inside ? 4800 : 20000); set(d.gain, inside ? 2.5 : 0); set(this.wood.gain, inside ? 0.3 : 0.8);
   }
   private play(v: Voice, bus: AudioNode, at: number): void {
-    const b = this.clips.get(v.file); if (!b) return; const s = this.ctx.createBufferSource(), g = this.ctx.createGain(), p = this.ctx.createStereoPanner(); s.buffer = b; s.playbackRate.value = v.rate; g.gain.value = v.gain; p.pan.value = v.pan; s.connect(g).connect(p).connect(bus); s.start(at + v.delay);
+    const b = this.clips.get(v.file); if (!b) return; const from = at + v.delay, long = b.duration / v.rate, now = this.ctx.currentTime, s = this.ctx.createBufferSource(), g = this.ctx.createGain(), p = this.ctx.createStereoPanner();
+    if (bus === this.hits && !this.crowd.add(now, from, long, v.gain, () => { const t = this.ctx.currentTime; g.gain.setTargetAtTime(0, t, 0.012); s.stop(Math.max(t, from) + 0.08); })) return;
+    s.buffer = b; s.playbackRate.value = v.rate; g.gain.value = v.gain; p.pan.value = v.pan; if (v.to !== undefined) { p.pan.setValueAtTime(v.pan, from); p.pan.linearRampToValueAtTime(v.to, from + long * 0.8); }
+    let n: AudioNode = s; if (v.tone && v.tone < 18000) { const l = this.ctx.createBiquadFilter(); l.type = 'lowpass'; l.frequency.value = v.tone; l.Q.value = 0.3; n = s.connect(l); } n.connect(g).connect(p).connect(bus); s.start(from);
   }
   frame(state: Record<string, unknown> & { volume: number }, synth: unknown[], clips: ClipEvent[], inside: boolean): void {
     this.node?.port.postMessage({ s: state, e: synth }); this.seat(inside); const t = this.ctx.currentTime, vol = state.volume; this.bangs.gain.setTargetAtTime(vol * (inside ? 1.0 : 1.12), t, 0.01); this.hits.gain.setTargetAtTime(vol * 1.15, t, 0.01); if (!this.picker || vol <= 0) return;
     for (const e of clips) {
-      const at = t + 0.004 + e.at, bang = e.type === 'bang', r = bang ? this.picker.bang(e.amount) : this.picker.hit(e.kind, e.speed, e.side); for (const v of r.voices) this.play(v, bang ? this.bangs : this.hits, at);
+      const at = t + 0.004 + e.at, bang = e.type === 'bang', r = bang ? this.picker.bang(e.amount) : this.picker.hit(e.kind, e.speed, e.side, e); for (const v of r.voices) this.play(v, bang ? this.bangs : this.hits, at);
       // The engine steps back for a moment, as an ear or a microphone does after a shot
-      if (r.duck > 0) { const g = this.engine.gain; g.setTargetAtTime(1 - r.duck, at, 0.002); g.setTargetAtTime(1, at + 0.045, 0.07); }
+      // Off the throttle, where most shots come in a row, only a little: or they would swallow the engine altogether
+      const duck = r.duck * (bang && Number(state.throttle) < 0.2 ? 0.45 : 1); if (duck > 0) { const g = this.engine.gain; g.setTargetAtTime(1 - duck, at, 0.002); g.setTargetAtTime(1, at + 0.035, 0.05); }
     }
   }
 }
@@ -51,8 +65,15 @@ export async function fetchClips(): Promise<Clips> {
 
 /** The game's sound. Starts on the first click, as browsers require. */
 export class Sound {
-  ctx: AudioContext | null = null; mixer: Mixer | null = null; readonly feed = new SoundFeed(); private files = fetchClips().catch((e: unknown) => { console.error('No recorded sounds', e); return null; }); volume = 0.8;
-  async start(): Promise<void> { if (this.ctx) { void this.ctx.resume(); return; } const c = this.ctx = new AudioContext({ latencyHint: 'interactive' }), m = new Mixer(c); await m.load(await this.files); this.mixer = m; }
+  ctx: AudioContext | null = null; mixer: Mixer | null = null; /** Where the music joins in: ahead of the curve that rounds the loudest peaks. */ out: AudioNode | null = null; readonly feed = new SoundFeed(); private files = fetchClips().catch((e: unknown) => { console.error('No recorded sounds', e); return null; }); volume = 0.8;
+  async start(): Promise<void> { if (this.ctx) { void this.ctx.resume(); return; } const c = this.ctx = new AudioContext({ latencyHint: 'interactive' }), m = new Mixer(c); this.out = m.out; await m.load(await this.files); this.mixer = m; }
   step(sim: Sim): void { this.feed.step(sim); }
-  frame(sim: Sim, inside: boolean, muted: boolean): void { const e = this.feed.take(); this.mixer?.frame({ ...this.feed.state(sim, inside), volume: muted ? 0 : this.volume }, e.synth, e.clips, inside); }
+  /** `level`: 0 silent, 1 as set by the player. */
+  frame(sim: Sim, inside: boolean, level = 1): void { const e = this.feed.take(); this.mixer?.frame({ ...this.feed.state(sim, inside), volume: level * this.volume }, e.synth, e.clips, inside); }
+  /** The menu answers: a tick when the choice moves, a slam when something is chosen, the same downwards on the way back. */
+  click(kind: 'move' | 'ok' | 'back'): void {
+    const c = this.ctx; if (!c || c.state !== 'running' || this.volume <= 0) return; const t = c.currentTime + 0.003, o = c.createGain(), long = kind === 'move' ? 0.05 : 0.26; o.gain.value = this.volume * (kind === 'move' ? 0.10 : 0.26); o.connect(c.destination);
+    const n = c.createBufferSource(), b = c.createBuffer(1, Math.ceil(c.sampleRate * long), c.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / d.length * (kind === 'move' ? 9 : 5)); n.buffer = b; const f = c.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = kind === 'move' ? 2.2 : 0.8; f.frequency.setValueAtTime(kind === 'move' ? 3400 : kind === 'ok' ? 700 : 2600, t); f.frequency.exponentialRampToValueAtTime(kind === 'move' ? 2100 : kind === 'ok' ? 4200 : 500, t + long); n.connect(f).connect(o); n.start(t);
+    if (kind !== 'move') { const s = c.createOscillator(), g = c.createGain(); s.frequency.setValueAtTime(kind === 'ok' ? 150 : 110, t); s.frequency.exponentialRampToValueAtTime(42, t + 0.12); g.gain.setValueAtTime(0.9, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.2); s.connect(g).connect(o); s.start(t); s.stop(t + 0.22); }
+  }
 }
