@@ -8,10 +8,12 @@ export const TREE_HEIGHT = [18.9, 14.0, 14.5, 8.8, 7.8, 5.8, 20.3, 14.8, 17.5, 1
 export const PLANT_KINDS = ['grass_0', 'grass_1', 'grass_2', 'grass_3', 'fern_0', 'fern_1', 'fern_2', 'fern_3', 'shrub_0', 'shrub_1', 'shrub_2', 'shrub_3',
   'rock1_0', 'rock1_1', 'rock1_2', 'rock1_3', 'rock1_4', 'rock1_5', 'rock2_0', 'rock2_1', 'rock2_2', 'rock2_3', 'rock2_4', 'rock2_5', 'rock2_6',
   'stump1_0', 'stump2_0', 'log1_0', 'log2_0', 'branch_0', 'branch_1', 'branch_2'];
-/** Floats per item: x, y, z, scale, yaw, kind, tint, spare. */
+/** Floats per item: x, y, z, scale, yaw, kind, tint, number of the breakable tree (0 = solid). */
 export const STRIDE = 8;
 /** Trees up to this far from the road edge can be hit: a little beyond the stage limit, so nobody slips through. */
 export const SOLID = 18;
+/** Trees closer to the road edge than this are small and break when hit. */
+export const SMALL = 8;
 export const CHUNK = 32;
 export const CHUNKS = WORLD / CHUNK;
 
@@ -50,8 +52,7 @@ export function buildScatter(stage: Stage): Scatter {
   const spectators = (s: number) => Math.abs(s - stage.data.startS) < 14 || Math.abs(s - stage.data.finishS) < 14;
   // Trees on a jittered grid, thinner far away
   const tree = (x: number, z: number, y: number, kind: number, scale: number, edge: number) => {
-    trees.push(x, y - 0.12 * scale, z, scale, R() * 6.2832, kind, R(), 0);
-    if (edge < SOLID) obstacles.push({ x, y: y - 0.5, z, r: kind < 3 || kind > 5 ? 0.17 * scale : 0.095 * scale, h: 4 });
+    void edge; trees.push(x, y - 0.12 * scale, z, scale, R() * 6.2832, kind, R(), 0);
   };
   const step = 2.9;
   for (let gz = -half + 8; gz < half - 8; gz += step) for (let gx = -half + 8; gx < half - 8; gx += step) {
@@ -75,12 +76,20 @@ export function buildScatter(stage: Stage): Scatter {
   }
   // Young trees where the forest leaves a gap beside the road, and a loose stand of them over the open fellings. Own random numbers: everything else stays where it is
   const Y = rng(stage.data.seed + 501), stumps: number[] = [], bins = Math.ceil(stage.n / 6), taken = [new Uint8Array(bins), new Uint8Array(bins)];
-  const young = (x: number, z: number, scale: number, e: number) => { trees.push(x, stage.shape(x, z) - 0.12 * scale, z, scale, Y() * 6.2832, 3 + Math.floor(Y() * 3), Y(), 0); if (e < SOLID) obstacles.push({ x, y: stage.shape(x, z) - 0.5, z, r: 0.095 * scale, h: 4 }); };
+  const young = (x: number, z: number, scale: number, e: number) => { trees.push(x, stage.shape(x, z) - 0.12 * scale, z, scale, Y() * 6.2832, 3 + Math.floor(Y() * 3), Y(), 0); void e; };
   for (let i = 0; i < trees.length; i += STRIDE) if (stage.project(trees[i], trees[i + 2], p) && p.dist - stage.at(stage.w, p.s) / 2 < 14) taken[p.d > 0 ? 1 : 0][Math.floor(p.s / 6)] = 1;
   for (let s = 6; s < stage.n - 6; s += 2) for (const side of [-1, 1]) {
     if (spectators(s)) continue; const w = stage.at(stage.w, s) / 2, b = Math.floor(s / 6), T = taken[side > 0 ? 1 : 0], gap = !T[b] && !T[b - 1] && !T[b + 1], e = gap ? 4.5 + Y() * 8 : 7 + Y() * 33, q = stage.place(s, side * (w + e)), u = Y();
     if (!stage.project(q.x, q.z, p) || Math.abs(p.dist - stage.at(stage.w, p.s) / 2 - e) > 1) continue; const den = forestDensity(q.x, q.z);
     if (gap) { if (u < 0.5) { young(q.x, q.z, 0.45 + Y() * 0.6, e); T[b] = 1; } } else if (den < 0.42 && u < 0.8) { if (Y() < 0.8) young(q.x, q.z, 0.28 + Y() * Y() * 0.85, e); else stumps.push(q.x, q.z); }
+  }
+  // Right beside the road only young trees of 1.5 to 4.5 m, a few more of them than there were big ones. Behind them the solid forest
+  const S = rng(stage.data.seed + 733); let id = 0;
+  for (let s = 8; s < stage.n - 8; s += 3) for (const side of [-1, 1]) { const e = 2.4 + 5.4 * S() ** 0.75, q = stage.place(s + S() * 3, side * (stage.at(stage.w, s) / 2 + e)), u = S(); if (spectators(s) || u > 0.16 + 0.42 * forestDensity(q.x, q.z)) continue; trees.push(q.x, 0, q.z, 1, S() * 6.2832, 3, S(), 0); }
+  for (let i = 0; i < trees.length; i += STRIDE) {
+    const x = trees[i], z = trees[i + 2]; if (!stage.project(x, z, p)) continue; const e = p.dist - stage.at(stage.w, p.s) / 2; if (e >= SOLID) continue; const g = stage.shape(x, z);
+    if (e < SMALL) { const kind = 3 + Math.floor(S() * 3), tall = 1.5 + 3.0 * S() ** 1.35 * Math.min(1, 0.45 + e / 9), scale = tall / TREE_HEIGHT[kind]; trees[i + 1] = g - 0.10 * scale; trees[i + 3] = scale; trees[i + 5] = kind; trees[i + 7] = ++id; obstacles.push({ x, y: g, z, r: 0.03 + 0.012 * tall, h: tall, id }); }
+    else { const kind = trees[i + 5], scale = trees[i + 3]; obstacles.push({ x, y: g - 0.5, z, r: kind < 3 || kind > 5 ? 0.17 * scale : 0.095 * scale, h: 4 }); }
   }
   // Undergrowth along both sides of the road
   const plant = (x: number, z: number, y: number, kind: number, scale: number) => plants.push(x, y, z, scale, R() * 6.2832, kind, R(), 0);

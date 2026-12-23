@@ -27,6 +27,8 @@ export class SoundFeed {
     if (e.blowOff > 0) { push('blowoff', e.blowOff); e.blowOff = 0; } if (c.shiftCount !== this.lastShift) { this.lastShift = c.shiftCount; push('shift', 0.6); }
     if (c.wheels.every(w => !w.contact)) { this.air += STEP; this.fall = Math.max(this.fall, -c.vy); } else { if (this.air > 0.12 && this.fall > 0.3) this.hit('land', this.fall, 0); this.air = this.fall = 0; }
     for (let i = 0; i < 4; i++) { const w = c.wheels[i]; if (w.comp > 0.115 && w.compVel > 0.9) { this.hit('bottom', w.compVel, i % 2 ? 0.7 : -0.7); break; } }
+    // Every small tree is heard on its own
+    for (const q of sim.snaps) clip({ at, type: 'hit', kind: 'sapling', speed: q.loss, side: q.side });
     const I = sim.lastImpact; if (I) this.hit(I.kind, I.speed, I.side);
     for (const [k, h] of this.hits) { h.age += STEP; if (!h.done && h.age > 0.024) { h.done = Math.max(0.01, h.sum); h.age = 0; clip({ at, type: 'hit', kind: k, speed: h.sum, side: h.side }); } else if (h.done && h.age > (k === 'bottom' ? 0.16 : 0.28)) this.hits.delete(k); }
   }

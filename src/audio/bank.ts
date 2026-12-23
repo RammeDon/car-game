@@ -1,7 +1,7 @@
 /** Chooses which recorded clips make up a bang or a collision, and how loud, how high and from which side. Plain code without audio, so it can be tested. */
 export type ClipKind = 'bangL' | 'bangM' | 'bangS' | 'thud' | 'dent' | 'crash' | 'wood' | 'twig' | 'stone' | 'gravel' | 'knock' | 'scrape';
 export type Bank = Record<ClipKind, string[]>;
-export type HitKind = 'tree' | 'rock' | 'ground' | 'land' | 'bottom';
+export type HitKind = 'tree' | 'sapling' | 'rock' | 'ground' | 'land' | 'bottom';
 /** One clip to play: gain, playback speed, left-right position (-1 to 1) and delay in seconds. */
 export interface Voice { file: string; gain: number; rate: number; pan: number; delay: number }
 
@@ -26,6 +26,8 @@ export class Picker {
     if (kind === 'tree') {
       add('thud', 1.05 * a); add('dent', 0.80 * a); if (s > 1.4) add('wood', 0.75 * a, soon(0.012)); if (s < 4) add('twig', 0.55 * a, soon(0.03));
       if (s > 4.5) { add('crash', 0.95 * a, 0.002); add('twig', 0.6 * a, soon(0.12)); } if (s > 6) { add('wood', 0.6 * a, soon(0.16)); add('gravel', 0.35 * a, soon(0.10)); }
+    } else if (kind === 'sapling') { // a trunk as thick as an arm: crack, brushing twigs, a dull knock on the bumper
+      const b = Math.max(0.3, Math.min(1, s / 2.4)); add('wood', 0.85 * b); add('twig', 0.85 * b, soon(0.015)); add('thud', 0.45 * b); if (s > 1.2) { add('dent', 0.30 * b, soon(0.01)); add('twig', 0.5 * b, soon(0.12)); }
     } else if (kind === 'rock') { add('stone', 1.15 * a); add('thud', 0.95 * a); add('dent', 0.75 * a, soon(0.006)); if (s > 3.5) add('crash', 0.75 * a, 0.004); add('scrape', 0.30 * a, soon(0.06)); }
     else if (kind === 'ground') { add('thud', 0.75 * a); add('gravel', 0.80 * a, soon(0.012)); add('scrape', 0.55 * a, soon(0.03)); if (s > 2.5) add('dent', 0.60 * a, soon(0.01)); if (s > 6) add('crash', 0.60 * a, 0.01); }
     else if (kind === 'land') { add('knock', 1.05 * a, 0, -0.35); add('knock', 0.95 * a, soon(0.018), 0.35); if (s > 1.0) add('thud', 1.55 * a, 0.002, 0); add('gravel', 0.95 * a, soon(0.015), -0.5); add('gravel', 0.85 * a, soon(0.05), 0.5); if (s > 2.5) add('dent', 0.60 * a, soon(0.008), 0); if (s > 4) add('thud', 0.8 * a, soon(0.03), 0); }

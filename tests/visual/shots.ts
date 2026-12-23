@@ -8,7 +8,7 @@ import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 const { chromium } = createRequire(import.meta.url)('playwright');
 
-export interface Spot { s: number; cam: string; kmh?: number; steer?: number; drift?: number; run?: number; dirt?: number; eye?: number[]; at?: number[]; fov?: number; /** Fire a shot from the exhaust three frames before the picture. */ bang?: number; note: string }
+export interface Spot { s: number; cam: string; kmh?: number; steer?: number; drift?: number; run?: number; dirt?: number; eye?: number[]; at?: number[]; fov?: number; /** Fire a shot from the exhaust three frames before the picture. */ bang?: number; /** Metres beside the road edge, straight ahead without a driver. */ side?: number; note: string }
 export const SPOTS: Record<string, Spot> = {
   start: { s: 48, cam: 'chase', kmh: 0, dirt: 0.12, note: 'Start line, car at rest' },
   sweeper: { s: 1480, cam: 'chase', kmh: 100, run: 2.2, dirt: 0.45, note: 'Fast corner with dust' },
@@ -25,6 +25,7 @@ export const SPOTS: Record<string, Spot> = {
   flame: { s: 3548, cam: 'chase', kmh: 100, run: 0.35, dirt: 0.3, bang: 1, note: 'A hard bang from the tailpipe' },
   flameSide: { s: 3548, cam: 'free', kmh: 60, run: 0.35, dirt: 0.3, bang: 0.8, eye: [-3.4, 1.0, -4.6], at: [-0.3, 0.45, -1.9], fov: 38, note: 'A bang from the side' },
   flameSmall: { s: 3548, cam: 'chase', kmh: 100, run: 0.35, dirt: 0.3, bang: 0.35, note: 'A small one' },
+  mow: { s: 1300, cam: 'free', kmh: 70, run: 0.9, dirt: 0.3, side: 5.0, eye: [-4.2, 2.0, -5.6], at: [0.2, 0.6, 1.2], fov: 52, note: 'Running wide through the small trees' },
   walls: { s: 3611, cam: 'chase', kmh: 0, dirt: 0.9, note: 'Where the earth walls stood in the second feedback round' },
   fast: { s: 3548, cam: 'chase', kmh: 145, run: 0.35, dirt: 0.35, note: 'High speed' },
   quick: { s: 4712, cam: 'chase', kmh: 100, run: 0.35, dirt: 0.35, note: 'Medium speed' },
@@ -46,7 +47,7 @@ try {
     const r = await page.evaluate(async ([spot, frames, off, moving]: [Spot, number, boolean, boolean]) => {
       const g = (window as any).game, st = g.stage, car = g.sim.car, v = g.view, W2 = window as any; let s = spot.s;
       if (!s) { let b = 0; for (let i = 200; i < st.n - 300; i++) if (st.mud[i] > b) { b = st.mud[i]; s = i - 26; } }
-      document.querySelector<HTMLElement>('.panel')!.hidden = true; document.querySelector<HTMLElement>('.hud')!.hidden = true; v.effects.clear(); g.place(s, (spot.kmh ?? 0) / 3.6); g.state = spot.kmh ? 'demo' : 'ready'; const { U, THREE: T } = g.debug; v.dynamic = false; U.dirt.value = spot.dirt ?? 0.2;
+      document.querySelector<HTMLElement>('.panel')!.hidden = true; document.querySelector<HTMLElement>('.hud')!.hidden = true; v.effects.clear(); g.place(s, (spot.kmh ?? 0) / 3.6, spot.side ? st.at(st.w, s) / 2 + spot.side : 0); g.state = spot.side ? 'wild' : spot.kmh ? 'demo' : 'ready'; const { U, THREE: T } = g.debug; v.dynamic = false; U.dirt.value = spot.dirt ?? 0.2;
       for (let i = 0; i < Math.round((spot.run ?? 0.6) * 120); i++) g.step(); if (spot.dirt !== undefined) U.dirt.value = spot.dirt; for (let i = 0; i < (spot.run ?? 0) * 60; i++) v.effects.update(1 / 60, v.camera.position);
       if (spot.cam === 'closeup' || spot.cam === 'free') { v.cameras.set('chase'); const c = v.camera; const orig = v.cameras.update; v.cameras.update = (cc: any, p: any, q: any) => { const E = spot.eye ?? [2.6, 1.05, 4.0], A = spot.at ?? [0, 0.62, -0.1], w3 = (a: number[]) => p.clone().set(a[0], a[1] - 0.5, a[2] - 0.1).applyQuaternion(q).add(p); c.position.copy(w3(E)); c.up.set(0, 1, 0); c.lookAt(w3(A)); c.fov = spot.fov ?? 38; c.near = 0.1; c.updateProjectionMatrix(); c.updateMatrixWorld(true); }; W2.restore = () => { v.cameras.update = orig; }; } else { W2.restore?.(); W2.restore = null; v.cameras.set(spot.cam); for (let i = 0; i < 40; i++) v.cameras.update(car, v.car.root.position.clone().set(car.px, car.py, car.pz), v.car.root.quaternion.clone().set(car.qx, car.qy, car.qz, car.qw), g.s, 1 / 60); }
       if (off && !v.target) { v.target = new T.RenderTarget(v.renderer.domElement.width, v.renderer.domElement.height, { type: T.UnsignedByteType, format: T.RGBAFormat, depthBuffer: false }); v.renderer.setOutputRenderTarget(v.target); }
