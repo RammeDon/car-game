@@ -1,0 +1,20 @@
+WOLF by HoliznaCC0
+
+Licence:       CC0 1.0, https://creativecommons.org/publicdomain/zero/1.0/
+Page:          https://freemusicarchive.org/music/holiznacc0/after-dark/wolf-1/
+File:          https://files.freemusicarchive.org/storage-freemusicarchive-org/tracks/hXcpgOBg71KLAbelqk3SXarzWsSdDHbBEArC0MV7.mp3
+SHA-256:       a8d6d507b951be205aaca027f0540b159132df7c25caa6d5ffd517019429ec0f
+Read on:       2026-12-23
+
+What the page says
+  "WOLF by HoliznaCC0 is licensed under a (https://creativecommons.org/publicdomain/zero/1.0/) CC0 1.0 Universal License ."
+  Released: Oct 02, 2026
+  AI generated?: No
+  Description: LINKS ^Check out all the cool stuff I do/offer^
+
+Copyright field inside the file: none
+
+Checked elsewhere on 2026-12-23
+  The artist gives all music on this page away as public domain and thanks everyone who names him, so the game does. A second account of his (HoliznaRAPS) says "I produce my own beats and rap." Two other albums (Orphaned Media) are made of samples from old public domain records; nothing says so here. In 2023 a listener wrote under another beat (Flat Lining) that a stranger claims it in Content ID; nothing like that was found for this song. The album is described as "dark trap beats inspired by my city at night". It is from October 2026, so it has no long history. The song is marked as not made with AI; the artist has put out at least ten albums in 2026, which is a lot for one person.
+
+Changes made for the game: re-encoded, volume adjusted, silence trimmed, quiet start shortened.

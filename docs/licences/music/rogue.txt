@@ -1,0 +1,21 @@
+Rogue by JMHBM
+
+Licence:       CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
+Page:          https://freemusicarchive.org/music/beat-mekanik/single/rogue-2/
+File:          https://files.freemusicarchive.org/storage-freemusicarchive-org/tracks/oUTpFyXmwrhDAN6NOZchgQTMT52KLdXt2acEZAaJ.mp3
+SHA-256:       098e19f380955ed8667acfbec8a29a7fbd245cba78f9bf71edd19629a97d0911
+Read on:       2026-12-23
+
+What the page says
+  "Rogue by JMHBM is licensed under a (https://creativecommons.org/licenses/by/4.0) Attribution 4.0 International License ."
+  Released: Oct 29, 2026
+  AI generated?: No
+  Description: Modern Cyber Trap Instrumental. Enjoy! Cue Info: Composer/Producer: JMHBM Song Title: Rogue Album: NA Genre: Cyber Trap/Hip Hop Key: G Major BPM: 150 Time Signature: 4/4 LUFS: -12 Length: 00:02:47 Type: Instrumental License: Creative Commons 4.0 International. Softwares: FL Studio 2026, Audacity, and Acon Digital Acoustica 7 Premium. Noteable Plugins: Infiltrator v2 by Devious Machines, Ozone 11 by iZotope, Native Plugins Bundle v6 by Solid State Logic (SSL), and the legendary Pro-Q3 EQ by FabFilter. Thank you for supporting free music for content creators :)
+
+Copyright field inside the file: none
+Comment inside the file: Instrumental Copyright © 2026, JMHBM - All Rights Reserved.
+
+Checked elsewhere on 2026-12-23
+  The artist is Johnathon M. Horner, also called Beat Mekanik, by his own account a producer for over 25 years. Next to this song he names himself and the programs he made it with. Next to another one (One More) he wrote "I don't normally use samples. But when I do...magic", so nothing points to a sample here, but it is no promise either. One other song of his is marked as made with AI (Suno), this one is marked as not. The comment inside the file says "All Rights Reserved", the page and its description both give the Creative Commons licence. A web search shows his Bandcamp page (https://johnathonhorner.bandcamp.com), where he sells beats made to order, but not this song under other terms, on a label or in Content ID. Next to a few older songs he names a shop of his own (www.beatmekanik.com), which did not answer. The song is from October 2026, so it has no long history.
+
+Changes made for the game: re-encoded, volume adjusted, silence trimmed.

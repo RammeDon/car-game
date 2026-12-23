@@ -4,10 +4,11 @@ Fetches the soundtrack, brings every song to the same loudness and encodes it on
     python tools/assets/music.py fetch      download the originals into .cache/src/music (never committed)
     python tools/assets/music.py licences   save what each licence page says today in docs/licences/music
     python tools/assets/music.py build      write public/assets/music/*.webm and songs.json (add song ids to do only those)
+    python tools/assets/music.py list       write songs.json again from the table below, without touching the sound files
     python tools/assets/music.py check      loudness, peaks, silence, sizes and tags of the finished files
 
 Only CC0 and CC BY, each with its own licence page. Credits are in CREDITS.md. The gain is only ever turned down as a whole:
-no compressor, no limiter. Every file is encoded from the original download, never from an encoded copy.
+no compressor, no limiter. Songs with sharp peaks therefore end up to 1.3 dB below -14 LUFS. Every file is encoded from the original download, never from an encoded copy.
 
 Opus in WebM, not in Ogg: Safari plays Opus in WebM since macOS Safari 16 and iOS 17.4, in Ogg only since macOS 15.4, and there it
 gets the playing time wrong (WebKit bug 293310). WebM also tells its length in the first bytes, so nothing has to be read ahead.
@@ -22,30 +23,56 @@ FMA, FILES, IA = 'https://freemusicarchive.org/music/', 'https://files.freemusic
 LICENCES = {'CC0 1.0': 'https://creativecommons.org/publicdomain/zero/1.0/', 'CC BY 4.0': 'https://creativecommons.org/licenses/by/4.0/'}
 CHANGES = 're-encoded, volume adjusted, silence trimmed'
 SEEN = '2026-12-23'
-START = {'blue': 2.5}  # seconds: it swells out of nothing for almost four, which after a press on "next" sounds like a fault. Now the first beat falls at the end of the crossfade
+# Seconds. "blue" swells out of nothing for almost four, which after a press on "next" sounds like a fault. "wolf" and "runnin" have an introduction too
+# faint for a car at speed, "broken-hustle" and "night-city" a stretch of hiss. Now the first beat, or the first chord, falls at the end of the crossfade
+START = {'blue': 2.5, 'wolf': 10.4, 'runnin': 5.5, 'broken-hustle': 2.2, 'night-city': 1.05}
+# Seconds in the finished file where a song starts at the finish line: a tenth before the hardest hit after a quiet spot, because the player fades in for that long
+DROP = {'string-theory': 84.4, 'dreique-le-mar': 12.91, 'another-step-back': 22.64, 'unrighteous': 53.57, 'invincible': 52.86, 'all-star': 47.92}
+# Beats per minute. A beat that is half as fast fits just as well, so for hip-hop the measuring starts here: the artist's own figure, or for
+# broken-hustle, slick-bypass and wolf, where there is none, the stronger of the two
+TEMPO = {'night-city': 90, 'heavyweights': 91, 'unrighteous': 85, 'broken-hustle': 84, 'rogue': 150, 'runnin': 145, 'dope': 140, 'slick-bypass': 154, 'wolf': 150, 'invincible': 140, 'all-star': 120}
 changes = lambda i: CHANGES + (', quiet start shortened' if i in START else '')
-# id: title, artist, use, licence, page, file, what was found outside the licence page
+JMHBM = ('The artist is Johnathon M. Horner, also called Beat Mekanik, by his own account a producer for over 25 years. Next to this song he names himself and the programs he made it with. '
+    'Next to another one (One More) he wrote "I don\'t normally use samples. But when I do...magic", so nothing points to a sample here, but it is no promise either. One other song of his is marked as made with AI (Suno), this one is marked as not. '
+    'The comment inside the file says "All Rights Reserved", the page and its description both give the Creative Commons licence. A web search shows his Bandcamp page (https://johnathonhorner.bandcamp.com), where he sells beats made to order, but not this song under other terms, on a label or in Content ID. Next to a few older songs he names a shop of his own (www.beatmekanik.com), which did not answer.')
+HOLIZNA = ('The artist gives all music on this page away as public domain and thanks everyone who names him, so the game does. A second account of his (HoliznaRAPS) says "I produce my own beats and rap." Two other albums (Orphaned Media) are made of samples from old public domain records; nothing says so here. '
+    'In 2023 a listener wrote under another beat (Flat Lining) that a stranger claims it in Content ID; nothing like that was found for this song.')
+# id: title, artist, style and scenes, licence, page, file, what was found outside the licence page
 SONGS = {
-    '256x-oversampling': ('256x Oversampling', 'sdacfn', 'home', 'CC0 1.0', FMA + 'sdacfn/single/256x-oversampling/', FILES + 'tracks/BEe52oirkkuFMXm1dUo9RPUTbZjAccttxN2Txin4.mp3',
+    '256x-oversampling': ('256x Oversampling', 'sdacfn', 'techno home', 'CC0 1.0', FMA + 'sdacfn/single/256x-oversampling/', FILES + 'tracks/BEe52oirkkuFMXm1dUo9RPUTbZjAccttxN2Txin4.mp3',
         'The artist page says "I don\'t use AI." The same artist publishes other tracks as CC0 on archive.org. The song is from November 2026, so it has no long history.'),
-    'blue': ('Blue', 'Of Far Different Nature', 'home', 'CC BY 4.0', IA + 'details/ofdn-escape', IA + 'download/ofdn-escape/Of%20Far%20Different%20Nature%20-%20Escape%20-%2007%20-%20Blue.wav',
+    'blue': ('Blue', 'Of Far Different Nature', 'techno home', 'CC BY 4.0', IA + 'details/ofdn-escape', IA + 'download/ofdn-escape/Of%20Far%20Different%20Nature%20-%20Escape%20-%2007%20-%20Blue.wav',
         'Uploaded from the artist\'s own account, all eleven songs of the album under one licence. A web search shows the same licence on the artist\'s itch.io page (https://fardifferent.itch.io/escape), which asks for the credit "Music from \'ESCAPE\' by Of Far Different Nature"; CREDITS.md names the album. The artist also sold tracks on AudioJungle; whether this song was among them is not known.'),
-    'string-theory': ('String Theory', 'Andre Jetson', 'home', 'CC BY 4.0', FMA + 'Andre_Jetson/single/Andre_Jetson_-_String_Theory/', FILES + 'music/none_given/Andre_Jetson/Andre_Jetson_-_Singles/Andre_Jetson_-_Andre_Jetson_-_String_Theory.mp3',
+    'string-theory': ('String Theory', 'Andre Jetson', 'techno home finish', 'CC BY 4.0', FMA + 'Andre_Jetson/single/Andre_Jetson_-_String_Theory/', FILES + 'music/none_given/Andre_Jetson/Andre_Jetson_-_Singles/Andre_Jetson_-_Andre_Jetson_-_String_Theory.mp3',
         'The artist wrote on his archive page on 20 July 2018: "Fell free to share, upload and use my music guys!" Two later songs (Realization, Redemption, 2020) are on Jamendo as CC BY-NC-ND; this one was not found there. No label release of it was found.'),
-    'storm-chase': ('Storm Chase', 'Grumplefunk', 'drive', 'CC BY 4.0', FMA + 'grumplefunk/single/storm-chase/', FILES + 'tracks/FoTE62VEFDCdyG1wxjGkBOBfPZMqsmoYjVYzyQnT.mp3',
+    'storm-chase': ('Storm Chase', 'Grumplefunk', 'techno drive', 'CC BY 4.0', FMA + 'grumplefunk/single/storm-chase/', FILES + 'tracks/FoTE62VEFDCdyG1wxjGkBOBfPZMqsmoYjVYzyQnT.mp3',
         'The artist page says "I make music for fun. Use it for anything you like, I would be honored." Nothing about this artist was found outside the archive.'),
-    'dreique-le-mar': ('Dreique Le Mar', 'Grumplefunk', 'drive', 'CC BY 4.0', FMA + 'grumplefunk/single/dreique-le-mar/', FILES + 'tracks/F5g8caudb64wiwHC1oyOtFxBjRPOrUng3BEsYg9H.mp3',
+    'dreique-le-mar': ('Dreique Le Mar', 'Grumplefunk', 'techno drive finish', 'CC BY 4.0', FMA + 'grumplefunk/single/dreique-le-mar/', FILES + 'tracks/F5g8caudb64wiwHC1oyOtFxBjRPOrUng3BEsYg9H.mp3',
         'The artist page says "I make music for fun. Use it for anything you like, I would be honored." Nothing about this artist was found outside the archive.'),
-    'pressurized': ('Pressurized', 'Grumplefunk', 'drive', 'CC BY 4.0', FMA + 'grumplefunk/single/pressurized/', FILES + 'tracks/OitOVNVtyHb1OVT0OUeN5yt90fmTcJc0eRCMQ6ZR.mp3',
+    'pressurized': ('Pressurized', 'Grumplefunk', 'techno drive', 'CC BY 4.0', FMA + 'grumplefunk/single/pressurized/', FILES + 'tracks/OitOVNVtyHb1OVT0OUeN5yt90fmTcJc0eRCMQ6ZR.mp3',
         'The artist page says "I make music for fun. Use it for anything you like, I would be honored." Nothing about this artist was found outside the archive.'),
-    'rumbling-roof': ('Rumbling Roof', 'Soft and Furious', 'drive', 'CC0 1.0', FMA + 'Soft_and_Furious/Dancing_in_the_closet/Soft_and_Furious_-_Dancing_in_the_closet_-_01_Rumbling_Roof/', FILES + 'music/Music_for_Video/Soft_and_Furious/Dancing_in_the_closet/Soft_and_Furious_-_01_-_Rumbling_Roof.mp3',
+    'rumbling-roof': ('Rumbling Roof', 'Soft and Furious', 'techno drive', 'CC0 1.0', FMA + 'Soft_and_Furious/Dancing_in_the_closet/Soft_and_Furious_-_Dancing_in_the_closet_-_01_Rumbling_Roof/', FILES + 'music/Music_for_Video/Soft_and_Furious/Dancing_in_the_closet/Soft_and_Furious_-_01_-_Rumbling_Roof.mp3',
         'The artist\'s own site has the album as CC0 (https://loyaltyfreakmusic.com/music/dancing-in-the-closet/) and allows commercial use and changes (https://loyaltyfreakmusic.com/faq/). As a composer under French law the artist would like to be named, so the game does. The copyright field inside the file is empty. The FAQ warns that strangers have registered this music with Content ID; such claims are false.'),
-    'beachclub': ('Beachclub', 'Michett', 'drive', 'CC BY 4.0', FMA + 'Michett/single/Beachclub/', FILES + 'music/none_given/Michett/Michett_-_Singles/Michett_-_Beachclub.mp3',
+    'beachclub': ('Beachclub', 'Michett', 'techno drive', 'CC BY 4.0', FMA + 'Michett/single/Beachclub/', FILES + 'music/none_given/Michett/Michett_-_Singles/Michett_-_Beachclub.mp3',
         'A web search shows the artist\'s Bandcamp page with "all my music is free" beside the usual "all rights reserved" on another song (Chordsmith). Nothing was found about this song.'),
-    'another-step-back': ('Another Step Back', 'Of Far Different Nature', 'drive', 'CC BY 4.0', IA + 'details/another-step-back', IA + 'download/another-step-back/Of%20Far%20Different%20Nature%20-%20Another%20Step%20Back%20-%2003%20-%20Another%20Step%20Back.mp3',
+    'another-step-back': ('Another Step Back', 'Of Far Different Nature', 'techno drive finish', 'CC BY 4.0', IA + 'details/another-step-back', IA + 'download/another-step-back/Of%20Far%20Different%20Nature%20-%20Another%20Step%20Back%20-%2003%20-%20Another%20Step%20Back.mp3',
         'Uploaded from the artist\'s own account. A web search shows the same licence on the artist\'s itch.io page (https://fardifferent.itch.io/another-step-back). The artist also sold tracks on AudioJungle; whether this song was among them is not known.'),
-    'crypt': ('Crypt', 'Of Far Different Nature', 'drive', 'CC BY 4.0', IA + 'details/another-step-back', IA + 'download/another-step-back/Of%20Far%20Different%20Nature%20-%20Another%20Step%20Back%20-%2002%20-%20Crypt.mp3',
+    'crypt': ('Crypt', 'Of Far Different Nature', 'techno drive', 'CC BY 4.0', IA + 'details/another-step-back', IA + 'download/another-step-back/Of%20Far%20Different%20Nature%20-%20Another%20Step%20Back%20-%2002%20-%20Crypt.mp3',
         'Uploaded from the artist\'s own account. A web search shows the same licence on the artist\'s itch.io page (https://fardifferent.itch.io/another-step-back). The artist also sold tracks on AudioJungle; whether this song was among them is not known.'),
+    'night-city': ('Night City', 'JMHBM', 'hiphop home', 'CC BY 4.0', FMA + 'beat-mekanik/single/night-city/', FILES + 'tracks/CshhcQqqebATAgdZj4IkA7DfpbvRjDkDbCAtofLo.mp3', JMHBM),
+    'heavyweights': ('Heavyweights', 'JMHBM', 'hiphop home', 'CC BY 4.0', FMA + 'beat-mekanik/single/heavyweights/', FILES + 'tracks/lnVCeT3OpE4DIEnvsJUG944rpnEeIyx6BQnm2B9g.mp3', JMHBM),
+    'unrighteous': ('Unrighteous', 'JMHBM', 'hiphop home finish', 'CC BY 4.0', FMA + 'beat-mekanik/single/unrighteous/', FILES + 'tracks/NgQO9ode7EbalLrEtLktNV7uUIpXd6y0BNB0WGlB.mp3', JMHBM),
+    'broken-hustle': ('Broken Hustle', 'HoliznaCC0', 'hiphop home', 'CC0 1.0', FMA + 'holiznacc0/all-the-years-ive-haunted-part-3/broken-hustle/', FILES + 'tracks/4L4dpsAd0slU3S9n0tF4ogOs3677rnizbhhlPMmi.mp3',
+        HOLIZNA + ' The album is described as "original songs and rewrites from basically every project I\'ve ever been a part of"; whether somebody else had a hand in this one is not known. Its first three seconds hold faint hiss and clicks, cut off in the game: that can be an effect or the sound of a record.'),
+    'rogue': ('Rogue', 'JMHBM', 'hiphop drive', 'CC BY 4.0', FMA + 'beat-mekanik/single/rogue-2/', FILES + 'tracks/oUTpFyXmwrhDAN6NOZchgQTMT52KLdXt2acEZAaJ.mp3', JMHBM + ' The song is from October 2026, so it has no long history.'),
+    'runnin': ("Runnin'", 'JMHBM', 'hiphop drive', 'CC BY 4.0', FMA + 'beat-mekanik/single/runnin/', FILES + 'tracks/cWTwHwm5F7QpIK6zT0cNyzumSJ5FU4aMufjPGF4P.mp3', JMHBM),
+    'dope': ('Dope', 'JMHBM', 'hiphop drive', 'CC BY 4.0', FMA + 'beat-mekanik/single/dope/', FILES + 'tracks/C4Pp2JCb80bWtJN9nPVblrT0U3hHBXml4L2U59IY.mp3', JMHBM),
+    'slick-bypass': ('Slick Bypass', 'ROZKOL', 'hiphop drive', 'CC BY 4.0', FMA + 'ROZKOL/demos-oneiron/slick-bypass/', FILES + 'tracks/6GUx7XLefgZmag1jazMaYtom54RoSS32fKz7G633.mp3',
+        'The artist page says "I\'m a solo industrial musician"; a web search gives the name Austin Moffa and ten albums since 2016, sold on Bandcamp (https://rozkol.bandcamp.com) at a price the buyer chooses. Nothing is said about samples, for or against. This song was not found outside the archive.'),
+    'wolf': ('WOLF', 'HoliznaCC0', 'hiphop drive', 'CC0 1.0', FMA + 'holiznacc0/after-dark/wolf-1/', FILES + 'tracks/hXcpgOBg71KLAbelqk3SXarzWsSdDHbBEArC0MV7.mp3',
+        HOLIZNA + ' The album is described as "dark trap beats inspired by my city at night". It is from October 2026, so it has no long history. The song is marked as not made with AI; the artist has put out at least ten albums in 2026, which is a lot for one person.'),
+    'invincible': ('Invincible', 'JMHBM', 'hiphop finish', 'CC BY 4.0', FMA + 'beat-mekanik/single/invincible-1/', FILES + 'tracks/OwXBHk4SRw61frNrWIEWJqDdeQHZzBQ77LFSUcBY.mp3', JMHBM),
+    'all-star': ('All-Star', 'JMHBM', 'hiphop finish', 'CC BY 4.0', FMA + 'beat-mekanik/single/all-star/', FILES + 'tracks/iegho9ATYsDXcEUVZDxwLfMhjdjO0V6o80tMeNDH.mp3', JMHBM + ' The song is from May 2026, so it has no long history.'),
 }
 AGENT = 'asset-fetch/1.0'
 raw = lambda i: RAW + i + os.path.splitext(SONGS[i][5])[1]
@@ -75,8 +102,8 @@ def licences(ids):
             m = json.loads(get(page.replace('/details/', '/metadata/')))['metadata']; says, shown = f'licenseurl: {m["licenseurl"]}', (title, m['creator']); seen = {'Item': m['title'], 'Released': m['date'], 'Put online': m['publicdate'], 'Description': re.sub(r'\s+', ' ', re.sub('<[^>]+>', ' ', m['description'])).strip()}
         # A page that says anything else must stop the build, not be written down as fine
         assert re.sub('^https?', '', LICENCES[lic]).rstrip('/') in says, f'{i}: {says}'; assert title.lower() in shown[0].lower() and artist.lower() == shown[1].lower(), f'{i}: {shown}'
-        tag = probe(raw(i)).get('copyright') or 'none'; assert not re.search(r'-(nc|nd|sa)|noncommercial|noderiv|sharealike', tag.lower()), f'{i}: {tag}'
-        lines = [f'{title} by {artist}', '', f'Licence:       {lic}, {LICENCES[lic]}', f'Page:          {page}', f'File:          {url}', f'SHA-256:       {sha(raw(i))}', f'Read on:       {datetime.date.today()}', '', 'What the page says', f'  {says}', *[f'  {a}: {b}' for a, b in seen.items()], '', f'Copyright field inside the file: {tag}', '', f'Checked elsewhere on {SEEN}', f'  {found}', '', f'Changes made for the game: {changes(i)}.', '']
+        tag, note = probe(raw(i)).get('copyright') or 'none', probe(raw(i)).get('comment', ''); assert not re.search(r'-(nc|nd|sa)|noncommercial|noderiv|sharealike', tag.lower()), f'{i}: {tag}'
+        lines = [f'{title} by {artist}', '', f'Licence:       {lic}, {LICENCES[lic]}', f'Page:          {page}', f'File:          {url}', f'SHA-256:       {sha(raw(i))}', f'Read on:       {datetime.date.today()}', '', 'What the page says', f'  {says}', *[f'  {a}: {b}' for a, b in seen.items()], '', f'Copyright field inside the file: {tag}', *([f'Comment inside the file: {note}'] if 'copyright' in note.lower() else []), '', f'Checked elsewhere on {SEEN}', f'  {found}', '', f'Changes made for the game: {changes(i)}.', '']
         open(f'{DOCS}{i}.txt', 'w').write('\n'.join(lines)); print('ok', i, '|', says, '| file:', tag)
 
 
@@ -92,39 +119,46 @@ def trim(x, start=0):
     l, k = level(x); on = np.flatnonzero(l > -50); a, b = max(int(start * SR), max(0, on[0] - 1) * k), min(len(x), (np.flatnonzero(l > -60)[-1] + 2) * k); y = x[a:b].copy()
     n = SR * (50 if start else 4) // 1000; y[:n] *= np.linspace(0, 1, n)[:, None]  # 4 ms: no click, and a first beat keeps its edge
     m = int(SR * (1.2 if l[on[-1] - 5:on[-1] + 1].max() > -30 else .05)); y[-m:] *= np.cos(np.linspace(0, np.pi / 2, m))[:, None] ** 2; return y, a / SR, (len(x) - b) / SR, m / SR
-def tempo(x):
-    """Beats per minute from how the spectrum jumps, between 100 and 200. The kick counts double: it tells 135 from 180."""
+def tempo(x, near=None):
+    """Beats per minute from how the spectrum jumps, between 100 and 200 or close to a given figure. The kick counts double: it tells 135 from 180."""
     m = x[::2].mean(1); n, h, fr = 1024, 256, SR / 2 / 256; M = np.concatenate([np.log1p(50 * np.abs(np.fft.rfft(np.lib.stride_tricks.sliding_window_view(m[i:i + (1 << 20) + n - h], n)[::h] * np.hanning(n)))).astype('f4') for i in range(0, len(m) - n, 1 << 20)])
     up = np.maximum(0, np.diff(M, axis=0)); A = 0
     for o, w in ((up.sum(1), 1), (up[:, 1:6].sum(1), 2)): o = o - np.convolve(o, np.ones(172) / 172, 'same'); c = np.fft.irfft(np.abs(np.fft.rfft(o, 1 << 18)) ** 2)[:int(fr * 90)]; A = A + w * c / c[0]
-    t = np.arange(len(A)); s = lambda b, beats: sum(np.interp(k * 60 * fr / b, t, A) for k in beats); b = max(np.arange(100, 200, .05), key=lambda b: s(b, (1, 1, 2, 4, 8)))
+    t = np.arange(len(A)); s = lambda b, beats: sum(np.interp(k * 60 * fr / b, t, A) for k in beats); b = max(np.arange(near - 2, near + 2, .05) if near else np.arange(100, 200, .05), key=lambda b: s(b, (1, 1, 2, 4, 8)))
     return round(float(max(np.arange(b - .4, b + .4, .005), key=lambda q: s(q, (16, 32, 64, 128)))), 1)
 
 
+def fixed(i):
+    """What is known about a song without its sound. `use` is where it stands in the menu, `uses` are all scenes that may play it."""
+    title, artist, use, lic, page, _, _ = SONGS[i]; style, *uses = use.split()
+    return {'id': i, 'title': title, 'artist': artist, 'licence': lic, 'licenceUrl': LICENCES[lic], 'pageUrl': page, 'files': [{'src': i + '.webm', 'type': 'audio/webm; codecs="opus"'}], 'style': style, 'use': 'home' if 'home' in uses else 'drive', 'uses': uses, **({'drop': DROP[i]} if 'finish' in uses else {}), 'changes': changes(i)}
+def write(done): json.dump([{**fixed(k), **{q: done[k][q] for q in ('seconds', 'bpm', 'lufs')}} for k in SONGS if k in done], open(OUT + 'songs.json', 'w'), indent=1, ensure_ascii=False)
+def songs(): return {s['id']: s for s in json.load(open(OUT + 'songs.json'))} if os.path.exists(OUT + 'songs.json') else {}
+def table(_): write(songs())
 def build(ids):
-    os.makedirs(OUT, exist_ok=True); p = OUT + 'songs.json'; done = {s['id']: s for s in json.load(open(p))} if os.path.exists(p) else {}
+    os.makedirs(OUT, exist_ok=True); done = songs()
     for i in ids:
-        title, artist, use, lic, page, _, _ = SONGS[i]; x, a, b, f = trim(load(raw(i)), START.get(i, 0)); l, pk = loudness(x); g = min(LUFS - l, PEAK - .3 - pk); assert g <= 0, f'{i} would have to be turned up'
+        title, artist, _, lic, page, _, _ = SONGS[i]; x, a, b, f = trim(load(raw(i)), START.get(i, 0)); l, pk = loudness(x); g = min(LUFS - l, PEAK - .3 - pk); assert g <= 0, f'{i} would have to be turned up'
         name, tags = i + '.webm', {'title': title, 'artist': artist, 'copyright': f'{lic}, {LICENCES[lic]}', 'comment': f'{page} Changes: {changes(i)}.'}
         while True:  # packing rounds single peaks up a little: then once more from the original, a touch quieter
             subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'f32le', '-ar', str(SR), '-ac', '2', '-i', '-', '-map_metadata', '-1', *[q for k, v in tags.items() for q in ('-metadata', f'{k}={v}')], '-c:a', 'libopus', '-b:a', f'{KBPS}k', '-vbr', 'on', '-application', 'audio', '-frame_duration', '20', '-cues_to_front', '1', OUT + name], input=(x * 10 ** (g / 20)).astype('<f4').tobytes(), check=True)
             y = load(OUT + name); ly, py = loudness(y)
             if py <= PEAK: break
-            g -= py - PEAK + .1
-        done[i] = {'id': i, 'title': title, 'artist': artist, 'licence': lic, 'licenceUrl': LICENCES[lic], 'pageUrl': page, 'files': [{'src': name, 'type': 'audio/webm; codecs="opus"'}], 'seconds': round(len(y) / SR, 2), 'bpm': tempo(x), 'lufs': ly, 'use': use, 'changes': changes(i)}
+            g -= max(.05, py - PEAK)
+        done[i] = {'seconds': round(len(y) / SR, 2), 'bpm': tempo(x, TEMPO.get(i)), 'lufs': ly}
         print(f'{i:18} {len(y) / SR:6.1f} s  {done[i]["bpm"]:5.1f} BPM  {l:6.1f} -> {ly:5.1f} LUFS ({g:+.1f} dB)  peak {pk:+.1f} -> {py:+.1f} dBTP  cut {a:.2f} s and {b:.2f} s, end fade {f:.2f} s  {os.path.getsize(OUT + name) / 1e6:.2f} MB', flush=True)
-        json.dump([done[k] for k in SONGS if k in done], open(p, 'w'), indent=1, ensure_ascii=False)
+        write(done)
 
 
 def check(_):
-    bad = 0; songs = json.load(open(OUT + 'songs.json')); total = 0; bad += [s['id'] for s in songs] != list(SONGS)
-    for s in songs:
-        f = OUT + s['files'][0]['src']; x = load(f); l, pk = loudness(x); q, _ = level(x); size = os.path.getsize(f); total += size; t = probe(f); streams = subprocess.run(['ffprobe', '-v', 'error', '-show_entries', 'stream=codec_type', '-of', 'csv=p=0', f], capture_output=True, text=True, check=True).stdout.split()
-        ok = abs(l - LUFS) <= .5 and pk <= PEAK and q[:15].max() > -50 and q[-25:].max() > -65 and size < 25e6 and streams == ['audio'] and t.get('title') == s['title'] and t.get('artist') == s['artist'] and s['licenceUrl'] in t.get('copyright', '') and abs(len(x) / SR - s['seconds']) < .1; bad += not ok
+    l = list(songs().values()); total = 0; bad = int([s['id'] for s in l] != list(SONGS))
+    for s in l:
+        f = OUT + s['files'][0]['src']; x = load(f); v, pk = loudness(x); q, _ = level(x); size = os.path.getsize(f); total += size; t = probe(f); streams = subprocess.run(['ffprobe', '-v', 'error', '-show_entries', 'stream=codec_type', '-of', 'csv=p=0', f], capture_output=True, text=True, check=True).stdout.split()
+        ok = -1.4 <= v - LUFS <= .5 and pk <= PEAK and q[:15].max() > -50 and q[-25:].max() > -65 and size < 25e6 and streams == ['audio'] and t.get('title') == s['title'] and t.get('artist') == s['artist'] and s['licenceUrl'] in t.get('copyright', '') and s.get('drop', 0) < s['seconds'] - 60 and abs(len(x) / SR - s['seconds']) < .1; bad += not ok
         if os.path.exists(raw(s['id'])): ok2 = sha(raw(s['id'])) in open(f'{DOCS}{s["id"]}.txt').read(); bad += not ok2; ok = ok and ok2
-        print('ok  ' if ok else 'FAIL', f'{s["id"]:18} {l:.1f} LUFS, {pk:+.1f} dBTP, {len(x) / SR:.1f} s, {size / 1e6:.2f} MB, {size * 8 / len(x) * SR / 1000:.0f} kbit/s', flush=True)
-    print(f'{len(songs)} songs, {total / 1e6:.1f} MB,', 'all fine' if not bad else f'{bad} problems'); sys.exit(bool(bad))
+        print('ok  ' if ok else 'FAIL', f'{s["id"]:18} {v:.1f} LUFS, {pk:+.1f} dBTP, {len(x) / SR:.1f} s, {size / 1e6:.2f} MB, {size * 8 / len(x) * SR / 1000:.0f} kbit/s', flush=True)
+    print(f'{len(l)} songs, {total / 1e6:.1f} MB,', 'all fine' if not bad else f'{bad} problems'); sys.exit(bool(bad))
 
 
 if __name__ == '__main__':
-    a = sys.argv[1:] or ['build']; {'fetch': fetch, 'licences': licences, 'check': check}.get(a[0], build)([i for i in a[1:] if i in SONGS] or list(SONGS))
+    a = sys.argv[1:] or ['build']; {'fetch': fetch, 'licences': licences, 'list': table, 'check': check}.get(a[0], build)([i for i in a[1:] if i in SONGS] or list(SONGS))

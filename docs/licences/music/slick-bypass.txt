@@ -1,0 +1,19 @@
+Slick Bypass by ROZKOL
+
+Licence:       CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
+Page:          https://freemusicarchive.org/music/ROZKOL/demos-oneiron/slick-bypass/
+File:          https://files.freemusicarchive.org/storage-freemusicarchive-org/tracks/6GUx7XLefgZmag1jazMaYtom54RoSS32fKz7G633.mp3
+SHA-256:       4fba052f7d3aadc73d4ad2e714ca4e75c647e4b110d5e1826bf60db8d4746449
+Read on:       2026-12-23
+
+What the page says
+  "Slick Bypass by ROZKOL is licensed under a (https://creativecommons.org/licenses/by/4.0) Attribution 4.0 International License ."
+  Released: Sep 23, 2024
+  AI generated?: No
+
+Copyright field inside the file: none
+
+Checked elsewhere on 2026-12-23
+  The artist page says "I'm a solo industrial musician"; a web search gives the name Austin Moffa and ten albums since 2016, sold on Bandcamp (https://rozkol.bandcamp.com) at a price the buyer chooses. Nothing is said about samples, for or against. This song was not found outside the archive.
+
+Changes made for the game: re-encoded, volume adjusted, silence trimmed.
