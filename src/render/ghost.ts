@@ -3,12 +3,14 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Pose } from '../game/telemetry.ts';
 import type { VehicleParams } from '../physics/vehicle.ts';
 import { loadGLB, tex } from './assets.ts';
+import { INSIDE, OTHER } from './carmodel.ts';
 import { type CarShape, loadShape } from './carshape.ts';
 import { dither, type N, U } from './shared.ts';
 import { cameraPosition, float, luminance, mix, mrt, normalize, normalWorld, positionWorld, smoothstep, texture, uniform, uv, vec3, vec4, vertexColor } from './tsl.ts';
 
-/** What of the car the ghost consists of: its outside, without glass, crew and small parts. */
-const OUT = new Set(['body', 'pillars', 'mirrors', 'wing', 'scoop', 'roofvent', 'surrounds', 'dark', 'bumper', 'spoiler', 'tail_lens', 'head_lens', 'exhaust', 'mudflaps', 'duct_cover', 'cage', 'seat_shell', 'helmetL', 'helmetR']), WHEEL = new Set(['tyre', 'rim']);
+/** What of a car the ghost consists of: its outside, without glass, crew and small parts, and of the inside only what shows through the windows. */
+const SHOWN = new Set(['paint', 'black_gloss', 'black_plastic', 'flap', 'lens', 'lens_red', 'lens_orange']), EXTRA = new Set(['cage', 'seat_shell', 'helmetL', 'helmetR', 'exhaust']), SMALL = /_in$|mesh|pin|screw|seal|louvre|wiper|tray|floor|^pod|plate/, WHEEL = new Set(['tyre', 'rim']);
+const outside = (name: string, material: string): boolean => EXTRA.has(name) || SHOWN.has(material) && !INSIDE.has(name) && !OTHER.has(name) && !SMALL.test(name);
 
 /**
  * The best run so far, as a pale car of light. It has no weight and no shadow, one can drive through it, and it makes way where it would
@@ -23,7 +25,7 @@ export class Ghost {
   async load(id: string, p: VehicleParams, color: THREE.Color): Promise<void> {
     if (this.want === id) return; this.want = id; const [shape, m, livery] = await Promise.all([loadShape(id), loadGLB(`car/${id}.glb`), tex(`car/${id}.webp`, true, false)]); if (this.want !== id) { livery.dispose(); return; } this.clear(); this.want = id; this.shape = shape; this.p = p; this.livery = livery; this.glow.value.copy(color);
     const plain = (g: THREE.BufferGeometry): THREE.BufferGeometry => { const q = new THREE.BufferGeometry(); for (const k of ['position', 'normal', 'uv', 'color']) q.setAttribute(k, g.attributes[k]); q.setIndex(g.index); return q; }, parts: THREE.BufferGeometry[] = [], flat: THREE.BufferGeometry[] = [], wheel: THREE.BufferGeometry[] = [];
-    for (const [n, q] of m) if (WHEEL.has(n)) wheel.push(plain(q.geometry)); else if (OUT.has(n)) ((q.material as THREE.Material).name === 'paint' ? parts : flat).push(plain(q.geometry));
+    for (const [n, q] of m) if (WHEEL.has(n)) wheel.push(plain(q.geometry)); else { const mat = (q.material as THREE.Material).name; if (outside(n, mat)) (mat === 'paint' ? parts : flat).push(plain(q.geometry)); }
     const body = new THREE.Group(); body.position.set(0, -p.cgHeight, p.wheelbase * (1 - p.frontWeight) - p.wheelbase / 2); const add = (g: THREE.BufferGeometry[], paint: boolean, to: THREE.Object3D) => { if (!g.length) return; const o = new THREE.Mesh(mergeGeometries(g, false)!, this.material(paint)); o.frustumCulled = false; o.renderOrder = 4; to.add(o); }; add(parts, true, body); add(flat, false, body); this.root.add(body);
     for (let i = 0; i < 4; i++) { const h = new THREE.Group(), t = new THREE.Group(); if (i % 2) t.rotation.y = Math.PI; h.add(t); add(wheel, false, t); this.root.add(h); this.hubs.push(h); }
   }

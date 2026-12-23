@@ -1,4 +1,4 @@
-/** Drives a piece of the stage, keeps it as a run, starts again a little slower and takes pictures with the ghost ahead. tsx tests/visual/ghost.ts [--out dir] [--extra x=y] [seconds...] */
+/** Drives a piece of the stage, keeps it as a run, starts again 0.7 s late and takes pictures with the ghost ahead. tsx tests/visual/ghost.ts [--out dir] [--extra x=y] [seconds...] */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 const { chromium } = createRequire(import.meta.url)('playwright');
@@ -7,7 +7,7 @@ mkdirSync(out, { recursive: true }); const b = await chromium.launch({ args: ['-
 await p.goto(`http://localhost:4173/?test&webgl&w=${w}&h=${h}${extra ? '&' + extra : ''}`); await p.waitForFunction('window.ready||window.failed', null, { timeout: 100_000 });
 const r = await p.evaluate(async (at: number[]) => {
   const g = (window as any).game, draw = g.picture, pics: string[] = [], info: string[] = []; g.picture = () => undefined; g.view.dynamic = false; const go = (pace: number) => { g.restart(); g.state = 'driving'; const A = new g.auto.constructor(g.way, g.sim.car, pace); g.control.update = () => A.update(1 / 120); };
-  go(0.95); while (g.time < Math.max(...at) + 6) g.tick(1 / 60); const run = g.recorder.finish({ ...g.choice, key: g.key(), total: 100, penalty: 0, sectors: [25, 25, 25, 25], at: Date.now(), version: 1 }); await g.vault.keep(run); go(0.80); await new Promise(q => setTimeout(q, 2500)); info.push(`ghost loaded: ${g.view.ghost.loaded}, recorded ${run.n} samples`);
+  go(0.84); while (g.time < Math.max(...at) + 6) g.tick(1 / 60); const run = g.recorder.finish({ ...g.choice, key: g.key(), total: 100, penalty: 0, sectors: [25, 25, 25, 25], at: Date.now(), version: 1 }); await g.vault.keep(run); go(0.84); g.time += 0.7; await new Promise(q => setTimeout(q, 2500)); info.push(`ghost loaded: ${g.view.ghost.loaded}, recorded ${run.n} samples`);
   for (const t of at) { while (g.time < t - 0.12) g.tick(1 / 60); g.picture = draw; for (let i = 0; i < 8; i++) { await new Promise(q => requestAnimationFrame(q)); g.tick(1 / 60); } g.picture = () => undefined; pics.push(g.view.renderer.domElement.toDataURL('image/jpeg', 0.92).split(',')[1]); const G = g.view.ghost.root.position, M = g.view.car.root.position; info.push(`${g.time.toFixed(1)} s: ghost ${Math.hypot(G.x - M.x, G.z - M.z).toFixed(1)} m away, gap ${document.querySelector('.gap')!.textContent}, ${g.view.renderer.info.render.drawCalls} draws, ${(g.view.renderer.info.render.triangles / 1e6).toFixed(2)} M`); } return { pics, info };
 }, at);
 r.pics.forEach((x: string, i: number) => writeFileSync(`${out}/ghost_${i}.jpg`, Buffer.from(x, 'base64'))); console.log(r.info.join('\n')); await b.close(); process.exit(bad ? 1 : 0);
