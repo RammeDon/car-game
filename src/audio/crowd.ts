@@ -8,14 +8,14 @@ export interface Ears { x: number; z: number; rx: number; rz: number; fx: number
 
 /** How loud and from which side something at a place is heard, and how much of its treble is left (Hz). Fades faster once it lies behind. */
 export function heard(e: Ears, x: number, z: number, out: { gain: number; pan: number; tone: number }): void {
-  const dx = x - e.x, dz = z - e.z, d = Math.hypot(dx, dz) + 0.01, ahead = (dx * e.fx + dz * e.fz) / d, back = Math.max(0, -ahead), far = d * (1 + 0.7 * back); out.gain = (1 - 0.22 * back) / (1 + (far / 11) ** 1.75) * Math.max(0, Math.min(1, (190 - far) / 60)); out.pan = Math.max(-0.9, Math.min(0.9, (dx * e.rx + dz * e.rz) / Math.max(5, d))); out.tone = Math.max(1100, 15000 / (1 + far / 26) * (1 - 0.45 * back));
+  const dx = x - e.x, dz = z - e.z, d = Math.hypot(dx, dz) + 0.01, ahead = (dx * e.fx + dz * e.fz) / d, back = Math.max(0, -ahead), far = d * (1 + 0.7 * back); out.gain = (1 - 0.22 * back) / (1 + (far / 15) ** 1.6) * Math.max(0, Math.min(1, (190 - far) / 60)); out.pan = Math.max(-0.9, Math.min(0.9, (dx * e.rx + dz * e.rz) / Math.max(5, d))); out.tone = Math.max(1100, 15000 / (1 + far / 26) * (1 - 0.45 * back));
 }
 /** Loudness of a gathering's voices, hands and talk from how many cheer, clap and are there. Twice as many people are not twice as loud. */
 export function voices(joy: number, claps: number, count: number, out: { cheer: number; claps: number; murmur: number }): void { out.cheer = Math.min(1, (Math.max(0, joy - 0.4) / 13) ** 0.62); out.claps = Math.min(1, Math.sqrt(Math.max(0, claps - 0.3) / 9)); out.murmur = Math.min(1, Math.sqrt(count / 22)) * (1 - 0.6 * out.cheer); }
 
 /** A gathering that is heard now: three endless recordings with a place. */
 interface Stand { g: number; in: { cheer: GainNode; claps: GainNode; murmur: GainNode }; all: GainNode; tone: BiquadFilterNode; pan: StereoPannerNode; swap: number }
-const STANDS = 3, LOUD = { cheer: 0.95, claps: 0.62, murmur: 0.42, yell: 0.62, whistle: 0.34, bell: 0.40, horn: 0.60 };
+const STANDS = 3, LOUD = { cheer: 1.25, claps: 0.80, murmur: 0.62, yell: 0.80, whistle: 0.40, bell: 0.50, horn: 0.72 };
 const BELL = MOVES.indexOf('bell'), HORN = MOVES.indexOf('horn');
 
 /** The spectators as they are heard from the car: murmur, cheering that swells as it comes, single voices, whistles, cowbells and air horns. */

@@ -55,7 +55,7 @@ def hats(code, p, head):
     """Which triangles of a head are the cap or the beanie it was made with."""
     u, v = p.uv.mean(1).T; m = p.mid() - head
     if code == 'm022': return ((v < .28) & (u > .2)) | ((v > .785) & ((u < .29) | (u > .7)))
-    if code == 'm112': return (v > .4) & (m[:, 1] > .090 + .33 * m[:, 2])
+    if code == 'm112': return (v > .4) & (m[:, 1] > .082 + .33 * m[:, 2])
     return np.zeros(len(u), bool)
 
 

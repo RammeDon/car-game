@@ -61,13 +61,16 @@ def applause(people, seconds, seed):
     return out
 
 
-def yells(x, n, long=1.3, apart=2.5):
-    """The clearest single voices in a cheering crowd: moments where a few strong tones stand out between 500 and 2600 Hz."""
-    f, t, S = stft(x, SR, nperseg=2048, noverlap=1024); P = np.abs(S) ** 2; b = (f > 500) & (f < 2600); q = np.sort(P[b], 0); clear = q[-4:].sum(0) / q.sum(0) * np.sqrt(q.sum(0)); w = int(.5 * SR / 1024); clear = np.convolve(clear, np.ones(w) / w, 'same'); at = []
+def yells(x, n, long=1.3, apart=1.2):
+    """The clearest single voices in a cheering crowd: moments where a few strong tones stand out between 500 and 2600 Hz, every one a different one."""
+    f, t, S = stft(x, SR, nperseg=2048, noverlap=1024); P = np.abs(S) ** 2; b = (f > 500) & (f < 2600); q = np.sort(P[b], 0); clear = q[-4:].sum(0) / q.sum(0) * np.sqrt(q.sum(0)); w = int(.5 * SR / 1024); clear = np.convolve(clear, np.ones(w) / w, 'same'); L = np.log(P[b] + 1e-9); L -= L.mean(1, keepdims=True); m = 15; seen, kept = [], []
+    def same(i, k): A = L[:, i - m:i + m].ravel(); return max(np.corrcoef(A, L[:, k + d - m:k + d + m].ravel())[0, 1] for d in range(-20, 21, 1) if m <= k + d < L.shape[1] - m) > .30   # the recording repeats itself
     for i in np.argsort(-clear):
-        if t[i] > .6 and t[i] < t[-1] - long and all(abs(t[i] - a) > apart for a in at): at.append(float(t[i]))
-        if len(at) == n: break
-    return [x[int((a - .45) * SR):int((a - .45 + long) * SR)] for a in at]
+        if len(kept) == n or len(seen) > 45: break
+        if not m + 21 < i < L.shape[1] - long * SR / 1024 or any(abs(i - k) < apart * SR / 1024 for k in seen): continue
+        seen.append(i)
+        if not any(same(i, k) for k in kept): kept.append(i)
+    print('yells at', np.round(t[kept], 1)); return [x[int((t[i] - .45) * SR):int((t[i] - .45 + long) * SR)] for i in kept]
 
 
 def horn(long, base, seed):
@@ -88,7 +91,7 @@ def build():
     out['claps'] = [save(f'claps_{k}', applause(n, 7, k), -22, 32000) for k, n in enumerate((6, 13))]
     c = lp(hp(mono('cheer'), 380), 6500)[:int(58 * SR)]; out['yell'] = [save(f'yell_{k}', fade(y, .03, .35), -19, 32000) for k, y in enumerate(yells(c, 6))]
     out['whistle'] = [save(f'whistle_{k}', fade(hp(mono(n), 700), .004, .08), -21) for k, n in enumerate(('whistle1', 'whistle2', 'whistle3'))]
-    out['bell'] = [save(f'bell_{k}', fade(hp(mono(n, a, a + d), 420), .03, .45), -23) for k, (n, a, d) in enumerate((('bell', 1.0, 2.6), ('bell', 26.2, 2.4), ('bell', 34.0, 2.4)))]
+    out['bell'] = [save(f'bell_{k}', fade(hp(mono(n, a, a + d), 420), .03, .45), -23) for k, (n, a, d) in enumerate((('bell', 1.0, 2.6), ('bell', 12.1, 2.4), ('bell', 43.1, 2.4)))]
     out['horn'] = [save(f'horn_{k}', horn(l, f, k), -20, 32000) for k, (l, f) in enumerate(((.42, 446), (1.15, 440), (.75, 472)))]
     json.dump(out, open(OUT + 'list.json', 'w'), separators=(',', ':')); print({k: len(v) for k, v in out.items()}, sum(os.path.getsize(OUT + f) for f in os.listdir(OUT)) // 1024, 'kB')
 

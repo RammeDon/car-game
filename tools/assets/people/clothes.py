@@ -87,10 +87,10 @@ def scarf(bind, body, head, over, rect, fine=1.0, tail=True, seed=1):
 
 def glasses(bind, head, rect):
     """Wrapped sports sunglasses."""
-    c = J(bind, 'Head') + [0, .098, 0]; a = np.radians(np.linspace(-62, 62, 11)); e = np.radians([-12, -4, 5, 11]); tr = tree(head); P = np.zeros((4, 11, 3))
+    c = J(bind, 'Head') + [0, .098, 0]; a = np.radians([-66, -50, -36, -22, -9, 0, 9, 22, 36, 50, 66]); e = np.radians([-12, -4, 4, 9.5]); tr = tree(head); P = np.zeros((4, 11, 3))
     r = np.array([[outermost(tr, c, np.array([np.cos(y) * np.sin(x), np.sin(y), np.cos(y) * np.cos(x)]), .3) for x in a] for y in e]); r = np.where(np.isfinite(r), r, .09); r = np.maximum(gaussian_filter(r, (2, .8), mode='nearest'), gaussian_filter1d(r.max(0), .6, mode='nearest') - .004)
     for j, y in enumerate(e):
-        for i, x in enumerate(a): s = 1 - .45 * abs(x / a[-1]) ** 3; yy = y * s + .0; P[j, i] = c + np.array([np.cos(yy) * np.sin(x), np.sin(yy), np.cos(yy) * np.cos(x)]) * (r[j, i] + .006)
+        for i, x in enumerate(a): d = abs(np.degrees(x)); s = np.interp(d, [0, 9, 22, 36, 50, 66], [.18, .62, 1, .92, .42, .16] if y < 0 else [.62, .85, 1, .95, .7, .45]); yy = y * s; P[j, i] = c + np.array([np.cos(yy) * np.sin(x), np.sin(yy), np.cos(yy) * np.cos(x)]) * (r[j, i] + .006)
     return sheet(P, rect, np.linspace(0, 1, 4), SHINY, head.pick(head.weight('Head') > .97), wrap=False)
 
 
