@@ -242,3 +242,12 @@ The player liked the engine, the gravel and the handling. To fix: bangs like a b
 - **Night:** by the book, lamps 72 cm above the road only graze it and leave it black beside glaring grass. Their light now arrives a little more from above than it really does.
 - **Look:** slanted letters, amber slabs and paint splashes are gone. Black, concrete, one thin neon tube in the colour of the car, and a sprayed name.
 - **Medal times** are now driven by the simulated player for every car and both ways, 72 drives. For number 17 forwards on the two old stages they came out exactly as before.
+- **Car park** in place of the garage. Its light is computed in six groups and stored as brightness only, so one set of pictures serves the neon of every car. All graffiti is
+  painted by code, without a font. Fewer files (10 instead of 14 MB), less graphics memory and as many draw calls as the garage.
+- **Automatic gearbox:** with the throttle coming and going in pulses, 30 and 6 shifted twice a second. Seen in a picture of the engine sound, not while driving. They now hold a
+  gear for 1.3 s unless the engine really asks for another. Number 17 still shifts as before, because it was promised to stay as it is.
+- **Number 6 had "a propeller at high speed" beside it.** That was the whine of its gears, 7 to 9 dB louder than in the other cars. Their pitch follows the road, so it climbed through every
+  gear change. Now as quiet as the others, with a test.
+- **Drawing load** against round 5: forest the same (3.30 instead of 3.29 M triangles), mountains about half of that (1.6 to 1.8 M). Graphics memory for textures 1.31 GB in the forest
+  (was 1.26), 1.42 on the mountains, about 0.3 GB less at night.
+- **No recordings** of the two new engines were found that may be used, not even for measuring. They are built from theory: firing order, pipe lengths, revs.
