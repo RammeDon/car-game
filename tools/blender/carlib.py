@@ -77,10 +77,10 @@ def tube(path, r, n=10, caps=True, closed=False):
     for i in range(1, m): a = A[-1] - T[i] * (A[-1] @ T[i]); A.append(a / (np.linalg.norm(a) + 1e-12))
     A = np.array(A); B = np.cross(T, A); th = np.linspace(0, 2 * math.pi, n + 1); N = A[:, None] * np.cos(th)[None, :, None] + B[:, None] * np.sin(th)[None, :, None]; P = p[:, None] + N * r[:, None, None]
     if closed: P = np.concatenate([P, P[:1]]); N = np.concatenate([N, N[:1]])
-    s = grid(P, N)
+    s = fix(grid(P, N))
     if caps and not closed:
         for i, sg in ((0, -1), (-1, 1)):
-            c = p[i]; ring = P[i]; nn = np.tile(T[i] * sg, (n, 3, 1)); t = np.stack([np.tile(c, (n, 1)), ring[:-1], ring[1:]], 1); q = Soup(t, nn, np.zeros((n, 3, 2))); s = s + (q if sg > 0 else Soup(q.P[:, ::-1], q.N, q.U))
+            c = p[i]; ring = P[i]; nn = np.tile(T[i] * sg, (n, 3, 1)); t = np.stack([np.tile(c, (n, 1)), ring[:-1], ring[1:]], 1); q = Soup(t, nn, np.zeros((n, 3, 2))); s = s + fix(q)
     return s
 
 def curve(pts, n=24):
@@ -91,8 +91,8 @@ def curve(pts, n=24):
         out.append(.5 * (2 * P1 + (P2 - P0) * t + (2 * P0 - 5 * P1 + 4 * P2 - P3) * t ** 2 + (3 * P1 - P0 - 3 * P2 + P3) * t ** 3))
     return np.vstack(out + [p[-1:]])
 
-def lathe(prof, n=32, axis='y', arc=(0, 360)):
-    """Revolve (radius, along) points. Splits normals at sharp corners when a point is repeated."""
+def lathe(prof, n=32, axis='y', arc=(0, 360), inward=False):
+    """Revolve (radius, along) points. Splits normals at sharp corners when a point is repeated. Normals point away from the middle of the profile, or to the axis when inward."""
     p = np.asarray(prof, float); th = np.radians(np.linspace(arc[0], arc[1], n + 1)); out = None; seg = [[p[0]]]
     for a, b in zip(p[:-1], p[1:]):
         if np.allclose(a, b): seg.append([b])
@@ -101,7 +101,10 @@ def lathe(prof, n=32, axis='y', arc=(0, 360)):
         s = np.array(sg)
         if len(s) < 2: continue
         d = np.gradient(s, axis=0); nr = np.stack([d[:, 1], -d[:, 0]], 1); nr /= np.linalg.norm(nr, axis=1, keepdims=True) + 1e-12; c, k = np.cos(th)[:, None], np.sin(th)[:, None]
-        P = np.stack([c * s[:, 0], np.broadcast_to(s[:, 1], (n + 1, len(s))), k * s[:, 0]], -1); N = np.stack([c * nr[:, 0], np.broadcast_to(nr[:, 1], (n + 1, len(s))), k * nr[:, 0]], -1); g = grid(P, N, flip=True); out = g if out is None else out + g
+        P = np.stack([c * s[:, 0], np.broadcast_to(s[:, 1], (n + 1, len(s))), k * s[:, 0]], -1); N = np.stack([c * nr[:, 0], np.broadcast_to(nr[:, 1], (n + 1, len(s))), k * nr[:, 0]], -1); g = grid(P, N); out = g if out is None else out + g
+    mid = p.mean(0); rad = np.hypot(out.P[..., 0], out.P[..., 2]); nr2 = (out.N[..., 0] * out.P[..., 0] + out.N[..., 2] * out.P[..., 2]) / np.maximum(rad, 1e-9); area = np.linalg.norm(np.cross(out.P[:, 1] - out.P[:, 0], out.P[:, 2] - out.P[:, 0]), axis=1)[:, None]
+    sg = (nr2 * area).sum() * -1 if inward else ((nr2 * (rad - mid[0]) + out.N[..., 1] * (out.P[..., 1] - mid[1])) * area).sum()
+    if sg < 0: out = Soup(out.P, -out.N, out.U)
     return fix(out if axis == 'y' else out.rot('z', -90) if axis == 'x' else out.rot('x', 90))
 
 def fix(s):

@@ -10,6 +10,8 @@ import { abs, cameraPosition, float, frontFacing, max, mix, normalize, normalWor
 const HUB = ['tyre', 'rim', 'nuts', 'disc', 'disc_holes', 'caliper', 'knuckle', 'damper', 'spring', 'arms'], SPIN = new Set(['tyre', 'rim', 'nuts', 'disc', 'disc_holes']), STEER = ['steer_rim', 'steer_mark', 'steer_hub', 'steer_buttons'], ARM = ['arm_upper', 'arm_fore', 'glove'];
 const INSIDE = new Set(['lining', 'door_cards', 'sills_top', 'dash', 'gauge_face', 'gauge_box', 'trip_face', 'console', 'switches', 'toggles', 'red_bits', 'levers', 'knobs', 'pedals', 'tub', 'int_mirror_body', 'int_mirror', 'seat_shell', 'seat_pad', 'seat_rails', 'belts', 'cage', 'notes', 'suitL', 'suitR', 'bootsL', 'bootsR', 'helmetL', 'helmetR', 'visorL', 'visorR']);
 
+const CABIN = new Set(['cage', 'suit', 'glove', 'dash', 'lining', 'fabric', 'suede', 'yellow', 'harness', 'white']);
+
 /** What the car reflects: sky above a wall of trees with a gap along the road, gravel below. */
 function reflectionMap(sky: SkyInfo, imp: THREE.Texture): THREE.DataTexture {
   const w = 1024, h = 512, src = sky.texture.image.data as unknown as Float32Array, sw = sky.texture.image.width, sh = sky.texture.image.height, sc = src.length / (sw * sh), out = new Float32Array(w * h * 4), c = new OffscreenCanvas(w, h), g = c.getContext('2d', { willReadFrequently: true })!; let seed = 5; const R = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
@@ -57,7 +59,7 @@ export class CarModel {
       this.root.add(pivot); this.hubs.push({ pivot, spin, side });
     }
     for (const n of STEER) { const q = m.get(n)!, mesh = new THREE.Mesh(q.geometry, mats[(q.material as THREE.Material).name]); mesh.frustumCulled = false; this.wheel.add(mesh); }
-    const holder = new THREE.Group(); holder.position.set(0.37, 0.900, 0.330); holder.rotation.x = 0.38; holder.add(this.wheel); this.body.add(holder);
+    const holder = new THREE.Group(); holder.position.set(0.37, 0.880, 0.330); holder.rotation.x = 0.38; holder.add(this.wheel); this.body.add(holder);
     for (const side of [1, -1]) { const a = ARM.map(n => { const q = m.get(n)!, mesh = new THREE.Mesh(q.geometry, mats[(q.material as THREE.Material).name]); mesh.frustumCulled = false; mesh.receiveShadow = true; this.body.add(mesh); return mesh; }); this.arms.push({ upper: a[0], fore: a[1], glove: a[2], side }); }
   }
 
@@ -72,14 +74,14 @@ export class CarModel {
     const M: Record<string, THREE.Material> = {};
     const std = (name: string, col: N, rough: N, metal = 0, o: { dirt?: number; side?: THREE.Side; coat?: number; emissive?: N } = {}) => {
       const m = o.coat ? new THREE.MeshPhysicalNodeMaterial({ side: o.side ?? THREE.FrontSide }) : new THREE.MeshStandardNodeMaterial({ side: o.side ?? THREE.FrontSide }), k = dirt.mul(o.dirt ?? 1);
-      m.colorNode = vec4(mix(col, mud, k), 1); m.roughnessNode = mix(typeof rough === 'number' ? float(rough) : rough, float(0.93), k); m.metalnessNode = float(metal).mul(k.oneMinus()); m.aoNode = vc.x.mul(U.ambient); m.envNode = envFor(m.roughnessNode as N); (m as { mrtNode: N }).mrtNode = mrtN;
+      m.colorNode = vec4(mix(col, mud, k), 1); m.roughnessNode = mix(typeof rough === 'number' ? float(rough) : rough, float(0.93), k); m.metalnessNode = float(metal).mul(k.oneMinus()); const shade = CABIN.has(name) ? 0.42 : 1; m.aoNode = vc.x.mul(U.ambient).mul(shade); m.envNode = envFor(m.roughnessNode as N); (m as { mrtNode: N }).mrtNode = mrtN;
       if (o.coat) { (m as THREE.MeshPhysicalNodeMaterial).clearcoatNode = float(o.coat).mul(k.oneMinus()); (m as THREE.MeshPhysicalNodeMaterial).clearcoatRoughnessNode = mix(float(0.035), float(0.5), dirt.add(amount.mul(0.12)).min(1)); }
       if (o.emissive) m.emissiveNode = o.emissive.mul(k.mul(0.8).oneMinus()); M[name] = m; return m;
     };
-    const lt = texture(livery, uv()), lv = vec4(lt.xyz, lt.w.sub(0.25).div(0.75).clamp(0, 1)).toVar(), flake = noiseAt(L.xy.add(L.z).mul(43)).x.sub(0.5).mul(0.10).mul(lv.w), facing = abs(normalWorld.dot(normalize(cameraPosition.sub(positionWorld))));
+    const lt = texture(livery, uv()), lv = vec4(lt.xyz, lt.w.sub(0.25).div(0.75).clamp(0, 1)).toVar(), facing = abs(normalWorld.dot(normalize(cameraPosition.sub(positionWorld))));
     // Metallic base under lacquer: darker and deeper at glancing angles; stickers stay flat colour
-    std('paint', lv.xyz.mul(mix(float(1), facing.mul(0.75).add(0.55).add(flake), lv.w)), mix(float(0.42), float(0.34), lv.w), 0, { coat: 1 }); (M.paint as THREE.MeshPhysicalNodeMaterial).metalnessNode = lv.w.mul(0.28).mul(dirt.oneMinus());
-    std('black_plastic', vec3(0.016), 0.62); std('black_gloss', vec3(0.008), 0.16, 0, { coat: 0.6, side: THREE.DoubleSide }); std('rubber', vec3(0.021, 0.020, 0.019), 0.88, 0, { side: THREE.FrontSide }); std('gold', vec3(0.62, 0.40, 0.13), 0.34, 0.95); std('steel', vec3(0.40, 0.40, 0.41), 0.36, 1); std('alu', vec3(0.68, 0.68, 0.70), 0.40, 1); std('red', vec3(0.46, 0.022, 0.016), 0.48); std('chrome', vec3(0.86, 0.87, 0.88), 0.10, 1, { dirt: 0, side: THREE.DoubleSide }); std('mirror', vec3(0.9), 0.03, 1, { dirt: 0.3 });
+    std('paint', lv.xyz.mul(mix(float(1), facing.mul(0.75).add(0.55), lv.w)), mix(float(0.42), float(0.34), lv.w), 0, { coat: 1 }); (M.paint as THREE.MeshPhysicalNodeMaterial).metalnessNode = lv.w.mul(0.28).mul(dirt.oneMinus());
+    std('black_plastic', vec3(0.016), 0.62); std('black_gloss', vec3(0.008), 0.16, 0, { coat: 0.6, side: THREE.DoubleSide }); std('rubber', vec3(0.021, 0.020, 0.019), 0.88, 0, { side: THREE.FrontSide }); std('gold', vec3(0.62, 0.40, 0.13), 0.34, 0.95); std('steel', vec3(0.40, 0.40, 0.41), 0.36, 1, { side: THREE.DoubleSide }); std('alu', vec3(0.68, 0.68, 0.70), 0.40, 1); std('red', vec3(0.46, 0.022, 0.016), 0.48); std('chrome', vec3(0.86, 0.87, 0.88), 0.10, 1, { dirt: 0, side: THREE.DoubleSide }); std('mirror', vec3(0.9), 0.03, 1, { dirt: 0.3 });
     std('flap', vec3(0.40, 0.018, 0.014), 0.6, 0, { side: THREE.DoubleSide }); std('lamp_black', vec3(0.02), 0.35, 0, { dirt: 0, side: THREE.DoubleSide }); std('carbon', vec3(0.022), 0.34, 0, { dirt: 0, side: THREE.DoubleSide }); std('dash', vec3(0.017), 0.95, 0, { dirt: 0 }); std('lining', vec3(0.030, 0.031, 0.033), 0.92, 0, { dirt: 0, side: THREE.DoubleSide }); std('fabric', vec3(0.022), 0.95, 0, { dirt: 0, side: THREE.DoubleSide }); std('harness', vec3(0.42, 0.02, 0.018), 0.8, 0, { dirt: 0, side: THREE.DoubleSide }); std('cage', vec3(0.20, 0.205, 0.215), 0.50, 0, { dirt: 0 }); std('suede', vec3(0.018), 0.96, 0, { dirt: 0 }); std('yellow', vec3(0.75, 0.62, 0.03), 0.6, 0, { dirt: 0 });
     const fold = noiseAt(vec2(L.x.add(L.y.mul(0.6)).mul(3.1), L.z.mul(5.3))), cloth = std('suit', vec3(0.017, 0.027, 0.085).mul(fold.x.mul(0.9).add(0.45)), 0.92, 0, { dirt: 0 }); cloth.normalNode = toView(normalize(normalWorld.add(vec3(fold.y.sub(0.5), fold.x.sub(0.5), fold.z.sub(0.5)).mul(0.9)))); std('glove', vec3(0.030, 0.030, 0.034), 0.85, 0, { dirt: 0 }); std('helmet', vec3(0.78, 0.79, 0.80), 0.18, 0, { dirt: 0, coat: 1 }); std('white', vec3(0.72), 0.7, 0, { dirt: 0 });
     // Tyres pick up the road colour on the tread, wheels get dusty
@@ -116,7 +118,7 @@ export class CarModel {
     const [S, H, E, D, P] = this.v; const a = this.steerShown;
     for (const arm of this.arms) {
       const base = arm.side > 0 ? 1.35 : -1.35; let ang = a; const lim = 1.75; ang = Math.abs(ang) > lim ? Math.sign(ang) * (lim - 0.35 * Math.sin((Math.abs(ang) - lim) * 1.6) ** 2) : ang; const th = base + ang;
-      H.set(Math.sin(th) * 0.168, Math.cos(th) * 0.168, -0.012).applyAxisAngle(new THREE.Vector3(1, 0, 0), 0.38).add(new THREE.Vector3(0.37, 0.900, 0.330)); S.set(0.37 + arm.side * 0.195, 0.945, -0.285); D.subVectors(H, S); const len = D.length(), u = 0.30, f = 0.285, m = Math.min(len, u + f - 0.004), k = (u * u - f * f + m * m) / (2 * m), hh = Math.sqrt(Math.max(0, u * u - k * k)); D.normalize(); P.set(arm.side * 0.55, -1, -0.1).addScaledVector(D, -P.set(arm.side * 0.55, -1, -0.1).dot(D)).normalize(); E.copy(S).addScaledVector(D, k).addScaledVector(P, hh);
+      H.set(Math.sin(th) * 0.168, Math.cos(th) * 0.168, -0.012).applyAxisAngle(new THREE.Vector3(1, 0, 0), 0.38).add(new THREE.Vector3(0.37, 0.880, 0.330)); S.set(0.37 + arm.side * 0.195, 0.945, -0.285); D.subVectors(H, S); const len = D.length(), u = 0.30, f = 0.285, m = Math.min(len, u + f - 0.004), k = (u * u - f * f + m * m) / (2 * m), hh = Math.sqrt(Math.max(0, u * u - k * k)); D.normalize(); P.set(arm.side * 0.55, -1, -0.1).addScaledVector(D, -P.set(arm.side * 0.55, -1, -0.1).dot(D)).normalize(); E.copy(S).addScaledVector(D, k).addScaledVector(P, hh);
       this.aim(arm.upper, S, E); this.aim(arm.fore, E, H); arm.glove.position.copy(H); const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3().subVectors(H, E).normalize()); arm.glove.quaternion.copy(q); arm.glove.rotateZ(arm.side * 1.0 + ang * 0.6);
     }
   }

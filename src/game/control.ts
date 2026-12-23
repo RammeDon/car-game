@@ -21,6 +21,8 @@ export class Control {
   /** How far the driver's foot has eased off to keep the wheels turning. */
   foot = 1;
   assistKeys = 1; assistPad = 0.7;
+  /** Slide angle accepted at full request (rad), extra lock per m/s2, and how firmly a slide within that limit is held. */
+  tune = { slide: 0.32, lock: 0.024, hold: 0.30, damp: 0.08, grip: 8.2 };
   update(car: Vehicle, raw: RawInput, dt: number): void {
     const v = Math.max(0.1, car.speed), max = car.p.maxSteer, L = car.p.wheelbase;
     const key = raw.left - raw.right;
@@ -34,14 +36,14 @@ export class Control {
       this.intent += Math.max(-st, Math.min(st, key - this.intent));
     }
     const u = this.intent, assist = raw.analogue ? this.assistPad : this.assistKeys;
-    const kMax = Math.tan(max) / L, kGrip = 8.2 / (v * v);
+    const kMax = Math.tan(max) / L, kGrip = this.tune.grip / (v * v);
     const kappa = u * kMax * kGrip / Math.hypot(kMax, kGrip);
-    const base = Math.atan(L * kappa) + 0.014 * kappa * v * v;
+    const base = Math.atan(L * kappa) + this.tune.lock * kappa * v * v;
     const fade = Math.min(1, Math.max(0, (v - 3) / 6)) * (car.speedForward > 0 ? 1 : 0);
     // Holding into the corner accepts a slide of up to about 14 degrees before the hands correct
-    const allowed = -u * 0.25, slide = car.driftAngle;
+    const allowed = -u * this.tune.slide, slide = car.driftAngle;
     const excess = slide * allowed > 0 ? Math.sign(slide) * Math.max(0, Math.abs(slide) - Math.abs(allowed)) : slide;
-    const hands = (excess * 1.0 + (slide - excess) * 0.35 - (car.yawRate - kappa * v) * 0.10) * assist * fade;
+    const hands = (excess * 1.0 + (slide - excess) * this.tune.hold - (car.yawRate - kappa * v) * this.tune.damp) * assist * fade;
     const raw0 = u * Math.min(max, 0.23 + 2.6 / Math.max(3, v));
     const want = Math.max(-1, Math.min(1, (base * assist + raw0 * (1 - assist) + hands) / max));
     const step = 3.4 * dt; this.steer += Math.max(-step, Math.min(step, want - this.steer));

@@ -6,10 +6,10 @@ import { DT, Sim } from '../../src/physics/sim.ts';
 
 export const loadStage = () => new Stage(JSON.parse(readFileSync('public/assets/stage/stage.json', 'utf8')));
 
-export async function drive(kind: 'ideal' | 'keyboard', pace: number, limit = 420, trace = false) {
+export async function drive(kind: 'ideal' | 'keyboard', pace: number, limit = 420, trace = false, tune: Partial<Control['tune']> = {}) {
   const stage = loadStage(), sim = await Sim.create(stage, { heightfield: stage.heightfield(4) }), car = sim.car;
   const p = stage.place(stage.data.startS, 0); car.reset(p.x, p.z, p.yaw);
-  const ctl = new Control(), bot = kind === 'ideal' ? new AutoDriver(stage, car, pace) : new KeyboardBot(stage, car, pace, () => ctl.intent);
+  const ctl = new Control(); Object.assign(ctl.tune, tune); const bot = kind === 'ideal' ? new AutoDriver(stage, car, pace) : new KeyboardBot(stage, car, pace, () => ctl.intent);
   let t = 0, maxOff = 0, offTime = 0, maxDrift = 0, air = 0, top = 0, spins = 0, nan = false, resets = 0, slideTime = 0; const log: string[] = []; let spun = false;
   while (t < limit && bot.s < stage.data.finishS) {
     bot.update(DT);

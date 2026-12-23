@@ -7,6 +7,9 @@ import { dither, type N, skyAt, toView, U, W } from './shared.ts';
 import { LAYER_FAR, LAYER_NEAR } from './sky.ts';
 import { abs, attribute, cameraPosition, cos, cross, float, Fn, fract, max, mix, normalize, normalGeometry, positionGeometry, sin, smoothstep, step, texture, uv, varying, vec2, vec3, vec4, vertexColor, uniform } from './tsl.ts';
 
+/** Trees turn from meshes into pictures over this distance. */
+const FADE0 = 52, FADE1 = 60;
+
 /** Many copies of one mesh. Per copy: a = position + scale, b = cos, sin, tint, kind. */
 class Copies {
   readonly mesh: THREE.Mesh; readonly a: THREE.InstancedBufferAttribute; readonly b: THREE.InstancedBufferAttribute; count = 0; private geo: THREE.InstancedBufferGeometry;
@@ -44,7 +47,7 @@ function through(color: N, wp: N, amount: number): N {
 
 function treeMaterials(kind: 'fir' | 'spruce', t: Record<string, THREE.Texture>, fade: boolean): { wood: THREE.Material; leaf: THREE.Material } {
   const vc = vertexColor(), wood = new THREE.MeshStandardNodeMaterial(), leaf = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide }), dist = varying(ia().xyz.sub(cameraPosition).length());
-  const cut = fade ? dither().greaterThan(smoothstep(74, 82, dist)) : float(1).greaterThan(0.5);
+  const cut = fade ? dither().greaterThan(smoothstep(FADE0, FADE1, dist)) : float(1).greaterThan(0.5);
   wood.positionNode = place(vc.y.mul(0.5), 0.20); const bark = texture(t.bark, uv()), wp = varying(place(vc.y.mul(0.5), 0));
   // Moss creeps up the shady side
   const wn = worldNormal(), moss = smoothstep(0.45, 0.75, noiseAt(wp.xz.mul(0.31).add(wp.y.mul(0.23))).x.add(wn.z.mul(-0.12))).mul(smoothstep(4.5, 0.2, wp.y.sub(varying(ia().y)))).mul(0.75);
@@ -54,6 +57,9 @@ function treeMaterials(kind: 'fir' | 'spruce', t: Record<string, THREE.Texture>,
   leaf.colorNode = vec4(col, c.w); leaf.alphaTest = 0.42; leaf.normalNode = toView(normalize(worldNormal())); leaf.roughnessNode = float(0.72); leaf.aoNode = vc.x.mul(skyAt(wl.xz).mul(0.65).add(0.35)).mul(U.ambient); leaf.emissiveNode = through(col, wl, 0.85).mul(vc.x); if (fade) leaf.maskNode = cut;
   return { wood, leaf };
 }
+
+
+
 
 interface ImpMeta { row: number; h: number; w: number; H: number }
 /** All distant trees as one draw call: camera-facing pictures taken from 8 sides, lit with their own normals. */
@@ -65,13 +71,13 @@ function impostorMaterial(alb: THREE.Texture, nor: THREE.Texture, meta: Record<s
   // Azimuth in the tree's own frame picks the picture
   const lx = flat.x.mul(b.x).sub(flat.z.mul(b.y)), lz = flat.z.mul(b.x).add(flat.x.mul(b.y)), view = fract(lx.atan(lz).div(6.28318)).mul(8).add(0.5).floor().mod(8);
   const right = vec3(flat.z, 0, flat.x.negate()), d = cameraPosition.sub(a.xyz).length();
-  const pos = Fn(() => { const g = positionGeometry, h = g.y.mul(size.y).sub(size.z.mul(0.02)), p = a.xyz.add(right.mul(g.x.mul(size.x)).add(vec3(0, 1, 0).mul(h)).mul(a.w)).toVar(); const keep = forShadow ? float(1) : step(70, d); return mix(a.xyz.sub(vec3(0, 50, 0)), p, keep); })();
+  const pos = Fn(() => { const g = positionGeometry, h = g.y.mul(size.y).sub(size.z.mul(0.02)), p = a.xyz.add(right.mul(g.x.mul(size.x)).add(vec3(0, 1, 0).mul(h)).mul(a.w)).toVar(); const keep = forShadow ? float(1) : step(FADE0 - 4, d); return mix(a.xyz.sub(vec3(0, 50, 0)), p, keep); })();
   m.positionNode = pos; const u = varying(vec2(view.add(positionGeometry.x.add(0.5).mul(0.996).add(0.002)).div(8), kind.add(positionGeometry.y.oneMinus().mul(0.996).add(0.002)).div(rows))), c = texture(alb, u);
   if (forShadow) { m.colorNode = vec4(0, 0, 0, c.w); m.alphaTest = 0.4; return m; }
   const n = texture(nor, u).xyz.toVar(), nx = n.x.sub(0.5).mul(2), ny = n.y.sub(0.5).mul(2), nz = float(1).sub(nx.mul(nx)).sub(ny.mul(ny)).max(0.05).sqrt(), vr = varying(right), vf = varying(flat), wn = vr.mul(nx).add(vec3(0, ny, 0)).add(vf.mul(nz));
   const tint = varying(b.z), wp = varying(pos), col = c.xyz.mul(mix(vec3(0.80, 0.92, 0.70), vec3(1.16, 1.06, 0.66), tint)).toVar(), vd = varying(d);
   // Mip levels shrink thin branches, so the cut-off drops with distance
-  m.colorNode = vec4(col, c.w); m.alphaTest = 0.30; m.maskNode = dither().lessThan(smoothstep(74, 82, vd)); m.normalNode = toView(normalize(wn)); m.roughnessNode = float(0.8); m.aoNode = n.z.mul(skyAt(wp.xz).mul(0.65).add(0.35)).mul(U.ambient); m.emissiveNode = through(col, wp, 0.8).mul(n.z); return m;
+  m.colorNode = vec4(col, c.w); m.alphaTest = 0.30; m.maskNode = dither().lessThan(smoothstep(FADE0, FADE1, vd)); m.normalNode = toView(normalize(wn)); m.roughnessNode = float(0.8); m.aoNode = n.z.mul(skyAt(wp.xz).mul(0.65).add(0.35)).mul(U.ambient); m.emissiveNode = through(col, wp, 0.8).mul(n.z); return m;
 }
 
 function cardMaterial(alb: THREE.Texture, nor: THREE.Texture): THREE.MeshStandardNodeMaterial {
@@ -140,9 +146,9 @@ export class Vegetation {
 
   /** Pick what to draw this frame. `shadowAt` refreshes the casters of the near shadow map. */
   update(cam: THREE.PerspectiveCamera, viewProj: THREE.Matrix4, shadowAt: THREE.Vector3 | null, quality = 1): void {
-    this.frustum.setFromProjectionMatrix(viewProj); const e = cam.position, { trees, treeStart, plants, plantStart } = W.scatter, l0 = 24 * quality;
+    this.frustum.setFromProjectionMatrix(viewProj); const e = cam.position, { trees, treeStart, plants, plantStart } = W.scatter, l0 = 20 * quality;
     for (const t of this.near) for (const c of [...t.L0, ...t.L1]) c.begin(); for (const c of this.plants) c.begin(); this.cards.begin(); let nt = 0, np = 0;
-    this.chunks(e, 84, true, q => { for (let i = treeStart[q]; i < treeStart[q + 1]; i++) { const o = i * STRIDE, k = trees[o + 5]; if (k > 5) continue; const d = Math.hypot(trees[o] - e.x, trees[o + 1] + 4 - e.y, trees[o + 2] - e.z); if (d > 84) continue; const s = d < l0 ? this.near[k].L0 : this.near[k].L1; s[0].push(trees, o); s[1].push(trees, o); nt++; } });
+    this.chunks(e, FADE1 + 2, true, q => { for (let i = treeStart[q]; i < treeStart[q + 1]; i++) { const o = i * STRIDE, k = trees[o + 5]; if (k > 5) continue; const d = Math.hypot(trees[o] - e.x, trees[o + 1] + 4 - e.y, trees[o + 2] - e.z); if (d > FADE1 + 2) continue; const s = d < l0 ? this.near[k].L0 : this.near[k].L1; s[0].push(trees, o); s[1].push(trees, o); nt++; } });
     const pr = 33, cr = 136, D = this.cardData;
     this.chunks(e, cr, true, q => { for (let i = plantStart[q]; i < plantStart[q + 1]; i++) {
       const o = i * STRIDE, k = plants[o + 5], d = Math.hypot(plants[o] - e.x, plants[o + 2] - e.z);
