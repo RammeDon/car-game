@@ -13,6 +13,7 @@ import * as THREE from 'three/webgpu';
 import { AutoDriver } from './autodriver.ts';
 import { aidsFrom } from './aids.ts';
 import { Bench } from './bench.ts';
+import { boxRoom } from './edges.ts';
 import { Finale } from './finale.ts';
 import { type CarInfo, carOf, CARS } from './cars.ts';
 import { Control } from './control.ts';
@@ -168,7 +169,7 @@ class Game {
   finish(): void {
     const t = this.time + this.penalty, at = Date.now(), { record, before } = this.sectors.finish(t, { night: this.choice.night, at, penalty: this.penalty }), pen = this.penalty ? `Includes ${this.penalty} s penalty for ${this.penalty / LIMIT.penalty} ${this.penalty > LIMIT.penalty ? 'returns' : 'return'} to the road. ` : '', how = record ? (before ? `New best time, ${signed(t - before)}` : 'First time set') : `${signed(t - before!)} to your best, ${clock(before!)}`, D = this.way.data, R = this.run; const run = this.recorder.finish({ ...this.choice, key: this.key(), total: t, penalty: this.penalty, sectors: [...this.sectors.done], at, version: 1 }); void this.vault.keep(run);
     this.state = 'finished'; this.input.release(); this.hud.warn(''); this.hud.message(clock(t), pen + how); const N = 160, at0 = (i: number) => D.startS + (D.finishS - D.startS) * i / (N - 1), curve = (q: Replay): number[] => { const v = Array.from({ length: N }, (_, i) => q.speedAt(at0(i))); return v.map((x, i) => (Math.max(0, v[Math.max(0, i - 1)]) + 2 * Math.max(0, x) + Math.max(0, v[Math.min(N - 1, i + 1)])) / 4); }, r: Result = { stage: this.on, dir: this.choice.dir, car: this.choice.car, night: this.choice.night, speed: run.n > 2 ? curve(new Replay(run)) : [], rival: this.replay ? curve(this.replay) : null, time: t, penalty: this.penalty, before, record, rows: this.table(t, before), top: R.top, jump: R.jump, average: (D.finishS - D.startS) / this.time * 3.6, trees: R.trees };
-    this.leaveCar(); this.result = r; this.look.reset(); const c = this.sim.car, clear = (x: number, z: number) => { let m = this.view.clearance(x, z); for (const o of this.view.posts) m = Math.min(m, Math.hypot(o.x - x, o.z - z) - 0.12); return m; };
+    this.leaveCar(); this.result = r; this.look.reset(); const c = this.sim.car, end = this.way.place(D.finishS, 0), boxes = this.view.world.scatter.obstacles.filter(o => o.box && Math.hypot(o.x - end.x, o.z - end.z) < 100), clear = (x: number, z: number, y: number) => { let m = Math.min(this.view.clearance(x, z), boxRoom(boxes, x, z, y)); for (const o of this.view.posts) m = Math.min(m, Math.hypot(o.x - x, o.z - z) - 0.12); return m; };
     this.finale = new Finale(this.way, D.finishS, c.speed, this.way.n - 1 - D.finishS, clear, new URLSearchParams(location.search).get('shot') ?? ''); this.view.cameras.shot = (p, vx, vz, dt) => this.finale!.frame(p, vx, vz, dt); this.view.cut(); this.music.enter('finish');
   }
   private finale: Finale | null = null; private result: Result | null = null;

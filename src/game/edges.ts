@@ -28,6 +28,10 @@ export function edgePieces(stage: Stage): Piece[] {
 /** Where the houses stand. */
 export const houses = (stage: Stage): { x: number; y: number; z: number; yaw: number; kind: number }[] => (stage.alps?.houses ?? []).map(h => { const H = HOUSES[h.kind], q = stage.place(h.s, h.side * (stage.at(stage.w, h.s) / 2 + h.e + H[2] - 3.4)); return { x: q.x, y: q.y, z: q.z, yaw: q.yaw + (h.side > 0 ? -Math.PI / 2 : Math.PI / 2), kind: h.kind }; });
 /** The same as solid boxes for the physics. */
+/** Metres from a place to the nearest wall, rail, rock or house that is as high as `y`, below 0 inside it. */
+export function boxRoom(boxes: Obstacle[], x: number, z: number, y: number): number {
+  let m = 99; for (const o of boxes) { const b = o.box; if (!b || o.y + o.h < y - 0.2) continue; const c = Math.cos(b.yaw), s = Math.sin(b.yaw), dx = x - o.x, dz = z - o.z, u = Math.abs(dx * c - dz * s) - b.hx, v = Math.abs(dx * s + dz * c) - b.hz; m = Math.min(m, Math.max(u, v) < 0 ? Math.max(u, v) : Math.hypot(Math.max(0, u), Math.max(0, v))); } return m;
+}
 export function solidEdges(stage: Stage): Obstacle[] {
   const out: Obstacle[] = []; for (const p of edgePieces(stage)) { const S = SOLID[p.kind]!; out.push({ x: p.x, y: p.y + S.up - S.hy, z: p.z, r: Math.hypot(p.len / 2, S.hz), h: S.hy * 2, kind: p.kind === 'rock' ? 'rock' : p.kind as 'wall' | 'rail', box: { hx: S.hz, hy: S.hy, hz: p.len / 2 + 0.03, yaw: p.yaw } }); }
   for (const h of houses(stage)) { const H = HOUSES[h.kind]; out.push({ x: h.x, y: h.y - 0.5, z: h.z, r: Math.hypot(H[0], H[2]), h: H[1] * 2, kind: 'wall', box: { hx: H[0], hy: H[1], hz: H[2], yaw: h.yaw } }); } return out;

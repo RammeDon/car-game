@@ -48,8 +48,8 @@ export const SHOTS: Record<string, Shot> = {
 export class Finale {
   /** Seconds since the line on the player's clock. */ t = 0; name = ''; private side = 1; private slowest: number; private static last: string[] = []; private F = new THREE.Vector3(0, 0, 1); private skipped = false;
   private gate: Scene['gate'];
-  /** `room`: metres of road behind the line. `clear`: distance to the next tree or post at a place, less than 0 inside it. */
-  constructor(private stage: Way, finishS: number, speed: number, room: number, private clear: (x: number, z: number) => number, forced = '', random: () => number = Math.random) {
+  /** `room`: metres of road behind the line. `clear`: distance to the next tree, post, wall or house at a place, less than 0 inside it. */
+  constructor(private stage: Way, finishS: number, speed: number, room: number, private clear: (x: number, z: number, y: number) => number, forced = '', random: () => number = Math.random) {
     const g = stage.place(finishS, 0), F = new THREE.Vector3(Math.sin(g.yaw), 0, Math.cos(g.yaw)); this.gate = { P: new THREE.Vector3(g.x, g.y, g.z), F, L: new THREE.Vector3(F.z, 0, -F.x), w: stage.at(stage.w, finishS) / 2 };
     // However fast the car is, it only gets a part of the road that is left
     this.slowest = Math.max(0.05, Math.min(0.20, Math.min(40, room * 0.62) / Math.max(8, speed) / (TAKE.hold + 0.4))); this.F.copy(F); this.pick(finishS, speed, forced, random);
@@ -73,7 +73,7 @@ export class Finale {
       let free = 9; for (const t of times) {
         const g = this.stage.place(finishS + way(t), 0), F = new THREE.Vector3(Math.sin(g.yaw), 0, Math.cos(g.yaw)), P = new THREE.Vector3(g.x, g.y + 0.44, g.z), s: Scene = { P, F, L: new THREE.Vector3(F.z, 0, -F.x), ground: () => 0, gate: this.gate }, f = SHOTS[name](s, t / TAKE.result, side);
         const floor = this.stage.shape(f.eye.x, f.eye.z); if (floor > f.eye.y + 0.5) free = -1; // the hill is in the way
-        for (let i = 0; i <= 5; i++) { const q = f.eye.clone().lerp(P, i / 7), up = q.y - this.stage.shape(q.x, q.z); if (up < 5) free = Math.min(free, this.clear(q.x, q.z)); if (i && up < -0.15) free = -1; }
+        for (let i = 0; i <= 5; i++) { const q = f.eye.clone().lerp(P, i / 7), up = q.y - this.stage.shape(q.x, q.z); if (up < 5) free = Math.min(free, this.clear(q.x, q.z, q.y)); if (i && up < -0.15) free = -1; }
       } if (free > 0.25 || forced && side === 1) good.push([name, side]);
     }
     const last = Finale.last, names = [...new Set(good.map(g => g[0]))], fresh = names.filter(n => !last.includes(n)), from = fresh.length ? fresh : names.filter(n => n !== last[last.length - 1]); this.name = (from.length ? from : names.length ? names : ['crane'])[Math.floor(random() * (from.length || names.length || 1))];
