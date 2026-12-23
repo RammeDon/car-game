@@ -1,6 +1,6 @@
 import type { Obstacle } from '../physics/sim.ts';
 import { boxRoom, HOUSES, houses, solidEdges } from './edges.ts';
-import { rng } from './layout.ts';
+import { rng, WORLD } from './layout.ts';
 import { CHUNK, CHUNKS, type Scatter, STRIDE } from './scatter.ts';
 import type { RoadPoint, Stage } from './stage.ts';
 
@@ -25,6 +25,9 @@ export function piles(stage: Stage): { s: number; side: 1 | -1; x: number; y: nu
   const out: ReturnType<typeof piles> = []; if (stage.alps) return out; const R = rng(stage.data.seed + 77);
   for (let k = 0; k < 9; k++) { const s = 330 + k * 520 + R() * 120, side = R() < 0.5 ? 1 : -1, n = 6 + Math.floor(R() * 3); if (s > stage.n - 60) continue; const p = stage.place(s, side * (stage.at(stage.w, s) / 2 + 5.2)); out.push({ s, side, ...p, n }); } return out;
 }
+
+/** Height of the ground as it is drawn: the stage on the half-metre grid of world.worker.ts, straight in between. */
+export function drawn(stage: Stage, x: number, z: number): number { const u = (x + WORLD / 2) * 2 - 0.5, v = (z + WORLD / 2) * 2 - 0.5, i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, h = (p: number, q: number) => stage.shape((p + 0.5) / 2 - WORLD / 2, (q + 0.5) / 2 - WORLD / 2); return (h(i, j) * (1 - a) + h(i + 1, j) * a) * (1 - b) + (h(i, j + 1) * (1 - a) + h(i + 1, j + 1) * a) * b; }
 
 /** Where on a stage a person can stand. Knows trees, rocks, walls, houses and every part of the road. */
 export class Room {
@@ -80,9 +83,9 @@ function everybody(stage: Stage, scatter: Pick<Scatter, 'trees' | 'treeStart' | 
   const R = rng(stage.data.seed + 4711), room = new Room(stage, scatter), seats: Seat[] = [], gatherings: Gathering[] = [], bell = () => (R() + R() + R()) / 1.5 - 1; let knots = 0;
   const near = new Map<number, Seat[]>(), key = (x: number, z: number) => Math.floor((x + 1024) / 2) * 2048 + Math.floor((z + 1024) / 2), alone = (x: number, z: number, d: number) => { for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const q of near.get(key(x + a * 2, z + b * 2)) ?? []) if (Math.hypot(q.x - x, q.z - z) < d) return false; return true; };
   const put = (x: number, z: number, g: number, job: Seat['job'], knot: number, kx: number, kz: number, turn: number, apart = 0.62): boolean => {
-    if (!alone(x, z, apart) || !room.free(x, z)) return false; const { s, e, y, side } = room, q = stage.place(s, 0), yaw = q.yaw + side * -Math.PI / 2, ax = Math.cos(q.yaw) * side, az = -Math.sin(q.yaw) * side; let back = 0;
+    if (!alone(x, z, apart) || !room.free(x, z)) return false; const { s, e, side } = room, q = stage.place(s, 0), yaw = q.yaw + side * -Math.PI / 2, ax = Math.cos(q.yaw) * side, az = -Math.sin(q.yaw) * side; let back = 0;
     for (let d = 0.5; d <= 4; d += 0.5) { const bx = x + ax * d, bz = z + az * d; if (room.gap(bx, bz) < 0.28 || room.slope(bx, bz) > 0.8) break; back = d; }
-    const seat: Seat = { x, y, z, yaw: yaw + turn, g, job, ax, az, room: back, rank: 0, s, e, knot, kx, kz }; seats.push(seat); const k = key(x, z); let l = near.get(k); if (!l) near.set(k, l = []); l.push(seat); return true;
+    const seat: Seat = { x, y: drawn(stage, x, z), z, yaw: yaw + turn, g, job, ax, az, room: back, rank: 0, s, e, knot, kx, kz }; seats.push(seat); const k = key(x, z); let l = near.get(k); if (!l) near.set(k, l = []); l.push(seat); return true;
   };
   const list = wishes(stage, R), pairs: Wish[] = []; for (let s = 170; s < stage.n - 170; s += 90 + R() * 160) if (!list.some(w => Math.abs(w.s - s) < 75)) pairs.push({ kind: 'pair', s, side: R() < 0.5 ? 1 : -1, want: 1 + Math.floor(R() * 2.6) });
   const spare = TOTAL.many - pairs.reduce((a, w) => a + w.want, 0) - 26, scale = spare * (stage.alps ? 1.25 : 1.15) / list.reduce((a, w) => a + w.want, 0); let left = TOTAL.many, owed = 0;
@@ -95,7 +98,7 @@ function everybody(stage: Stage, scatter: Pick<Scatter, 'trees' | 'treeStart' | 
     }
     owed += w.want - got; if (!got) continue; left -= got; const here = seats.slice(first), lo = Math.min(...here.map(q => q.s)), hi = Math.max(...here.map(q => q.s)), mid = here.reduce((a, q) => [a[0] + q.x / got, a[1] + q.y / got, a[2] + q.z / got], [0, 0, 0]), tape: Post3[] = [];
     if (!pair) {
-      const a = Math.max(4, lo - 1.6), b = Math.min(stage.n - 5, hi + 1.6), n = Math.max(2, Math.ceil((b - a) / 3.1)); for (let k = 0; k <= n; k++) { const s = a + (b - a) * k / n; if (room.walled(s, w.side, 1)) continue; const p = stage.place(s, w.side * (stage.at(stage.w, s) / 2 + OPEN - 0.55)); if (room.gap(p.x, p.z) > 0.12) tape.push({ x: p.x, y: p.y, z: p.z }); }
+      const a = Math.max(4, lo - 1.6), b = Math.min(stage.n - 5, hi + 1.6), n = Math.max(2, Math.ceil((b - a) / 3.1)); for (let k = 0; k <= n; k++) { const s = a + (b - a) * k / n; if (room.walled(s, w.side, 1)) continue; const p = stage.place(s, w.side * (stage.at(stage.w, s) / 2 + OPEN - 0.55)); if (room.gap(p.x, p.z) > 0.12) tape.push({ x: p.x, y: drawn(stage, p.x, p.z), z: p.z }); }
       // Marshals keep an eye on both ends, two medics wait at the start
       const ends: ['marshal' | 'medic', number][] = [['marshal', a - 0.9]]; if (got > 9) ends.push(['marshal', b + 0.9]); if (w.kind === 'start' && got > 14) ends.push(['medic', b + 2.4], ['medic', b + 3.3]);
       for (const [job, s0] of ends) for (let t = 0; t < 14 && left > 0; t++) { const s = Math.max(3, Math.min(stage.n - 4, s0 + (t ? (R() - 0.5) * t * 0.7 : 0))), p = stage.place(s, w.side * (stage.at(stage.w, s) / 2 + room.least(s, w.side) + 0.25 + R() * (0.3 + t * 0.12))); if (put(p.x, p.z, g, job, knots, p.x, p.z, (R() - 0.5) * 0.3)) { knots++; left--; break; } }

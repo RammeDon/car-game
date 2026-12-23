@@ -1,5 +1,6 @@
 import type { Sim } from '../physics/sim.ts';
 import { type Bank, Crowd, Picker, type Voice } from './bank.ts';
+import { CrowdSound } from './crowd.ts';
 import { type ClipEvent, SoundFeed } from './feed.ts';
 import url from './engine.worklet.ts?worker&url';
 
@@ -85,11 +86,11 @@ export async function fetchClips(): Promise<Clips> {
 
 /** The game's sound. Starts on the first click, as browsers require. */
 export class Sound {
-  ctx: AudioContext | null = null; mixer: Mixer | null = null; /** Where the music joins in. */ out: AudioNode | null = null; /** Slow motion: 1 is real time. */ pace = 1; readonly feed = new SoundFeed(); private files = fetchClips().catch((e: unknown) => { console.error('No recorded sounds', e); return null; }); volume = 0.8;
-  async start(): Promise<void> { if (this.ctx) { void this.ctx.resume(); return; } const c = this.ctx = new AudioContext({ latencyHint: 'interactive' }), m = new Mixer(c); this.out = m.side; await m.load(await this.files); this.mixer = m; }
+  ctx: AudioContext | null = null; mixer: Mixer | null = null; /** Where the music joins in. */ out: AudioNode | null = null; /** The spectators. */ people: CrowdSound | null = null; /** Slow motion: 1 is real time. */ pace = 1; readonly feed = new SoundFeed(); private files = fetchClips().catch((e: unknown) => { console.error('No recorded sounds', e); return null; }); volume = 0.8;
+  async start(): Promise<void> { if (this.ctx) { void this.ctx.resume(); return; } const c = this.ctx = new AudioContext({ latencyHint: 'interactive' }), m = new Mixer(c); this.out = m.side; this.people = new CrowdSound(c, m.out); await m.load(await this.files); this.mixer = m; }
   step(sim: Sim): void { this.feed.step(sim); }
   /** `level`: 0 silent, 1 as set by the player. */
-  frame(sim: Sim, inside: boolean, level = 1): void { const e = this.feed.take(), s = this.feed.state(sim, inside), p = this.pace; if (p < 1) { s.rpm = s.rpm! * p ** 0.6; s.speed = s.speed! * p ** 0.6; } this.mixer?.slow(p); this.mixer?.place(this.feed.echo, this.feed.rock); this.mixer?.frame({ ...s, volume: level * this.volume }, e.synth, e.clips, inside, sim.car.spec.id); }
+  frame(sim: Sim, inside: boolean, level = 1): void { const e = this.feed.take(), s = this.feed.state(sim, inside), p = this.pace; if (p < 1) { s.rpm = s.rpm! * p ** 0.6; s.speed = s.speed! * p ** 0.6; } this.mixer?.slow(p); this.mixer?.place(this.feed.echo, this.feed.rock); this.people?.level(level * this.volume, inside); this.mixer?.frame({ ...s, volume: level * this.volume }, e.synth, e.clips, inside, sim.car.spec.id); }
   /** The menu answers: a tick when the choice moves, a slam when something is chosen, the same downwards on the way back. */
   click(kind: 'move' | 'ok' | 'back'): void {
     const c = this.ctx; if (!c || c.state !== 'running' || this.volume <= 0) return; const t = c.currentTime + 0.003, o = c.createGain(), long = kind === 'move' ? 0.05 : 0.26; o.gain.value = this.volume * (kind === 'move' ? 0.10 : 0.26); o.connect(c.destination);

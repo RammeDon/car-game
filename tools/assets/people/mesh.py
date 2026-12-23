@@ -141,7 +141,10 @@ def sheet(P, rect, vs, slot, src, wrap=True, inside=False, k=8, cell='acc'):
             q = [(j, i), (j, i + 1), (j + 1, i + 1), (j + 1, i)]; q = q[::-1] if inside else q
             for a, b, c in ((0, 1, 2), (0, 2, 3)) if (i + j) % 2 else ((0, 1, 3), (1, 2, 3)): tri.append([ix(*q[a]), ix(*q[b]), ix(*q[c])]); uv.append([(u[q[m][1]], vv[q[m][0]]) for m in (a, b, c)])
     v = P.reshape(-1, 3); tri = np.array(tri); d, i = cKDTree(src.v).query(v, k=k); w = (src.w[i] * (1 / (d + .008) ** 2)[..., None]).sum(1); w /= w.sum(1, keepdims=True); g = w.reshape(R, N, -1); g = gaussian_filter(g, (.8, .8, 0), mode=('nearest', 'wrap' if wrap else 'nearest', 'nearest')); w = g.reshape(-1, g.shape[2]); w /= w.sum(1, keepdims=True)
-    return Piece(v, w, tri, np.array(uv), smooth(v, tri), cell, slot)
+    # The right side out: away from the middle of every row, or from the body
+    uv = np.array(uv); away = (P - P.mean(1, keepdims=True)).reshape(-1, 3) if wrap else v - [0, 0, src.v[:, 2].mean()]; away = away * [1, .3, 1]; f = np.cross(v[tri[:, 1]] - v[tri[:, 0]], v[tri[:, 2]] - v[tri[:, 0]])
+    if (f * away[tri].mean(1)).sum() < 0: tri, uv = tri[:, ::-1], uv[:, ::-1]
+    return Piece(v, w, tri, uv, smooth(v, tri), cell, slot)
 
 
 def smooth(v, tri):
