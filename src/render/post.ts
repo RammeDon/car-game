@@ -26,7 +26,8 @@ export class Post {
       const h = fract(vec3(screenCoordinate.xyx).mul(vec3(0.1031, 0.1030, 0.0973)).add(U.time.mul(vec3(1.7, 2.3, 3.1)))).toVar(), k = h.add(dot(h, h.yzx.add(33.33))), gn = fract(k.x.add(k.y).mul(k.z)).sub(0.5);
       return vec4(s.add(gn.mul(0.030).mul(this.grain).mul(y.oneMinus().mul(0.7).add(0.3))), 1);
     })();
-    this.pipeline = new THREE.RenderPipeline(renderer, final as never); this.pipeline.outputColorTransform = false; void smoothstep;
+    const dbg = new URLSearchParams(location.search).get('dbg'), shown: N = dbg === 'vel' ? vec4(vel.sample(screenUV).xy.abs().mul(4), 0, 1) : dbg === 'raw' ? renderOutput(vec4(col.sample(screenUV).xyz.mul(this.exposure), 1), THREE.AgXToneMapping, THREE.SRGBColorSpace) : final;
+    this.pipeline = new THREE.RenderPipeline(renderer, shown as never); this.pipeline.outputColorTransform = false; void smoothstep;
   }
   setScale(s: number): void { this.scale = s; this.scenePass.setResolutionScale(s); }
   setShutter(frameTime: number): void { this.shutter.value = Math.min(1.2, 0.5 * (1 / 48) / Math.max(1 / 240, frameTime)); }

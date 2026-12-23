@@ -3,7 +3,8 @@
  * tsx tests/visual/shots.ts [--gpu] [--out dir] [--size 960x540] [--taa] [name...]
  * --gpu uses WebGPU and reads the picture back from an off-screen target, because presenting a WebGPU canvas crashes on machines without a GPU.
  */
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 const { chromium } = createRequire(import.meta.url)('playwright');
 
@@ -24,7 +25,7 @@ export const SPOTS: Record<string, Spot> = {
   forest: { s: 3900, cam: 'chase', kmh: 90, run: 1.2, dirt: 0.5, note: 'Dense forest' },
 };
 const args = process.argv.slice(2), opt = (k: string, d: string) => { const i = args.indexOf(k); return i < 0 ? d : args.splice(i, 2)[1]; }, flag = (k: string) => { const i = args.indexOf(k); if (i >= 0) args.splice(i, 1); return i >= 0; };
-const gpu = flag('--gpu'), taa = flag('--taa'), out = opt('--out', '.shots'), [w, h] = opt('--size', '960x540').split('x').map(Number), url = opt('--url', 'http://localhost:4173/'), extra = opt('--extra', ''), names = args.length ? args : Object.keys(SPOTS), t0 = Date.now(), sec = () => ((Date.now() - t0) / 1000).toFixed(1) + 's';
+const gpu = flag('--gpu'), taa = flag('--taa'), move = flag('--move') || taa, frames = Number(opt('--frames', taa ? '9' : '2')), out = opt('--out', '.shots'), [w, h] = opt('--size', '960x540').split('x').map(Number), url = opt('--url', 'http://localhost:4173/'), extra = opt('--extra', ''), names = args.length ? args : Object.keys(SPOTS), t0 = Date.now(), sec = () => ((Date.now() - t0) / 1000).toFixed(1) + 's';
 mkdirSync(out, { recursive: true });
 const browser = await chromium.launch({ args: gpu ? ['--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader', '--enable-features=Vulkan', '--ignore-gpu-blocklist'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const page = await browser.newPage({ viewport: { width: w, height: h } }); const bad: string[] = [], seen = new Set<string>();
@@ -34,19 +35,19 @@ await page.goto(`${url}?test&w=${w}&h=${h}${gpu ? '' : '&webgl'}${taa ? '' : '&n
 try {
   await page.waitForFunction('window.ready||window.failed', null, { timeout: 100_000 }); const failed = await page.evaluate('window.failed'); if (failed) throw new Error(failed as string); console.log('loaded', sec());
   for (const n of names) {
-    const r = await page.evaluate(async ([spot, frames, off]: [Spot, number, boolean]) => {
+    const r = await page.evaluate(async ([spot, frames, off, moving]: [Spot, number, boolean, boolean]) => {
       const g = (window as any).game, st = g.stage, car = g.sim.car, v = g.view, W2 = window as any; let s = spot.s;
       if (!s) { let b = 0; for (let i = 200; i < st.n - 300; i++) if (st.mud[i] > b) { b = st.mud[i]; s = i - 26; } }
       document.querySelector<HTMLElement>('.panel')!.hidden = true; document.querySelector<HTMLElement>('.hud')!.hidden = true; v.effects.clear(); g.place(s, (spot.kmh ?? 0) / 3.6); g.state = spot.kmh ? 'demo' : 'ready'; const { U, THREE: T } = g.debug; v.dynamic = false; U.dirt.value = spot.dirt ?? 0.2;
       for (let i = 0; i < Math.round((spot.run ?? 0.6) * 120); i++) g.step(); if (spot.dirt !== undefined) U.dirt.value = spot.dirt; for (let i = 0; i < (spot.run ?? 0) * 60; i++) v.effects.update(1 / 60, v.camera.position);
       if (spot.cam === 'closeup' || spot.cam === 'free') { v.cameras.set('chase'); const c = v.camera; const orig = v.cameras.update; v.cameras.update = (cc: any, p: any, q: any) => { const E = spot.eye ?? [2.6, 1.05, 4.0], A = spot.at ?? [0, 0.62, -0.1], w3 = (a: number[]) => p.clone().set(a[0], a[1] - 0.5, a[2] - 0.1).applyQuaternion(q).add(p); c.position.copy(w3(E)); c.up.set(0, 1, 0); c.lookAt(w3(A)); c.fov = spot.fov ?? 38; c.near = 0.1; c.updateProjectionMatrix(); c.updateMatrixWorld(true); }; W2.restore = () => { v.cameras.update = orig; }; } else { W2.restore?.(); W2.restore = null; v.cameras.set(spot.cam); for (let i = 0; i < 40; i++) v.cameras.update(car, v.car.root.position.clone().set(car.px, car.py, car.pz), v.car.root.quaternion.clone().set(car.qx, car.qy, car.qz, car.qw), g.s, 1 / 60); }
       if (off && !v.target) { v.target = new T.RenderTarget(v.renderer.domElement.width, v.renderer.domElement.height, { type: T.UnsignedByteType, format: T.RGBAFormat, depthBuffer: false }); v.renderer.setOutputRenderTarget(v.target); }
-      const t = performance.now(); for (let i = 0; i < frames; i++) { v.frame(g.sim, g.prev, 1, 1 / 60, { distance: g.s - 45, time: 83.4, s: g.s }); if (off) await v.renderer.backend.device.queue.onSubmittedWorkDone(); else { const gl = v.renderer.backend.gl; gl.finish(); } await new Promise(r => setTimeout(r, 0)); }
+      const t = performance.now(); for (let i = 0; i < frames; i++) { if (moving && spot.kmh) { g.step(); g.step(); } v.frame(g.sim, g.prev, 1, 1 / 60, { distance: g.s - 45, time: 83.4, s: g.s }); if (off) await v.renderer.backend.device.queue.onSubmittedWorkDone(); else { const gl = v.renderer.backend.gl; gl.finish(); } await new Promise(r => setTimeout(r, 0)); }
       const I = v.renderer.info.render, res: any = { ms: (performance.now() - t) / frames, draws: I.drawCalls, tris: I.triangles, veg: v.vegetation.stats, fx: v.effects.counts, s: Math.round(g.s), kmh: Math.round(car.speed * 3.6), exp: v.post.exposure.value, backend: v.backend };
       if (off) { const d = await v.renderer.readRenderTargetPixelsAsync(v.target, 0, 0, v.target.width, v.target.height); res.px = btoa(Array.from(d as Uint8Array, (x: number) => String.fromCharCode(x)).join('')); res.size = [v.target.width, v.target.height]; } else { const c = document.createElement('canvas'); c.width = v.renderer.domElement.width; c.height = v.renderer.domElement.height; v.post.render(); c.getContext('2d')!.drawImage(v.renderer.domElement, 0, 0); res.png = c.toDataURL('image/png').split(',')[1]; }
       return res;
-    }, [SPOTS[n], taa ? 10 : 2, gpu] as [Spot, number, boolean]);
-    if (r.png) writeFileSync(`${out}/${n}.png`, Buffer.from(r.png, 'base64')); else { const { width, height, raw } = { width: r.size[0], height: r.size[1], raw: Buffer.from(r.px, 'base64') }; writeFileSync(`${out}/${n}.rgba`, raw); writeFileSync(`${out}/${n}.size`, `${width}x${height}`); }
+    }, [SPOTS[n], frames, gpu, move] as [Spot, number, boolean, boolean]);
+    if (r.png) writeFileSync(`${out}/${n}.png`, Buffer.from(r.png, 'base64')); else { const { width, height, raw } = { width: r.size[0], height: r.size[1], raw: Buffer.from(r.px, 'base64') }; writeFileSync(`${out}/${n}.rgba`, raw); execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${width}x${height}`, '-i', `${out}/${n}.rgba`, `${out}/${n}.png`]); rmSync(`${out}/${n}.rgba`); }
     delete r.png; delete r.px; console.log(n.padEnd(8), sec(), JSON.stringify(r, (_k, x) => typeof x === 'number' ? Math.round(x * 100) / 100 : x));
   }
 } catch (e) { console.log('FAILED', sec(), String((e as Error).message).slice(0, 1500)); code = 1; }

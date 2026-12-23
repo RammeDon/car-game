@@ -67,7 +67,7 @@ class Game {
     if (this.fpsOn) { const a = this.frames.reduce((x, y) => x + y, 0) / this.frames.length, i = this.view.renderer.info; this.hud.fps(`${(1 / a).toFixed(0)} fps  ${(a * 1000).toFixed(1)} ms\n${this.view.backend}  scale ${this.view.scaleNow.toFixed(2)}\n${i.render.drawCalls} draws  ${(i.render.triangles / 1e6).toFixed(2)} M triangles`); }
     requestAnimationFrame(this.loop);
   };
-  startBench(): void { this.hud.panel(false); this.place(this.stage.data.startS, 0); this.state = 'demo'; this.view.dynamic = !params.has('fixed'); this.bench = new Bench(this); }
+  startBench(): void { this.hud.panel(false); this.place(this.stage.data.startS, 0); this.state = 'demo'; this.view.dynamic = !params.has('fixed'); this.bench = new Bench(this, Number(params.get('bench')) || 100); }
   run(): void { this.last = performance.now(); requestAnimationFrame(this.loop); }
   setCamera(m: CameraMode): void { this.view.cameras.set(m); }
 }
