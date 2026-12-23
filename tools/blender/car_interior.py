@@ -20,7 +20,7 @@ def squeeze(s): P = s.P.copy(); P[..., 1] *= 1 - .16 * smooth(.50, .74, P[..., 0
 def dash():
     prof = [(.74, .930), (.62, .955), (.50, .955), (.462, .935), (.455, .905), (.475, .86), (.55, .76), (.60, .62), (.66, .50), (.74, .48)]; add('dash', cat(squeeze(extrude(prof, -.725, .725, .01)), box(.50, DY, .985, .20, .34, .05, .022, 3)), 'dash')
     # Driver display on the column, co-driver trip meter, switch panel
-    f = grid(np.array([[[.402, DY + .085, 0.932], [.418, DY + .085, 0.992]], [[.402, DY - .085, 0.932], [.418, DY - .085, 0.992]]]), np.tile([-.97, 0, .26], (2, 2, 1)), np.array([[[0, 0], [0, 1]], [[1, 0], [1, 1]]], float)); add('gauge_face', fix(f), 'gauge'); add('gauge_box', cat(box(.440, DY, .960, .060, .195, .088, .014, 3), box(.445, -.34, .985, .06, .16, .07, .012, 3)), 'black_plastic')
+    f = grid(np.array([[[.374, DY + .085, 0.918], [.390, DY + .085, 0.978]], [[.374, DY - .085, 0.918], [.390, DY - .085, 0.978]]]), np.tile([-.97, 0, .26], (2, 2, 1)), np.array([[[0, 0], [0, 1]], [[1, 0], [1, 1]]], float)); add('gauge_face', fix(f), 'gauge'); add('gauge_box', cat(box(.440, DY, .960, .060, .195, .088, .014, 3), box(.445, -.34, .985, .06, .16, .07, .012, 3)), 'black_plastic')
     t = grid(np.array([[[.4135, -.265, .965], [.4135, -.265, 1.008]], [[.4135, -.415, .965], [.4135, -.415, 1.008]]]), np.tile([-1., 0, 0], (2, 2, 1)), np.array([[[0, 0], [0, 1]], [[1, 0], [1, 1]]], float)); add('trip_face', fix(t), 'trip')
     con = [(.60, .30), (.62, .72), (.50, .86), (.455, .86), (.47, .72), (.40, .62), (.10, .50), (-.05, .46), (-.05, .30)]; sw, rd, al = [], [], []
     for i in range(3):
@@ -72,8 +72,22 @@ def crew(s):
     a, b = np.meshgrid(np.linspace(0, 2 * math.pi, 33), np.linspace(-math.pi / 2, math.pi / 2, 21), indexing='ij'); ex = lambda v, e: np.sign(v) * np.abs(v) ** e; R = np.stack([ex(np.cos(b), .85) * np.cos(a) * .142, ex(np.cos(b), .85) * np.sin(a) * .122, np.sin(b) * .140], -1); R[..., 0] += .012 * (R[..., 2] < 0) * np.cos(a); h = fix(grid(R)); face, sh = h.split(lambda p, u: np.where(p[:, 0] > 0, poly_sdf(np.stack([np.arctan2(p[:, 1], p[:, 0]), p[:, 2]], 1), [(-1.0, -.028), (1.0, -.028), (1.05, .062), (-1.05, .062)], .02), big)); nm = 'L' if s > 0 else 'R'; hx = lambda q: q.move(-.235 + dx, y, 1.135)
     peak = extrude([(.10, .075), (.205, .062), (.21, .070), (.10, .098)], -.085, .085, .003); add('helmet' + nm, hx(cat(sh, wall(near(sh.edges(), lambda p: np.where(p[:, 0] > 0, poly_sdf(np.stack([np.arctan2(p[:, 1], p[:, 0]), p[:, 2]], 1), [(-1.0, -.028), (1.0, -.028), (1.05, .062), (-1.05, .062)], .02), big)), along=.02), peak)), 'helmet'); add('visor' + nm, hx(face.offset(-.016)), 'black_gloss')
     if s > 0: # sleeves and gloves, posed on the wheel by the game: unit length along +x
-        add('arm_upper', tube([(x, 0, 0) for x in np.linspace(0, 1, 9)], [.060, .063, .058, .061, .056, .058, .053, .054, .048], 14, caps=True), 'suit'); add('arm_fore', tube([(x, 0, 0) for x in np.linspace(0, 1, 9)], [.049, .052, .050, .047, .044, .043, .039, .037, .033], 14, caps=True), 'suit')
-        fin = [tube(curve([(-.030, k * .0205 - .031, .012), (.006, k * .0205 - .031, .027), (.026, k * .0205 - .031, .006), (.012, k * .0205 - .031, -.017)], 14), .0102, 8) for k in range(4)]; add('glove', cat(box(-.048, 0, .006, .075, .088, .034, .015, 3), *fin, tube(curve([(-.05, .045, 0), (-.018, .058, -.008), (.016, .046, -.017)], 10), .0112, 8), tube([(-.115, 0, .004), (-.07, 0, .005)], [.036, .034], 12)), 'glove')
+        add('arm_upper', sleeve([.062, .064, .060, .057, .055, .054], 11, (.55, 1.0)), 'suit'); add('arm_fore', sleeve([.055, .055, .051, .046, .041, .037], 23, (0, .45)), 'suit')
+        # Fingers curl round the rim, with knuckles; palm, thumb and a cuff over the sleeve
+        taper = lambda c, t, v: np.interp(np.linspace(0, 1, len(c)), t, v)
+        fin = [(lambda c: tube(c, taper(c, [0, .16, .30, .44, .58, .72, .9, 1], [.0112, .0124, .0106, .0118, .0102, .0110, .0098, .0070]) * (1 - .06 * abs(k - 1.4)), 10))(curve([(-.034, k * .0215 - .033, .013), (-.004, k * .0215 - .033, .029), (.022, k * .0215 - .033, .022), (.029, k * .0215 - .033, .000), (.014, k * .0215 - .033, -.020), (-.002, k * .0215 - .033, -.019)], 22)) for k in range(4)]
+        palm = box(-.050, 0, .008, .078, .092, .036, .016, 4); tc = curve([(-.066, .040, .002), (-.034, .060, -.004), (-.004, .064, -.013), (.017, .050, -.020), (.022, .034, -.020)], 18); thumb = tube(tc, taper(tc, [0, .35, .55, .8, 1], [.0150, .0128, .0132, .0112, .0075]), 10)
+        cuff = tube([(-.150, 0, .003), (-.146, 0, .003), (-.112, 0, .004), (-.088, 0, .006), (-.070, 0, .007)], [.0425, .0440, .0400, .0345, .0300], 20); add('glove', cat(palm, *fin, thumb, cuff), 'glove')
+
+def sleeve(radii, seed, busy):
+    """Cloth tube of unit length with folds that run part of the way round, most of them where the arm bends."""
+    r = np.random.default_rng(seed); x = np.linspace(0, 1, 84); a = np.linspace(0, 2 * math.pi, 41); X, A = np.meshgrid(x, a, indexing='ij'); R = np.interp(X, np.linspace(0, 1, len(radii)), radii)
+    for i in range(34):
+        c = r.uniform(*busy) if i < 24 else r.uniform(0, 1); m = r.uniform(0, 2 * math.pi); d = (A - m + math.pi) % (2 * math.pi) - math.pi; w = r.uniform(.022, .048); t = X - c - r.uniform(-.05, .05) * d - .018 * np.sin(d * r.uniform(1, 3) + m)
+        R = R + r.uniform(.0022, .0058) * (np.exp(-(t / w) ** 2) - .7 * np.exp(-((t - w * 1.7) / (w * .9)) ** 2)) * np.exp(-(d / r.uniform(.7, 1.5)) ** 2)
+    R[:, -1] = R[:, 0]; P = np.stack([X, np.cos(A) * R, np.sin(A) * R], -1); L = np.array([.30, 1, 1]); Q = P * L; du, dv = np.gradient(Q, axis=0), np.gradient(Q, axis=1); dv[:, 0] = dv[:, -1] = (Q[:, 1] - Q[:, -2]) / 2; N = np.cross(du, dv); N /= np.linalg.norm(N, axis=-1, keepdims=True) + 1e-12
+    if (N[..., 1] * np.cos(A) + N[..., 2] * np.sin(A)).mean() < 0: N = -N
+    N = N * L; N /= np.linalg.norm(N, axis=-1, keepdims=True); return fix(grid(P, N))
 
 def cage():
     p = []

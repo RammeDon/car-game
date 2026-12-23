@@ -12,7 +12,7 @@ import { Post } from './post.ts';
 import { ResolutionScaler } from './scaler.ts';
 import { hazeAmount, hazeColor, setWorld, U } from './shared.ts';
 import { StageShadowNode } from './sky.ts';
-import { cameraPosition, float, fog, mix, normalize, positionWorld, smoothstep, texture, vec4, equirectUV } from './tsl.ts';
+import { cameraPosition, float, fog, luminance, mix, normalize, positionWorld, smoothstep, texture, vec3, vec4, equirectUV } from './tsl.ts';
 import { pebbles } from './pebbles.ts';
 import { Vegetation } from './vegetation.ts';
 
@@ -33,7 +33,8 @@ export class View {
     const [sky, ground, impTex] = await Promise.all([loadSky(), loadGround(this.opt.ground, progress), tex('trees/imp.webp', true, false)]); setWorld(world, sky); setGround(ground, noiseTexture());
     const S = this.scene; S.environment = sky.texture; S.environmentIntensity = 1; const dir = normalize(positionWorld.sub(cameraPosition));
     // A real dome far away instead of a background, so the sky has correct motion for anti-aliasing and blur
-    const dm = new THREE.MeshBasicNodeMaterial({ side: THREE.BackSide, depthWrite: false, fog: false }); dm.colorNode = vec4(mix(texture(sky.texture, equirectUV(dir)).xyz, hazeColor(dir), smoothstep(0.16, -0.02, dir.y)), 1); this.dome = new THREE.Mesh(new THREE.SphereGeometry(3000, 48, 24), dm); this.dome.frustumCulled = false; this.dome.renderOrder = 5; /* last: most of the sky is hidden */ S.add(this.dome); S.fogNode = fog(hazeColor(dir), hazeAmount(positionWorld)) as never;
+    const dm = new THREE.MeshBasicNodeMaterial({ side: THREE.BackSide, depthWrite: false, fog: false }); const photo = texture(sky.texture, equirectUV(dir)).xyz; // thin high cloud: paler and brighter than the photographed blue
+    dm.colorNode = vec4(mix(mix(photo, vec3(luminance(photo)), 0.62).mul(1.22), hazeColor(dir), smoothstep(0.16, -0.02, dir.y)), 1); this.dome = new THREE.Mesh(new THREE.SphereGeometry(3000, 48, 24), dm); this.dome.frustumCulled = false; this.dome.renderOrder = 5; /* last: most of the sky is hidden */ S.add(this.dome); S.fogNode = fog(hazeColor(dir), hazeAmount(positionWorld)) as never;
     const ys = world.stage.y; U.fogHeight.value = Math.min(...ys);
     // Sun: warm, softened by the mist
     const e = (sky.haze.r + sky.haze.g + sky.haze.b) / 3, sun = this.sun = new THREE.DirectionalLight(sky.sunColor, e * 7.4); U.sunColor.value.copy(sky.sunColor).multiplyScalar(e * 1.55); sun.position.copy(sky.sun).multiplyScalar(100); sun.castShadow = true;

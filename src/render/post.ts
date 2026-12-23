@@ -41,7 +41,7 @@ export class Post {
       // Grade: deeper shadows, a little more colour, warm highlights
       const g0 = o.sub(0.47).mul(1.41).add(0.466).clamp(0, 1).toVar(), g = g0.add(smoothstep(0.60, 0.92, luminance(g0)).mul(0.09)).min(1).toVar(), y = luminance(g), s = mix(vec3(y), g, 0.98).mul(mix(vec3(0.91, 1.0, 1.07), vec3(0.985, 1.0, 1.01), smoothstep(0.0, 0.7, y))).toVar();
       const h = fract(vec3(screenCoordinate.xyx).mul(vec3(0.1031, 0.1030, 0.0973)).add(U.time.mul(vec3(1.7, 2.3, 3.1)))).toVar(), k = h.add(dot(h, h.yzx.add(33.33))), gn = fract(k.x.add(k.y).mul(k.z)).sub(0.5);
-      return vec4(s.add(gn.mul(0.042).mul(this.grain).mul(y.oneMinus().mul(0.7).add(0.3))), 1);
+      return vec4(s.add(gn.mul(0.055).mul(this.grain).mul(y.oneMinus().mul(0.7).add(0.3))), 1);
     })();
     const dbg = new URLSearchParams(location.search).get('dbg'), shown: N = dbg === 'vel' ? vec4(vel.sample(screenUV).xy.abs().mul(4), 0, 1) : dbg === 'raw' ? renderOutput(vec4(col.sample(screenUV).xyz.mul(this.exposure), 1), THREE.AgXToneMapping, THREE.SRGBColorSpace) : this.compose(null);
     this.pipeline = new THREE.RenderPipeline(renderer, shown as never); this.pipeline.outputColorTransform = false; this.debug = !!dbg && dbg !== 'shafts'; this.showShafts = dbg === 'shafts';

@@ -2,7 +2,7 @@
 import os, sys, math, numpy as np
 from PIL import Image, ImageDraw, ImageFont
 F = '.cache/fonts/'; W = 4096; M = 850; SS = 1
-BLUE, DEEP, CYAN, YEL, WHITE, RED, BLACK = (9, 40, 128), (5, 20, 72), (38, 132, 226), (232, 226, 30), (236, 238, 240), (206, 26, 28), (14, 14, 16)
+BLUE, DEEP, CYAN, YEL, WHITE, RED, BLACK = (11, 38, 106), (5, 20, 72), (38, 132, 226), (232, 226, 30), (236, 238, 240), (206, 26, 28), (14, 14, 16)
 im = Image.new('RGB', (W, W), BLUE); vin = Image.new('L', (W, W), 255); d, v = ImageDraw.Draw(im), ImageDraw.Draw(vin)
 font = lambda n, s: ImageFont.truetype(F + n, s)
 def poly(pts, c): d.polygon(pts, fill=c); v.polygon(pts, fill=0)
