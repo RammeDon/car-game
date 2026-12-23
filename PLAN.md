@@ -62,8 +62,22 @@ average gravel friction 0.6-0.8 gives 49-65 m from 100 km/h, and a traction limi
 | L1-L3 | Leaving the road | warning at 11 m, back at 15 m, running wide is free, crossing a hairpin is not |
 | L4-L5 | Roof, return | after 3 s; the car moves once, while the picture is black |
 | V1-V2 | Speed effects up to 50 km/h | exactly none, in every camera |
-| V3 | Picture rushing past at 140 km/h | at least 22 % faster than without |
 | V6 | Extra wind and passing trees | none up to 50 km/h or when switched off |
+
+## Added after the third feedback round
+
+| | `tests/physics/aids.test.ts`, `tests/visual/controls.test.ts`, `tests/visual/speed.test.ts`, `tests/audio/balance.test.ts` | Goal |
+|---|---|---|
+| A1 | "Slides", full stick and throttle for 5 s | slide of 30-45 degrees held while the car speeds up, straight 1.4 s after letting go |
+| A2-A4 | Flick, half stick, handbrake in "Slides" | above 33 degrees; clean below 16; above 38 and caught again |
+| A5 | "Off" | the wheel follows the hands exactly, whatever the car does |
+| A8 | Simulated keyboard player in "Slides" | whole stage without a reset |
+| V3 | Picture rushing past at 140 km/h | at least 10 % faster than without effects (was 22 %: the camera now sits higher) |
+| V7 | Road hidden by the car's own roof | below 16 m at 140 km/h, on five places uphill and down |
+| S10 | Wind, weighted like ears hear | at least 12 LU below the car on the throttle, 6 off it |
+| S11 | Turbo from outside | 7-15 LU below everything together |
+| C1-C6 | Xbox, PlayStation, Nintendo, unknown controllers | same places do the same things, menus included |
+| C8-C9 | Sectors | gain and loss right, best run survives a reload and damaged storage |
 
 ## Loop
 

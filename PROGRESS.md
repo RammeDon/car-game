@@ -171,3 +171,19 @@ The player liked the engine, the gravel and the handling. To fix: bangs like a b
 - First try of the light trails looked like laser beams (too long, hard edges). Now soft, fading within 2.4 m, brighter under braking.
 - Passing trees were first 20 dB too quiet to hear beside the engine. Measured and raised.
 - Cost: 7 to 29 % more triangles than before, draw calls about the same. The real frame rate only shows on the player's PC.
+
+## Feedback round 3: slides, controllers, sectors, flames, balance
+- **Slides.** The player was right: with steering help "off" the car still countersteered, and a flick that swings a raw car to 40-80 degrees was caught at 20.
+  Driving help is now five separate settings with three presets. "Off" is raw: the wheel follows the hands. "Slides" is new: half stick corners cleanly, full stick asks
+  for a slide angle, and the hands build it up and hold it (37 degrees, steady to 2) while the car speeds up. The first tries spun the simulated keyboard player: the car swung
+  back faster than hands can catch. Capping the turning speed fixed it. Keyboard and gamepad players now finish without a reset at every pace tried; the keyboard player
+  is up to 7 s faster than with full help. "Off" is hard: a simulated skilled driver with 0.15 s reaction time needs two or three resets.
+- **Wind.** I had measured plain level, which says little about broadband noise. Weighted like ears hear it, the wind in the cockpit at 140 km/h was louder than everything else
+  together. Now 7 to 26 dB below, depending on speed, throttle and seat. Passing trees are about 14 dB quieter. The turbo is 10 dB louder outside.
+- **Camera.** At 140 km/h the car's own roof hid 29 to more than 90 m of road; now 9 to 14 m. The camera rises with speed and no longer sinks on climbs. The picture rushes past 12 %
+  slower than in round 2 at that speed, still 12 % faster than without effects.
+- **Revving after the finish:** the car was braked to a stop, then the held brake selected reverse and became the throttle. After the finish the car now steers and stops by
+  itself and idles, whatever is held down.
+- **Controllers** of every make use the same places; the menu shows a drawing for each and can be used with a controller. Tested with made-up devices only, no real one was connected.
+- **Sectors:** four, with the best run stored in the browser. Best times from the version before are kept as total times.
+- **Exhaust flames** follow the same events as the bangs. The smoothing over frames would have swallowed them, so their pixels are marked as new and shown at full strength.
