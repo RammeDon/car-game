@@ -14,6 +14,7 @@ import { clock, Hud } from './hud.ts';
 import { Input } from './input.ts';
 import { Look } from './look.ts';
 import { Menu } from './menu.ts';
+import { stageOf } from './stages.ts';
 import { SECTORS, Sectors, signed } from './sectors.ts';
 import { LIMIT, Limits, Return, type Verdict } from './limits.ts';
 import { LEVELS } from './speedfeel.ts';
@@ -34,14 +35,14 @@ class Game {
     this.opt = { ...DEFAULTS, webgl: params.has('webgl') }; if (q === 'medium') Object.assign(this.opt, { scale: 0.67, quality: 0.8, blur: 8, shadow: { car: 1024, near: 2048, far: 4096 } }); if (q === 'low') Object.assign(this.opt, { scale: 0.55, quality: 0.6, blur: 0, ground: 1024, shadow: { car: 512, near: 1536, far: 4096 } });
     for (const k of ['scale', 'blur', 'ground', 'quality'] as const) if (params.has(k)) this.opt[k] = Number(params.get(k)); if (params.has('notaa')) this.opt.taa = false; if (params.has('shadow')) { const s = Number(params.get('shadow')); this.opt.shadow = { car: s / 4, near: s / 2, far: s }; }
   }
-  setting(k: string, v: string): void { if (k === 'help' || k.startsWith('aid')) this.control.aids = aidsFrom(this.menu.settings); if (k === 'volume') this.sound.volume = Number(v); if (k === 'feel') this.feel(v); if (k === 'gearbox' && this.sim) this.sim.car.autoShift = v !== 'manual'; if (k === 'quality') this.menu.progress(1, 'Reload the page to use the new quality level.'); }
+  setting(k: string, v: string): void { if (k === 'help' || k.startsWith('aid')) this.control.aids = aidsFrom(this.menu.settings); if (k === 'volume') this.sound.volume = Number(v); if (k === 'feel') this.feel(v); if (k === 'gearbox' && this.sim) this.sim.car.autoShift = v !== 'manual'; if (k === 'quality') this.menu.progress(1, 'Reload the page to use the new quality level.'); if (k === 'stage') { this.menu.progress(1, `Loading ${stageOf(v).name}`); const u = new URL(location.href); u.searchParams.delete('stage'); setTimeout(() => location.replace(u), 60); } }
   /** Speed effects: off, normal or strong. */
   feel(v: string): void { const l = LEVELS[v] ?? 1; if (this.view?.cameras) this.view.cameras.level = l; this.sound.feed.level = l; }
 
   async load(): Promise<void> {
     const part: Record<string, number> = {}, w: Record<string, number> = { stage: 0.45, ground: 0.2, graphics: 0.1, forest: 0.1, car: 0.1, physics: 0.05 }, names: Record<string, string> = { stage: 'Building the forest', ground: 'Laying the gravel', graphics: 'Starting the graphics', forest: 'Planting trees', car: 'Rolling out the car', physics: 'Setting up the suspension' };
     const prog = (k: string, v: number) => { part[k] = v; this.menu.progress(Object.entries(w).reduce((a, [n, x]) => a + x * (part[n] ?? 0), 0), names[k]); };
-    const world = await loadWorld(prog); this.stage = new Stage(world.stage); this.limits = new Limits(this.stage); { let store: Storage | null = null; try { store = localStorage; } catch { /* blocked */ } const D = this.stage.data; this.sectors = new Sectors(D.startS, D.finishS, `${D.seed}-${D.length}`, store); }
+    const world = await loadWorld(prog, stageOf(params.get('stage') ?? this.menu.settings.stage).file); this.stage = new Stage(world.stage); this.limits = new Limits(this.stage); { let store: Storage | null = null; try { store = localStorage; } catch { /* blocked */ } const D = this.stage.data; this.sectors = new Sectors(D.startS, D.finishS, `${D.seed}-${D.length}`, store); }
     this.sim = await Sim.create(this.stage, { obstacles: world.scatter.obstacles }); prog('physics', 1); this.sim.car.autoShift = this.menu.settings.gearbox !== 'manual'; this.control.aids = aidsFrom(this.menu.settings);
     this.view = new View(canvas, this.opt); await this.view.load(world, this.stage, this.sim, prog); this.auto = new AutoDriver(this.stage, this.sim.car, 0.86); this.feel(params.get('feel') ?? this.menu.settings.feel ?? 'strong'); this.sound.feed.passing = new Passing([...world.scatter.obstacles.filter(o => o.h > 2 || o.id).map(o => ({ x: o.x, z: o.z, size: o.id ? 0.18 + o.h * 0.07 : Math.min(1, 0.35 + o.r * 4) })), ...this.view.posts.map(o => ({ ...o, size: 0.5 }))]); this.place(this.stage.data.startS, 0); this.resize(); addEventListener('resize', () => this.resize());
   }
@@ -112,5 +113,5 @@ class Game {
 
 const game = new Game(); (window as unknown as { game: Game }).game = game;
 game.load().then(async () => { if (!game.manualLoop) for (let i = 0; i < 4; i++) { game.tick(1 / 60); await new Promise(r => requestAnimationFrame(r)); }
-  game.state = 'ready'; game.menu.display('Five kilometres of gravel through the forest. Hold the throttle during the countdown for a launch start.', 'Drive', false); if (!game.manualLoop) game.run(); if (params.has('bench')) game.startBench(); (window as unknown as { ready: boolean }).ready = true; }).catch(e => { console.error(e); game.menu.progress(0, `Could not start: ${e instanceof Error ? e.message : e}`); (window as unknown as { failed: string }).failed = String(e?.stack ?? e); });
+  game.state = 'ready'; game.menu.display(`${stageOf(params.get('stage') ?? game.menu.settings.stage).about} Hold the throttle during the countdown for a launch start.`, 'Drive', false); if (!game.manualLoop) game.run(); if (params.has('bench')) game.startBench(); (window as unknown as { ready: boolean }).ready = true; }).catch(e => { console.error(e); game.menu.progress(0, `Could not start: ${e instanceof Error ? e.message : e}`); (window as unknown as { failed: string }).failed = String(e?.stack ?? e); });
 export type { Game };

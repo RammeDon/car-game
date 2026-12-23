@@ -18,11 +18,11 @@ canvas#view{position:fixed;inset:0;width:100vw;height:100vh;display:block}
 .cross{position:absolute;top:17%;left:0;right:0;text-align:center;font-size:27px;font-weight:600}.cross b{display:block;font-size:54px;font-weight:700;line-height:1.05}.gain,.secs .gain{color:#7fe08a}.loss,.secs .loss{color:#ff8a6b}`;
 
 const arrow = (n: Note): string => {
-  if (!n.dir) return `<svg viewBox="0 0 64 64" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round"><path d="M6 46 Q32 ${n.extra === 'jump' ? 4 : 18} 58 46"/>${n.extra === 'jump' ? '<path d="M32 22V8M24 15l8-8 8 8" stroke-width="5"/>' : ''}</svg>`;
+  if (!n.dir) return `<svg viewBox="0 0 64 64" fill="none" stroke="${n.extra === 'big' ? '#ff6a4d' : '#fff'}" stroke-width="6" stroke-linecap="round"><path d="M6 46 Q32 ${n.extra === 'crest' ? 18 : 4} 58 46"/>${n.extra !== 'crest' ? '<path d="M32 22V8M24 15l8-8 8 8" stroke-width="5"/>' : ''}</svg>`;
   const t = n.grade === 0 ? 172 : [0, 0, 104, 82, 60, 40, 24][n.grade], a = t * Math.PI / 180, r = n.grade === 0 ? 11 : 30 - t * 0.1, m = n.dir > 0 ? 'scale(-1,1) translate(-64,0)' : ''; const x0 = n.grade === 0 ? 20 : 24, y1 = 36, ex = x0 + r - r * Math.cos(a), ey = y1 - r * Math.sin(a), dx = Math.sin(a), dy = -Math.cos(a), len = n.grade === 0 ? 14 : 12, tx = ex + dx * len, ty = ey + dy * len, c = n.grade <= 2 ? '#ff6a4d' : n.grade <= 4 ? '#ffd23c' : '#8fe07a';
   return `<svg viewBox="0 0 64 64" fill="none" stroke="${c}" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"><g transform="${m}"><path d="M${x0} 60V${y1}A${r} ${r} 0 0 1 ${ex.toFixed(1)} ${ey.toFixed(1)}L${tx.toFixed(1)} ${ty.toFixed(1)}"/><path d="M${(tx - dx * 9 - dy * 9).toFixed(1)} ${(ty - dy * 9 + dx * 9).toFixed(1)}L${tx.toFixed(1)} ${ty.toFixed(1)}L${(tx - dx * 9 + dy * 9).toFixed(1)} ${(ty - dy * 9 - dx * 9).toFixed(1)}"/></g></svg>`;
 };
-const label = (n: Note): string => n.extra ? (n.extra === 'jump' ? 'Jump' : 'Crest') : `${n.dir > 0 ? 'Left' : 'Right'} ${n.grade === 0 ? 'hairpin' : n.grade}${n.angle > 75 && n.grade > 2 ? ' long' : ''}`;
+const label = (n: Note): string => n.extra ? (n.extra === 'big' ? 'Big jump' : n.extra === 'jump' ? 'Jump' : 'Crest') : `${n.dir > 0 ? 'Left' : 'Right'} ${n.grade === 0 ? 'hairpin' : n.grade}${n.angle > 75 && n.grade > 2 ? ' long' : ''}`;
 export const clock = (t: number): string => `${Math.floor(t / 60)}:${(t % 60).toFixed(2).padStart(5, '0')}`;
 
 export class Hud {

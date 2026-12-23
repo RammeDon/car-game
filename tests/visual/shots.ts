@@ -26,6 +26,9 @@ export const SPOTS: Record<string, Spot> = {
   flameSide: { s: 3548, cam: 'free', kmh: 60, run: 0.35, dirt: 0.3, bang: 0.8, eye: [-3.4, 1.0, -4.6], at: [-0.3, 0.45, -1.9], fov: 38, note: 'A bang from the side' },
   flameSmall: { s: 3548, cam: 'chase', kmh: 100, run: 0.35, dirt: 0.3, bang: 0.35, note: 'A small one' },
   mow: { s: 1300, cam: 'free', kmh: 70, run: 0.9, dirt: 0.3, side: 5.0, eye: [-4.2, 2.0, -5.6], at: [0.2, 0.6, 1.2], fov: 52, note: 'Running wide through the small trees' },
+  // On the fast stage: --extra stage=fast
+  flight: { s: 4600, cam: 'chase', kmh: 160, run: 2.55, dirt: 0.3, note: 'In the air over the biggest jump' },
+  flightTv: { s: 4600, cam: 'free', kmh: 160, run: 2.55, dirt: 0.3, eye: [7.5, -0.4, 9], at: [0, 0.4, 0], fov: 46, note: 'The same from the roadside' },
   walls: { s: 3611, cam: 'chase', kmh: 0, dirt: 0.9, note: 'Where the earth walls stood in the second feedback round' },
   fast: { s: 3548, cam: 'chase', kmh: 145, run: 0.35, dirt: 0.35, note: 'High speed' },
   quick: { s: 4712, cam: 'chase', kmh: 100, run: 0.35, dirt: 0.35, note: 'Medium speed' },

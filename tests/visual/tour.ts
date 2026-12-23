@@ -3,7 +3,7 @@ import { writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 const { chromium } = createRequire(import.meta.url)('playwright'), [out, a, st, n] = [process.argv[2] ?? '.shots/tour.png', Number(process.argv[3] ?? 200), Number(process.argv[4] ?? 420), Number(process.argv[5] ?? 12)], look = { ahead: 0, left: 1, right: -1 }[process.argv[6] ?? 'ahead'] ?? 0;
 const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: 480, height: 270 } }), bad: string[] = []; p.on('pageerror', (e: Error) => bad.push(e.message)); p.on('console', (m: { type(): string; text(): string }) => { if (m.type() === 'error') bad.push(m.text().slice(0, 300)); });
-await p.addInitScript('window.__name = f => f'); await p.goto('http://localhost:4173/?test&webgl&w=480&h=270&blur=0&notaa&ground=512&shadow=2048'); await p.waitForFunction('window.ready||window.failed', null, { timeout: 90_000 });
+await p.addInitScript('window.__name = f => f'); await p.goto('http://localhost:4173/?test&webgl&w=480&h=270&blur=0&notaa&ground=512&shadow=2048' + (process.env.STAGE ? '&stage=' + process.env.STAGE : '')); await p.waitForFunction('window.ready||window.failed', null, { timeout: 90_000 });
 const url = await p.evaluate(async ([a, st, n, look]: number[]) => {
   const g = (window as any).game, v = g.view, W = 480, H = 270, cols = 4, c = document.createElement('canvas'), x = c.getContext('2d')!; c.width = W * cols; c.height = H * Math.ceil(n / cols); document.querySelector<HTMLElement>('.panel')!.hidden = true; document.querySelector<HTMLElement>('.hud')!.hidden = true; v.dynamic = false;
   // To the side: eyes 1.6 m above the car, turned 75 degrees, slightly wide

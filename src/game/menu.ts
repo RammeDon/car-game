@@ -1,6 +1,7 @@
 import { PRESET_SETTINGS } from './aids.ts';
 import type { PadKind } from './input.ts';
 import { keyArt, padArt } from './padart.ts';
+import { STAGES, stageOf } from './stages.ts';
 
 type Option = [value: string, name: string];
 const HELP_TEXT: Record<string, string> = {
@@ -28,8 +29,8 @@ export class Menu {
     // From the version with one steering help per device
     if (!this.settings.help) { const old = this.settings.assistKeys ?? this.settings.assistPad2, pad = this.settings.assistPad2 ?? old; this.settings.help = old === '0' || pad === '0' ? 'off' : 'full'; } delete this.settings.assistKeys; delete this.settings.assistPad2; if (this.settings.help !== 'custom') Object.assign(this.settings, PRESET_SETTINGS[this.settings.help] ?? PRESET_SETTINGS.full);
     const st = document.createElement('style'); st.textContent = CSS; document.head.append(st); const sel = (k: string, name: string, o: Option[], d: string) => `<label>${name}<select data-k="${k}">${o.map(([v, t]) => `<option value="${v}"${(this.settings[k] ?? d) === v ? ' selected' : ''}>${t}</option>`).join('')}</select></label>`;
-    document.body.insertAdjacentHTML('beforeend', `<div class="panel"><div class="sheet"><section><h1>Skogslandet</h1><p class="status">Building the forest</p><div class="bar"><i></i></div><table class="times" hidden></table><div class="go"><button class="drive-on" hidden>Drive</button><button class="again second" hidden>Start over</button></div>
-      <h2>Driving help</h2><div class="set">${sel('help', 'Preset', [['full', 'Full'], ['slides', 'Slides'], ['off', 'Off'], ['custom', 'Custom']], 'full')}${sel('gearbox', 'Gearbox', [['auto', 'Automatic'], ['manual', 'Manual']], 'auto')}</div><p class="hint"></p>
+    document.body.insertAdjacentHTML('beforeend', `<div class="panel"><div class="sheet"><section><h1>${stageOf(new URLSearchParams(location.search).get('stage') ?? this.settings.stage).name}</h1><p class="status">Building the forest</p><div class="bar"><i></i></div><table class="times" hidden></table><div class="go"><button class="drive-on" hidden>Drive</button><button class="again second" hidden>Start over</button></div>
+      <div class="pick"><h2>Stage</h2><div class="set">${sel('stage', 'Stage', STAGES.map(s => [s.id, s.name] as Option), STAGES[0].id)}</div></div><h2>Driving help</h2><div class="set">${sel('help', 'Preset', [['full', 'Full'], ['slides', 'Slides'], ['off', 'Off'], ['custom', 'Custom']], 'full')}${sel('gearbox', 'Gearbox', [['auto', 'Automatic'], ['manual', 'Manual']], 'auto')}</div><p class="hint"></p>
       <div class="set">${sel('aidCounter', 'Countersteering', [['1', 'Full'], ['0.85', 'Strong'], ['0.5', 'Some'], ['0.25', 'Little'], ['0', 'Off']], '1')}${sel('aidAngle', 'Slide angle', [['small', 'Small'], ['large', 'Large'], ['free', 'Very large']], 'small')}${sel('aidLimit', 'Steering limit', [['1', 'Full'], ['0.75', 'Some'], ['0.4', 'Little'], ['0', 'Off']], '1')}${sel('aidBrake', 'Anti-lock brakes', [['1', 'On'], ['0.5', 'Some'], ['0', 'Off']], '1')}${sel('aidTraction', 'Traction control', [['0', 'Off'], ['0.5', 'Some'], ['1', 'Full']], '0')}</div>
       <h2>Picture and sound</h2><div class="set">${sel('quality', 'Quality', [['high', 'High'], ['medium', 'Medium'], ['low', 'Low']], 'high')}${sel('feel', 'Speed effects', [['strong', 'Strong'], ['normal', 'Normal'], ['off', 'Off']], 'strong')}<label>Volume<input type="range" min="0" max="1" step="0.05" data-k="volume" value="${this.settings.volume ?? '0.8'}"></label></div></section>
       <section><h2 style="margin-top:8px">Controls</h2><div class="tabs">${DEVICES.map(([k, n]) => `<button data-device="${k}">${n}</button>`).join('')}</div><div class="art"></div></section></div></div>`);
@@ -54,13 +55,13 @@ export class Menu {
   progress(v: number, text: string): void { this.q('.bar i').style.width = `${v * 100}%`; this.q('.status').textContent = text; }
   /** `again`: offer to start over. `rows`: sector table at the finish or during a run. */
   display(text: string, button: string, again: boolean, rows: { name: string; time: string; best: string; diff: number | null }[] = []): void {
-    this.root.hidden = false; this.q('.bar').hidden = true; this.q('.status').textContent = text; const b = this.q('.drive-on'), a = this.q('.again'); b.hidden = false; b.textContent = button; a.hidden = !again; const t = this.q('.times'); t.hidden = rows.length === 0;
+    this.root.hidden = false; this.q('.bar').hidden = true; this.q('.status').textContent = text; const b = this.q('.drive-on'), a = this.q('.again'); b.hidden = false; b.textContent = button; a.hidden = !again; this.q('.pick').hidden = again; /* changing the stage in the middle of a run would throw it away */ const t = this.q('.times'); t.hidden = rows.length === 0;
     t.innerHTML = rows.length ? `<tr><th></th><th>This run</th><th>Best run</th><th></th></tr>${rows.map(r => `<tr${r.name === 'Stage' ? ' class="sum"' : ''}><td>${r.name}</td><td>${r.time}</td><td>${r.best}</td><td class="${r.diff === null ? '' : r.diff < 0 ? 'gain' : 'loss'}">${r.diff === null ? '' : `${r.diff < 0 ? '−' : '+'}${Math.abs(r.diff).toFixed(2)}`}</td></tr>`).join('')}` : ''; this.focus(b); this.root.scrollTop = 0;
   }
   close(): void { this.root.hidden = true; this.root.querySelector('.sel')?.classList.remove('sel'); (document.activeElement as HTMLElement | null)?.blur?.(); }
 
   // ---- By controller ----
-  private items(): HTMLElement[] { return [...this.root.querySelectorAll<HTMLElement>('button,select,input')].filter(e => !e.hidden); }
+  private items(): HTMLElement[] { return [...this.root.querySelectorAll<HTMLElement>('button,select,input')].filter(e => !e.hidden && !e.closest('[hidden]')); }
   private focus(e: HTMLElement, mark = false): void { this.root.querySelector('.sel')?.classList.remove('sel'); e.focus(); if (mark) { e.classList.add('sel'); e.scrollIntoView({ block: 'nearest' }); } }
   /** menu-up, menu-down, menu-left, menu-right, menu-ok. */
   nav(a: string): void {

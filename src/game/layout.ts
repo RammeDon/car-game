@@ -1,11 +1,14 @@
 /** Stage centreline: built from pace-note style elements, then sampled every metre. */
 
+/** `extra`: crest, jump or big (a jump taken flat out). */
 export interface Note { s: number; dir: -1 | 0 | 1; grade: number; angle: number; radius: number; extra?: string }
 export interface StageData {
   seed: number; length: number;
   /** One sample per metre. */
   x: number[]; z: number[]; y: number[]; heading: number[]; curv: number[]; width: number[]; mud: number[];
   notes: Note[]; startS: number; finishS: number;
+  /** Which piece of the endless hills this stage lies in. The first stage has none and sits at the origin. */
+  origin?: [number, number];
 }
 
 export function rng(seed: number): () => number {
@@ -26,8 +29,12 @@ export function vnoise(x: number, z: number, s = 0): number {
   return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
 }
 
+let ox = 0, oz = 0;
+/** Move the hills under the map. Every stage does this for itself when it is created. */
+export function setTerrain(origin?: [number, number]): void { [ox, oz] = origin ?? [0, 0]; }
 /** Natural terrain before the road is cut into it. */
 export function baseHeight(x: number, z: number): number {
+  x += ox; z += oz;
   const r = (a: number, x: number, z: number, s: number) => vnoise((x * Math.cos(a) - z * Math.sin(a)), (x * Math.sin(a) + z * Math.cos(a)), s);
   let h = 34 * r(0.3, x / 520, z / 520, 1) + 17 * r(1.1, x / 230, z / 230, 2) + 6.5 * r(2.0, x / 96, z / 96, 3);
   h += 1.7 * r(0.7, x / 34, z / 34, 4) + 0.5 * r(1.9, x / 12, z / 12, 5);
@@ -82,7 +89,7 @@ function tryLayout(seed: number, target: number): { x: Float64Array; z: Float64A
   return { x: X, z: Z, heading: H, curv: K, els: list, n };
 }
 
-function smooth(a: Float64Array, n: number, w: number, passes = 2): Float64Array {
+export function smooth(a: Float64Array, n: number, w: number, passes = 2): Float64Array {
   let src = a.slice(0, n);
   for (let p = 0; p < passes; p++) {
     const out = new Float64Array(n); let sum = 0, c = 0;

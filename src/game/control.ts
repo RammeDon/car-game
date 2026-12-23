@@ -25,19 +25,26 @@ export class Control {
   /** Extra lock per m/s2, how firmly a slide within the allowed angle is held, yaw damping, and the cornering the tyres can give. */
   tune = { lock: 0.024, hold: 0.30, damp: 0.08, grip: 10.6, /** Without a steering limit: how far past the tyre's best angle the full stick goes. */ past: 1.5, /** Slides: share of the travel direction the wheels follow, how hard they turn the car, how quickly the angle is reached. */ follow: 0.60, turn: 0.42, reach: 3.6, /** Limits: rad/s of extra turning, rad/s of change in the wanted angle. */ quick: 1.0, swing: 1.2, /** How fast a held key winds the steering on, per second. */ keys: 2.7 };
   /**
-   * Wheel angle for the hands alone, no help: nothing asked, nothing turned. The full stick reaches just past the angle where the tyres
-   * grip best, so its whole travel is of use at any speed. When the car slides, the side it slides to opens up as far as the slide goes,
-   * so there is always enough opposite lock to catch it.
+   * Wheel angle for the hands alone, no help: nothing asked, nothing turned. Half the stick gives half the cornering force at any speed, as
+   * a tyre needs far less than half its angle for that; the last part goes just past the best grip. When the car slides, the side it slides
+   * to opens up as far as the slide goes, so there is always enough opposite lock to catch it.
    */
   private range(car: Vehicle, u: number, v: number, kGrip: number, peak: number): number {
-    const max = car.p.maxSteer, slide = v > 3 ? car.driftAngle : 0, corner = Math.atan(car.p.wheelbase * kGrip) + Math.atan(peak * this.tune.past), open = Math.max(0, slide * Math.sign(u)) * 1.25;
-    return u * Math.min(max, corner + open);
+    const max = car.p.maxSteer, q = Math.abs(u), slide = v > 3 ? car.driftAngle : 0, need = Math.tan(Math.asin(0.96 * q) / 1.257) / 3.0, slip = need + (this.tune.past - 0.55) * q ** 6, corner = Math.atan(car.p.wheelbase * kGrip * q) + Math.atan(peak * slip), open = Math.max(0, slide * Math.sign(u)) * 1.25;
+    // Walking pace: simply full lock
+    const slow = Math.max(0, Math.min(1, (7 - v) / 4)); return Math.sign(u) * Math.min(max, corner * (1 - slow) + q * max * slow + open * q);
   }
+  /** How far to push the stick for a wheel angle in rad: what a practised hand knows. For the simulated drivers. */
+  handsFor(car: Vehicle, angle: number): number {
+    let mu = 0, peak = 0, n = 0; for (const w of car.wheels) if (w.contact) { mu += w.ground.mu / 0.96; peak += w.ground.latPeak; n++; } const v = Math.max(0.1, car.speed), k = this.tune.grip * (n ? mu / n : 1) / (v * v), sg = Math.sign(angle) || 1; let lo = 0, hi = 1; for (let i = 0; i < 12; i++) { const m = (lo + hi) / 2; if (Math.abs(this.range(car, sg * m, v, k, n ? peak / n : 0.15)) < Math.abs(angle)) lo = m; else hi = m; } return sg * hi ** (1 / this.expo);
+  }
+  /** Curve of the stick around the middle. Without a steering limit the force is already even, so it needs less of it. */
+  private get expo(): number { return 1.12 + 0.23 * this.aids.limit; }
   update(car: Vehicle, raw: RawInput, dt: number): void {
     const v = Math.max(0.1, car.speed), max = car.p.maxSteer, L = car.p.wheelbase;
     const key = raw.left - raw.right; const T0 = this.tune;
     if (raw.analogue) {
-      const u = Math.sign(raw.steer) * Math.abs(raw.steer) ** 1.35, st = 12 * dt;
+      const u = Math.sign(raw.steer) * Math.abs(raw.steer) ** this.expo, st = 12 * dt;
       this.intent += Math.max(-st, Math.min(st, u - this.intent));
     } else {
       // A tap is a small correction, holding builds to full. Reversing is quicker than winding on.

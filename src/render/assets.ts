@@ -22,8 +22,8 @@ function dataTexture(data: ArrayBufferView, w: number, h: number, format: THREE.
 }
 
 /** Builds the world in parallel workers. */
-export async function loadWorld(progress: Progress): Promise<World> {
-  const stage = await (await fetch(BASE + 'stage/stage.json')).json() as StageData;
+export async function loadWorld(progress: Progress, file = 'stage.json'): Promise<World> {
+  const stage = await (await fetch(BASE + 'stage/' + file)).json() as StageData;
   const N = MAP_N, height = new Float32Array(N * N), surf = new Uint8Array(N * N * 4), nor = new Uint8Array(N * N * 4);
   let scatter!: Scatter, strip!: StripData;
   const strips = 8, jobs: object[] = [{ job: 'scatter' }, { job: 'strip' }]; for (let i = 0; i < strips; i++) jobs.push({ job: 'raster', r0: i * N / strips, r1: (i + 1) * N / strips });

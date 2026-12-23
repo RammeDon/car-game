@@ -1,12 +1,14 @@
 /** The ground beside the road: no walls, no seams, nothing buried or floating. Checks the whole stage, not single places. */
-import { describe, expect, it } from 'vitest';
-import { baseHeight, WORLD } from '../../src/game/layout.ts';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { baseHeight, setTerrain, WORLD } from '../../src/game/layout.ts';
 import { buildScatter, STRIDE } from '../../src/game/scatter.ts';
 import { loadStage } from './stagedrive.ts';
-const st = loadStage(), p = { s: 0, d: 0, i: 0, dist: 0 }, half = WORLD / 2 - 20;
+for (const name of ['stage', 'fast'] as const) describe(name, () => {
+const st = loadStage(name), p = { s: 0, d: 0, i: 0, dist: 0 }, half = WORLD / 2 - 20;
 /** The height that is drawn: src/render/world.worker.ts uses the stage's shape near the road and the natural hills elsewhere. */
 const drawn = (x: number, z: number) => st.project(x, z, p) ? st.shape(x, z) : baseHeight(x, z);
 describe('ground beside the road', () => {
+  beforeAll(() => setTerrain(st.data.origin)); // both stages share the hills, each looks at its own piece
   it('T1 has no seams where two parts of the stage meet or the corridor ends', () => {
     // Wherever the nearest part of the road changes between two points 2 m apart, halve the way to the exact spot and compare the ground on both sides
     const id = (x: number, z: number) => st.project(x, z, p) ? p.s : -1e4; let worst = 0, n = 0, at = '';
@@ -24,4 +26,5 @@ describe('ground beside the road', () => {
     for (let i = 0; i < S.trees.length; i += STRIDE) if (st.project(S.trees[i], S.trees[i + 2], p) && p.dist - st.at(st.w, p.s) / 2 < 15) near.push({ s: p.s, side: Math.sign(p.d) });
     for (const side of [-1, 1]) { const at = near.filter(q => q.side === side && q.s > 40 && q.s < st.n - 60).map(q => q.s).sort((a, b) => a - b); let gap = 0; for (let i = 1; i < at.length; i++) gap = Math.max(gap, at[i] - at[i - 1]); expect(gap).toBeLessThan(30); }
   }, 60_000);
+});
 });

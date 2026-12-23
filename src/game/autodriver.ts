@@ -18,8 +18,9 @@ export class AutoDriver {
       // Crests unload the tyres, compressions load them
       const a = Math.max(8, Math.min(n - 9, i)), kv = (stage.py[a + 8] - 2 * stage.py[a] + stage.py[a - 8]) / 64;
       let mud = 0; for (let j = -4; j <= 12; j += 4) mud = Math.max(mud, stage.mud[Math.max(0, Math.min(n - 1, i + j))]); const grip = aLat * (1 - 0.45 * Math.min(1, mud * 1.15));
-      let vm = Math.min(56 * pace, Math.sqrt(grip / Math.max(k + Math.max(0, -kv) * 0.35, 1e-4)));
-      if (kv < 0) vm = Math.min(vm, Math.sqrt(9.81 * 1.5 / -kv));
+      const jump = stage.data.origin ? stage.data.notes.find(q => (q.extra === 'big' || q.extra === 'jump') && i > q.s - 70 && i < q.s + 145) : undefined; // on the fast stage jumps are taken flat out
+      let vm = Math.min(56 * pace, Math.sqrt(grip / Math.max(k + (jump ? 0 : Math.max(0, -kv) * 0.35), 1e-4)));
+      if (jump) vm = Math.min(vm, (jump.extra === 'big' ? 46 : 43) * Math.min(1.06, 0.5 + pace * 0.55)); else if (kv < 0) vm = Math.min(vm, Math.sqrt(9.81 * 1.5 / -kv));
       v[i] = vm;
     }
     for (let i = n - 2; i >= 0; i--) v[i] = Math.min(v[i], Math.sqrt(v[i + 1] ** 2 + 2 * aBrake * (1 - 0.4 * stage.mud[i])));
@@ -57,7 +58,7 @@ export class AutoDriver {
 
 /** Where a person looks: how hard to turn, -1 to 1, to reach a point ahead on the line, allowing for their own reaction time. */
 function aim(st: Stage, c: Vehicle, s: number, lead: number): number {
-  const v = Math.max(4, c.speed), look = 5 + v * 0.72, sT = Math.min(st.n - 2, s + look + v * lead), yaw = st.at(st.hd, sT), off = st.at(st.line, sT);
+  const v = Math.max(4, c.speed), look = 5 + v * (0.72 + 0.028 * Math.max(0, v - 28)), /* the faster, the farther ahead */ sT = Math.min(st.n - 2, s + look + v * lead), yaw = st.at(st.hd, sT), off = st.at(st.line, sT);
   const tx = st.at(st.px, sT) + Math.cos(yaw) * off - c.px - c.vx * lead, tz = st.at(st.pz, sT) - Math.sin(yaw) * off - c.pz - c.vz * lead;
   const turning = c.speed > 4 ? (c.accelLat * Math.cos(c.driftAngle) - c.accelLong * Math.sin(c.driftAngle)) / c.speed : 0, vel = (c.speed > 2 ? Math.atan2(c.vx, c.vz) : c.yaw) + Math.max(-0.12, Math.min(0.12, turning * lead)), e = Math.atan2(tx, tz) - vel;
   return 2 * Math.sin(Math.atan2(Math.sin(e), Math.cos(e))) / Math.hypot(tx, tz) * v * v / 9.4;
@@ -78,11 +79,11 @@ export class PadBot {
 /** A practised driver with every aid off: finds the opposite lock alone, 0.15 s late, through a stick that moves the wheel directly. */
 export class SkilledBot {
   steer = 0; throttle = 0; brake = 0; private ideal: AutoDriver; private queue: [number, number, number][] = [];
-  constructor(stage: Stage, private car: Vehicle, pace: number, private delay = 0.15) { this.ideal = new AutoDriver(stage, car, pace); }
+  constructor(stage: Stage, private car: Vehicle, pace: number, private hands: (angle: number) => number, private delay = 0.15) { this.ideal = new AutoDriver(stage, car, pace); }
   get s(): number { return this.ideal.s; } get offRoad(): number { return this.ideal.offRoad; } get stuck(): boolean { return this.ideal.stuck; }
   update(dt: number): void {
     const c = this.car, keep = { ...c.input }; this.ideal.update(dt); const w = { ...c.input }; Object.assign(c.input, keep);
-    this.queue.push([Math.sign(w.steer) * Math.abs(w.steer) ** (1 / 1.35), w.throttle * 0.9, w.brake * 0.8]);
+    this.queue.push([this.hands(w.steer * c.p.maxSteer), w.throttle * 0.9, w.brake * 0.8]);
     if (this.queue.length > this.delay / dt) { const q = this.queue.shift()!, k = Math.min(1, dt / 0.04); this.steer += (q[0] - this.steer) * k; this.throttle += (q[1] - this.throttle) * k; this.brake += (q[2] - this.brake) * k; }
   }
 }

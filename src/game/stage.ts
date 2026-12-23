@@ -1,5 +1,5 @@
 import { type Ground, type GroundSample, mixSurface, roadRoughness, setSurface, SURFACES } from '../physics/surface.ts';
-import { baseHeight, type StageData, vnoise, WORLD } from './layout.ts';
+import { baseHeight, setTerrain, type StageData, vnoise, WORLD } from './layout.ts';
 
 export interface RoadPoint { s: number; d: number; i: number; dist: number }
 
@@ -24,7 +24,7 @@ export class Stage implements Ground {
   private rp: RoadPoint = { s: 0, d: 0, i: 0, dist: 0 };
 
   constructor(public data: StageData) {
-    const n = this.n = data.x.length;
+    setTerrain(data.origin); const n = this.n = data.x.length;
     this.px = Float64Array.from(data.x); this.pz = Float64Array.from(data.z); this.py = Float64Array.from(data.y);
     this.hd = Float64Array.from(data.heading); this.kv = Float64Array.from(data.curv); this.w = Float64Array.from(data.width); this.mud = Float64Array.from(data.mud);
     this.near = new Int32Array(this.cells * this.cells).fill(-1);
