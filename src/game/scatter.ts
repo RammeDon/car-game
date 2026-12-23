@@ -1,6 +1,7 @@
 import { alpScatter } from './alpscatter.ts';
 import { baseHeight, rng, vnoise, WORLD } from './layout.ts';
 import type { Obstacle } from '../physics/sim.ts';
+import { roadWorld } from './roadworld.ts';
 import type { RoadPoint, Stage } from './stage.ts';
 
 /** Tree kinds in the order of the impostor atlas rows. */
@@ -160,5 +161,5 @@ export function buildScatter(stage: Stage): Scatter {
   }
   const sky = openSky(trees);
   const t = sortChunks(trees), q = sortChunks(plants);
-  return { trees: t.data, treeStart: t.start, plants: q.data, plantStart: q.start, obstacles, sky };
+  const out = { trees: t.data, treeStart: t.start, plants: q.data, plantStart: q.start, obstacles, sky }; obstacles.push(...roadWorld(stage, out).solid); return out;
 }

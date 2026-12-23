@@ -1,5 +1,6 @@
 import type { Obstacle } from '../physics/sim.ts';
 import { boxRoom, HOUSES, houses, solidEdges } from './edges.ts';
+import { roadWorld } from './roadworld.ts';
 import { rng, WORLD } from './layout.ts';
 import { CHUNK, CHUNKS, type Scatter, STRIDE } from './scatter.ts';
 import type { RoadPoint, Stage } from './stage.ts';
@@ -33,9 +34,13 @@ export function drawn(stage: Stage, x: number, z: number): number { const u = (x
 export class Room {
   private p: RoadPoint = { s: 0, d: 0, i: 0, dist: 0 }; private boxes = new Map<number, Obstacle[]>(); private piles: ReturnType<typeof piles>; private barrier: [Uint8Array, Uint8Array]; e = 0; s = 0; side: 1 | -1 = 1; y = 0;
   constructor(readonly stage: Stage, private scatter: Pick<Scatter, 'trees' | 'treeStart' | 'plants' | 'plantStart'>) {
-    if (stage.alps) for (const o of solidEdges(stage)) for (let a = Math.floor((o.x - o.r - 4) / 16); a <= Math.floor((o.x + o.r + 4) / 16); a++) for (let b = Math.floor((o.z - o.r - 4) / 16); b <= Math.floor((o.z + o.r + 4) / 16); b++) { const k = a * 4096 + b; let l = this.boxes.get(k); if (!l) this.boxes.set(k, l = []); l.push(o); }
+    if (stage.alps) this.fill(solidEdges(stage));
     this.piles = piles(stage); this.barrier = [new Uint8Array(stage.n), new Uint8Array(stage.n)];
     for (const g of stage.alps?.edges ?? []) if (g.kind === 'wall' || g.kind === 'rail') for (let i = Math.max(0, Math.round(g.from) + 1); i < Math.min(stage.n, g.to); i++) this.barrier[g.side > 0 ? 0 : 1][i] = 1;
+  }
+  /** More things to keep clear of. */
+  fill(list: Obstacle[]): void {
+    for (const o of list) for (let a = Math.floor((o.x - o.r - 4) / 16); a <= Math.floor((o.x + o.r + 4) / 16); a++) for (let b = Math.floor((o.z - o.r - 4) / 16); b <= Math.floor((o.z + o.r + 4) / 16); b++) { const k = a * 4096 + b; let l = this.boxes.get(k); if (!l) this.boxes.set(k, l = []); l.push(o); }
   }
   /** Is there a wall or rail between the road and this side, all along the metres around `s`? */
   walled(s: number, side: number, reach = 5): boolean { const b = this.barrier[side > 0 ? 0 : 1]; for (let i = Math.max(0, Math.round(s) - reach); i <= Math.min(this.stage.n - 1, Math.round(s) + reach); i++) if (!b[i]) return false; return true; }
@@ -80,7 +85,7 @@ const cache = new WeakMap<Stage, CrowdSpots>();
 /** The places of a full crowd. The same every time for the same stage. */
 function everybody(stage: Stage, scatter: Pick<Scatter, 'trees' | 'treeStart' | 'plants' | 'plantStart'>): CrowdSpots {
   const known = cache.get(stage); if (known) return known;
-  const R = rng(stage.data.seed + 4711), room = new Room(stage, scatter), seats: Seat[] = [], gatherings: Gathering[] = [], bell = () => (R() + R() + R()) / 1.5 - 1; let knots = 0;
+  const R = rng(stage.data.seed + 4711), room = new Room(stage, scatter), world = roadWorld(stage, scatter), seats: Seat[] = [], gatherings: Gathering[] = [], bell = () => (R() + R() + R()) / 1.5 - 1; let knots = 0; room.fill(world.taken);
   const near = new Map<number, Seat[]>(), key = (x: number, z: number) => Math.floor((x + 1024) / 2) * 2048 + Math.floor((z + 1024) / 2), alone = (x: number, z: number, d: number) => { for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const q of near.get(key(x + a * 2, z + b * 2)) ?? []) if (Math.hypot(q.x - x, q.z - z) < d) return false; return true; };
   const put = (x: number, z: number, g: number, job: Seat['job'], knot: number, kx: number, kz: number, turn: number, apart = 0.62): boolean => {
     if (!alone(x, z, apart) || !room.free(x, z)) return false; const { s, e, side } = room, q = stage.place(s, 0), yaw = q.yaw + side * -Math.PI / 2, ax = Math.cos(q.yaw) * side, az = -Math.sin(q.yaw) * side; let back = 0;
