@@ -130,7 +130,7 @@ export class Vegetation {
     }
     // Every tree in the world as a picture, and once more facing the sun for the far shadow map
     const all = W.scatter.trees, n = all.length / STRIDE, one = quad(1), far = new Copies(one, impostorMaterial(imp as THREE.Texture, impN as THREE.Texture, meta, false), n, false), sh = new Copies(one, impostorMaterial(imp as THREE.Texture, impN as THREE.Texture, meta, true), n, false);
-    for (let i = 0; i < n; i++) { far.push(all, i * STRIDE); sh.push(all, i * STRIDE); } far.end(); sh.end(); sh.mesh.layers.set(LAYER_FAR); sh.mesh.castShadow = true; sh.mesh.receiveShadow = false; this.group.add(far.mesh, sh.mesh);
+    for (let i = 0; i < n; i++) { far.push(all, i * STRIDE); sh.push(all, i * STRIDE); } far.end(); sh.end(); sh.mesh.layers.set(LAYER_FAR); sh.mesh.castShadow = true; sh.mesh.receiveShadow = false; this.group.add(far.mesh, sh.mesh); this.far = far.mesh;
     this.shade = new Copies(one, sh.mesh.material as THREE.Material, 1600); this.shade.mesh.layers.set(LAYER_NEAR); this.shade.mesh.castShadow = true; this.shade.mesh.receiveShadow = false; this.group.add(this.shade.mesh);
     const gm = grassMaterial(), fm = leafyMaterial(T.fern, vec3(0.95, 1.0, 0.62), 0.10), sm = leafyMaterial(T.shrub, mix(vec3(1.55, 0.80, 0.34), vec3(0.95, 0.98, 0.55), smoothstep(0.25, 0.75, varying(ib().z))), 0.05), solid: Record<string, THREE.Material> = {};
     for (const k of PLANT_KINDS) {
@@ -148,6 +148,10 @@ export class Vegetation {
     }
   }
 
+  /** The mirrors only draw trees as pictures, also close by. */
+  picturesOnly(on: boolean): void { if (on) { this.keep.copy(fadeU.value); fadeU.value.set(2, 4); } else fadeU.value.copy(this.keep); }
+  /** Everything a mirror shows of the forest. */
+  far!: THREE.Mesh; private keep = new THREE.Vector2();
   /** Pick what to draw this frame. `shadowAt` refreshes the casters of the near shadow map. */
   update(cam: THREE.PerspectiveCamera, viewProj: THREE.Matrix4, shadowAt: THREE.Vector3 | null, quality = 1): void {
     this.frustum.setFromProjectionMatrix(viewProj); const e = cam.position, { trees, treeStart, plants, plantStart } = W.scatter, zoom = Math.max(1, Math.min(1.8, 0.55 / Math.tan(cam.fov * Math.PI / 360))) * this.reach, l0 = 16 * quality * zoom, end = FADE.to * zoom + 2; fadeU.value.set(FADE.from * zoom, FADE.to * zoom);
