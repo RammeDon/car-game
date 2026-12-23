@@ -99,5 +99,5 @@ export async function loadSky(): Promise<SkyInfo> {
   // Tame the sun disc (the directional light supplies it) and fill the ground half with dim bounced light
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = (y * w + x) * ch; if (y < h * 0.5) { const m = Math.max(d[i], d[i + 1], d[i + 2]), lim = 14; if (m > lim) for (let k = 0; k < 3; k++) d[i + k] *= lim / m; } else { const f = Math.min(1, (y / h - 0.5) / 0.06), g = [0.20 * H.r, 0.19 * H.g, 0.13 * H.b], src = (Math.floor(h * 0.5) - 1) * w + x; for (let k = 0; k < 3; k++) d[i + k] = d[src * ch + k] * (1 - f) + g[k] * f; } }
   t.mapping = THREE.EquirectangularReflectionMapping; t.colorSpace = THREE.LinearSRGBColorSpace; t.needsUpdate = true; t.minFilter = t.magFilter = THREE.LinearFilter; t.generateMipmaps = false;
-  return { texture: t, sun, sunColor: new THREE.Color(1, 0.93, 0.82), haze: H, glow: C(glow, ng), zenith: C(zen, nz) };
+  return { texture: t, sun, sunColor: new THREE.Color(1, 0.95, 0.875), haze: H, glow: C(glow, ng), zenith: C(zen, nz) };
 }

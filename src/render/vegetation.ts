@@ -57,7 +57,7 @@ function treeMaterials(kind: 'fir' | 'spruce', t: Record<string, THREE.Texture>,
   const wn = worldNormal(), moss = smoothstep(0.45, 0.75, noiseAt(wp.xz.mul(0.31).add(wp.y.mul(0.23))).x.add(wn.z.mul(-0.12))).mul(smoothstep(4.5, 0.2, wp.y.sub(varying(ia().y)))).mul(0.75);
   wood.colorNode = vec4(mix(bark.xyz.mul(vec3(0.92, 0.86, 0.78)), vec3(0.075, 0.095, 0.022), moss), 1); wood.normalNode = toView(wn); wood.roughnessNode = float(0.9); wood.aoNode = vc.x.mul(skyAt(wp.xz)).mul(U.ambient); if (fade) wood.maskNode = cut;
   leaf.positionNode = place(vc.y, 0.34); const c = texture(t[kind + '_twig'], uv()), tint = varying(ib().z), wl = varying(place(vc.y, 0)), age = vc.z;
-  const full = c.xyz.mul(mix(vec3(0.36, 0.45, 0.44), vec3(0.54, 0.55, 0.42), tint)).mul(kind === 'fir' ? 1.05 : 0.95).mul(mix(float(0.75), float(1.12), age)).mul(vc.x.mul(0.62).add(0.38)), col = olive(full).toVar();
+  const full = c.xyz.mul(mix(vec3(0.36, 0.45, 0.44), vec3(0.54, 0.55, 0.42), tint)).mul(kind === 'fir' ? 1.05 : 0.95).mul(mix(float(0.75), float(1.12), age)).mul(vc.x.mul(0.62).add(0.38)), dapple = smoothstep(0.36, 0.62, noiseAt(vec2(wl.x.add(wl.z.mul(0.6)).mul(0.83), wl.y.add(wl.z.mul(0.35)).mul(0.71))).x).mul(0.62).add(0.46), col = olive(full).mul(dapple).toVar();
   leaf.colorNode = vec4(col, c.w); leaf.alphaTest = 0.42; leaf.normalNode = toView(normalize(worldNormal())); leaf.roughnessNode = float(0.72); leaf.aoNode = vc.x.mul(vc.x.mul(0.6).add(0.4)).mul(skyAt(wl.xz).pow(1.35).mul(0.80).add(0.08)).mul(U.ambient); leaf.emissiveNode = through(col, wl, 0.60).mul(vc.x); if (fade) leaf.maskNode = cut;
   return { wood, leaf };
 }

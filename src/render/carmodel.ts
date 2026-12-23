@@ -141,7 +141,7 @@ export class CarModel {
     for (const arm of this.arms) {
       const base = arm.side > 0 ? 1.35 : -1.35; let ang = a; const lim = 1.75; ang = Math.abs(ang) > lim ? Math.sign(ang) * (lim - 0.35 * Math.sin((Math.abs(ang) - lim) * 1.6) ** 2) : ang; const th = base + ang;
       H.set(Math.sin(th) * 0.168, Math.cos(th) * 0.168, -0.012).applyAxisAngle(new THREE.Vector3(1, 0, 0), 0.38).add(new THREE.Vector3(0.37, 0.880, 0.330)); S.set(0.37 + arm.side * 0.195, 0.945, -0.285); D.subVectors(H, S); const len = D.length(), u = 0.30, f = 0.285, m = Math.min(len, u + f - 0.004), k = (u * u - f * f + m * m) / (2 * m), hh = Math.sqrt(Math.max(0, u * u - k * k)); D.normalize(); P.set(arm.side * 0.55, -1, -0.1).addScaledVector(D, -P.set(arm.side * 0.55, -1, -0.1).dot(D)).normalize(); E.copy(S).addScaledVector(D, k).addScaledVector(P, hh);
-      this.aim(arm.upper, S, E); this.aim(arm.fore, E, D.subVectors(H, E).setLength(Math.max(0.05, D.length() - 0.095)).add(E)); arm.glove.position.copy(H);
+      this.aim(arm.upper, S, E); this.aim(arm.fore, E, D.subVectors(H, E).setLength(Math.max(0.05, D.length() - 0.118)).add(E)); arm.glove.position.copy(H);
       // Knuckles in line with the rim, thumb towards the top, back of the hand outwards. The left hand is the right one mirrored
       const fz = new THREE.Vector3().subVectors(H, E).normalize(), fx = new THREE.Vector3(-arm.side * Math.cos(th), arm.side * Math.sin(th), 0).applyAxisAngle(new THREE.Vector3(1, 0, 0), 0.38); fx.addScaledVector(fz, -fx.dot(fz)).normalize(); if (arm.side > 0) fx.negate();
       arm.glove.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(fx, new THREE.Vector3().crossVectors(fz, fx), fz)); arm.glove.scale.x = arm.side > 0 ? -1 : 1;
