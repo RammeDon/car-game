@@ -41,9 +41,10 @@ export const BOXER_VOICE: Voice = { order: [0, 180, 360, 540], pipes: [0.34, 0.4
 export const HOWL_VOICE: Voice = { order: [0, 180, 360, 540], pipes: [0.60, 0.80, 0.61, 0.82], gain: [1.0, 0.80, 0.96, 0.77], dull: [4300, 3300, 4400, 3200], top: 8100, turbine: 0.18, open: 1.12, floor: 62, tail: [0.0104, 0.0043], rasp: [1650, 1.35], bark: [560, 430, 1.55], intake: { low: [130, 120], roar: [330, 560], out: 3.4, in: 2.4, pulse: 2.6 }, body: [84, 160, 270, 520, 980], gears: 0.9, valves: 1.2, level: 0.74 };
 /**
  * Number 6: a small four in line, all four pipes equally long and short. Nothing below, nothing uneven, only one clear note that climbs into
- * a piercing scream, with the whine of straight-cut gears always beside it.
+ * a piercing scream. (Its gears once whined three times as loud as in the other cars. Their pitch follows the road and not the engine, so it was
+ * like a propeller beside the car.)
  */
-export const SCREAM_VOICE: Voice = { order: [0, 180, 360, 540], pipes: [0.40, 0.405, 0.398, 0.402], gain: [0.97, 1.0, 0.94, 0.99], dull: [8200, 8000, 8300, 7900], top: 9400, turbine: 0, open: 2.2, floor: 165, tail: [0.0052, 0.0023], rasp: [3900, 1.9], bark: [1650, 1500, 1.7], intake: { low: [300, 260], roar: [980, 1650], out: 2.0, in: 1.7, pulse: 1.7 }, body: [140, 290, 540, 1080, 2050], gears: 3.0, valves: 2.2, level: 0.72 };
+export const SCREAM_VOICE: Voice = { order: [0, 180, 360, 540], pipes: [0.40, 0.405, 0.398, 0.402], gain: [0.97, 1.0, 0.94, 0.99], dull: [8200, 8000, 8300, 7900], top: 9400, turbine: 0, open: 2.2, floor: 165, tail: [0.0052, 0.0023], rasp: [3900, 1.9], bark: [1650, 1500, 1.7], intake: { low: [300, 260], roar: [980, 1650], out: 2.0, in: 1.7, pulse: 1.7 }, body: [140, 290, 540, 1080, 2050], gears: 0.95, valves: 2.2, level: 0.73 };
 export const VOICES: Record<string, Voice> = { car17: BOXER_VOICE, car30: HOWL_VOICE, car6: SCREAM_VOICE };
 class Rand { s = 22222; next(): number { this.s = (Math.imul(this.s, 1664525) + 1013904223) | 0; return this.s / 2147483648; } }
 /** One-pole low-pass. */
