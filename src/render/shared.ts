@@ -46,7 +46,7 @@ export const noMotionMRT = (): N => mrt({ velocity: vec4(0, 0, 0, 0) });
 export const dither = (): N => fract(vec3(0.06711056, 0.00583715, 52.9829189).x.mul(screenCoordinate.x).add(float(0.00583715).mul(screenCoordinate.y)).fract().mul(52.9829189).add(U.time.mul(7.13)));
 
 /** Haze: thicker low down, brighter towards the sun. */
-export const hazeColor = (dir: N): N => { const s = dir.dot(U.sunDir).max(0).toVar(); return mix(U.haze, U.glow, s.pow(5).mul(0.62)).mul(mix(float(1), float(0.86), smoothstep(0.02, 0.45, dir.y))); };
+export const hazeColor = (dir: N): N => { const s = dir.dot(U.sunDir).max(0).toVar(); return mix(U.haze, U.glow, s.pow(6).mul(0.40)).mul(mix(float(1), float(0.86), smoothstep(0.02, 0.45, dir.y))); };
 export const hazeAmount = (p: N): N => Fn(([w]: [N]) => {
   const d = w.sub(cameraPosition).toVar(), l = d.length().toVar(), k = float(0.030), h0 = cameraPosition.y.sub(U.fogHeight).max(-10).toVar(), dy = d.y.mul(k).toVar();
   const slope = dy.abs().greaterThan(1e-3).select(float(1).sub(dy.negate().exp()).div(dy), float(1)); // height falloff integrated along the ray
@@ -55,7 +55,7 @@ export const hazeAmount = (p: N): N => Fn(([w]: [N]) => {
 
 /** Darkening of the ground under and beside the car. */
 export const carShade = (p: N): N => Fn(([w]: [N]) => {
-  const q = U.carInv.mul(vec4(w, 1)).xyz.toVar(), d = vec2(q.x.abs().sub(0.72), q.z.abs().sub(1.95)).max(0).length(), up = smoothstep(0.75, -0.05, q.y.abs());
+  const q = U.carInv.mul(vec4(w, 1)).xyz.toVar(), d = vec2(q.x.abs().sub(0.78), q.z.abs().sub(2.10)).max(0).length(), up = smoothstep(0.75, -0.05, q.y.abs());
   return mix(float(1), smoothstep(-0.16, 0.90, d).mul(0.95).add(0.05), up.mul(U.carOn));
 })(p);
 export { mat4 };

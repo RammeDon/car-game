@@ -96,7 +96,7 @@ def build():
     a, body, w = opening(body, f_head, vec=(-.012, -.004, 0)); gloss.append(w); add('head_lens', a.offset(-.0015).both(), 'lens'); e = a.offset(-.004).edges()
     add('head_house', cat(wall(e, vec=(-.10, -.02, 0)).flip(), a.move(-.105, -.02)).both(), 'lamp_black')
     a, body, w = opening(body, f_tail, vec=(.012, -.004, 0)); gloss.append(w); add('tail_lens', a.offset(-.0015).both(), 'lens_red'); e = a.offset(-.004).edges(); add('tail_house', cat(wall(e, vec=(.05, -.01, 0)).flip(), a.move(.055, -.01)).both(), 'chrome')
-    a, body, w = opening(body, f_plate, vec=(.012, 0, 0)); paint.append(w); paint.append(a.move(.012))
+    a, body, w = opening(body, f_plate, vec=(.012, 0, 0)); dark.append(w); paint.append(a.move(.012))
     # Dark rear valance around the exhaust and a black splitter under the front
     a, body, w = opening(body, lambda p: when(p[:, 0] < -1.9, poly_sdf(yz(p), [(-.66, .10), (.66, .10), (.60, .335), (.52, .372), (-.52, .372), (-.60, .335)], .03)), vec=(.02, 0, 0)); dark += [w, a.move(.02)]
     a, body, w = opening(body, lambda p: np.where(p[:, 0] > 1.62, p[:, 2] - .222, big), vec=(0, 0, .001)); dark.append(a)
