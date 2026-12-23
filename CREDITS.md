@@ -30,3 +30,7 @@ The car is inspired by early-2000s rally saloons and is not a copy of a real one
 ## References, not included
 
 WRC Wales 2014 onboard footage and a clip of a Subaru rally car (archive.org) were only used to compare against.
+
+## Fonts
+
+Exo 2, Saira Condensed and Barlow Condensed (SIL Open Font License 1.1) for the livery and on-screen text.

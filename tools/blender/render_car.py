@@ -12,8 +12,12 @@ def mat(name, col, rough=.5, metal=0.0, coat=0.0, alpha=1.0, emit=None, trans=0.
     b.inputs['Base Color'].default_value = (*col, 1); b.inputs['Roughness'].default_value = rough; b.inputs['Metallic'].default_value = metal; b.inputs['Coat Weight'].default_value = coat; b.inputs['Coat Roughness'].default_value = .03; b.inputs['Alpha'].default_value = alpha; b.inputs['Transmission Weight'].default_value = trans
     if emit: b.inputs['Emission Color'].default_value = (*emit, 1); b.inputs['Emission Strength'].default_value = 1
     return m
-VIEWS = {'front': ((4.6, 3.3, 1.25), (.35, 0, .62), 42), 'rear': ((-4.8, 3.2, 1.75), (-.25, 0, .62), 42), 'side': ((0, 7.6, 1.0), (0, 0, .70), 50), 'top': ((-1.5, 2.6, 6.2), (0, 0, .5), 40), 'nose': ((4.9, .9, .95), (1.2, 0, .58), 55), 'tail': ((-4.9, .8, 1.2), (-1.2, 0, .62), 50), 'chase': ((-5.9, 0, 2.35), (1.5, 0, .85), 32), 'cockpit': ((-.33, .34, 1.10), (1.4, .30, .88), 20)}
+VIEWS = {'front': ((4.6, 3.3, 1.25), (.35, 0, .62), 42), 'rear': ((-4.8, 3.2, 1.75), (-.25, 0, .62), 42), 'side': ((0, 7.6, 1.0), (0, 0, .70), 50), 'top': ((-1.5, 2.6, 6.2), (0, 0, .5), 40), 'nose': ((4.9, .9, .95), (1.2, 0, .58), 55), 'tail': ((-4.9, .8, 1.2), (-1.2, 0, .62), 50), 'chase': ((-5.9, 0, 2.35), (1.5, 0, .85), 32), 'cockpit': ((-.27, .37, 1.13), (1.4, .26, .90), 17), 'inside': ((-.95, 1.9, 1.5), (.1, 0, .85), 60)}
 def shot(path, view):
-    p, t, f = VIEWS[view]; sc = bpy.context.scene; cam = bpy.data.objects.get('cam')
+    p, t, f = VIEWS[view]; sc = bpy.context.scene
+    if view == 'cockpit':
+        for n in ('helmetL', 'visorL'): bpy.data.objects[n].hide_render = True
+        sc.view_settings.exposure = 1.6
+    cam = bpy.data.objects.get('cam')
     if not cam: cam = bpy.data.objects.new('cam', bpy.data.cameras.new('cam')); sc.collection.objects.link(cam); sc.camera = cam
     cam.data.lens = f; cam.data.clip_start = .02; b = lambda q: Vector((q[1], -q[0], q[2])); cam.location = b(p); cam.rotation_euler = (b(t) - b(p)).to_track_quat('-Z', 'Y').to_euler(); sc.render.filepath = os.path.abspath(path); bpy.ops.render.render(write_still=True)
