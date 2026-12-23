@@ -1,11 +1,13 @@
-/** Small pictures from evenly spaced places along the whole stage, to find faults that only show in one spot. tsx tests/visual/tour.ts out.png [first] [step] [count] */
+/** Small pictures from evenly spaced places along the whole stage, to find faults that only show in one spot. tsx tests/visual/tour.ts out.png [first] [step] [count] [ahead|left|right] */
 import { writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-const { chromium } = createRequire(import.meta.url)('playwright'), [out, a, st, n] = [process.argv[2] ?? '.shots/tour.png', Number(process.argv[3] ?? 200), Number(process.argv[4] ?? 420), Number(process.argv[5] ?? 12)];
+const { chromium } = createRequire(import.meta.url)('playwright'), [out, a, st, n] = [process.argv[2] ?? '.shots/tour.png', Number(process.argv[3] ?? 200), Number(process.argv[4] ?? 420), Number(process.argv[5] ?? 12)], look = { ahead: 0, left: 1, right: -1 }[process.argv[6] ?? 'ahead'] ?? 0;
 const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: 480, height: 270 } }), bad: string[] = []; p.on('pageerror', (e: Error) => bad.push(e.message)); p.on('console', (m: { type(): string; text(): string }) => { if (m.type() === 'error') bad.push(m.text().slice(0, 300)); });
 await p.addInitScript('window.__name = f => f'); await p.goto('http://localhost:4173/?test&webgl&w=480&h=270&blur=0&notaa&ground=512&shadow=2048'); await p.waitForFunction('window.ready||window.failed', null, { timeout: 90_000 });
-const url = await p.evaluate(async ([a, st, n]: number[]) => {
+const url = await p.evaluate(async ([a, st, n, look]: number[]) => {
   const g = (window as any).game, v = g.view, W = 480, H = 270, cols = 4, c = document.createElement('canvas'), x = c.getContext('2d')!; c.width = W * cols; c.height = H * Math.ceil(n / cols); document.querySelector<HTMLElement>('.panel')!.hidden = true; document.querySelector<HTMLElement>('.hud')!.hidden = true; v.dynamic = false;
+  // To the side: eyes 1.6 m above the car, turned 75 degrees, slightly wide
+  if (look) { const V = v.camera.position.constructor; v.cameras.update = (c: any, p: any, q: any) => { const f = new V(0, 0, 1).applyQuaternion(q), l = new V(1, 0, 0).applyQuaternion(q), C = v.camera; C.position.copy(p).y += 1.6; C.up.set(0, 1, 0); C.lookAt(C.position.clone().addScaledVector(f, 0.26).addScaledVector(l, look * 0.97)); C.fov = 62; C.near = 0.2; C.updateProjectionMatrix(); C.updateMatrixWorld(true); }; v.car.root.visible = false; }
   for (let i = 0; i < n; i++) { const s = a + i * st; v.effects.clear(); g.place(s, 22); g.state = 'demo'; for (let k = 0; k < 100; k++) g.step(); for (let k = 0; k < 2; k++) { await new Promise(q => requestAnimationFrame(q)); v.frame(g.sim, g.prev, 1, 1 / 60, { distance: 0, time: 0, s: g.s }); } v.renderer.backend.gl.finish(); x.drawImage(v.renderer.domElement, i % cols * W, Math.floor(i / cols) * H); x.fillStyle = '#fff'; x.font = '16px sans-serif'; x.fillText(`${Math.round(g.s)} m`, i % cols * W + 8, Math.floor(i / cols) * H + 20); }
   return c.toDataURL('image/png').split(',')[1];
-}, [a, st, n]); writeFileSync(out, Buffer.from(url, 'base64')); await b.close(); if (bad.length) { console.log(bad.slice(0, 5).join('\n')); process.exit(1); } console.log('ok', out);
+}, [a, st, n, look]); writeFileSync(out, Buffer.from(url, 'base64')); await b.close(); if (bad.length) { console.log(bad.slice(0, 5).join('\n')); process.exit(1); } console.log('ok', out);

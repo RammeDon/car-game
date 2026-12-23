@@ -1,5 +1,5 @@
 import { baseHeight, vnoise, WORLD } from '../game/layout.ts';
-import { buildScatter } from '../game/scatter.ts';
+import { buildScatter, forestDensity } from '../game/scatter.ts';
 import { type RoadPoint, Stage } from '../game/stage.ts';
 
 /** Turns the stage into GPU data: height, normal and surface maps, plants, the road strip. */
@@ -18,7 +18,7 @@ function raster(stage: Stage, r0: number, r1: number): void {
     const zi = j + g0, z = (zi + 0.5) * CELL - half, bj = Math.floor(zi / 4) - b0, wz = W[zi & 3];
     for (let i = 0; i < N; i++) {
       const x = (i + 0.5) * CELL - half; let h: number; let done = false;
-      if (stage.project(x, z, p) && p.dist < 40) { h = stage.shape(x, z); done = true; } else {
+      if (stage.project(x, z, p)) { h = stage.shape(x, z); done = true; } /* the same rule as the tyres feel, everywhere it applies */ else {
         const bi = (i >> 2) + 1, wx = W[i & 3]; h = 0;
         for (let b = 0; b < 4; b++) { const o = Math.max(0, Math.min(br - 1, bj + b - 1)) * bn + bi - 1; h += wz[b] * (B[o] * wx[0] + B[o + 1] * wx[1] + B[o + 2] * wx[2] + B[Math.min(o + 3, B.length - 1)] * wx[3]); }
       }
@@ -29,7 +29,8 @@ function raster(stage: Stage, r0: number, r1: number): void {
         const w = stage.at(stage.w, p.s) / 2, e = p.dist - w; packed = e < 0.5 ? stage.packed(p) : 0; road = 1 - sst(-0.05, 0.75, e + 0.25 * vnoise(x / 1.1, z / 1.1, 61)); mud = stage.at(stage.mud, p.s) * (1 - sst(0.5, 2.5, e));
         grass = (1 - sst(3.0, 9.0, e + 2.0 * vnoise(x / 6, z / 6, 62))) * 0.95 + 0.05;
       }
-      const open = vnoise(x / 60, z / 60, 42); grass = Math.max(grass, 0.10 + 0.35 * Math.max(0, vnoise(x / 210, z / 210, 41) * -1 + open * 0.3));
+      // Where the forest was felled, grass has taken over
+      const open = 1 - sst(0.28, 0.72, forestDensity(x, z) + 0.16 * vnoise(x / 9, z / 9, 63)); grass = Math.max(grass, 0.10 + 0.74 * open);
       S[k] = packed * 255; S[k + 1] = road * 255; S[k + 2] = mud * 255; S[k + 3] = Math.min(1, grass) * 255;
     }
   }

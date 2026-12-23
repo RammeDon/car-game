@@ -22,6 +22,8 @@ export const SPOTS: Record<string, Spot> = {
   wheel: { s: 60, cam: 'free', kmh: 0, dirt: 0.25, eye: [1.9, 0.75, 2.5], at: [0.75, 0.35, 1.2], fov: 32, note: 'Front wheel' },
   plume: { s: 1500, cam: 'free', kmh: 95, run: 1.6, dirt: 0.5, eye: [5.5, 1.5, -9], at: [0, 0.9, -2], fov: 50, note: 'Dust behind the car' },
   rear: { s: 1500, cam: 'free', kmh: 80, run: 1.0, dirt: 0.35, eye: [2.6, 1.5, -4.6], at: [0, 0.7, -0.4], fov: 38, note: 'Rear three-quarter' },
+  walls: { s: 3611, cam: 'chase', kmh: 0, dirt: 0.9, note: 'Where the earth walls stood in the second feedback round' },
+  fast: { s: 700, cam: 'chase', kmh: 140, run: 1.2, dirt: 0.4, note: 'High speed' },
   forest: { s: 3900, cam: 'chase', kmh: 90, run: 1.2, dirt: 0.5, note: 'Dense forest' },
 };
 const args = process.argv.slice(2), opt = (k: string, d: string) => { const i = args.indexOf(k); return i < 0 ? d : args.splice(i, 2)[1]; }, flag = (k: string) => { const i = args.indexOf(k); if (i >= 0) args.splice(i, 1); return i >= 0; };

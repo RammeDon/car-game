@@ -10,6 +10,8 @@ export const PLANT_KINDS = ['grass_0', 'grass_1', 'grass_2', 'grass_3', 'fern_0'
   'stump1_0', 'stump2_0', 'log1_0', 'log2_0', 'branch_0', 'branch_1', 'branch_2'];
 /** Floats per item: x, y, z, scale, yaw, kind, tint, spare. */
 export const STRIDE = 8;
+/** Trees up to this far from the road edge can be hit: a little beyond the stage limit, so nobody slips through. */
+export const SOLID = 18;
 export const CHUNK = 32;
 export const CHUNKS = WORLD / CHUNK;
 
@@ -49,7 +51,7 @@ export function buildScatter(stage: Stage): Scatter {
   // Trees on a jittered grid, thinner far away
   const tree = (x: number, z: number, y: number, kind: number, scale: number, edge: number) => {
     trees.push(x, y - 0.12 * scale, z, scale, R() * 6.2832, kind, R(), 0);
-    if (edge < 13) obstacles.push({ x, y: y - 0.5, z, r: kind < 3 || kind > 5 ? 0.17 * scale : 0.095 * scale, h: 4 });
+    if (edge < SOLID) obstacles.push({ x, y: y - 0.5, z, r: kind < 3 || kind > 5 ? 0.17 * scale : 0.095 * scale, h: 4 });
   };
   const step = 2.9;
   for (let gz = -half + 8; gz < half - 8; gz += step) for (let gx = -half + 8; gx < half - 8; gx += step) {
@@ -70,6 +72,15 @@ export function buildScatter(stage: Stage): Scatter {
     else if (stand > 0.02 ? t < 0.72 : t < 0.36) { kind = Math.floor(R() * 2.6); scale = 0.78 + R() * 0.42; }
     else { kind = 9 + Math.floor(R() * 3); scale = 0.62 + R() * 0.5; }
     tree(x, z, y, kind, scale, e);
+  }
+  // Young trees where the forest leaves a gap beside the road, and a loose stand of them over the open fellings. Own random numbers: everything else stays where it is
+  const Y = rng(stage.data.seed + 501), stumps: number[] = [], bins = Math.ceil(stage.n / 6), taken = [new Uint8Array(bins), new Uint8Array(bins)];
+  const young = (x: number, z: number, scale: number, e: number) => { trees.push(x, stage.shape(x, z) - 0.12 * scale, z, scale, Y() * 6.2832, 3 + Math.floor(Y() * 3), Y(), 0); if (e < SOLID) obstacles.push({ x, y: stage.shape(x, z) - 0.5, z, r: 0.095 * scale, h: 4 }); };
+  for (let i = 0; i < trees.length; i += STRIDE) if (stage.project(trees[i], trees[i + 2], p) && p.dist - stage.at(stage.w, p.s) / 2 < 14) taken[p.d > 0 ? 1 : 0][Math.floor(p.s / 6)] = 1;
+  for (let s = 6; s < stage.n - 6; s += 2) for (const side of [-1, 1]) {
+    if (spectators(s)) continue; const w = stage.at(stage.w, s) / 2, b = Math.floor(s / 6), T = taken[side > 0 ? 1 : 0], gap = !T[b] && !T[b - 1] && !T[b + 1], e = gap ? 4.5 + Y() * 8 : 7 + Y() * 33, q = stage.place(s, side * (w + e)), u = Y();
+    if (!stage.project(q.x, q.z, p) || Math.abs(p.dist - stage.at(stage.w, p.s) / 2 - e) > 1) continue; const den = forestDensity(q.x, q.z);
+    if (gap) { if (u < 0.5) { young(q.x, q.z, 0.45 + Y() * 0.6, e); T[b] = 1; } } else if (den < 0.42 && u < 0.8) { if (Y() < 0.8) young(q.x, q.z, 0.28 + Y() * Y() * 0.85, e); else stumps.push(q.x, q.z); }
   }
   // Undergrowth along both sides of the road
   const plant = (x: number, z: number, y: number, kind: number, scale: number) => plants.push(x, y, z, scale, R() * 6.2832, kind, R(), 0);
@@ -94,6 +105,15 @@ export function buildScatter(stage: Stage): Scatter {
     put(0.035, 3, 14, (x, z, y) => plant(x, z, y - 0.02, 25 + Math.floor(R() * 2), 0.5 + R() * 0.45));
     put(0.012, 4, 14, (x, z, y) => plant(x, z, y - 0.02, 27 + Math.floor(R() * 2), 0.9 + R() * 0.6));
     put(0.10, 2, 12, (x, z, y) => plant(x, z, y, 29 + Math.floor(R() * 3), 0.7 + R() * 0.8));
+  }
+  // The forest floor farther in: thinner, more fern and bushes under dense trees, more grass in the open
+  for (let i = 0; i < stumps.length; i += 2) plants.push(stumps[i], stage.shape(stumps[i], stumps[i + 1]) - 0.02, stumps[i + 1], 0.5 + Y() * 0.45, Y() * 6.2832, 25 + Math.floor(Y() * 2), Y(), 0);
+  for (let s = 4; s < stage.n - 4; s++) for (const side of [-1, 1]) for (let k = 0, m9 = stage.place(s, side * 20), tries = forestDensity(m9.x, m9.z) < 0.45 ? 24 : 9; k < tries; k++) {
+    const e = 9 + 27 * Y() ** 1.25, t = Y(), sc = Y(), q = stage.place(s + Y() - 0.5, side * (stage.at(stage.w, s) / 2 + e)); if (!stage.project(q.x, q.z, p) || Math.abs(p.dist - stage.at(stage.w, p.s) / 2 - e) > 1.5) continue;
+    const den = forestDensity(q.x, q.z), m = vnoise(q.x / 7, q.z / 7, 51), y = stage.shape(q.x, q.z) - 0.02; let kind: number, scale: number;
+    if (t < 0.10) { if (m < -0.25) continue; kind = 4 + Math.floor(Y() * 4); scale = 0.8 + sc * 0.9; } else if (t < 0.155) { kind = 8 + Math.floor(Y() * 4); scale = 0.4 + sc * 0.7; }
+    else { if (m < -0.35 || Y() > 1.12 - den * 0.8) continue; kind = vnoise(q.x / 23, q.z / 23, 53) + (Y() - 0.5) * 0.9 > 0.3 ? 2 : Y() < 0.5 ? 0 : 1; scale = (den < 0.42 ? 0.85 : 0.7) + sc * 0.65; }
+    plants.push(q.x, y, q.z, scale, Y() * 6.2832, kind, Y(), 0);
   }
   // Canopy density to open-sky fraction, two blur radii: the crowns overhead and the walls of trees beside
   const gn = WORLD / 2, dens = new Float32Array(gn * gn);

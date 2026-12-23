@@ -16,6 +16,8 @@ export class Stage implements Ground {
   private near: Int32Array;
   private cells = WORLD / 2;
   readonly corridor = 74;
+  /** Height of the road seen from any point beside it, on the same cells. Between two legs of a hairpin it passes smoothly from one to the other. */
+  private around: Float32Array;
   /** Lateral offset of the driven line and road banking per sample. */
   readonly line: Float32Array; readonly bank: Float32Array;
   readonly px: Float64Array; readonly pz: Float64Array; readonly py: Float64Array; readonly hd: Float64Array; readonly kv: Float64Array; readonly w: Float64Array; readonly mud: Float64Array;
@@ -26,6 +28,7 @@ export class Stage implements Ground {
     this.px = Float64Array.from(data.x); this.pz = Float64Array.from(data.z); this.py = Float64Array.from(data.y);
     this.hd = Float64Array.from(data.heading); this.kv = Float64Array.from(data.curv); this.w = Float64Array.from(data.width); this.mud = Float64Array.from(data.mud);
     this.near = new Int32Array(this.cells * this.cells).fill(-1);
+    const sum = new Float32Array(this.near.length), wide = 47 * 47; this.around = new Float32Array(this.near.length);
     const best = new Float32Array(this.near.length).fill(1e9), r = Math.ceil(this.corridor / 2) + 1;
     for (let i = 0; i < n; i += 2) {
       const cx = Math.floor((this.px[i] + this.half) / 2), cz = Math.floor((this.pz[i] + this.half) / 2);
@@ -33,8 +36,10 @@ export class Stage implements Ground {
         const x = cx + a, z = cz + b; if (x < 0 || z < 0 || x >= this.cells || z >= this.cells) continue;
         const wx = x * 2 + 1 - this.half - this.px[i], wz = z * 2 + 1 - this.half - this.pz[i], q = wx * wx + wz * wz, k = z * this.cells + x;
         if (q < best[k] && q < this.corridor * this.corridor) { best[k] = q; this.near[k] = i; }
+        if (q < wide) { const u = Math.exp(-Math.sqrt(q) / 4); sum[k] += u; this.around[k] += u * this.py[i]; }
       }
     }
+    for (let k = 0; k < sum.length; k++) if (sum[k] > 0) this.around[k] /= sum[k];
     // Driven line: cut towards the inside of corners, smoothly
     const raw = new Float64Array(n); for (let i = 0; i < n; i++) raw[i] = Math.max(-1, Math.min(1, this.kv[i] * 48)) * (this.w[i] / 2 - 1.75);
     this.line = Float32Array.from(this.smooth(raw, 16)); this.bank = Float32Array.from(this.smooth(this.kv.map(k => Math.max(-0.055, Math.min(0.055, k * 1.7))), 10));
@@ -72,6 +77,11 @@ export class Stage implements Ground {
     return y[i - 1] * a + y[i] * b + y[i + 1] * c + y[i + 2] * d;
   }
 
+  private aroundAt(x: number, z: number): number {
+    const u = (x + this.half - 1) / 2, v = (z + this.half - 1) / 2, a = Math.floor(u), b = Math.floor(v), s = u - a, t = v - b, k = b * this.cells + a, A = this.around, n = this.cells;
+    return (A[k] * (1 - s) + A[k + 1] * s) * (1 - t) + (A[k + n] * (1 - s) + A[k + n + 1] * s) * t;
+  }
+
   /** Visible ground shape without fine roughness. */
   shape(x: number, z: number): number {
     const p = this.rp; if (!this.project(x, z, p)) return baseHeight(x, z);
@@ -84,7 +94,8 @@ export class Stage implements Ground {
     const line = this.at(this.line, p.s), md = this.at(this.mud, p.s);
     const rut = (c: number) => Math.exp(-((d - c) ** 2) / 0.11);
     const wob = 0.10 * vnoise(p.s / 9, 1.5, 21);
-    let h = yr - 0.012 * d * d * (Math.abs(bank) > 0.02 ? 0.3 : 1) - bank * Math.max(-w - 0.6, Math.min(w + 0.6, d));
+    // The crown ends with the road. Without the limit it went on falling with the square of the distance, 19 m by 40 m out
+    const dc = Math.min(w + 0.6, ad); let h = yr - 0.012 * dc * dc * (Math.abs(bank) > 0.02 ? 0.3 : 1) - bank * Math.max(-w - 0.6, Math.min(w + 0.6, d));
     const on = 1 - sstep(w - 0.4, w + 0.35, ad);
     h -= on * (0.032 + 0.05 * md) * (rut(line + 0.77 + wob) + rut(line - 0.77 + wob));
     h += on * 0.012 * Math.exp(-((d - line - wob) ** 2) / 0.09);
@@ -94,12 +105,14 @@ export class Stage implements Ground {
     const e = ad - w - 0.25;
     const ditchDepth = 0.27 + 0.20 * vnoise(p.s / 38, side * 7.7, 23);
     const ditch = -Math.max(0, ditchDepth) * Math.exp(-((e - 1.15) ** 2) / 0.5);
-    const nat = baseHeight(x, z), diff = nat - yr;
-    const reach = Math.max(0, e - 1.25), up = reach * (0.62 + 0.25 * vnoise(p.s / 26, side * 5.1, 24)), dn = -reach * 0.5;
+    // Away from the edge everything depends on the place alone, not on which part of the road happens to be nearest
+    const nat = baseHeight(x, z), reach = Math.max(0, e - 1.25), t = sstep(12, 34, reach), own = 1 - sstep(0.5, 8, reach), ys = t < 1 ? yr + (this.aroundAt(x, z) - yr) * (1 - own) : nat, diff = nat - ys;
+    const up = reach * (0.56 + 0.17 * vnoise(x / 26, z / 26, 24)), dn = -reach * 0.5;
     const soft = (v: number, l: number) => { const q = v / (l + 1e-6); return q <= 0 ? 0 : l * (q / Math.pow(1 + q * q * q, 1 / 3)); };
     let slope = diff > 0 ? soft(diff, up) : -soft(-diff, -dn);
-    if (reach > 45) { const t = sstep(45, this.corridor - 4, reach); slope += (diff - slope) * t; }
-    const rough = sstep(0.4, 4, e) * (0.10 * vnoise(x / 2.1, z / 2.1, 25) + 0.05 * vnoise(x / 0.9, z / 0.9, 26));
+    // By 34 m out the ground is purely natural, so two parts of the stage that pass each other (78 m apart at least) meet without a seam
+    slope += (diff - slope) * t; h = ys + (h - yr) * own;
+    const rough = sstep(0.4, 4, e) * (1 - sstep(50, 64, reach)) * (0.10 * vnoise(x / 2.1, z / 2.1, 25) + 0.05 * vnoise(x / 0.9, z / 0.9, 26));
     return h + ditch + slope + rough;
   }
 
