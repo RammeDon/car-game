@@ -29,7 +29,7 @@ export class Post {
       // Grade: deeper shadows, a little more colour, warm highlights
       const g = o.sub(0.5).mul(1.36).add(0.482).clamp(0, 1).toVar(), y = luminance(g), s = mix(vec3(y), g, 1.18).mul(mix(vec3(0.94, 1.0, 1.05), vec3(1.01, 1.0, 0.985), smoothstep(0.0, 0.6, y))).toVar();
       const h = fract(vec3(screenCoordinate.xyx).mul(vec3(0.1031, 0.1030, 0.0973)).add(U.time.mul(vec3(1.7, 2.3, 3.1)))).toVar(), k = h.add(dot(h, h.yzx.add(33.33))), gn = fract(k.x.add(k.y).mul(k.z)).sub(0.5);
-      return vec4(s.add(gn.mul(0.030).mul(this.grain).mul(y.oneMinus().mul(0.7).add(0.3))), 1);
+      return vec4(s.add(gn.mul(0.042).mul(this.grain).mul(y.oneMinus().mul(0.7).add(0.3))), 1);
     })();
     const dbg = new URLSearchParams(location.search).get('dbg'), shown: N = dbg === 'vel' ? vec4(vel.sample(screenUV).xy.abs().mul(4), 0, 1) : dbg === 'raw' ? renderOutput(vec4(col.sample(screenUV).xyz.mul(this.exposure), 1), THREE.AgXToneMapping, THREE.SRGBColorSpace) : this.compose(null);
     this.pipeline = new THREE.RenderPipeline(renderer, shown as never); this.pipeline.outputColorTransform = false; this.debug = !!dbg && dbg !== 'shafts'; this.showShafts = dbg === 'shafts';
@@ -47,7 +47,7 @@ export class Post {
     })();
     const half = rtt(beam, null, null, { resolutionScale: 0.5, depthBuffer: false }); this.pipeline.outputNode = (this.showShafts ? vec4(half.sample(screenUV).xyz.mul(2), 1) : this.compose(half)) as never; this.pipeline.needsUpdate = true;
   }
-  readonly beamStrength = uniform(0.020);
+  readonly beamStrength = uniform(0.014);
   setScale(s: number): void { this.scale = s; this.scenePass.setResolutionScale(s); }
   setShutter(frameTime: number): void { this.shutter.value = Math.min(0.9, 0.5 * (1 / 80) / Math.max(1 / 240, frameTime)); }
   render(): void { this.pipeline.render(); }

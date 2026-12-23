@@ -16,11 +16,12 @@ def save(im, p, q=90): im.save(O + p, quality=q, method=4) if p.endswith('webp')
 what = sys.argv[1:] or ['trees', 'props', 'ground']
 if 'trees' in what:
     T = S + 'model/{}/textures/{}_1k.png'
+    shutil.copy(B + 'trees/tall.glb', O + 'trees/tall.glb')
     for k, src, bark, twig in (('fir', 'fir_tree_01', 'fir_tree_01_bark', 'fir_tree_01_twig'), ('spruce', 'fir_sapling_medium', 'fir_sapling_medium_branches', 'fir_sapling_medium_twigs')):
         shutil.copy(B + f'trees/{k}.glb', O + f'trees/{k}.glb')
         if k == 'fir': save(Image.open(T.format(src, bark + '_diff')).convert('RGB'), 'trees/bark.jpg'); save(Image.open(T.format(src, bark + '_nor_gl')).convert('RGB'), 'trees/bark_n.jpg')
         c = Image.open(T.format(src, twig + '_diff')).convert('RGB'); a = Image.open(T.format(src, twig + '_alpha')).convert('L'); c.putalpha(a); save(bleed(c), f'trees/{k}_twig.webp', 92); save(Image.open(T.format(src, twig + '_nor_gl')).convert('RGB'), f'trees/{k}_twig_n.jpg')
-    meta = {}; rows = [(s, l) for s in ('fir', 'spruce', 'pine') for l in 'abc']; A = Image.new('RGBA', (2048, 512 * 9)); N = Image.new('RGBA', (2048, 512 * 9))
+    meta = {}; rows = [(s, l) for s in ('fir', 'spruce', 'pine', 'tall') for l in 'abc']; A = Image.new('RGBA', (2048, 512 * 12)); N = Image.new('RGBA', (2048, 512 * 12))
     for r, (s, l) in enumerate(rows):
         m = json.load(open(B + f'trees/{s}_imp.json'))[l]; meta[f'{s}_{l}'] = dict(row=r, **m)
         for v in range(8):

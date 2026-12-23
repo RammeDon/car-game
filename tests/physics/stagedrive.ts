@@ -7,7 +7,7 @@ import { DT, Sim } from '../../src/physics/sim.ts';
 export const loadStage = () => new Stage(JSON.parse(readFileSync('public/assets/stage/stage.json', 'utf8')));
 
 export async function drive(kind: 'ideal' | 'keyboard' | 'pad', pace: number, limit = 420, trace = false, tune: Partial<Control['tune']> = {}, lead?: number, assist?: number) {
-  const stage = loadStage(), sim = await Sim.create(stage, { heightfield: stage.heightfield(4) }), car = sim.car;
+  const stage = loadStage(), sim = await Sim.create(stage), car = sim.car;
   const p = stage.place(stage.data.startS, 0); car.reset(p.x, p.z, p.yaw);
   const ctl = new Control(); Object.assign(ctl.tune, tune); const bot = kind === 'ideal' ? new AutoDriver(stage, car, pace) : kind === 'pad' ? new PadBot(stage, car, pace) : new KeyboardBot(stage, car, pace, () => ctl.intent);
   if (assist !== undefined) ctl.assistPad = assist;

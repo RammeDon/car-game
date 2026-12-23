@@ -31,13 +31,14 @@ export class View {
     this.world = world; const R = this.renderer; await R.init(); progress('graphics', 0.2);
     const [sky, ground, impTex] = await Promise.all([loadSky(), loadGround(this.opt.ground, progress), tex('trees/imp.webp', true, false)]); setWorld(world, sky); setGround(ground, noiseTexture());
     const S = this.scene; S.environment = sky.texture; S.environmentIntensity = 1; const dir = normalize(positionWorld.sub(cameraPosition));
-    S.backgroundNode = mix(texture(sky.texture, equirectUV(dir)), vec4(hazeColor(dir), 1), smoothstep(0.16, -0.02, dir.y)); S.fogNode = fog(hazeColor(dir), hazeAmount(positionWorld)) as never;
+    // A real dome far away instead of a background, so the sky has correct motion for anti-aliasing and blur
+    const dm = new THREE.MeshBasicNodeMaterial({ side: THREE.BackSide, depthWrite: false, fog: false }); dm.colorNode = vec4(mix(texture(sky.texture, equirectUV(dir)).xyz, hazeColor(dir), smoothstep(0.16, -0.02, dir.y)), 1); this.dome = new THREE.Mesh(new THREE.SphereGeometry(3000, 48, 24), dm); this.dome.frustumCulled = false; this.dome.renderOrder = -100; S.add(this.dome); S.fogNode = fog(hazeColor(dir), hazeAmount(positionWorld)) as never;
     const ys = world.stage.y; U.fogHeight.value = Math.min(...ys);
     // Sun: warm, softened by the mist
     const e = (sky.haze.r + sky.haze.g + sky.haze.b) / 3, sun = this.sun = new THREE.DirectionalLight(sky.sunColor, e * 7.4); U.sunColor.value.copy(sky.sunColor).multiplyScalar(e * 1.55); sun.position.copy(sky.sun).multiplyScalar(100); sun.castShadow = true;
     const box = new THREE.Box3(); for (let i = 0; i < stage.n; i += 10) box.expandByPoint(new THREE.Vector3(stage.px[i], stage.py[i], stage.pz[i])); this.shadows = new StageShadowNode(sun, sky.sun, this.opt.shadow, box); (sun.shadow as unknown as { shadowNode: unknown }).shadowNode = this.shadows; S.add(sun, sun.target);
     this.terrain = new Terrain(); this.road = new Road(world.strip); S.add(this.terrain.group, this.road.group, pebbles(), furniture(stage)); await Promise.all([this.vegetation.load().then(() => progress('forest', 1)), this.car.load(R, sky, impTex, sim.car).then(() => progress('car', 1))]); S.add(this.vegetation.group, this.car.root);
-    this.effects = new Effects((x, z) => stage.shape(x, z)); S.add(this.effects.group); this.cameras = new Cameras(this.camera, stage); this.vegetation.warm = this.effects.warm = true; this.post = new Post(R, S, this.camera, { taa: this.opt.taa, samples: this.opt.blur, scale: this.opt.scale }); progress('graphics', 1);
+    this.effects = new Effects((x, z) => stage.shape(x, z)); S.add(this.effects.group); const sc = world.scatter; this.cameras = new Cameras(this.camera, stage, (x, z) => { let m = 99; const c = Math.floor((x + 1024) / 32), r = Math.floor((z + 1024) / 32); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const k = (r + a) * 64 + c + b; for (let i = sc.treeStart[k]; i < sc.treeStart[k + 1]; i++) { const h = sc.trees[i * 8 + 3]; m = Math.min(m, Math.hypot(sc.trees[i * 8] - x, sc.trees[i * 8 + 2] - z) - (sc.trees[i * 8 + 5] > 2 ? 2.4 * Math.min(1.3, h) : 0.4)); } } return m; }); this.vegetation.warm = this.effects.warm = true; this.post = new Post(R, S, this.camera, { taa: this.opt.taa, samples: this.opt.blur, scale: this.opt.scale }); progress('graphics', 1);
   }
 
   resize(w: number, h: number, ratio: number): void { this.renderer.setPixelRatio(ratio); this.renderer.setSize(w, h, false); this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); }
@@ -50,13 +51,13 @@ export class View {
     U.time.value += dt; this.car.update(c, P, Q, c.wheels.map((w, i) => prev.comp[i] + (w.comp - prev.comp[i]) * a), c.wheels.map((w, i) => prev.spin[i] + (w.spin - prev.spin[i]) * a), dt, info);
     if (sim.lastImpact) this.cameras.bump(sim.lastImpact.speed * 0.2); this.cameras.update(c, P, Q, info.s, dt); this.car.setView(this.cameras.mode === 'cockpit');
     const cam = this.camera; U.prevViewProj.value.copy(U.viewProj.value); U.viewProj.value.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse.copy(cam.matrixWorld).invert()); U.invViewProj.value.copy(U.viewProj.value).invert(); U.eye.value.copy(cam.position);
-    this.terrain.update(cam.position); this.road.update(cam.position); this.effects.update(dt, cam.position);
+    this.dome.position.copy(cam.position); this.terrain.update(cam.position); this.road.update(cam.position); this.effects.update(dt, cam.position);
     const moved = this.shadows.follow(P, new THREE.Vector3(c.F[0], c.F[1], c.F[2])); this.vegetation.update(cam, U.viewProj.value, moved ? this.shadows.nearCentre : null, this.opt.quality);
     // Eyes adapt to how much sky is above; the car's ambient light follows the clearing it is in
     const sky = this.skyAt(P.x, P.z), se = this.skyAt(cam.position.x, cam.position.z), want = 1.0 / (0.30 + 0.70 * se); this.exposure += (want - this.exposure) * Math.min(1, dt * 1.6 + (this.sinceShadow++ < 3 ? 1 : 0)); U.ambient.value = 1; this.post.exposure.value = this.exposure * this.exposureBase; this.carSky(sky); this.post.setShutter(dt);
     this.renderer.info.reset(); this.post.render(); if (this.drawn++ === 0) this.post.enableShafts(this.shadows, this.backend === 'WebGL2'); if (this.drawn === 3) this.vegetation.warm = this.effects.warm = false; if (this.dynamic && this.scaler.update(dt)) this.setScale(this.scaler.scale);
   }
-  private drawn = 0;
+  private drawn = 0; private dome!: THREE.Mesh;
   exposureBase = 1.14;
   private carSky(v: number): void { this.car.root.traverse(o => { const m = (o as THREE.Mesh).material as THREE.MeshStandardNodeMaterial | undefined; if (m && 'envMapIntensity' in m) m.envMapIntensity = 0.45 + 0.55 * v; }); }
   private skyAt(x: number, z: number): number { const n = 1024, i = Math.max(0, Math.min(n - 1, Math.floor((x + 1024) / 2))), j = Math.max(0, Math.min(n - 1, Math.floor((z + 1024) / 2))); return this.world.scatter.sky[j * n + i] / 255; }

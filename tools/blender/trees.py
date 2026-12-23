@@ -13,6 +13,9 @@ JOBS = {
                 lod=[(1300, 170, 9500), (420, 60, 3400)]),
     'spruce': dict(src='fir_sapling_medium', mesh='fir_sapling_medium_{}_LOD1', imp='fir_sapling_medium_{}_LOD1', bark='fir_sapling_medium_branches', twig='fir_sapling_medium_twigs', prefix='spruce',
                 lod=[(0, 150, 6500), (0, 40, 2600)]),
+    # Tall spruce: the sapling's structure at double size, but needles at their real size and four times as many twigs
+    'tall': dict(src='fir_sapling_medium', mesh='fir_sapling_medium_{}_LOD1', imp='fir_sapling_medium_{}_LOD1', bark='fir_sapling_medium_branches', twig='fir_sapling_medium_twigs', prefix='tall',
+                 lod=[(0, 150, 15000), (0, 45, 4400)]),
     'pine': dict(src='pine_tree_01', mesh='pine_tree_01_{}_LOD2', imp='pine_tree_01_{}_LOD2', bark='pine_tree_01_bark', twig='pine_tree_01_twig', prefix='pine',
                 lod=[(1300, 2600, 13000), (420, 800, 4200), (90, 0, 1000)]),
 }
@@ -88,6 +91,15 @@ def decimate(P, UV, target, name):
     return co[tv], ln[tl], uv[tl]
 
 def mat(name): m = bpy.data.materials.new(name); return m
+def tall(P, N, U, kind, extra=3):
+    leaf = kind == 2; W = [P[~leaf] * 2, N[~leaf], U[~leaf]]; p, n, u = P[leaf], N[leaf], U[leaf]; key = np.round(p.reshape(-1, 3), 4); _, inv = np.unique(key, axis=0, return_inverse=True); inv = inv.reshape(-1, 3)
+    g = coo_matrix((np.ones(len(inv) * 2), (np.r_[inv[:, 0], inv[:, 1]], np.r_[inv[:, 1], inv[:, 2]])), shape=(inv.max() + 1,) * 2); nc, lab = connected_components(g, directed=False); part = lab[inv[:, 0]]; size = np.bincount(part, minlength=nc); cen = np.stack([np.bincount(part, p.mean(1)[:, k], nc) for k in range(3)], 1) / size[:, None]
+    r = np.random.default_rng(3); out = [W]; rad = np.hypot(cen[:, 0], cen[:, 1])[:, None] + 1e-6; er = np.concatenate([cen[:, :2] / rad, np.zeros((nc, 1))], 1); et = np.stack([-er[:, 1], er[:, 0], er[:, 2]], 1)
+    for k in range(extra + 1):
+        a = r.uniform(-.6, .6, nc) if k else np.zeros(nc); c2 = cen * 2; 
+        if k: c2 = c2 - er * r.uniform(-.25, 1.0, (nc, 1)) * np.minimum(rad * 1.6, 1.0) + et * r.uniform(-.5, .5, (nc, 1)) * np.minimum(1, rad) + np.array([0, 0, 1.0]) * r.uniform(-.28, .22, (nc, 1))
+        ca, sa = np.cos(a)[part][:, None], np.sin(a)[part][:, None]; rot = lambda v: np.stack([v[..., 0] * ca - v[..., 1] * sa, v[..., 0] * sa + v[..., 1] * ca, v[..., 2]], -1); d = p - cen[part][:, None, :]; out.append([c2[part][:, None, :] + rot(d) * 1.12, rot(n), u])
+    kd = np.concatenate([np.zeros(len(W[0]), int)] + [np.full(len(p), 2)] * (extra + 1)); return np.concatenate([o[0] for o in out]).astype('f'), np.concatenate([o[1] for o in out]).astype('f'), np.concatenate([o[2] for o in out]).astype('f'), kd
 M_WOOD, M_LEAF = mat(J['prefix'] + '_wood'), mat(J['prefix'] + '_leaf')
 exported = []
 for letter in ('abc' if JOB != 'pine' else ''):
@@ -95,6 +107,7 @@ for letter in ('abc' if JOB != 'pine' else ''):
     co, tl, tv, tm, ln, uv, names = arrays(src)
     kind = np.array([2 if ('twig' in n) else 1 if ('trunk' in n) else 0 for n in names])[tm]
     P, N, U = co[tv], ln[tl], uv[tl]
+    if JOB == 'tall': P, N, U, kind = tall(P, N, U, kind)
     leaf = kind == 2; H = P[..., 2].max()
     # Crown radius as a function of height, for occlusion and rounded normals
     lp = P[leaf].reshape(-1, 3); r = np.hypot(lp[:, 0], lp[:, 1]); zb = np.clip((lp[:, 2] / H * 40).astype(int), 0, 39)
@@ -111,12 +124,12 @@ for letter in ('abc' if JOB != 'pine' else ''):
         for k, tgt in ((1, tT), (0, tB)):
             sel = kind == k
             if sel.sum() == 0 or tgt == 0: continue
-            if k == 0: p, n, u = tubes(P[sel], tgt, 4 if lod == 0 else 2)
+            if k == 0: p, n, u = tubes(P[sel], tgt, 4 if lod == 0 else 2, .36 if JOB == 'tall' else .62)
             else: p, n, u = decimate(P[sel], U[sel], tgt, 'w')
             if k == 1: # trunk: wrap the tiling bark around it
                 a = np.arctan2(p[..., 1], p[..., 0]) / (2 * np.pi); a0 = a[:, :1]; a = a0 + (a - a0 + 0.5) % 1.0 - 0.5; u = np.stack([a * 2.0, p[..., 2] * 0.62], -1)
             wp.append(p); wn.append(n); wu.append(u)
-        if JOB == 'spruce': # explicit tapered trunk
+        if JOB in ('spruce', 'tall'): # explicit tapered trunk
             n = 6 if lod == 0 else 4; segs = 6; r0 = 0.0115 * H; tp, tn, tu = [], [], []
             for k in range(segs):
                 for a in range(n):
@@ -168,6 +181,7 @@ meta = {}
 for letter in 'abc':
     src = bpy.data.objects[J['imp'].format(letter)]; co, tl, tv, tm, ln, uv, names = arrays(src); src = None
     kind = np.array([2 if ('twig' in n) else 1 if ('trunk' in n) else 0 for n in names])[tm]; P, N, U = co[tv].astype('f'), ln[tl], uv[tl].copy()
+    if JOB == 'tall': P, N, U, kind = tall(P, N, U, kind)
     H = float(P[..., 2].max()); R = float(np.percentile(np.hypot(P[..., 0], P[..., 1]), 99.7)); half = max(R * 1.04, H / 4 * 0.5); 
     trunk = kind == 1; a = np.arctan2(P[trunk][..., 1], P[trunk][..., 0]) / (2 * np.pi); a0 = a[:, :1]; U[trunk] = np.stack([(a0 + (a - a0 + .5) % 1 - .5) * 2, P[trunk][..., 2] * .62], -1)
     leaf = kind == 2; lp = P[leaf].reshape(-1, 3); r = np.hypot(lp[:, 0], lp[:, 1]); zb = np.clip((lp[:, 2] / H * 40).astype(int), 0, 39); crown = np.array([np.percentile(r[zb == b], 92) if (zb == b).sum() > 20 else .5 for b in range(40)])

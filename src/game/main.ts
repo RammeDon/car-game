@@ -29,10 +29,8 @@ class Game {
   async load(): Promise<void> {
     const part: Record<string, number> = {}, w: Record<string, number> = { stage: 0.45, ground: 0.2, graphics: 0.1, forest: 0.1, car: 0.1, physics: 0.05 }, names: Record<string, string> = { stage: 'Building the forest', ground: 'Laying the gravel', graphics: 'Starting the graphics', forest: 'Planting trees', car: 'Rolling out the car', physics: 'Setting up the suspension' };
     const prog = (k: string, v: number) => { part[k] = v; this.hud.progress(Object.entries(w).reduce((a, [n, x]) => a + x * (part[n] ?? 0), 0), names[k]); };
-    const world = await loadWorld(prog); this.stage = new Stage(world.stage); const N = 2048, h = new Float32Array((N + 1) * (N + 1)), H = world.height;
-    // Collision mesh from the same height map, 1 m cells
-    for (let c = 0; c <= N; c++) for (let r = 0; r <= N; r++) h[c * (N + 1) + r] = H[Math.min(4095, r * 2) * 4096 + Math.min(4095, c * 2)];
-    this.sim = await Sim.create(this.stage, { heightfield: { nrows: N, ncols: N, heights: h, sizeX: 2048, sizeZ: 2048, cx: 0, cz: 0 }, obstacles: world.scatter.obstacles }); prog('physics', 1); this.sim.car.autoShift = this.hud.settings.gearbox !== 'manual'; this.control.assistKeys = Number(this.hud.settings.assistKeys ?? 1); this.control.assistPad = Number(this.hud.settings.assistPad2 ?? 1);
+    const world = await loadWorld(prog); this.stage = new Stage(world.stage);
+    this.sim = await Sim.create(this.stage, { obstacles: world.scatter.obstacles }); prog('physics', 1); this.sim.car.autoShift = this.hud.settings.gearbox !== 'manual'; this.control.assistKeys = Number(this.hud.settings.assistKeys ?? 1); this.control.assistPad = Number(this.hud.settings.assistPad2 ?? 1);
     this.view = new View(canvas, this.opt); await this.view.load(world, this.stage, this.sim, prog); this.auto = new AutoDriver(this.stage, this.sim.car, 0.86); this.place(this.stage.data.startS, 0); this.resize(); addEventListener('resize', () => this.resize());
   }
   resize(): void { const w = params.has('w') ? Number(params.get('w')) : innerWidth, h = params.has('h') ? Number(params.get('h')) : innerHeight; this.view.resize(w, h, params.has('w') ? 1 : Math.min(devicePixelRatio, 1920 / w)); }

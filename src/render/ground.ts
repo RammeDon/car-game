@@ -84,7 +84,7 @@ export class Road {
     const g = (c: number, wd: number) => x.sub(c).add(wob).div(wd).pow(2).pow(1.6).negate().exp();
     // Wheel lines swept clean by traffic, streaky along the road
     const lines = g(0.80, 0.50).add(g(-0.80, 0.50)).add(g(0, 1.55).mul(0.32)).clamp(0, 1).mul(n2.y.mul(0.85).add(0.60)).clamp(0, 1).toVar();
-    const edge = smoothstep(-0.35, 0.55, e.add(n3.x.sub(0.5).mul(0.9))).toVar(), mud = sf.z.mul(edge.oneMinus()).toVar();
+    const edge = smoothstep(-0.35, 0.55, e.add(n3.x.sub(0.5).mul(1.5)).add(n2.w.sub(0.5).mul(0.5))).toVar(), mud = sf.z.mul(edge.oneMinus()).toVar();
     const pk = layer(0, p, 2.3, true), lo = layer(1, p, 2.0, true), sn = layer(2, p, 1.7, false), mu = layer(3, p, 2.6, false), vg = wild(p, nMap, sf.w, { stones: verge(sf.y) });
     const berm = smoothstep(0.62, 0.18, e.abs()).add(smoothstep(0.34, 0.10, x.add(wob).abs()).mul(0.6)).mul(n2.x.add(0.35)).clamp(0, 1).toVar();
     const mudW = smoothstep(0.30, 0.75, mud.add(n3.y.sub(0.5).mul(0.5))).toVar(), road = edge.oneMinus().toVar();

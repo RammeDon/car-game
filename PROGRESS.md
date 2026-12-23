@@ -32,3 +32,17 @@
 - Sunbeams through the mist (half resolution), real stones on loose gravel near the camera, denser and brighter dust that thins in front of the lens,
   darker and cooler conifers, road strip widened past the ditch so its edge no longer steps.
 - Dynamic resolution rewritten and tested against simulated graphics cards. All shaders are prepared behind the loading screen.
+
+## Round 3: visuals, judged blind (clear improvement)
+- A fresh reviewer compared round 1 and 2 without labels: preferred new in 2 of 3 decided pairs. The trackside dust had become a flat dome, a step back.
+- Then: darker and colder forest, brighter sky, ragged tree tops, billowing dust, grass that follows the slope, damp sheen, signs, tape, timber, spectators.
+- Second blind review: new version preferred in all 4 pairs (two with medium or higher confidence, one slight).
+- The sky had no motion data, which streaked the tree tops when turning. It is now a dome 3 km away.
+
+## Round 4: handling and trees
+- **Phantom bumps.** The body collided with a coarse mesh that stuck up through the road in places and could flip the car on a normal stretch.
+  The body now tests against the exact ground function, like the wheels. No more collision mesh.
+- Gamepad: tested for the first time and was much worse than the keyboard (11-13 resets). Caster now always pulls the wheels towards the
+  direction of travel, and the help level sets how large a slide may get.
+- Result: keyboard, gamepad and scripted driver all finish with 0 resets and 0-1.4 m off the road, at paces from 70 to 95 %.
+- Tall spruces rebuilt with needles at real size. They used to be saplings scaled up two times.

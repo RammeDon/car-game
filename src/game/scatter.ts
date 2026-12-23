@@ -3,8 +3,8 @@ import type { Obstacle } from '../physics/sim.ts';
 import type { RoadPoint, Stage } from './stage.ts';
 
 /** Tree kinds in the order of the impostor atlas rows. */
-export const TREE_KINDS = ['fir_a', 'fir_b', 'fir_c', 'spruce_a', 'spruce_b', 'spruce_c', 'pine_a', 'pine_b', 'pine_c'];
-export const TREE_HEIGHT = [18.9, 14.0, 14.5, 8.8, 7.8, 5.8, 20.3, 14.8, 17.5];
+export const TREE_KINDS = ['fir_a', 'fir_b', 'fir_c', 'spruce_a', 'spruce_b', 'spruce_c', 'pine_a', 'pine_b', 'pine_c', 'tall_a', 'tall_b', 'tall_c'];
+export const TREE_HEIGHT = [18.9, 14.0, 14.5, 8.8, 7.8, 5.8, 20.3, 14.8, 17.5, 17.5, 15.5, 11.5];
 export const PLANT_KINDS = ['grass_0', 'grass_1', 'grass_2', 'grass_3', 'fern_0', 'fern_1', 'fern_2', 'fern_3', 'shrub_0', 'shrub_1', 'shrub_2', 'shrub_3',
   'rock1_0', 'rock1_1', 'rock1_2', 'rock1_3', 'rock1_4', 'rock1_5', 'rock2_0', 'rock2_1', 'rock2_2', 'rock2_3', 'rock2_4', 'rock2_5', 'rock2_6',
   'stump1_0', 'stump2_0', 'log1_0', 'log2_0', 'branch_0', 'branch_1', 'branch_2'];
@@ -65,10 +65,10 @@ export function buildScatter(stage: Stage): Scatter {
     const y = near ? stage.shape(x, z) : baseHeight(x, z), stand = vnoise(x / 130, z / 130, 44), t = R();
     let kind: number, scale: number;
     if (e < 4.5) { kind = 3 + Math.floor(R() * 3); scale = 0.35 + R() * 0.75; }
-    else if (!near) { const m = stand + (R() - 0.5) * 0.6; if (m > 0.12) { kind = 6 + Math.floor(R() * 3); scale = 0.85 + R() * 0.4; } else if (m > -0.2) { kind = Math.floor(R() * 3); scale = 0.85 + R() * 0.4; } else { kind = 3 + Math.floor(R() * 3); scale = 1.5 + R() * 0.8; } }
+    else if (!near) { const m = stand + (R() - 0.5) * 0.6; if (m > 0.12) { kind = 6 + Math.floor(R() * 3); scale = 0.85 + R() * 0.4; } else if (m > -0.2) { kind = Math.floor(R() * 3); scale = 0.85 + R() * 0.4; } else { kind = 9 + Math.floor(R() * 3); scale = 0.75 + R() * 0.45; } }
     else if (den < 0.42) { kind = 3 + Math.floor(R() * 3); scale = 0.3 + R() * 0.7; }
     else if (stand > 0.02 ? t < 0.72 : t < 0.36) { kind = Math.floor(R() * 2.6); scale = 0.78 + R() * 0.42; }
-    else { kind = 3 + Math.floor(R() * 3); scale = 1.05 + R() * 1.05; }
+    else { kind = 9 + Math.floor(R() * 3); scale = 0.62 + R() * 0.5; }
     tree(x, z, y, kind, scale, e);
   }
   // Undergrowth along both sides of the road
@@ -88,7 +88,7 @@ export function buildScatter(stage: Stage): Scatter {
     put((start ? 3 : 11) * lush, 0.55, 3.6, (x, z, y, e, m) => { if (m > -0.62) { const dry = vnoise(x / 23, z / 23, 53) + (R() - 0.5) * 0.9; plant(x, z, y - 0.02, start ? 3 : dry > 0.25 ? 2 : dry > -0.35 ? 1 : 0, (0.65 + R() * 0.6) * (e < 1 ? 0.75 : 1)); } });
     put(9 * lush, 3.4, 9, (x, z, y, _e, m) => { const den = forestDensity(x, z); if (R() < 1.1 - den * 0.75 && m > -0.5) plant(x, z, y - 0.02, R() < 0.5 ? 0 : 1, 0.6 + R() * 0.6); });
     put(1.9, 2.4, 15, (x, z, y, _e, m) => { if (m > 0.0) plant(x, z, y - 0.02, 4 + Math.floor(R() * 4), 0.8 + R() * 0.9); });
-    put(0.30, 2.6, 14, (x, z, y) => plant(x, z, y - 0.03, 8 + Math.floor(R() * 4), 0.35 + R() * 0.55));
+    put(0.42, 1.6, 14, (x, z, y, e) => plant(x, z, y - 0.03, 8 + Math.floor(R() * 4), (0.35 + R() * 0.65) * (e < 3 ? 0.6 : 1)));
     put(0.055, 0.9, 4, (x, z, y) => { const sc = 0.10 + R() * R() * 0.32; plant(x, z, y - 0.02, 12 + Math.floor(R() * 13), sc); if (sc > 0.24) obstacles.push({ x, y: y - 0.3, z, r: sc * 0.75, h: 0.3 + sc * 0.9 }); });
     put(0.07, 4, 16, (x, z, y) => plant(x, z, y - 0.05, 12 + Math.floor(R() * 13), 0.2 + R() * R() * 0.7));
     put(0.035, 3, 14, (x, z, y) => plant(x, z, y - 0.02, 25 + Math.floor(R() * 2), 0.5 + R() * 0.45));

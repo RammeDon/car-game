@@ -1,15 +1,17 @@
 import RAPIER from '@dimforge/rapier3d-compat';
-import { type Ground, makeSample } from './surface.ts';
+import type { Ground } from './surface.ts';
 import { RALLY_CAR, Vehicle } from './vehicle.ts';
 
 export const DT = 1 / 120;
 
 export interface Obstacle { x: number; y: number; z: number; r: number; h: number }
-export interface Heightfield { nrows: number; ncols: number; heights: Float32Array; sizeX: number; sizeZ: number; cx: number; cz: number }
 
 export interface Impact { speed: number; x: number; y: number; z: number }
 
-/** The physics world: one car, the ground, and static obstacles. */
+/**
+ * The physics world: one car and static obstacles. The ground is not in Rapier: wheels and bodywork both
+ * test against the exact ground function, so nothing can hit a bump that is not there.
+ */
 export class Sim {
   world: RAPIER.World;
   car: Vehicle;
@@ -26,12 +28,12 @@ export class Sim {
       this.live.set(o, this.world.createCollider(RAPIER.ColliderDesc.cylinder(o.h / 2, o.r).setTranslation(o.x, o.y + o.h / 2, o.z).setFriction(0.3).setRestitution(0.12), this.fixed));
   }
 
-  static async create(ground: Ground, opts: { heightfield?: Heightfield; obstacles?: Obstacle[]; flatY?: number } = {}): Promise<Sim> {
+  static async create(ground: Ground, opts: { obstacles?: Obstacle[] } = {}): Promise<Sim> {
     await RAPIER.init();
     return new Sim(ground, opts);
   }
 
-  private constructor(private ground: Ground, opts: { heightfield?: Heightfield; obstacles?: Obstacle[]; flatY?: number }) {
+  private constructor(ground: Ground, opts: { obstacles?: Obstacle[] }) {
     const world = this.world = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
     world.timestep = DT;
     const p = RALLY_CAR;
@@ -52,24 +54,9 @@ export class Sim {
     hull(lower, 0.45); hull(cabin, 0.45);
 
     const fixed = world.createRigidBody(RAPIER.RigidBodyDesc.fixed());
-    if (opts.heightfield) {
-      const hf = opts.heightfield;
-      world.createCollider(RAPIER.ColliderDesc.heightfield(hf.nrows, hf.ncols, hf.heights, { x: hf.sizeX, y: 1, z: hf.sizeZ })
-        .setTranslation(hf.cx, 0, hf.cz).setFriction(0.5).setRestitution(0), fixed);
-    } else {
-      world.createCollider(RAPIER.ColliderDesc.cuboid(5000, 1, 5000).setTranslation(0, (opts.flatY ?? 0) - 1, 0).setFriction(0.5).setRestitution(0), fixed);
-    }
     this.fixed = fixed;
     for (const o of opts.obstacles ?? []) { const k = Sim.cell(o.x, o.z); const l = this.grid.get(k); if (l) l.push(o); else this.grid.set(k, [o]); }
     this.car = new Vehicle(body, ground);
-  }
-
-  private smp = makeSample();
-  /** Ground normal under the car that best explains a push in direction d. */
-  private contactNormal(d: number[]): number[] {
-    const c = this.car; let best = [0, 1, 0], q = -1e9;
-    for (const [a, b] of [[0, 0], [2, 0.7], [2, -0.7], [-2, 0.7], [-2, -0.7]]) { this.ground.sample(c.px + c.F[0] * a + c.L[0] * b, c.pz + c.F[2] * a + c.L[2] * b, this.smp); const m = this.smp, k = m.nx * d[0] + m.ny * d[1] + m.nz * d[2]; if (k > q) { q = k; best = [m.nx, m.ny, m.nz]; } }
-    return best;
   }
 
   step(): void {
@@ -81,18 +68,12 @@ export class Sim {
     c.px = t.x; c.py = t.y; c.pz = t.z; c.qx = r.x; c.qy = r.y; c.qz = r.z; c.qw = r.w;
     c.vx = l.x; c.vy = l.y; c.vz = l.z; c.wx = w.x; c.wy = w.y; c.wz = w.z;
     let dv = Math.hypot(l.x - v[0], l.y - v[1], l.z - v[2]);
-    if (dv > 0.6) {
-      const d = [l.x - v[0], l.y - v[1], l.z - v[2]], spin = Math.hypot(pw[0], pw[1], pw[2]); let k = 1;
-      if (![...this.live.keys()].some(o => Math.hypot(o.x - c.px, o.z - c.pz) < 2.9 + o.r)) {
-        // Touching only the ground: it pushes along its slope normal, stops the approach with a small bounce, and drags with limited friction.
-        // Whatever else the solver returns comes from overlap and internal edges, and used to throw the car.
-        const n = this.contactNormal(d), dn = Math.max(0, d[0] * n[0] + d[1] * n[1] + d[2] * n[2]), into = Math.max(0, -(v[0] * n[0] + v[1] * n[1] + v[2] * n[2])), an = Math.min(dn, into * 1.12 + Math.min(2.2, spin * 1.4) + 0.5), t = [d[0] - n[0] * dn, d[1] - n[1] * dn, d[2] - n[2] * dn], tl = Math.hypot(t[0], t[1], t[2]), ts = tl > 0 ? Math.min(1, (0.5 * an + 0.15) / tl) : 0;
-        c.vx = v[0] + n[0] * an + t[0] * ts; c.vy = v[1] + n[1] * an + t[1] * ts; c.vz = v[2] + n[2] * an + t[2] * ts; k = Math.min(1, (an + tl * ts) / dv);
-      } else { const into = -(v[0] * d[0] + v[1] * d[1] + v[2] * d[2]) / dv; k = Math.min(1, (Math.max(0, into) * 1.15 + Math.min(2.2, spin * 1.4) + 0.5) / dv); c.vx = v[0] + d[0] * k; c.vy = v[1] + d[1] * k; c.vz = v[2] + d[2] * k; }
-      if (k < 0.999) { c.wx = pw[0] + (w.x - pw[0]) * k; c.wy = pw[1] + (w.y - pw[1]) * k; c.wz = pw[2] + (w.z - pw[2]) * k; b.setLinvel({ x: c.vx, y: c.vy, z: c.vz }, true); b.setAngvel({ x: c.wx, y: c.wy, z: c.wz }, true); }
-      dv = Math.hypot(c.vx - v[0], c.vy - v[1], c.vz - v[2]);
+    if (dv > 0.6) { // a tree stops the approach with a small bounce; more than that is the solver pushing out an overlap
+      const d = [l.x - v[0], l.y - v[1], l.z - v[2]], spin = Math.hypot(pw[0], pw[1], pw[2]), into = -(v[0] * d[0] + v[1] * d[1] + v[2] * d[2]) / dv, k = Math.min(1, (Math.max(0, into) * 1.15 + Math.min(2.2, spin * 1.4) + 0.5) / dv);
+      if (k < 0.999) { c.vx = v[0] + d[0] * k; c.vy = v[1] + d[1] * k; c.vz = v[2] + d[2] * k; c.wx = pw[0] + (w.x - pw[0]) * k; c.wy = pw[1] + (w.y - pw[1]) * k; c.wz = pw[2] + (w.z - pw[2]) * k; b.setLinvel({ x: c.vx, y: c.vy, z: c.vz }, true); b.setAngvel({ x: c.wx, y: c.wy, z: c.wz }, true); dv *= k; }
     }
-    this.bodyScrape += ((dv > 0.01 ? Math.min(1, c.speed / 20) : 0) - this.bodyScrape) * 0.15;
+    const hit = c.groundHit; if (hit.dv > dv) dv = hit.dv;
+    this.bodyScrape += ((dv > 0.004 ? Math.min(1, c.speed / 20) : 0) - this.bodyScrape) * 0.15;
     this.lastImpact = dv > 0.35 ? { speed: dv, x: t.x, y: t.y, z: t.z } : null;
   }
 }

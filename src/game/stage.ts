@@ -86,9 +86,9 @@ export class Stage implements Ground {
     const wob = 0.10 * vnoise(p.s / 9, 1.5, 21);
     let h = yr - 0.012 * d * d * (Math.abs(bank) > 0.02 ? 0.3 : 1) - bank * Math.max(-w - 0.6, Math.min(w + 0.6, d));
     const on = 1 - sstep(w - 0.4, w + 0.35, ad);
-    h -= on * (0.022 + 0.05 * md) * (rut(line + 0.77 + wob) + rut(line - 0.77 + wob));
+    h -= on * (0.032 + 0.05 * md) * (rut(line + 0.77 + wob) + rut(line - 0.77 + wob));
     h += on * 0.012 * Math.exp(-((d - line - wob) ** 2) / 0.09);
-    if (Math.abs(ad - w - 0.05) < 0.75) h += 0.045 * Math.exp(-((ad - w - 0.05) ** 2) / 0.07) * (0.6 + 0.6 * vnoise(p.s / 5, side * 3.3, 22));
+    if (Math.abs(ad - w - 0.05) < 0.75) h += 0.062 * Math.exp(-((ad - w - 0.05) ** 2) / 0.07) * (0.6 + 0.6 * vnoise(p.s / 5, side * 3.3, 22));
     if (ad <= w + 0.25) return md > 0.01 ? h + on * md * 0.03 * vnoise(x / 1.3, z / 1.3, 27) : h;
     // Ditch, then a cut or fill slope up to the natural ground
     const e = ad - w - 0.25;
@@ -133,13 +133,6 @@ export class Stage implements Ground {
   packed(p: RoadPoint): number {
     const line = this.at(this.line, p.s), wob = 0.10 * vnoise(p.s / 9, 1.5, 21), g = (c: number) => Math.exp(-(((p.d - c) / 0.52) ** 4));
     return Math.min(1, g(line + 0.80 + wob) + g(line - 0.80 + wob) + 0.35 * Math.exp(-(((p.d - line) / 1.5) ** 4)));
-  }
-
-  /** Collision mesh for the chassis, column-major as Rapier expects. */
-  heightfield(step = 1): { nrows: number; ncols: number; heights: Float32Array; sizeX: number; sizeZ: number; cx: number; cz: number } {
-    const n = WORLD / step, h = new Float32Array((n + 1) * (n + 1));
-    for (let c = 0; c <= n; c++) for (let r = 0; r <= n; r++) h[c * (n + 1) + r] = this.shape(c * step - this.half, r * step - this.half);
-    return { nrows: n, ncols: n, heights: h, sizeX: WORLD, sizeZ: WORLD, cx: 0, cz: 0 };
   }
 
   /** World position at distance s and lateral offset d. */

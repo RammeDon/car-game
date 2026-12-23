@@ -7,7 +7,7 @@ export const CAMERA_MODES: CameraMode[] = ['chase', 'cockpit', 'bonnet', 'tracks
 
 export class Cameras {
   mode: CameraMode = 'chase'; private dir = new THREE.Vector3(0, 0, 1); private pos = new THREE.Vector3(); private look = new THREE.Vector3(); private fov = 58; private head = new THREE.Vector3(); private roll = 0; private init = false; private side = new THREE.Vector3(1e9, 0, 0); private kick = 0; private t = 0;
-  constructor(readonly cam: THREE.PerspectiveCamera, private stage: Stage) {}
+  constructor(readonly cam: THREE.PerspectiveCamera, private stage: Stage, private clearance: (x: number, z: number) => number) {}
   next(): void { this.mode = CAMERA_MODES[(CAMERA_MODES.indexOf(this.mode) + 1) % CAMERA_MODES.length]; this.init = false; }
   set(m: CameraMode): void { this.mode = m; this.init = false; }
   reset(): void { this.init = false; }
@@ -28,7 +28,8 @@ export class Cameras {
       const steerLook = THREE.MathUtils.clamp(car.driftAngle * -0.35 + car.steerAngle * 0.25, -0.22, 0.22), yaw = cock ? steerLook : 0, d = new THREE.Vector3(Math.sin(yaw), cock ? -0.085 : -0.06, Math.cos(yaw)).applyQuaternion(q); this.roll += ((cock ? -car.accelLat * 0.0016 : 0) - this.roll) * (1 - Math.exp(-dt * 8)); c.up.copy(new THREE.Vector3(Math.sin(this.roll), Math.cos(this.roll), 0).applyQuaternion(q)); c.lookAt(e.clone().add(d)); fov = cock ? 62 : 64; near = cock ? 0.045 : 0.1;
     } else {
       // A cameraman beside the road ahead, zooming to hold the car in frame
-      const d = this.side.distanceTo(p); if (!this.init || d > 78 && this.side.clone().sub(p).dot(v) < 0 || d > 150) { const ss = Math.min(this.stage.n - 3, s + 46 + sp * 0.4), sd = this.stage.at(this.stage.kv, ss) > 0 ? -1 : 1, w = this.stage.at(this.stage.w, ss) / 2, g = this.stage.place(ss, sd * (w + 2.4)); this.side.set(g.x, g.y + 1.15 + (Math.floor(s) % 3) * 0.7, g.z); }
+      const d = this.side.distanceTo(p); if (!this.init || d > 78 && this.side.clone().sub(p).dot(v) < 0 || d > 150) { // Pick the clearest of a few spots: far from branches, with a free view up the road
+        let best = -1e9; for (let i = 0; i < 14; i++) { const ss = Math.min(this.stage.n - 3, s + 36 + sp * 0.4 + (i >> 1) * 5), sd = i & 1 ? 1 : -1, w = this.stage.at(this.stage.w, ss) / 2, g = this.stage.place(ss, sd * (w + 1.5)), free = this.clearance(g.x, g.z), outer = this.stage.at(this.stage.kv, ss) * sd < 0 ? 1.5 : 0, q = Math.min(6, free) + outer - Math.abs(i - 5) * 0.08; if (q > best) { best = q; this.side.set(g.x, g.y + 1.05 + (Math.floor(s) % 3) * 0.55, g.z); } } }
       c.position.copy(this.side); this.look.copy(p).addScaledVector(Up, 0.15); c.up.set(0, 1, 0); c.lookAt(this.look); c.rotation.z += Math.sin(this.t * 1.3) * 0.003; fov = THREE.MathUtils.clamp(2 * Math.atan(4.6 / Math.max(4, this.side.distanceTo(p))) * 57.3, 9, 58); near = 0.2;
     }
     this.fov += (fov - this.fov) * (this.init ? 1 - Math.exp(-dt * 6) : 1); c.fov = this.fov; c.near = near; c.updateProjectionMatrix(); c.updateMatrixWorld(true); this.init = true;

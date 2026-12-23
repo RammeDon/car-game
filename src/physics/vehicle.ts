@@ -51,6 +51,11 @@ export interface WheelState {
 
 const G = 9.81;
 
+/** Points on the outside of the body that can touch the ground: x left, y up from the road, z forward from midway between the axles. */
+const HULL: [number, number, number][] = [];
+for (const s of [-1, 1]) HULL.push([s * 0.72, 0.24, 1.72], [s * 0.72, 0.25, 0.75], [s * 0.72, 0.25, -0.75], [s * 0.72, 0.25, -1.70], [s * 0.50, 0.30, 2.16], [s * 0.80, 0.40, 1.98], [s * 0.55, 0.32, -2.16], [s * 0.80, 0.42, -2.02], [s * 0.87, 0.55, 0.65], [s * 0.87, 0.55, -0.65], [s * 0.72, 0.74, 1.88], [s * 0.72, 0.95, -2.02], [s * 0.60, 1.30, 0.10], [s * 0.58, 1.38, -0.70], [s * 0.55, 1.38, -0.15]);
+HULL.push([0, 0.22, 1.20], [0, 0.24, 0], [0, 0.26, -1.40]);
+
 export class Vehicle {
   engine = new Engine();
   drive = new Drivetrain();
@@ -77,6 +82,9 @@ export class Vehicle {
   accelLong = 0; accelLat = 0; accelVert = 0;
   time = 0;
   readonly substeps = 8;
+  /** Speed taken out by body contact with the ground during the last step, and where. */
+  groundHit = { dv: 0, x: 0, y: 0, z: 0 };
+  private touching: number[] = []; private hs = makeSample();
 
   private ext = new Float64Array(4);
   private brk = new Float64Array(4);
@@ -190,7 +198,7 @@ export class Vehicle {
     const v0x = this.vx, v0y = this.vy, v0z = this.vz;
     this.readBody();
     const sx = this.px, sy = this.py, sz = this.pz, q0x = this.qx, q0y = this.qy, q0z = this.qz, q0w = this.qw;
-    this.controls(dt);
+    this.controls(dt); this.findContacts(dt);
     const h = dt / this.substeps;
     for (let i = 0; i < this.substeps; i++) this.substep(h, i % 3 === 0);
     if (this.body) {
@@ -204,6 +212,12 @@ export class Vehicle {
     this.accelLat += (ax * this.L[0] + ay * this.L[1] + az * this.L[2] - this.accelLat) * k;
     this.accelVert += (ax * this.U[0] + ay * this.U[1] + az * this.U[2] - this.accelVert) * k;
     this.time += dt;
+  }
+
+  /** Which body points could reach the ground within this step. Usually none. */
+  private findContacts(dt: number): void {
+    this.axes(); const t = this.touching, { L, U, F } = this, oz = this.p.wheelbase * (1 - this.p.frontWeight) - this.p.wheelbase / 2, oy = this.p.cgHeight, reach = this.speed * dt + 0.04; t.length = 0; this.groundHit.dv = 0;
+    for (let i = 0; i < HULL.length; i++) { const q = HULL[i], a = q[0], b = q[1] - oy, c = q[2] + oz; if (this.py + L[1] * a + U[1] * b + F[1] * c - reach < this.ground.height(this.px + L[0] * a + U[0] * b + F[0] * c, this.pz + L[2] * a + U[2] * b + F[2] * c)) t.push(i); }
   }
 
   private controls(dt: number): void {
@@ -375,6 +389,18 @@ export class Vehicle {
     let react = 0;
     for (let i = 0; i < 4; i++) { react -= drive.p.wheelInertia * (drive.w[i] - old[i]) / h; wheels[i].spin += drive.w[i] * h; }
     tx += L[0] * react; ty += L[1] * react; tz += L[2] * react;
+
+    // Bodywork on the ground: a stiff, well-damped push along the slope, with sliding friction
+    if (this.touching.length) {
+      const oz = p.wheelbase * (1 - p.frontWeight) - p.wheelbase / 2, oy = p.cgHeight, hs = this.hs; let taken = 0;
+      for (const i of this.touching) {
+        const q = HULL[i], a = q[0], b = q[1] - oy, c = q[2] + oz, rx = L[0] * a + U[0] * b + F[0] * c, ry = L[1] * a + U[1] * b + F[1] * c, rz = L[2] * a + U[2] * b + F[2] * c; this.ground.sample(this.px + rx, this.pz + rz, hs); const pen = (hs.height - this.py - ry) * hs.ny; if (pen <= 0) continue;
+        const ux = this.vx + this.wy * rz - this.wz * ry, uy = this.vy + this.wz * rx - this.wx * rz, uz = this.vz + this.wx * ry - this.wy * rx, un = ux * hs.nx + uy * hs.ny + uz * hs.nz, fn = Math.min(45_000, Math.max(0, 95_000 * Math.min(pen, 0.40) - (un < 0 ? 5_200 : 3_600) * un)); if (fn <= 0) continue;
+        const sx = ux - hs.nx * un, sy = uy - hs.ny * un, sz = uz - hs.nz * un, sl = Math.hypot(sx, sy, sz), k = sl > 0.01 ? 0.42 * fn * Math.min(1, sl / 0.4) / sl : 0, X = hs.nx * fn - sx * k, Y = hs.ny * fn - sy * k, Z = hs.nz * fn - sz * k;
+        fpx += X; fpy += Y; fpz += Z; tx += ry * Z - rz * Y; ty += rz * X - rx * Z; tz += rx * Y - ry * X; taken += fn; this.groundHit.x = this.px + rx; this.groundHit.y = this.py + ry; this.groundHit.z = this.pz + rz;
+      }
+      this.groundHit.dv += taken / p.mass * h;
+    }
 
     // Aerodynamics
     const sp = Math.hypot(this.vx, this.vy, this.vz), qd = 0.5 * 1.2 * sp;
