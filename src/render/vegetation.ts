@@ -9,7 +9,7 @@ import { LAYER_FAR, LAYER_NEAR } from './sky.ts';
 import { attribute, cameraPosition, cos, cross, dFdx, dFdy, float, floor, Fn, fract, max, mix, normalize, normalGeometry, positionGeometry, sin, smoothstep, step, texture, uv, varying, vec2, vec3, vec4, vertexColor } from './tsl.ts';
 
 /** Trees turn from meshes into pictures over this distance, where a picture has as many pixels as the screen shows. Long lenses push it out. */
-const FADE = { from: 42, to: 44.5 }, fadeU = common(new THREE.Vector2(FADE.from, FADE.to));
+const FADE = { from: 39.5, to: 45 }, fadeU = common(new THREE.Vector2(FADE.from, FADE.to));
 
 /** Eight numbers per copy, as the materials read them: position + scale, cos, sin, tint, kind. */
 const ROW = 8;
