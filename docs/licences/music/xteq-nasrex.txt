@@ -1,0 +1,21 @@
+Xteq Nasrex by Sentna
+
+Licence:       CC BY 3.0, https://creativecommons.org/licenses/by/3.0/
+Page:          https://archive.org/details/PSTRO2
+File:          https://archive.org/download/PSTRO2/05_-_sentna-xteq_nasrex.wav
+SHA-256:       15d6dc8143966fce92647e494ccc632f2752d58556ecbffb2cf5971af2fd6899
+Read on:       2026-12-24
+
+What the page says
+  licenseurl: http://creativecommons.org/licenses/by/3.0/
+  Item: Sentna-Tech Nald
+  Released: 2009-03-12
+  Put online: 2009-12-22 16:58:43
+  Description: This is the second Sentna album release by Psychotropic Records. Mainly the style is psychedelic tech trance,atmospheric with weird mechanical sounds. Recordings took place at Zero Point Studios and the overall production made by Flowers In Concrete Pro.
+
+Copyright field inside the file: none
+
+Checked elsewhere on 2026-12-24
+  Uploaded from the artist's own account, all seven songs of the album (Tech Nald, 2009) under one licence. A web search shows the name Apostolis Karalis, a producer from Greece. A later album (Monotonic Function Of Theta) is on ektoplazm.com as CC BY-NC-SA; this one is not there.
+
+Changes made for the game: re-encoded, volume adjusted, silence trimmed, quiet start shortened, a middle part cut out.

@@ -1,0 +1,19 @@
+Branky Beat by Grumplefunk
+
+Licence:       CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
+Page:          https://freemusicarchive.org/music/grumplefunk/single/branky-beat/
+File:          https://files.freemusicarchive.org/storage-freemusicarchive-org/tracks/z6Pf9b9m5c29wsWAiZMCXoGnxSkvZVnWCZ5Uo7iX.mp3
+SHA-256:       920952c66adbfb05a9649096fb8ab7e269646014362b6ae422be505dbbfdd510
+Read on:       2026-12-24
+
+What the page says
+  "Branky Beat by Grumplefunk is licensed under a (https://creativecommons.org/licenses/by/4.0) Attribution 4.0 International License ."
+  Released: Dec 25, 2024
+  AI generated?: No
+
+Copyright field inside the file: none
+
+Checked elsewhere on 2026-12-24
+  The artist page says "I make music for fun. Use it for anything you like, I would be honored." Nothing about this artist was found outside the archive.
+
+Changes made for the game: re-encoded, volume adjusted, silence trimmed, quiet start shortened.

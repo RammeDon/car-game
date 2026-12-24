@@ -71,6 +71,100 @@
   "lufs": -14.0
  },
  {
+  "id": "club-diver",
+  "title": "Club Diver",
+  "artist": "Kevin MacLeod",
+  "licence": "CC BY 4.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by/4.0/",
+  "pageUrl": "https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1200020",
+  "files": [
+   {
+    "src": "club-diver.webm",
+    "type": "audio/webm; codecs=\"opus\""
+   }
+  ],
+  "style": "techno",
+  "use": "home",
+  "uses": [
+   "home"
+  ],
+  "changes": "re-encoded, volume adjusted, silence trimmed",
+  "seconds": 142.58,
+  "bpm": 140.0,
+  "lufs": -14.1
+ },
+ {
+  "id": "drown-in-noise",
+  "title": "Drown in noise",
+  "artist": "Dancefloor is Lava",
+  "licence": "CC0 1.0",
+  "licenceUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "pageUrl": "https://freemusicarchive.org/music/Dancefloor_is_Lava/La_Boum_2020/Dancefloor_is_Lava_-_La_Boum_2020_-_04_Drown_in_noise/",
+  "files": [
+   {
+    "src": "drown-in-noise.webm",
+    "type": "audio/webm; codecs=\"opus\""
+   }
+  ],
+  "style": "techno",
+  "use": "home",
+  "uses": [
+   "home",
+   "finish"
+  ],
+  "drop": 82.19,
+  "changes": "re-encoded, volume adjusted, silence trimmed",
+  "seconds": 184.48,
+  "bpm": 140.0,
+  "lufs": -14.0
+ },
+ {
+  "id": "system-warning",
+  "title": "system warning",
+  "artist": "wekont",
+  "licence": "CC BY 4.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by/4.0/",
+  "pageUrl": "https://freemusicarchive.org/music/wekont/single/system-warning/",
+  "files": [
+   {
+    "src": "system-warning.webm",
+    "type": "audio/webm; codecs=\"opus\""
+   }
+  ],
+  "style": "techno",
+  "use": "home",
+  "uses": [
+   "home"
+  ],
+  "changes": "re-encoded, volume adjusted, silence trimmed",
+  "seconds": 157.54,
+  "bpm": 140.0,
+  "lufs": -14.0
+ },
+ {
+  "id": "irukandji",
+  "title": "Irukandji",
+  "artist": "Woopekken on Babbochjas",
+  "licence": "CC BY 3.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by/3.0/",
+  "pageUrl": "https://archive.org/details/onmp180",
+  "files": [
+   {
+    "src": "irukandji.webm",
+    "type": "audio/webm; codecs=\"opus\""
+   }
+  ],
+  "style": "techno",
+  "use": "home",
+  "uses": [
+   "home"
+  ],
+  "changes": "re-encoded, volume adjusted, silence trimmed, quiet start shortened, a middle part cut out",
+  "seconds": 206.67,
+  "bpm": 130.1,
+  "lufs": -14.0
+ },
+ {
   "id": "storm-chase",
   "title": "Storm Chase",
   "artist": "Grumplefunk",
@@ -142,15 +236,15 @@
   "lufs": -14.0
  },
  {
-  "id": "rumbling-roof",
-  "title": "Rumbling Roof",
-  "artist": "Soft and Furious",
-  "licence": "CC0 1.0",
-  "licenceUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
-  "pageUrl": "https://freemusicarchive.org/music/Soft_and_Furious/Dancing_in_the_closet/Soft_and_Furious_-_Dancing_in_the_closet_-_01_Rumbling_Roof/",
+  "id": "cyborg-ninja",
+  "title": "Cyborg Ninja",
+  "artist": "Kevin MacLeod",
+  "licence": "CC BY 4.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by/4.0/",
+  "pageUrl": "https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1600008",
   "files": [
    {
-    "src": "rumbling-roof.webm",
+    "src": "cyborg-ninja.webm",
     "type": "audio/webm; codecs=\"opus\""
    }
   ],
@@ -160,20 +254,20 @@
    "drive"
   ],
   "changes": "re-encoded, volume adjusted, silence trimmed",
-  "seconds": 299.7,
-  "bpm": 135.0,
+  "seconds": 180.06,
+  "bpm": 160.0,
   "lufs": -14.0
  },
  {
-  "id": "beachclub",
-  "title": "Beachclub",
-  "artist": "Michett",
+  "id": "blown-away",
+  "title": "Blown Away",
+  "artist": "Kevin MacLeod",
   "licence": "CC BY 4.0",
   "licenceUrl": "https://creativecommons.org/licenses/by/4.0/",
-  "pageUrl": "https://freemusicarchive.org/music/Michett/single/Beachclub/",
+  "pageUrl": "https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1200100",
   "files": [
    {
-    "src": "beachclub.webm",
+    "src": "blown-away.webm",
     "type": "audio/webm; codecs=\"opus\""
    }
   ],
@@ -183,20 +277,89 @@
    "drive"
   ],
   "changes": "re-encoded, volume adjusted, silence trimmed",
-  "seconds": 191.18,
-  "bpm": 130.0,
-  "lufs": -14.3
+  "seconds": 218.54,
+  "bpm": 170.0,
+  "lufs": -14.0
  },
  {
-  "id": "another-step-back",
-  "title": "Another Step Back",
-  "artist": "Of Far Different Nature",
+  "id": "kitty-flip",
+  "title": "Kitty Flip",
+  "artist": "Grumplefunk",
   "licence": "CC BY 4.0",
   "licenceUrl": "https://creativecommons.org/licenses/by/4.0/",
-  "pageUrl": "https://archive.org/details/another-step-back",
+  "pageUrl": "https://freemusicarchive.org/music/grumplefunk/single/kitty-flip/",
   "files": [
    {
-    "src": "another-step-back.webm",
+    "src": "kitty-flip.webm",
+    "type": "audio/webm; codecs=\"opus\""
+   }
+  ],
+  "style": "techno",
+  "use": "drive",
+  "uses": [
+   "drive"
+  ],
+  "changes": "re-encoded, volume adjusted, silence trimmed, a middle part cut out",
+  "seconds": 190.54,
+  "bpm": 175.0,
+  "lufs": -14.0
+ },
+ {
+  "id": "branky-beat",
+  "title": "Branky Beat",
+  "artist": "Grumplefunk",
+  "licence": "CC BY 4.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by/4.0/",
+  "pageUrl": "https://freemusicarchive.org/music/grumplefunk/single/branky-beat/",
+  "files": [
+   {
+    "src": "branky-beat.webm",
+    "type": "audio/webm; codecs=\"opus\""
+   }
+  ],
+  "style": "techno",
+  "use": "drive",
+  "uses": [
+   "drive"
+  ],
+  "changes": "re-encoded, volume adjusted, silence trimmed, quiet start shortened",
+  "seconds": 205.68,
+  "bpm": 144.0,
+  "lufs": -14.0
+ },
+ {
+  "id": "tinnitus-dance",
+  "title": "Tinnitus Dance",
+  "artist": "Dancefloor is Lava",
+  "licence": "CC0 1.0",
+  "licenceUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "pageUrl": "https://freemusicarchive.org/music/Dancefloor_is_Lava/La_Boum_2020/Dancefloor_is_Lava_-_La_Boum_2020_-_03_Tinnitus_Dance/",
+  "files": [
+   {
+    "src": "tinnitus-dance.webm",
+    "type": "audio/webm; codecs=\"opus\""
+   }
+  ],
+  "style": "techno",
+  "use": "drive",
+  "uses": [
+   "drive"
+  ],
+  "changes": "re-encoded, volume adjusted, silence trimmed, a middle part cut out",
+  "seconds": 206.5,
+  "bpm": 160.0,
+  "lufs": -14.0
+ },
+ {
+  "id": "heat-grind",
+  "title": "Heat Grind",
+  "artist": "TeknoAXE",
+  "licence": "CC BY 4.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by/4.0/",
+  "pageUrl": "https://teknoaxe.com/Link_Code_3.php?q=1743",
+  "files": [
+   {
+    "src": "heat-grind.webm",
     "type": "audio/webm; codecs=\"opus\""
    }
   ],
@@ -206,22 +369,22 @@
    "drive",
    "finish"
   ],
-  "drop": 22.64,
-  "changes": "re-encoded, volume adjusted, silence trimmed",
-  "seconds": 183.44,
-  "bpm": 169.0,
+  "drop": 64.01,
+  "changes": "re-encoded, volume adjusted, silence trimmed, quiet start shortened",
+  "seconds": 174.65,
+  "bpm": 180.0,
   "lufs": -14.0
  },
  {
-  "id": "crypt",
-  "title": "Crypt",
-  "artist": "Of Far Different Nature",
-  "licence": "CC BY 4.0",
-  "licenceUrl": "https://creativecommons.org/licenses/by/4.0/",
-  "pageUrl": "https://archive.org/details/another-step-back",
+  "id": "xteq-nasrex",
+  "title": "Xteq Nasrex",
+  "artist": "Sentna",
+  "licence": "CC BY 3.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by/3.0/",
+  "pageUrl": "https://archive.org/details/PSTRO2",
   "files": [
    {
-    "src": "crypt.webm",
+    "src": "xteq-nasrex.webm",
     "type": "audio/webm; codecs=\"opus\""
    }
   ],
@@ -230,9 +393,55 @@
   "uses": [
    "drive"
   ],
-  "changes": "re-encoded, volume adjusted, silence trimmed",
-  "seconds": 206.72,
-  "bpm": 180.0,
+  "changes": "re-encoded, volume adjusted, silence trimmed, quiet start shortened, a middle part cut out",
+  "seconds": 177.69,
+  "bpm": 143.5,
+  "lufs": -14.0
+ },
+ {
+  "id": "psychout",
+  "title": "Psychout",
+  "artist": "Computer Music All-stars",
+  "licence": "CC BY 4.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by/4.0/",
+  "pageUrl": "https://freemusicarchive.org/music/Computer_Music_All-Stars/CPlaylistsRandom/Psychout/",
+  "files": [
+   {
+    "src": "psychout.webm",
+    "type": "audio/webm; codecs=\"opus\""
+   }
+  ],
+  "style": "techno",
+  "use": "drive",
+  "uses": [
+   "drive"
+  ],
+  "changes": "re-encoded, volume adjusted, silence trimmed, quiet start shortened, a middle part cut out",
+  "seconds": 193.55,
+  "bpm": 140.0,
+  "lufs": -14.2
+ },
+ {
+  "id": "triple-10",
+  "title": "Triple 10 (Mr.Devo!'s hit it hard mix)",
+  "artist": "Ekim",
+  "licence": "CC BY 3.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by/3.0/",
+  "pageUrl": "https://archive.org/details/onmp201",
+  "files": [
+   {
+    "src": "triple-10.webm",
+    "type": "audio/webm; codecs=\"opus\""
+   }
+  ],
+  "style": "techno",
+  "use": "drive",
+  "uses": [
+   "drive"
+  ],
+  "changes": "re-encoded, volume adjusted, silence trimmed, a middle part cut out",
+  "seconds": 221.15,
+  "bpm": 140.0,
   "lufs": -14.0
  },
  {

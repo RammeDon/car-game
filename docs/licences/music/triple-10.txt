@@ -1,0 +1,21 @@
+Triple 10 (Mr.Devo!'s hit it hard mix) by Ekim
+
+Licence:       CC BY 3.0, https://creativecommons.org/licenses/by/3.0/
+Page:          https://archive.org/details/onmp201
+File:          https://archive.org/download/onmp201/01_Ekim_Triple_10_Mr_Devo_s_hit_it_hard_mix.mp3
+SHA-256:       8e6d47b289eb27f5c75d8e9a84b2112269afefc4a0def681682d2d884e3deb67
+Read on:       2026-12-24
+
+What the page says
+  licenseurl: http://creativecommons.org/licenses/by/3.0/
+  Item: Ekim-Triple 10-The Battle [onmp201]
+  Released: 2012-06-22
+  Put online: 2012-06-22 15:56:11
+  Description: These are the remixes from Ekim's debut release on the ON-Mix music label. Remixes made by Mr. DeVo!, Stupid Bitch, Woopekken on Babbochjas. Very hard to keep your feet on the ground. Produced by Mr.DeVo!
+
+Copyright field inside the file: c2012
+
+Checked elsewhere on 2026-12-24
+  Put online by the net label itself (ON-Mix, Sneek, the Netherlands), which has a collection of its own on archive.org; the file names the label as publisher and says "c2012" with no terms beside it, which goes with a Creative Commons licence. Nothing is said about samples, for or against. Nothing about this song was found outside the archive. Mr.Devo! is the label's own producer, and Ekim's first record came out there too.
+
+Changes made for the game: re-encoded, volume adjusted, silence trimmed, a middle part cut out.
