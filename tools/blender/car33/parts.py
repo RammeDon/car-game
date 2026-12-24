@@ -11,7 +11,7 @@ def wheel():
     """8 x 16 rim: sixteen straight, thin spokes, all alike, from a small hub to the edge of the rim."""
     tyre(RW, S.TYRE / 2, n=36); sp = []; f = np.linspace(0, 1, 9)
     for k in range(16): a = 2 * math.pi * k / 16; r = .046 + .139 * f; y = .0600 + .0270 * f ** 1.8; sp.append(bar(np.stack([np.sin(a) * r, y, np.cos(a) * r], 1), .0062 + .0014 * (1 - f) + .0030 * smooth(.86, 1, f), .0100 - .0030 * f, .5, 10))
-    hub = lathe([(.0270, .0580), (.0290, .0700), (.0330, .0725), (.0420, .0715), (.0500, .0690), (.0620, .0660), (.0640, .0560), (.0640, .0340)], 40); add('rim', cat(barrel(.0990), hub, *sp), 'rim_white')
+    hub = lathe([(.0270, .0580), (.0290, .0700), (.0330, .0725), (.0420, .0715), (.0500, .0690), (.0620, .0660), (.0640, .0560), (.0640, .0340)], 40); add('rim', cat(barrel(.0990), hub, *sp, words(RW, S.TYRE / 2)), 'rim_white')
     cap, em = centre(.0735, .0240, .037); holes = brake(.160, colour='red', pots=2); add('nuts', cat(nuts(5, .0510, .0665, 18), em), 'steel'); add('disc_holes', cat(holes[0], cap), 'black_plastic'); legs(.44, (-.018, -.190, .312), 'yellow'); cups(S, caster(S), (-.018, -.190, .312))
 
 def wing():

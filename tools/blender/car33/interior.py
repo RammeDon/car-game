@@ -23,13 +23,13 @@ def dash(c):
     rd += [put(cat(disc(.0155, .010, 22), disc(.0115, .021, 22)), .062, -.295), bottle(-.700, .085, .330), bottle(-.700, -.085, .330)]; tg.append(on(tube([(0, 0, .004), (0, .006, .014), (0, .016, .028)], [.0028, .0030, .0046], 9), -.010, -.298)); sw.append(put(NUT, -.010, -.298)); sw += [on(box(0, 0, .006, .052, .026, .006, .002, 1), -.075, -.296)]
     for y in (-.585, .585): sw.append(facing(lathe([(.0, .004), (.012, .008), (.026, .006), (.034, .010), (.038, .006), (.039, -.004)], 26), .492, y, .815))
     add('switches', cat(*sw), 'black_gloss'); add('toggles', cat(*tg), 'alu'); add('red_bits', cat(*rd), 'red'); add('switch_marks', cat(*wh), 'white')
-    c.levers((.230, .100, .222, .128, .900), (.080, .042, .136, .056, .805)); shift(('levers', 'knobs'), 0, 0, -.076); c.pedals(.780, .262); shift(('pedals',), 0, 0, -.052); add('int_mirror_body', cat(box(.180, 0, 1.166, .020, .22, .048, .009, 3), tube([(.185, 0, 1.180), (.150, 0, 1.222)], .006, 8)), 'black_plastic'); add('int_mirror', box(.1690, 0, 1.166, .002, .206, .038, .0008), 'mirror')
+    c.levers((.230, .100, .222, .128, .900), (.080, .042, .136, .056, .805)); shift(('levers', 'knobs'), 0, 0, -.076); c.pedals(.780, .262); shift(('pedals',), 0, 0, -.052); add('int_mirror_body', cat(box(.180, 0, 1.150, .020, .22, .048, .009, 3), tube([(.185, 0, 1.164), (.140, 0, 1.222)], .006, 8)), 'black_plastic'); add('int_mirror', box(.1690, 0, 1.150, .002, .206, .038, .0008), 'mirror')
 def curve_rows(H, n):
     """More rows between a few cross sections, along a smooth line."""
     H = np.array(H); from scipy.interpolate import PchipInterpolator; t = np.linspace(0, 1, len(H)); return PchipInterpolator(t, H)(np.linspace(0, 1, n))
 
 def build():
-    c = Cabin(S, [S.f_wind, S.f_rear, S.f_gF, S.f_gR], WHEEL, .37, -.012, DZ); c.lining([[(.790, .25), (.790, .790), (-.625, .872), (-.625, .28)], [(-.660, .28), (-.660, .872), (-1.05, .896), (-1.00, .745), (-.915, .55), (-.900, .30)]], foot=.878)
+    c = Cabin(S, [(S.f_wind, .033), (S.f_rear, .036), (S.f_gF, .020), (S.f_gR, .021)], WHEEL, .37, -.012, DZ); c.lining([[(.790, .25), (.790, .790), (-.625, .872), (-.625, .28)], [(-.660, .28), (-.660, .872), (-1.05, .896), (-1.00, .745), (-.915, .55), (-.900, .30)]], foot=.878)
     add('door_cards', cat(*c.cards, bar([(.42, .738, .47), (.10, .732, .463), (-.30, .738, .47)], .0050, .013, .7, 8, up=(0, 1, 0))).both(), 'carbon'); st = lambda x, z: bar(curve([(x + .02, .755, z - .012), (x, .728, z), (x - .15, .725, z + .004), (x - .17, .755, z - .008)], 12), .011, .003, .6, 8, up=(0, 1, 0)).both(); add('sills_top', fewer(c.shelf(.600, -1.32, 22.0), 6, .0005, 3), 'dash'); add('door_strap', st(.16, .645), 'red')
     dash(c); c.steering(2, flat=.022); c.cage(-.490, 6.65, (-1.330, .490, .640), cant_u=(8.4, 10.6), header=(.050, .068, .078), foot_x=.600, foot_y=.688); sh = c.seats('seat_grey'); c.people(sh, ATLAS)
     # Low seats need the feet a little higher: everything in front of the knees is lifted

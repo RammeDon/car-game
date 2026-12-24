@@ -91,5 +91,6 @@ PAINTED = {'a0': (f_arch(0), None), 'a1': (f_arch(1), None), 'band': (f_band, 'b
     'l1': (line(f_door), 'black_plastic'), 'l2': (line(f_doorr), 'black_plastic'), 'l3': (line(f_bonnet), 'black_plastic'), 'l4': (line(f_bumpF), 'black_plastic'), 'l5': (line(f_bumpR), 'black_plastic'), 'l6': (line(f_boot), 'black_plastic')}
 # ---- For livery and crew: free places of the atlas in pixels, colours of this car ----
 ATLAS = {'L': (20, 10, 1080, 380), 'R': (2672, 1090, 1080, 380), 'tagL': (3300, 12, 440, 90), 'tagR': (3300, 108, 440, 90), 'page': (3780, 2620, 250, 170)}
-MATERIALS = {'rim_titan': {'color': [.235, .240, .250], 'roughness': .34, 'metalness': .85}, 'suit': {'color': [.52, .52, .50], 'roughness': .94, 'metalness': 0}}
+MATERIALS = {'mark_white': {'color': [.60, .60, .58], 'roughness': .72, 'metalness': 0}, 'rim_titan': {'color': [.235, .240, .250], 'roughness': .34, 'metalness': .85}, 'suit': {'color': [.52, .52, .50], 'roughness': .94, 'metalness': 0}}
 STEERING = {'at': [.37, .880, .340], 'tilt': .38}
+VIEWS = {'doorin': ((-.255, .37, 1.150), (.45, .80, .78), 42), 'foot': ((-.255, .37, 1.150), (.45, -.35, .64), 42), 'head': ((-.255, .37, 1.150), (.06, .10, 1.335), 40), 'headR': ((-.255, .37, 1.150), (.02, -.42, 1.325), 40), 'pillar': ((-.255, .37, 1.150), (.10, .50, 1.27), 40)}
