@@ -103,7 +103,7 @@ export class Limiter {
  */
 export class Master {
   /** Gains right now, 1 = untouched. */ car = 1; all = 1; private limiter: Limiter; private power = 0; private tops = new Float32Array(4); private at = 0; private music: number; private down: number; private up: number;
-  /** Effective level of the music from which the car makes room, and the ceiling for everything. */ static readonly LOUD = 0.115; static readonly TOP = 0.96;
+  /** Effective level of the music from which the car makes room, and the ceiling for everything. */ static readonly LOUD = 0.095; static readonly TOP = 0.96;
   constructor(private sr: number, block = 128) { const near = (sec: number) => 1 - Math.exp(-block / (sr * sec)); this.limiter = new Limiter(sr, Master.TOP, 0.004, 0.4); this.music = near(1.2); this.down = near(0.4); this.up = near(3); }
   /** What the limiter does right now, 1 = nothing. */ get lim(): number { return this.limiter.gain; }
   /** One block. An input that is missing is silent, one with a single channel goes to both sides. */
