@@ -18,8 +18,8 @@ const OUTSIDE: Partial<SoundState> = { ...FULL, speed: 40, slipL: 9, slipR: 9, l
 function beat(): Stereo { const x = new Float32Array(N); let s = 7; for (let i = 0; i < N; i++) { const t = i / SR % (60 / 140), h = (i / SR + 30 / 140) % (60 / 140); s = (s * 48271) % 2147483647; x[i] = Math.sin(2 * Math.PI * (52 * t + 9 * (1 - Math.exp(-t * 28)))) * Math.exp(-t * 9) + 0.35 * Math.tanh(4 * Math.sin(2 * Math.PI * 55 * i / SR)) * Math.min(1, t * 9) + 0.25 * (s / 1073741823 - 1) * Math.exp(-h * 60); } return scale([x, x.slice()], 10 ** ((-14 - loudness(x, x)) / 20)); }
 function song(id: string, at: number): Stereo { const b = execFileSync('ffmpeg', ['-v', 'error', '-ss', String(at), '-t', String(SEC), '-i', `public/assets/music/${id}.webm`, '-ac', '2', '-ar', String(SR), '-f', 'f32le', '-'], { maxBuffer: 1 << 26 }), f = new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); return [0, 1].map(c => Float32Array.from({ length: N }, (_, i) => f[2 * i + c] || 0)) as Stereo; }
 /** What `Master` makes of them. The first three seconds are left out of all but the peak: there it settles. `swing` is the most the loudness moves within half a second. */
-function mix(c: Stereo, m: Stereo): { out: Stereo; top: number; low: number; swing: number; car: number; all: number; gains: number[] } {
-  const q = new Master(SR), out: Stereo = [new Float32Array(N), new Float32Array(N)], gains: number[] = [], cut = (x: Stereo, i: number) => x.map(v => v.subarray(i, i + 128)); let low = 1, swing = 0, top = 0;
+function mix(c: Stereo, m: Stereo, yields = 1): { out: Stereo; top: number; low: number; swing: number; car: number; all: number; gains: number[] } {
+  const q = new Master(SR); q.yields = yields; const out: Stereo = [new Float32Array(N), new Float32Array(N)], gains: number[] = [], cut = (x: Stereo, i: number) => x.map(v => v.subarray(i, i + 128)); let low = 1, swing = 0, top = 0;
   for (let i = 0; i < N; i += 128) { q.mix(cut(c, i), cut(m, i), out[0].subarray(i, i + 128), out[1].subarray(i, i + 128)); if (i > 3 * SR) { gains.push(q.lim * q.all); low = Math.min(low, q.lim); } }
   for (let i = 0, w = Math.floor(SR / 256); i + w < gains.length; i += 8) { const p = gains.slice(i, i + w); swing = Math.max(swing, dB(Math.max(...p) / Math.min(...p))); } for (const x of out) for (const v of x) top = Math.max(top, Math.abs(v)); return { out, top, low: dB(low), swing, car: dB(q.car), all: dB(q.all), gains };
 }
@@ -39,5 +39,8 @@ describe('engine and music together', () => {
   it.skipIf(!canRead)('S28 a crash on top is held below the ceiling, and the music is back within a second', () => {
     let s = 3; const pick = new Picker(bank as Bank, () => (s = (s * 48271) % 2147483647) / 2147483647), hit = mixdown(pick.hit('rock', 14, 0).voices.map(v => ({ ...v, delay: v.delay + 4 })), SEC, 0.8), base = car('car17', OUTSIDE); expect(peak(hit)).toBeGreaterThan(0.4);
     for (const [id, m] of songs) { const M = scale(m, VOL * driveGain(2)), r = mix(knee(add(base, hit)), M), q = mix(base, M), at = (g: number[], sec: number) => dB(g[Math.floor((sec - 3) * SR / 128)]); expect(r.top, id).toBeLessThanOrEqual(0.9601); expect(r.low, id).toBeGreaterThan(-6.5); expect(Math.abs(at(r.gains, 6.5) - at(q.gains, 6.5)), id).toBeLessThan(1); if (process.env.SAY) console.log(id, 'crash: low', r.low.toFixed(1), 'later', at(r.gains, 6.5).toFixed(1), 'without', at(q.gains, 6.5).toFixed(1)); }
+  });
+  it('S29 a car that stands is not turned down by loud music, in the garage or at the start line, and still nothing clips or pumps', () => {
+    const c = car('car17', FULL); for (const [id, m] of songs) for (const g of [VOL, VOL * driveGain(2), driveGain(2)]) { const r = mix(c, scale(m, g), 0); expect(r.car, id).toBeCloseTo(0, 5); expect(r.top, id).toBeLessThanOrEqual(0.9601); expect(r.swing, `${id} ${g}`).toBeLessThan(g > 1 ? 2.5 : 1); if (g === VOL) expect(r.low, id).toBeGreaterThan(-0.1); }
   });
 });

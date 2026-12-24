@@ -6,9 +6,10 @@ class CarProcessor extends AudioWorkletProcessor {
   process(_i: Float32Array[][], out: Float32Array[][]): boolean { const o = out[0]; this.synth.render(o[0], o[1] ?? o[0]); return true; }
 }
 registerProcessor('car-synth', CarProcessor);
-/** Input 0 is the car with all crashes, input 1 the music. */
+/** Input 0 is the car with all crashes, input 1 the music. A message says how much the car makes room for loud music, 0-1. */
 class MasterProcessor extends AudioWorkletProcessor {
   private master = new Master(sampleRate);
+  constructor() { super(); this.master.yields = 0; this.port.onmessage = e => { this.master.yields = e.data as number; }; }
   process(inp: Float32Array[][], out: Float32Array[][]): boolean { const o = out[0]; this.master.mix(inp[0], inp[1], o[0], o[1] ?? o[0]); return true; }
 }
 registerProcessor('master', MasterProcessor);
