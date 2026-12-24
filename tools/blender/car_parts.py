@@ -4,6 +4,7 @@ from scipy.interpolate import LinearNDInterpolator
 from carlib import *
 from car_shape import *
 from car_body import EX, notched, paint_uv, fs, rs
+import car_brand
 flat_uv = lambda P, N, U: np.tile([[.985, .30]], (len(P), 1))   # plain body colour patch of the livery atlas
 _B = sheet(body_ctrl(), 6, 5, flare).P.reshape(-1, 3); _G = sheet(green_ctrl(), 6, 6).P.reshape(-1, 3)
 _t = _B[_B[:, 2] > .66]; _top = LinearNDInterpolator(_t[:, :2], _t[:, 2]); _s = _B[(_B[:, 1] > .60) & (_B[:, 2] < .97) & (np.abs(_B[:, 0]) < 2)]; _side = LinearNDInterpolator(_s[:, [0, 2]], _s[:, 1])
@@ -34,7 +35,7 @@ def wheel():
     for k in range(ns):
         pol = [(-.0125, .050), (.0125, .050), (.0095, .118), (.0165, .186), (-.0165, .186), (-.0095, .118)]; s = extrude(pol, .040, .062, .0045); r = np.hypot(s.P[..., 0], s.P[..., 2]); P = s.P.copy(); P[..., 1] += smooth(.05, .19, r) * .026; sp.append(Soup(P, s.N, s.U).rot('y', 360 * k / ns))
     hub = lathe([(.0, .070), (.030, .070), (.034, .066), (.036, .058), (.036, .058), (.058, .062), (.066, .058), (.070, .040), (.070, .0)], 32); nuts = ring(lathe([(0, .078), (.0075, .078), (.0095, .075), (.0095, .056)], 6).move(.049, 0, 0), 5)
-    add('rim', cat(barrel, lip, hub, *sp), 'gold'); add('nuts', cat(nuts, lathe([(0, .0735), (.024, .0735), (.028, .070)], 24)), 'steel')
+    add('rim', cat(barrel, lip, hub, *sp), 'gold'); add('nuts', cat(nuts, lathe([(0, .0735), (.024, .0735), (.028, .070)], 24), car_brand.cap()), 'steel')
     # Brake: vented disc with bell and a four-pot caliper (left side, mirrored in the game)
     disc = cat(lathe([(.075, .034), (.075, .034), (.152, .034), (.152, .034), (.152, .024), (.152, .024), (.080, .024)], 40), lathe([(.080, .018), (.080, .018), (.152, .018), (.152, .018), (.152, .008), (.152, .008), (.075, .008)], 40), lathe([(.0, .050), (.055, .050), (.072, .046), (.076, .034), (.076, .008)], 28)); holes = ring(lathe([(0, .0346), (.0035, .0346)], 6).move(.10, 0, 0) + lathe([(0, .0346), (.0035, .0346)], 6).move(.125, 0, .02) + lathe([(0, .0346), (.0035, .0346)], 6).move(.14, 0, -.03), 12)
     add('disc', disc, 'steel'); add('disc_holes', holes, 'black_plastic')
@@ -129,7 +130,7 @@ def trim():
     add('floor', cat(notched(-.875, .120, -.75, .75, .19, .24, -.100, .100, .300), box(.4975, 0, .215, .755, 1.50, .05), box(.126, 0, .270, .012, .24, .08), box(1.27, 0, .36, .80, .74, .30), box(-1.27, 0, .435, .80, .78, .23), box(-1.27, .070, .275, .34, .27, .13, .045), tube([(-1.27, .19, .285), (-1.27, .38, .300)], .045, 10), box(-.980, .225, .290, .06, .33, .07, .010), box(-.980, -.285, .290, .06, .21, .07, .010), box(-1.630, .120, .300, .06, .54, .05, .010),
         box(1.80, 0, .30, .50, 1.20, .16), box(-1.84, 0, .418, .48, 1.20, .016), box(-1.86, .160, .325, .50, .88, .17, .040), box(-1.80, -.632, .330, .36, .012, .16), box(-2.10, .065, .235, .22, .97, .05), *[extrude([(-1.95, .20), (-2.19, .215), (-2.19, .30), (-1.95, .28)], y - .004, y + .004, 0) for y in (-.34, -.12, .12, .34)]), 'black_plastic')
 
-def build(): wheel(); suspension(); aero(); lamps(); trim(); place()
+def build(): wheel(); suspension(); aero(); lamps(); trim(); car_brand.marks(flat_uv); place()
 
 def place():
     """Studio only: copies of the wheel assembly at all four corners. The game does this at run time."""
