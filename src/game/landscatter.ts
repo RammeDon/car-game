@@ -22,9 +22,9 @@ const WOODS: Record<'touge' | 'hellas' | 'midvinter', Wood> = {
   } },
   // Single pines, olives in groves, thorny scrub everywhere, all of it kept off by goats and rock
   hellas: { step: 4.4, reach: 420, far: [0.34, 0.20], from: 2.4, pick: ({ x, z, e, near, drop, steep, R }) => {
-    const wood = clamp(0.14 + 0.95 * vnoise(x / 140, z / 140, 41) + 0.35 * vnoise(x / 45, z / 45, 42)), grove = vnoise(x / 80, z / 80, 44) > 0.32 && steep < 0.35, t = R(); if (!near) return R() < 0.05 + 0.50 * wood ? pine(R, FARS, 0.38, 0.68) : R() < 0.72 ? pine(R, SMALLS, 0.08, 0.28) : null;
+    const wood = clamp(0.14 + 0.95 * vnoise(x / 140, z / 140, 41) + 0.35 * vnoise(x / 45, z / 45, 42)), grove = vnoise(x / 80, z / 80, 44) > 0.32 && steep < 0.35, t = R(); if (!near) return R() < 0.04 + 0.40 * wood ? pine(R, FARS, 0.30, 0.54) : R() < 0.72 ? pine(R, SMALLS, 0.08, 0.28) : null;
     if (e < SMALL) return t < (drop ? 0.10 : 0.16) ? pine(R, SMALLS, 0.12, 0.34) : null; if (steep > 1.0) return t < 0.10 ? pine(R, SMALLS, 0.12, 0.35) : null;
-    return t < 0.34 * wood * (drop && e < 24 ? 0.35 : 1) ? (R() < 0.38 ? pine(R, FIR, 0.35, 0.60) : pine(R, LAST, 0.45, 0.80)) : grove && t < 0.42 ? pine(R, TALL, 0.30, 0.48) : t > 0.78 ? pine(R, SMALLS, 0.12, 0.46) : null;
+    return t < 0.34 * wood * (drop && e < 24 ? 0.35 : 1) ? (R() < 0.38 ? pine(R, FIR, 0.30, 0.52) : pine(R, LAST, 0.34, 0.64)) : grove && t < 0.42 ? pine(R, TALL, 0.30, 0.48) : t > 0.62 ? pine(R, SMALLS, 0.10, 0.38) : null;
   } },
   // The forest of the first stage in January. Birches along the light, open white fields
   midvinter: { step: 3.3, reach: 320, far: [0.30, 0.17], from: 2.9, pick: ({ x, z, e, near, R }) => {
