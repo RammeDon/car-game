@@ -1,7 +1,9 @@
 import * as THREE from 'three/webgpu';
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import { BASE, tex } from './assets.ts';
+import type { Brand } from '../game/brands.ts';
 import { noiseAt } from './ground.ts';
+import { NeonSign } from './neonsign.ts';
 import { carShade, type N, U } from './shared.ts';
 import { attribute, cameraPosition, cross, dot, float, Fn, mat3, mix, normalize, positionWorld, reflector, smoothstep, step, texture, uniform, uv, varying, vec2, vec3, vec4 } from './tsl.ts';
 
@@ -10,10 +12,12 @@ export interface Angle { turn: number; lift: number; far: number; at: [number, n
 export const ANGLES: Record<string, Angle> = {
   title: { turn: 17, lift: 6.5, far: 6.6, at: [0, -0.12, 0], fov: 41, aside: 0 }, home: { turn: 27, lift: 4, far: 6.9, at: [0, 1.0, 0], fov: 38, aside: 1.55 },
   plan: { turn: -38, lift: 5, far: 6.7, at: [0, 0.88, 0], fov: 38, aside: 1.6 }, car: { turn: 56, lift: 1.5, far: 6.3, at: [0, 0.80, -0.1], fov: 36, aside: 1.65 },
-  music: { turn: 211, lift: 5, far: 6.8, at: [0, 0.88, 0], fov: 38, aside: 2.15 }, graphics: { turn: 28, lift: 6, far: 5.6, at: [0, 0.8, 0], fov: 38, aside: 2.4 }, options: { turn: 52, lift: 1.5, far: 3.5, at: [0.7, 0.42, 1.25], fov: 36, aside: 1.0 },
+  brands: { turn: 64, lift: 4, far: 5.9, at: [-1.7, 1.42, -0.1], fov: 40, aside: 0.15 }, music: { turn: 211, lift: 5, far: 6.8, at: [0, 0.88, 0], fov: 38, aside: 2.15 }, graphics: { turn: 28, lift: 6, far: 5.6, at: [0, 0.8, 0], fov: 38, aside: 2.4 }, options: { turn: 52, lift: 1.5, far: 3.5, at: [0.7, 0.42, 1.25], fov: 36, aside: 1.0 },
   tune: { turn: 47, lift: 2.5, far: 6.6, at: [0, 0.72, 0], fov: 38, aside: 0.35 }, setups: { turn: 47, lift: 2.5, far: 6.6, at: [0, 0.72, 0], fov: 38, aside: 0.35 }, name: { turn: 47, lift: 2.5, far: 6.6, at: [0, 0.72, 0], fov: 38, aside: 0.35 },
   stages: { turn: -24, lift: 7, far: 8.2, at: [0, 0.6, 0], fov: 42, aside: 0 }, records: { turn: 112, lift: 6, far: 7.0, at: [0, 0.8, 0], fov: 42, aside: 0 }, controls: { turn: -128, lift: 9, far: 7.0, at: [0, 0.6, 0], fov: 40, aside: 1.9 }, credits: { turn: 3, lift: 3, far: 7.4, at: [0, 1.35, -1], fov: 40, aside: 0 }, loading: { turn: 8, lift: 1.5, far: 4.6, at: [0, 0.75, 0], fov: 34, aside: 0 },
 };
+
+/** Where the sign of the maker hangs: behind the bonnet, seen from where one looks at cars. */ const SIGN = { at: [-4.7, 1.93, -0.55] as [number, number, number], turn: 62 * Math.PI / 180 };
 
 // Six groups of lamps, computed apart and only as brightness: tubes, the one that flickers, the town | neon, glow under the car, sodium lamps. Three share one map.
 
@@ -47,6 +51,8 @@ export class Garage {
   /** The town at the top of the ramp and the tube that is about to die. */ private city = uniform(0); private flick = uniform(0); private under = uniform(0);
   /** Rows: colour times strength of each group. */ private groups = [uniform(new THREE.Matrix3()), uniform(new THREE.Matrix3())];
 
+  /** The sign of the maker, hanging behind the car. */ private sign = new NeonSign(this.hue as N, this.neon as N);
+  maker(b: Brand): void { this.sign.show(b); }
   /** The colour of all neon, any CSS colour. Fades over in half a second. May be called before `load`. */
   tint(css: string): void { this.next.copy(light(css)); if (!this.on) this.hue.value.copy(this.next); }
 
@@ -74,7 +80,7 @@ export class Garage {
     const mirror = Fn(() => { const shift = turn.mul(mix(float(0.06), float(0.006), wet)), blur = mix(float(3.8), float(0.8), wet); let s: N = vec3(0); for (const [x, y] of [[0, 0], [0.004, 0.011], [-0.004, -0.011], [0.005, -0.006], [-0.005, 0.006]]) s = s.add(R.sample(flat.add(shift).add(vec2(x, y).mul(wet.oneMinus().mul(1.4).add(0.12)))).level(blur).xyz); return s.div(5); })();
     const look = normalize(cameraPosition.sub(positionWorld)), f = float(1).sub(look.y.max(0)).pow(5).mul(0.94).add(0.05), A = texture(floorA, at).xyz.mul(vec3(...S.floor_a)).mul(GA).mul(carShade(positionWorld).mul(0.35).add(0.65)), B = texture(floorB, at).xyz.mul(vec3(...S.floor_b)).mul(GB);
     const line = smoothstep(0.47, 0.53, seen.x).mul(0.80), dry = vec3(0.180, 0.179, 0.175).mul(texture(tiles, tile).z).mul(2).mul(seen.z.mul(2)), stone = mix(dry, vec3(0.34, 0.335, 0.32), line).mul(mix(float(1), float(0.5), wet)); part('floor', plain(stone.mul(A.add(B)).add(mirror.mul(f).mul(mix(float(0.34), float(1.12), wet)))));
-    this.street(); this.dust();
+    this.sign.group.position.set(...SIGN.at); this.sign.group.rotation.y = SIGN.turn; this.scene.add(this.sign.group); this.street(); this.dust();
   }
   /** Air: thin haze towards the far end, lit by what shines there. */
   private haze(c: N): N { const far = positionWorld.sub(cameraPosition).length(), back = smoothstep(2, -22, positionWorld.z); return mix(c, mix(this.hue.mul(this.neon).mul(0.020), vec3(...CITY).mul(this.city).mul(0.05), back).add(vec3(0.004, 0.006, 0.006).mul(this.cold)), smoothstep(4, 34, far).mul(0.45)); }
@@ -110,7 +116,7 @@ export class Garage {
   turn(x: number, y: number, dt: number): void { if (this.free) { this.spin += x * dt; this.tip = Math.max(-0.10, Math.min(0.75, this.tip + y * dt)); } }
   update(dt: number, cam: THREE.PerspectiveCamera): void {
     this.t += dt; this.on += dt; const o = this.on, t = this.t, strike = (a: number, seed: number) => o < a ? 0 : o < a + 0.5 ? (Math.sin((o - a) * 71 + seed) + Math.sin((o - a) * 113 + seed * 2) > 0.2 ? 0.75 : 0.06) : 1, near = (u: { value: number }, v: number, speed: number) => { u.value += (v - u.value) * Math.min(1, dt * speed); }, fall = (u: { value: number }, v: number) => { u.value = Math.max(u.value * Math.exp(-dt * 22), v); };
-    near(this.city, 1, 2.2); fall(this.neon, strike(0.30, 1)); fall(this.cold, strike(0.85, 4)); near(this.under, o > 1.0 ? 1 : 0, 3); near(this.warm, o > 0.6 ? 1 : 0, 2.6); this.hue.value.lerp(this.next, 1 - Math.exp(-dt / 0.16));
+    this.sign.update(dt); near(this.city, 1, 2.2); fall(this.neon, strike(0.30, 1)); fall(this.cold, strike(0.85, 4)); near(this.under, o > 1.0 ? 1 : 0, 3); near(this.warm, o > 0.6 ? 1 : 0, 2.6); this.hue.value.lerp(this.next, 1 - Math.exp(-dt / 0.16));
     // One tube never quite catches: a while of light, then a fit
     const fit = Math.sin(t * 0.61) + Math.sin(t * 0.27 + 2) > 0.55, spark = Math.sin(t * 47) + Math.sin(t * 73.3 + 1) + Math.sin(t * 11.7) > 0.4; fall(this.flick, o < 1.4 ? 0 : fit ? spark ? 0.9 : 0.05 : 0.8 + 0.05 * Math.sin(t * 90));
     const h = this.hue.value, [A, B] = this.groups, r = (c: number[], k: number) => c.map(v => v * k), a1 = r(TUBE, this.cold.value * GAIN.tube), a2 = r(TUBE, this.flick.value * GAIN.flick), a3 = r(CITY, this.city.value * GAIN.city), b1 = r([h.r, h.g, h.b], this.neon.value * GAIN.neon), b2 = r([h.r, h.g, h.b], this.under.value * GAIN.under), b3 = r(WARM, this.warm.value * GAIN.warm); A.value.set(...[...a1, ...a2, ...a3] as Parameters<THREE.Matrix3['set']>); B.value.set(...[...b1, ...b2, ...b3] as Parameters<THREE.Matrix3['set']>);

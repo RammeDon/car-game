@@ -1,5 +1,5 @@
 import { CARS, type CarInfo } from './cars.ts';
-import { Dial } from './dial.ts';
+import { Dial, FACES } from './dial.ts';
 import type { Note } from './layout.ts';
 import { type Crossing, signed } from './sectors.ts';
 
@@ -32,7 +32,7 @@ export class Hud {
   }
   dial!: Dial; private shown = '';
   /** The rev counter of the car that is driven. */
-  car(c: CarInfo): void { if (this.shown === c.id) return; this.shown = c.id; this.dial = new Dial(this.q('.dialbox'), c.gauge, c.neon); }
+  car(c: CarInfo): void { if (this.shown === c.id) return; this.shown = c.id; this.dial = new Dial(this.q('.dialbox'), c.gauge, c.neon, { ...FACES[c.brand.id], emblem: c.brand.emblem }); }
   show(on: boolean): void { this.q('.hud').hidden = !on; }
   /** The list under the clock: driven sectors with gain or loss, then what there is to beat. */
   sectors(done: { time: number; gain: number | null }[], rival: number[] | null, count: number): void {
