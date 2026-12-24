@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { Fn, If, float, fract, min, mix, normalWorld, positionWorld, screenCoordinate, shadow, smoothstep, step, texture, vec2, vec4 } from './tsl.ts';
+import { Fn, If, float, fract, ivec2, min, mix, normalWorld, positionWorld, screenCoordinate, shadow, smoothstep, step, texture, vec2, vec4 } from './tsl.ts';
 import { common, type N, U } from './shared.ts';
 
 class LwLight extends THREE.Object3D { target = new THREE.Object3D(); shadow!: THREE.DirectionalLightShadow; castShadow = true; }
@@ -62,7 +62,14 @@ export class StageShadowNode extends (THREE as unknown as { ShadowBaseNode: new 
   renew(): void { this.last.set(1e9, 0, 0); }
   /** Share of sunlight reaching a point in the air, 0 or 1 softened by the map filter. The map of the whole forest is fine enough for that. Usable once it has been drawn. */
   airLight(p: N): N { const s = this.maps[2].light.shadow, c = common(s.matrix).mul(vec4(p, 1)); return texture((s.map as unknown as { depthTexture: THREE.DepthTexture }).depthTexture, vec2(c.x, c.y.oneMinus())).compare(c.z.sub(0.0012)); }
+  /** The same for the corners of something, soft over a metre and a half: for what is so far away or so soft that one answer per corner is enough. May be asked for before the map exists, until then everything is in the sun. */
+  cornerLight(p: N): N {
+    const s = this.maps[2].light.shadow, t = texture(this.blank), c = common(s.matrix).mul(vec4(p, 1)).toVar(), at = vec2(c.x, c.y.oneMinus()).toVar(), size = vec2(t.size()).toVar(), z = c.z.sub(0.0011); this.asked.push(t); let sum: N = float(0);
+    for (const [x, y] of [[-2.2, -1.1], [1.1, -2.2], [2.2, 1.1], [-1.1, 2.2]]) sum = sum.add(step(z, t.load(ivec2(at.mul(size).add(vec2(x, y)).clamp(vec2(0), size.sub(1)))).r)); const out = at.sub(0.5).abs(); return out.x.max(out.y).greaterThan(0.5).select(float(1), sum.mul(0.25));
+  }
+  private asked: { value: THREE.Texture }[] = []; private blank = new THREE.DepthTexture(1, 1);
   setup(builder: N): N {
+    if (builder.material.sunShare) return builder.material.sunShare; // knows for itself how much sun it gets
     if (this.maps[0].node === null) for (const m of this.maps) { const n = m.node = (shadow as N)(m.light, m.light.shadow), make = n.setupRenderTarget.bind(n); /* 16 bits are 4 cm of depth in the map of the whole forest and 4 mm around the car: half the memory, nothing to see */ n.setupRenderTarget = (...a: unknown[]) => { const r = make(...a); r.depthTexture.type = THREE.UnsignedShortType; return r; }; }
     const [car, near, far] = this.maps.map(m => m.node);
     return Fn((b: N) => {
@@ -74,6 +81,7 @@ export class StageShadowNode extends (THREE as unknown as { ShadowBaseNode: new 
     })();
   }
   updateBefore(): void {
+    const far = this.maps[2].light.shadow.map as unknown as { depthTexture: THREE.DepthTexture } | null; if (this.asked.length && far) { for (const t of this.asked) t.value = far.depthTexture; this.asked.length = 0; }
     const parent = this.sun.parent; if (!parent) return;
     for (const { light } of this.maps) if (!light.parent) { parent.add(light); parent.add(light.target); }
   }

@@ -50,7 +50,7 @@ class Matt extends (THREE as unknown as { LightingModel: new () => { start(b: N)
  * of the lens turns them all white. Unless it is `glossy`, it takes the light of the sky from nine numbers instead of several lookups per pixel.
  */
 export class RoughMaterial extends THREE.MeshStandardNodeMaterial {
-  shine: N = 0.2; glossy = false; /** Fine and busy, like needles: its shadows make do with fewer samples. */ leafy = false;
+  shine: N = 0.2; glossy = false; /** Fine and busy, like needles: its shadows make do with fewer samples. */ leafy = false; /** Share of the sun it gets, if it does not ask the shadow maps pixel by pixel. */ sunShare: N = null;
   setupSpecular(): void { const s = float(this.shine).toVar(), f = vec3(0.04).mul(s); specularColor.assign(f); specularColorBlended.assign(f); specularF90.assign(s); }
   setupLightingModel(): N { return this.glossy ? (super.setupLightingModel as () => N)() : new Matt(this.shine); }
   /** Without the extra roughness three.js gives to edges of polished things. */

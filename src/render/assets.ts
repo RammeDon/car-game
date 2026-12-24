@@ -92,7 +92,7 @@ export async function loadGround(size: number, progress: Progress, layers: strin
   }));
   if (into) { if (into.a.userData.packed) into.a.dispose(); /* nothing can be written into a packed one: a new one takes its place */ into.a.needsUpdate = into.b.needsUpdate = true; await packer?.(into.a); return into; }
   const mk = (d: Uint8Array, srgb: boolean, name: string) => { const t = new THREE.DataArrayTexture(d as never, size, size, n); t.name = name; t.format = THREE.RGBAFormat; t.type = THREE.UnsignedByteType; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; return once(t); };
-  const a = mk(A, true, 'ground-a'); await packer?.(a); return { a, /* relief, roughness and shade have nothing to do with each other and would lose too much */ b: mk(B, false, 'ground-b') };
+  const a = mk(A, true, 'ground-a'); await packer?.(a); return { a, /* relief, roughness and shade have nothing to do with each other and would lose too much */ b: Object.assign(mk(B, false, 'ground-b'), { anisotropy: 4 }) };
 }
 
 /** Several colour pictures as layers of one texture, all brought to the same size. */

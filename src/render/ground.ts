@@ -12,6 +12,8 @@ export function setNoise(n: THREE.Texture): void { noise = n; }
 export const noiseAt = (p: N): N => texture(noise, p);
 
 export interface Layer { a: N; b: N }
+/** How much of the relief is worth looking up: beyond some forty metres a pixel covers so many bumps that only their average is left, and that can be had for next to nothing. */
+const relief = (): N => smoothstep(50, 36, positionWorld.sub(cameraPosition).length()).toVar();
 /** Below this weight a layer cannot be seen. */
 const SEEN = 0.004;
 /**
@@ -19,10 +21,12 @@ const SEEN = 0.004;
  * these reads is an expensive one (large pictures seen at a flat angle), and most places show one layer of six.
  */
 export function layer(i: number, p: N, scale: number, free: boolean, when?: N): Layer {
-  const q = p.mul(1 / scale).toVar(), dx = dFdx(q).toVar(), dy = dFdy(q).toVar(), w = when ?? float(1), s = (tx: THREE.Texture, u: N) => texture(tx, u).depth(i).grad(dx, dy), plain = (): N => vec4(0.5, 0.5, 0.6, 1);
-  if (!free) { const one = (tx: THREE.Texture): N => Fn(() => { const r = plain().toVar(); If(w.greaterThan(SEEN), () => { r.assign(s(tx, q)); }); return r; })().toVar(); return { a: one(G.a), b: one(G.b) }; }
+  const q = p.mul(1 / scale).toVar(), dx = dFdx(q).toVar(), dy = dFdy(q).toVar(), w = when ?? float(1), s = (tx: THREE.Texture, u: N) => texture(tx, u).depth(i).grad(dx, dy), plain = (): N => vec4(0.5, 0.5, 0.6, 1), close = relief();
+  // Relief fades into its own average, the smallest version of the picture
+  const both = (tx: THREE.Texture, r: N, read: () => N): void => { if (tx !== G.b) { r.assign(read()); return; } If(close.greaterThan(0), () => { r.assign(read()); }); If(close.lessThan(1), () => { r.assign(mix(texture(tx, q).depth(i).level(9), r, close)); }); };
+  if (!free) { const one = (tx: THREE.Texture): N => Fn(() => { const r = plain().toVar(); If(w.greaterThan(SEEN), () => { both(tx, r, () => s(tx, q)); }); return r; })().toVar(); return { a: one(G.a), b: one(G.b) }; }
   const k = noiseAt(p.mul(0.021 + i * 0.0017)).x.mul(9).toVar(), f = fract(k), ia = floor(k), off = (n: N) => vec2(n.mul(3.17).sin(), n.mul(7.31).sin()).mul(0.5).add(n.mul(0.37)), oa = q.add(off(ia)).toVar(), ob = q.add(off(ia.add(1))).toVar(), t = smoothstep(0.25, 0.75, f).toVar();
-  const two = (tx: THREE.Texture): N => Fn(() => { const r = plain().toVar(); If(w.greaterThan(SEEN), () => { r.assign(vec4(0)); If(t.lessThan(0.99), () => { r.addAssign(s(tx, oa).mul(t.oneMinus())); }); If(t.greaterThan(0.01), () => { r.addAssign(s(tx, ob).mul(t)); }); r.divAssign(t.lessThan(0.99).select(t.oneMinus(), float(0)).add(t.greaterThan(0.01).select(t, float(0)))); }); return r; })().toVar(); return { a: two(G.a), b: two(G.b) };
+  const two = (tx: THREE.Texture): N => Fn(() => { const r = plain().toVar(); If(w.greaterThan(SEEN), () => { both(tx, r, () => { const v = vec4(0).toVar(); If(t.lessThan(0.99), () => { v.addAssign(s(tx, oa).mul(t.oneMinus())); }); If(t.greaterThan(0.01), () => { v.addAssign(s(tx, ob).mul(t)); }); return v.div(t.lessThan(0.99).select(t.oneMinus(), float(0)).add(t.greaterThan(0.01).select(t, float(0)))); }); }); return r; })().toVar(); return { a: two(G.a), b: two(G.b) };
 }
 export const lum = (c: N): N => dot(c, vec3(0.299, 0.587, 0.114));
 /** Weight layers by their height so stones stick out of dirt instead of cross-fading. */
