@@ -50,6 +50,8 @@ const cutoff = (u: N, size: N): N => {
 const olive = (c: N): N => mix(c, vec3(c.dot(vec3(0.3, 0.6, 0.1))).mul(vec3(1.0, 1.04, 0.80)), 0.30);
 /** Winter: how much snow lies on something that faces `up` (1 = straight up) at a place. Always 0 in the forests. */
 const SNOW = vec3(0.76, 0.82, 0.90);
+/** Snow lies on the outside of a branch, under the open sky: in the shade it is blue, not black. */
+const snowlit = (ao: N, white: N): N => mix(ao, ao.mul(0.45).add(0.50), white);
 const snowOn = (up: N, wp: N): N => mix(U.frost.x, U.frost.y, smoothstep(U.snowline.sub(80), U.snowline.add(30), wp.y)).mul(smoothstep(-0.10, 0.62, up.add(noiseAt(wp.xz.mul(0.23).add(wp.y.mul(0.31))).x.sub(0.5).mul(1.1)))).clamp(0, 1);
 /** Light that shines through leaves and needles when looking towards the sun. */
 function through(color: N, wp: N, amount: number): N {
@@ -69,7 +71,7 @@ function treeMaterials(kind: 'fir' | 'spruce' | 'larch', t: Record<string, THREE
   wood.colorNode = vec4(mix(mix(bark.xyz.mul(vec3(0.92, 0.86, 0.78)), vec3(0.075, 0.095, 0.022), moss), SNOW, snowOn(wn.y.sub(0.45), wp).mul(0.9)), 1); wood.normalNode = toView(wn); wood.roughnessNode = float(0.9); wood.aoNode = vc.x.mul(skyAt(wp.xz)).mul(U.ambient); if (fade) wood.maskNode = cut;
   leaf.positionNode = place(vc.y, 0.34); const c = texture(t[kind + '_twig'], uv()), tint = varying(ib().z), wl = varying(place(vc.y, 0)), age = vc.z;
   const full = c.xyz.mul(kind === 'larch' ? BARE(tint) : mix(vec3(0.36, 0.45, 0.44), vec3(0.54, 0.55, 0.42), tint)).mul(kind === 'fir' ? 1.05 : 0.95).mul(mix(float(0.75), float(1.12), age)).mul(vc.x.mul(0.62).add(0.38)), dapple = smoothstep(0.36, 0.62, noiseAt(vec2(wl.x.add(wl.z.mul(0.6)).mul(0.83), wl.y.add(wl.z.mul(0.35)).mul(0.71))).x).mul(0.62).add(0.46), col = (kind === 'larch' ? full : olive(full)).mul(dapple).toVar();
-  const white = snowOn(worldNormal().y.abs().mul(0.9).sub(0.12), wl).toVar(); leaf.colorNode = vec4(mix(col, SNOW, white), 1);  leaf.normalNode = toView(normalize(worldNormal())); leaf.roughnessNode = float(0.72); leaf.aoNode = vc.x.mul(vc.x.mul(0.4).add(0.6)).mul(0.82).add(0.18).mul(under(wl.xz)).mul(U.ambient); leaf.emissiveNode = through(col, wl, 0.60).mul(vc.x).mul(white.oneMinus()); leaf.maskNode = cut.and(c.w.greaterThan(cutoff(uv(), vec2(2048, 2048))));
+  const white = snowOn(worldNormal().y.abs().mul(0.9).sub(0.12), wl).toVar(); leaf.colorNode = vec4(mix(col, SNOW, white), 1);  leaf.normalNode = toView(normalize(worldNormal())); leaf.roughnessNode = float(0.72); leaf.aoNode = snowlit(vc.x.mul(vc.x.mul(0.4).add(0.6)).mul(0.82).add(0.18).mul(under(wl.xz)), white).mul(U.ambient); leaf.emissiveNode = through(col, wl, 0.60).mul(vc.x).mul(white.oneMinus()); leaf.maskNode = cut.and(c.w.greaterThan(cutoff(uv(), vec2(2048, 2048))));
   return { wood, leaf };
 }
 
@@ -92,7 +94,7 @@ function impostorMaterial(alb: THREE.Texture, nor: THREE.Texture, meta: Record<s
   const n = texture(nor, u).xyz.toVar(), nx = n.x.sub(0.5).mul(2), ny = n.y.sub(0.5).mul(2), nz = float(1).sub(nx.mul(nx)).sub(ny.mul(ny)).max(0.05).sqrt(), vr = varying(right), vf = varying(flat), wn = vr.mul(nx).add(vec3(0, ny, 0)).add(vf.mul(nz));
   const tint = varying(b.z), wp = varying(pos), bare = varying(step(11.5, kind)), col = c.xyz.mul(mix(mix(vec3(0.36, 0.45, 0.44), vec3(0.54, 0.55, 0.42), tint), BARE(tint), bare)).toVar(), vd = varying(d);
   // The cut-off varies with noise fixed to the tree, which breaks up solid outlines. Noise fixed to the screen would leave dots against the sky
-  const white = snowOn(wn.y.sub(0.02), wp).mul(n.z.mul(0.5).add(0.5)).toVar(); m.colorNode = vec4(mix(mix(olive(col), col, bare), SNOW, white).mul(smoothstep(0.02, 0.42, n.z).mul(0.62).add(0.38)), 1); m.maskNode = dither().lessThan(smoothstep(fadeU.x, fadeU.y, vd)).and(c.w.greaterThan(cutoff(u, vec2(2048, 512 * rows)))); m.normalNode = toView(normalize(wn)); m.roughnessNode = float(0.8); m.aoNode = n.z.mul(0.88).add(0.12).mul(under(wp.xz)).mul(U.ambient); m.emissiveNode = through(col, wp, 0.58).mul(n.z).mul(white.oneMinus()); return m;
+  const white = snowOn(wn.y.sub(0.02), wp).mul(n.z.mul(0.5).add(0.5)).toVar(); const deep = smoothstep(0.02, 0.42, n.z).mul(0.62).add(0.38); m.colorNode = vec4(mix(mix(olive(col), col, bare), SNOW, white).mul(mix(deep, deep.mul(0.35).add(0.65), white)), 1); m.maskNode = dither().lessThan(smoothstep(fadeU.x, fadeU.y, vd)).and(c.w.greaterThan(cutoff(u, vec2(2048, 512 * rows)))); m.normalNode = toView(normalize(wn)); m.roughnessNode = float(0.8); m.aoNode = snowlit(n.z.mul(0.88).add(0.12).mul(under(wp.xz)), white).mul(U.ambient); m.emissiveNode = through(col, wp, 0.58).mul(n.z).mul(white.oneMinus()); return m;
 }
 
 function cardMaterial(alb: THREE.Texture, nor: THREE.Texture): THREE.MeshStandardNodeMaterial {
