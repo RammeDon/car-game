@@ -70,7 +70,7 @@ export class Post {
   private shade(): N {
     const at = (u: N): N => { const d = this.depthTex.sample(u).level(0).x, q = U.invViewProj.mul(vec4(u.x.mul(2).sub(1), u.y.oneMinus().mul(2).sub(1), this.webgl ? d.mul(2).sub(1) : d, 1)); return q.xyz.div(q.w).sub(U.eye); }, full = vec2(this.depthTex.size());
     const f = Fn(() => {
-      const cell = screenCoordinate.xy.floor().toVar(), u = cell.mul(2).add(0.5).div(full).toVar(), p = at(u).toVar(), far = p.length().toVar(), out = vec4(1, far, 0, 1).toVar(); /* what lies far away gets none, and asks for none */
+      const cell = screenCoordinate.xy.floor().toVar(), /* this picture is half as large as the window, but the depth is as large as the scene was drawn, and that changes with the load of the card. Counted in its own pixels the shade would lie beside what throws it, as a ghost of the car up and to the left */ u = screenUV.mul(full).sub(0.5).floor().add(0.5).div(full).toVar(), p = at(u).toVar(), far = p.length().toVar(), out = vec4(1, far, 0, 1).toVar(); /* what lies far away gets none, and asks for none */
       If(far.lessThan(70), () => {
         const px = vec2(1).div(full), r1 = at(u.add(vec2(px.x, 0))).toVar(), l1 = at(u.sub(vec2(px.x, 0))).toVar(), b1 = at(u.add(vec2(0, px.y))).toVar(), t1 = at(u.sub(vec2(0, px.y))).toVar(), far1 = (q: N): N => q.sub(p).dot(q.sub(p));
         const dx = far1(r1).lessThan(far1(l1)).select(r1.sub(p), p.sub(l1)), dy = far1(t1).lessThan(far1(b1)).select(t1.sub(p), p.sub(b1)), n0 = normalize(dx.cross(dy)).toVar(), n1 = n0.mul(n0.dot(p).greaterThan(0).select(float(-1), float(1))).toVar();

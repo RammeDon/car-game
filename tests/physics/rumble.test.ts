@@ -26,9 +26,11 @@ it('R4 landing and gear changes knock', async () => {
 });
 it('R5 the slider: nothing at 0, more at 150 %, never beyond full', () => { for (const x of [0.02, 0.1, 0.4, 1, 3]) { expect(motor(x, 0)).toBe(0); expect(motor(x, 1)).toBeGreaterThan(x < 1 ? x : 0.9); expect(motor(x, 1.5)).toBeGreaterThanOrEqual(motor(x, 1)); expect(motor(x, 1.5)).toBeLessThanOrEqual(1); } expect(motor(0.005, 1)).toBe(0); });
 
-it('R6 grows with the revs, and hammers in the last tenth of the range', async () => {
-  const at = async (share: number) => { const sim = await Sim.create(new TestGround(5, 0)), c = sim.car, r = new Rumble(); keep.push(sim); c.reset(0, 0, 0, 0, 0); c.input.clutch = 1; c.input.throttle = 0.6; let sum = 0, n = 0; for (let i = 0; i < 90; i++) { Object.defineProperty(c.engine, 'rpm', { value: c.engine.p.idle + share * (c.engine.limiter - c.engine.p.idle), configurable: true }); const b = r.update(sim, 1 / 60); if (i > 40) { sum += b.low + b.high; n++; } } return sum / n; };
-  const v = []; for (const s of [0.1, 0.35, 0.6, 0.85, 0.96]) v.push(await at(s)); for (let i = 1; i < v.length; i++) expect(v[i]).toBeGreaterThan(v[i - 1] * 1.3); expect(v[0]).toBeLessThan(0.08); expect(v[3]).toBeLessThan(0.55); expect(v[4]).toBeGreaterThan(v[3] * 2.5);
+it('R6 the engine is not felt in the lower half of the rev counter, then grows exponentially up to the limiter', async () => {
+  const at = async (share: number) => { const sim = await Sim.create(new TestGround(5, 0)), c = sim.car, r = new Rumble(); keep.push(sim); c.reset(0, 0, 0, 0, 0); c.input.clutch = 1; c.input.throttle = 1; let sum = 0, n = 0; for (let i = 0; i < 90; i++) { Object.defineProperty(c.engine, 'rpm', { value: c.engine.p.idle + share * (c.engine.limiter - c.engine.p.idle), configurable: true }); const b = r.update(sim, 1 / 60); if (i > 40) { sum += b.low + b.high; n++; } } return sum / n; };
+  for (const s of [0, 0.2, 0.35, 0.49]) expect(motor((await at(s)) / 2, 1.5)).toBe(0);
+  const v = []; for (const s of [0.6, 0.7, 0.8, 0.9, 1]) v.push(await at(s)); for (let i = 1; i < v.length; i++) expect(v[i]).toBeGreaterThan(v[i - 1] * 1.8); /* every step is larger than the one before: exponential, not a straight line */ for (let i = 2; i < v.length; i++) expect(v[i] - v[i - 1]).toBeGreaterThan((v[i - 1] - v[i - 2]) * 1.5);
+  expect(v[2]).toBeLessThan(v[4] * 0.2); expect(v[4]).toBeGreaterThan(1.2);
 });
 it('R7 grows with the angle of a slide', async () => {
   const at = async (deg: number) => { const sim = await Sim.create(new TestGround(0, 0)), c = sim.car, r = new Rumble(); keep.push(sim); c.reset(0, 0, 0, 20, 3); for (let i = 0; i < 30; i++) sim.step(); let sum = 0, n = 0; for (let i = 0; i < 60; i++) { Object.defineProperty(c, 'driftAngle', { value: deg / 57.3, configurable: true }); const b = r.update(sim, 1 / 60); if (i > 30) { sum += b.low; n++; } } return sum / n; };

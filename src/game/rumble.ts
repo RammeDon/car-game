@@ -7,11 +7,15 @@ export interface Buzz { low: number; high: number; left: number; right: number }
 const ROAD: Record<string, [high: number, low: number]> = { packed: [0.16, 0.05], loose: [0.30, 0.11], mud: [0.07, 0.17], grass: [0.10, 0.20], forest: [0.14, 0.30], tarmac: [0.05, 0], ice: [0.015, 0], snow: [0.04, 0.09], deep: [0.03, 0.26] };
 /** How much of the road is left while nothing happens. Speed alone must not shake the hands. */
 const QUIET = 0.34;
+/** Share of the rev range, 0 at idle and 1 at the limiter, from which the engine is felt at all, and how steeply it grows from there: at three quarters of the scale a tenth, at nine tenths a third. */
+const FROM = 0.5, STEEP = 5;
+/** How much of the engine the hands get at a share of the rev range: nothing in the lower half, then exponentially up to 1 at the limiter. */
+export const pull = (u: number): number => { const x = Math.max(0, Math.min(1, (u - FROM) / (1 - FROM))); return (Math.exp(STEEP * x) - 1) / (Math.exp(STEEP) - 1); };
 /** A single knock: how hard at first, and how fast it is gone (seconds). */
 interface Kick { low: number; high: number; left: number; right: number; fade: number; /** Below zero: still to come. */ age: number }
 
 /**
- * Turns the car into vibration. The engine is the basis: it grows with the revs and goes wild in the last tenth before the limiter. A slide adds the more the
+ * Turns the car into vibration. The engine is the basis: it sets in at the middle of the rev counter and grows exponentially, so that the most of it comes right at the limiter. A slide adds the more the
  * further the car stands across. Every other cause has its own pattern: gravel tingles, locked brakes judder under the left trigger, spinning
  * wheels under the right one, gear changes and landings knock, a crash comes from the side that was hit. Knows no controller, so it can be tested alone.
  */
@@ -38,12 +42,12 @@ export class Rumble {
     }
     spin = Math.min(1, spin); lock = Math.min(1, lock); const k = Math.min(1, dt * 14); this.road[0] += (hi * pace * (0.7 + 0.6 * bump) - this.road[0]) * k; this.road[1] += (lo * pace * (0.4 + 1.1 * bump) - this.road[1]) * k;
     const E = c.engine, r = Math.max(0, Math.min(1.02, (E.rpm - E.p.idle) / (E.limiter - E.p.idle))), foot = c.input.throttle, wave = (hz: number) => Math.sin(this.t * 2 * Math.PI * hz); this.revs += (r - this.revs) * Math.min(1, dt * 22);
-    // The engine: hardly there at low revs, strong at the top. In the last tenth it hammers
-    const u = this.revs, load = 0.45 + 0.55 * foot, top = Math.max(0, Math.min(1, (u - 0.90) / 0.05)) * (foot > 0.2 ? 1 : 0.5), hammer = 0.72 + 0.28 * Math.sign(wave(24)), engLow = (0.015 + 0.20 * u ** 2.6) * load + top * hammer * 0.62, engHigh = (0.02 + 0.26 * u ** 2.0) * load + top * hammer * 0.70;
+    // The engine: silent up to the middle of the scale, then every bit more revs counts for more than the last, and only at the very top it is all there. There it hammers
+    const u = this.revs, load = 0.45 + 0.55 * foot, eng = pull(u) * load * (1 - 0.28 * Math.max(0, Math.min(1, (u - 0.93) / 0.05)) * (1 - Math.sign(wave(24)))), engLow = eng * 0.84, engHigh = eng * 0.98;
     // Across the road: the hands get the angle, from the first few degrees to a full slide
     const angle = c.wheels.some(w => w.contact) ? Math.max(0, Math.min(1, (Math.abs(c.driftAngle) - 0.05) / 0.70)) * Math.min(1, c.speed / 9) : 0; this.across += (angle - this.across) * Math.min(1, dt * 12); const A = this.across ** 0.85;
     const judder = 0.5 + 0.5 * Math.sign(wave(13)), chatter = 0.6 + 0.4 * wave(21), limit = E.cut && foot > 0.6 && c.shiftTimer <= 0 ? 1 : 0, drag = Math.min(1, sim.bodyScrape), o = this.out;
-    o.low = this.road[1] * QUIET + engLow + A * (0.62 + 0.10 * wave(9)) + slide * 0.05 * pace + lock * judder * 0.30 + drag * chatter * 0.45; o.high = this.road[0] * QUIET + engHigh + A * 0.42 + slide * 0.08 * pace + spin * chatter * 0.18 + lock * 0.16 + limit * judder * 0.38 + drag * 0.40; o.left = lock * judder * 0.75; o.right = spin * chatter * 0.65 + limit * judder * 0.55 + top * hammer * 0.35;
+    o.low = this.road[1] * QUIET + engLow + A * (0.62 + 0.10 * wave(9)) + slide * 0.05 * pace + lock * judder * 0.30 + drag * chatter * 0.45; o.high = this.road[0] * QUIET + engHigh + A * 0.42 + slide * 0.08 * pace + spin * chatter * 0.18 + lock * 0.16 + limit * judder * 0.38 + drag * 0.40; o.left = lock * judder * 0.75; o.right = spin * chatter * 0.65 + limit * judder * 0.55 + eng * 0.35;
     for (const q of this.kicks) { if (q.age < 0) { q.age += dt; continue; } const e = q.age < 0.02 ? 1 : Math.exp(-(q.age - 0.02) / q.fade); o.low += q.low * e; o.high += q.high * e; o.left += q.left * e; o.right += q.right * e; q.age += dt; } this.kicks = this.kicks.filter(q => q.age < q.fade * 5 + 0.03);
     return o;
   }
