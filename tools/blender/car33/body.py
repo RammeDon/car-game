@@ -56,7 +56,7 @@ def build():
         add('glass_' + k, c.both(), 'glass_front' if k == 'wind' else 'glass')
     dark.append(fine(cowl).offset(-.004).both()); dark.append(fine(H['lip']).offset(-.002).both())
     # ---- Behind the openings ----
-    dark += [q.both() for q in liners(ARCH, .890, over=.040)]; h = {k: fine(v, 5) for k, v in H.items() if v is not None}; EX.around(h['val'].move(.040).both()); dark += [h['gill'].offset(-.020).both(), h['duct'].move(-.055, -.014).both(), h['val'].move(.040).both(), h['val'].move(.044).flip().both(), h['ventr'].move(.045, -.020).both(), h['plate'].move(.012).both(), slats(h['duct'], 3, -.012).both(), slats(h['ventr'], 3, .012).both()]
+    dark += [q.both() for q in liners(ARCH, .880, over=.040)]; h = {k: fine(v, 5) for k, v in H.items() if v is not None}; EX.around(h['val'].move(.040).both()); dark += [h['gill'].offset(-.020).both(), h['duct'].move(-.055, -.014).both(), h['val'].move(.040).both(), h['val'].move(.044).flip().both(), h['ventr'].move(.045, -.020).both(), h['plate'].move(.012).both(), slats(h['duct'], 3, -.012).both(), slats(h['ventr'], 3, .012).both()]
     # Blades in the open end of the front arch, level like everything here
     gl = []
     for z in np.linspace(.375, .595, 6): q, _ = H['gill'].split(lambda p, u: np.abs(p[:, 2] - z) - .0045); q = q.offset(-.005); gl += [q, wall(q.edges(), along=.014)]
