@@ -32,8 +32,8 @@ for k in ('left', 'right'):
     T(-.120, .836, 'W. TOLLIVER   D. MABRY', SB, 32, BONE, track=2, rot=2.2 * up); T(-1.040, .800, 'KORPILA', BB, 62, BONE, shear=SLANT, rot=1.5 * up); L.maker(X(1.020), Z(.835), 'HARLAN', 34, AMBER, rot=-3 * up); T(1.880, .480, 'ÅSKA', BC, 56, BONE); L.signs(k, (.720, .770), ((.70, .262), (-.72, .270)))
 xy = lambda x, y: L.at('top', x, y, 0); T = lambda x, y, *q, **o: L.text(*xy(x, y), *q, **o)
 T(-.820, 0, '57', XB, 270, NIGHT, rot=-90, flip=True); T(1.420, 0, 'GRUS', XB, 104, NIGHT, rot=90, flip=True, track=8); L.emblem(*xy(1.180, 0), 74, NIGHT, rot=90, flip=True)
-x0, _ = xy(.160, 0); x1, _ = xy(-.080, 0); L.rect(x0, xy(0, .62)[1], x1, xy(0, -.62)[1], NIGHT); L.maker(*xy(.046, 0), 'HARLAN', 82, AMBER, rot=90, flip=True)
-for q in (1, -1): L.emblem(*xy(.046, .330 * q), 27, BONE, rot=90, flip=True); T(.036, .470 * q, 'GRUS', XB, 34, BONE, rot=90, flip=True)
+L.poly([xy(0.200, 0.545), xy(-0.080, 0.490), xy(-0.080, -0.490), xy(0.200, -0.545)], NIGHT); L.maker(*xy(.146, 0), 'HARLAN', 52, AMBER, rot=90, flip=True)
+for q in (1, -1): L.emblem(*xy(.130, .262 * q), 22, BONE, rot=90, flip=True); T(.103, .378 * q, 'GRUS', XB, 29, BONE, rot=90, flip=True)
 b = L.at('blade', -2.215, 0, 0); L.text(*b, 'GRUS SERIEN', XB, 104, NIGHT, rot=-90, flip=True, track=3, stretch=.62)
 for q in (1, -1): L.text(*L.at('blade', -2.200, .555 * q, 0), 'BOREAL OIL', BB, 96, AMBER, rot=-90, flip=True, track=3, stretch=.72)
 fr = lambda y, z: L.at('front', 0, y, z); rr = lambda y, z: L.at('rear', 0, y, z); sq = lambda q: 1 / q

@@ -33,8 +33,8 @@ for k in ('left', 'right'):
     T(-1.900, .500, 'BOREAL OIL', BC, 46, NUT)
 xy = lambda x, y: L.at('top', x, y, 0); T = lambda x, y, *q, **o: L.text(*xy(x, y), *q, **o)
 T(-.660, 0, '38', XB, 300, BELLY, rot=-90, flip=True); T(1.720, 0, 'GRUS', XB, 92, BELLY, rot=90, flip=True, track=8)
-x0, _ = xy(.210, 0); x1, _ = xy(.010, 0); L.rect(x0, xy(0, .62)[1], x1, xy(0, -.62)[1], NUT); L.maker(*xy(.116, 0), 'HARLAN', 74, BELLY, rot=90, flip=True)
-for q in (1, -1): L.emblem(*xy(.114, .310 * q), 25, AMBER, rot=90, flip=True); T(.106, .445 * q, 'GRUS', XB, 32, BELLY, rot=90, flip=True)
+L.poly([xy(0.230, 0.530), xy(0.010, 0.475), xy(0.010, -0.475), xy(0.230, -0.530)], NUT); L.maker(*xy(.184, 0), 'HARLAN', 47, BELLY, rot=90, flip=True)
+for q in (1, -1): L.emblem(*xy(.172, .255 * q), 21, AMBER, rot=90, flip=True); T(.144, .372 * q, 'GRUS', XB, 28, BELLY, rot=90, flip=True)
 b = L.at('blade', -2.245, 0, 0); L.text(*b, 'BOREAL OIL', BB, 128, BELLY, rot=-90, flip=True, track=20, shear=-SLANT)
 fr = lambda y, z: L.at('front', 0, y, z); rr = lambda y, z: L.at('rear', 0, y, z); sq = lambda q: 1 / q
 L.text(*rr(-.460, .490), 'KORPILA', BB, 58, NUT, stretch=sq(A.sqr)); L.text(*rr(.460, .490), 'VINTERSOL', SB, 38, NUT, stretch=sq(A.sqr)); L.text(*rr(0, .490), 'BETHEL FORGE, OHIO', SB, 22, NUT, stretch=sq(A.sqr), track=2); L.text(*rr(-.375, .690), 'HJULSPOR', SB, 25, BELLY, stretch=sq(A.sqr), track=2); L.text(*rr(.375, .690), 'GRUSKRAFT', SB, 25, BELLY, stretch=sq(A.sqr), track=2)

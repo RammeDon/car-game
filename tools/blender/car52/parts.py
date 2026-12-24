@@ -40,7 +40,7 @@ def pods():
     add('pod_body', cat(*body).both(), 'black_gloss'); add('pod_reflector', cat(*refl).both(), 'chrome'); add('pod_glass', cat(*glass).both(), 'lens'); add('fog_glass', cat(*fog).both(), 'lens_orange')
 
 def trim():
-    C = caster(S); h, g = mirror(.480, .970, 1.066, .108, .062, .104, .20, .46); add('mirrors', h.both(), 'paint', DARK); add('mirror_glass', g.both(), 'mirror'); f0 = C.side(.480, .955)[0]; add('mirror_arm', bar([f0 + [0, -.008, 0], (.500, .880, 1.004), (.505, .920, 1.036)], [.036, .024, .028], [.010, .009, .010], .6, 12, up=(0, 0, 1)).both(), 'black_plastic')
+    C = caster(S); h, g = mirror(.480, .912, 1.034, .100, .058, .104, .20, .46); add('mirrors', h.both(), 'paint', DARK); add('mirror_glass', g.both(), 'mirror'); f0 = C.side(.480, .955)[0]; add('mirror_arm', bar([f0 + [0, -.008, 0], (.500, .862, .984), (.505, .882, 1.008)], [.036, .024, .028], [.010, .009, .010], .6, 12, up=(0, 0, 1)).both(), 'black_plastic')
     x, z = -.590, .816; p, n = C.side(x, z); add('handle_well', sit(box(0, 0, .0010, .148, .036, .003, .001, 2), (p, n)).both(), 'black_gloss'); add('handles', sit(bar(curve([(-.062, 0, .003), (-.050, 0, .012), (0, 0, .015), (.050, 0, .012), (.062, 0, .003)], 12), .0085, .0048, .6, 10, up=(0, 0, 1)), (p, n)).both(), 'alu')
     add('repeater', sit(box(0, 0, .004, .060, .022, .008, .003, 1), C.side(.700, .900)).both(), 'lens_orange'); bl = []
     for i, (cx, cz, R) in enumerate(ARCH): bl += [sit(bolt(.0052, .0038), C.side(cx + math.cos(a) * (R + .040), cz + math.sin(a) * (R + .040))) for a in np.radians(np.linspace(5, 175, 11))]     # the screws of the flares
