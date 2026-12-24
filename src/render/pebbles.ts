@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { noiseAt } from './ground.ts';
-import { heightAt, mapUV, type N, skyAt, toView, U, W } from './shared.ts';
+import { heightAt, mapUV, type N, RoughMaterial, skyAt, toView, U, W } from './shared.ts';
 import { float, floor, Fn, fract, instanceIndex, int, mix, normalGeometry, normalize, positionGeometry, smoothstep, step, texture, varying, vec2, vec3, vec4 } from './tsl.ts';
 
 /**
@@ -17,7 +17,7 @@ export function pebbles(side = 72, cell = 0.36): THREE.Mesh {
     const size = float(0.010).add(h4.pow(3.4).mul(0.050)).mul(keep).mul(smoothstep(side * cell * 0.49, side * cell * 0.36, d)), a = h1.mul(6.283), p = positionGeometry.mul(vec3(h2.mul(0.7).add(0.8), h3.mul(0.35).add(0.45), 1)), q = vec3(p.x.mul(a.cos()).add(p.z.mul(a.sin())), p.y, p.z.mul(a.cos()).sub(p.x.mul(a.sin())));
     return vec3(xz.x, heightAt(xz).add(0.010), xz.y).add(q.mul(size)).add(vec3(0, size.mul(0.12), 0));
   });
-  const m = new THREE.MeshStandardNodeMaterial(); m.positionNode = place(); const a = h1.mul(6.283), n = normalGeometry, wn = varying(normalize(vec3(n.x.mul(a.cos()).add(n.z.mul(a.sin())), n.y.mul(1.5), n.z.mul(a.cos()).sub(n.x.mul(a.sin()))))), t = varying(h4), v = varying(h2), p = varying(xz);
+  const m = new RoughMaterial(); m.shine = 1; m.positionNode = place(); const a = h1.mul(6.283), n = normalGeometry, wn = varying(normalize(vec3(n.x.mul(a.cos()).add(n.z.mul(a.sin())), n.y.mul(1.5), n.z.mul(a.cos()).sub(n.x.mul(a.sin()))))), t = varying(h4), v = varying(h2), p = varying(xz);
   m.colorNode = vec4(mix(vec3(0.085, 0.078, 0.068), vec3(0.235, 0.222, 0.20), v).mul(mix(vec3(1.05, 0.97, 0.86), vec3(0.94, 1.0, 1.05), t)).mul(noiseAt(p.mul(3.1)).x.mul(0.4).add(0.75)), 1); m.normalNode = toView(normalize(wn)); m.roughnessNode = float(0.9); m.aoNode = wn.y.mul(0.35).add(0.65).mul(skyAt(p));
   const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.receiveShadow = true; return mesh;
 }
