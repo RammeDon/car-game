@@ -22,7 +22,7 @@ export type Progress = (part: string, done: number) => void;
 /** Once a big picture is on the graphics card its copy in main memory goes. All of them together would be some 400 MB that nobody reads again. */
 export function once<T extends THREE.Texture>(t: T): T { t.onUpdate = () => { (t.image as { data: unknown }).data = null; }; return t; }
 /** The sky's numbers are needed until the cars' reflections are made from them. */
-export function release(sky: SkyInfo): void { const t = sky.texture; if (t.userData.sent) (t.image as { data: unknown }).data = null; else once(t); }
+export function release(sky: SkyInfo): void { sky.light = null; }
 /** The copy to write new contents into: the one that is still there, or a new one. */
 const room = <A extends ArrayBufferView>(t: THREE.Texture, make: () => A): A => { const im = t.image as { data: A | null }; return im.data ??= make(); };
 
@@ -49,7 +49,7 @@ export async function loadWorld(world: World, progress: Progress, file = 'stage.
   const total = jobs.length; let done = 0; const workers = Math.max(2, Math.min(6, (navigator.hardwareConcurrency || 4) - 1));
   await Promise.all(Array.from({ length: workers }, () => new Promise<void>((resolve, reject) => {
     const w = new Worker(new URL('./world.worker.ts', import.meta.url), { type: 'module' }), halt = () => { w.terminate(); reject(new DOMException('another stage was chosen', 'AbortError')); }; if (stop?.aborted) { halt(); return; } stop?.addEventListener('abort', halt, { once: true });
-    const next = () => { const j = jobs.shift(); if (j) w.postMessage({ ...j, stage }); else { stop?.removeEventListener('abort', halt); w.terminate(); resolve(); } };
+    let told = false; const next = () => { const j = jobs.shift(); if (j) { w.postMessage(told ? j : { ...j, stage }); told = true; } else { stop?.removeEventListener('abort', halt); w.terminate(); resolve(); } };
     w.onerror = e => reject(new Error('world worker: ' + e.message));
     w.onmessage = e => {
       const m = e.data;
@@ -64,32 +64,50 @@ export async function loadWorld(world: World, progress: Progress, file = 'stage.
 /** Packs a picture right after it came onto the graphics card, where the card can do that. See press.ts. */
 let packer: ((t: THREE.Texture) => Promise<void>) | null = null;
 /** From now on pictures are packed on the graphics card of this renderer, if it can. */
-export function packOn(r: THREE.WebGPURenderer | null): Press | null {
-  const B = r?.backend as unknown as { device: unknown; get(t: THREE.Texture): Record<string, unknown> & { texture?: { destroy(): void } } } | undefined; if (!r || !B?.device || !Press.fits(B.device)) { packer = null; return null; } const press = new Press(B.device);
-  packer = async t => { r.initTexture(t); const d = B.get(t), old = d.texture; if (!old || !Press.can(old)) return; const now = await press.pack(old); if (d.texture !== old) { now.destroy(); return; } d.texture = now; for (const k of Object.keys(d)) if (k.startsWith('view-')) delete d[k]; old.destroy(); t.userData.packed = true; }; return press;
+export async function packOn(r: THREE.WebGPURenderer | null): Promise<Press | null> {
+  packer = null;
+  const B = r?.backend as unknown as { device: unknown; get(t: THREE.Texture): Record<string, unknown> & { texture?: { destroy(): void } } } | undefined; if (!r || !B?.device || !Press.fits(B.device)) return null; const press = new Press(B.device); if (!await press.works().catch(() => false)) { console.warn('This card does not pack pictures'); return null; }
+  packer = async t => { r.initTexture(t); const d = B.get(t), old = d.texture; if (!old || !press.can(old)) return; const now = await press.pack(old); if (d.texture !== old) { now.destroy(); return; } d.texture = now; for (const k of Object.keys(d)) if (k.startsWith('view-')) delete d[k]; old.destroy(); t.userData.packed = true; }; return press;
 }
 
 const imageLoader = new THREE.ImageBitmapLoader(); imageLoader.setOptions({ imageOrientation: 'none', premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
-/** `image`: `once` lets go of the unpacked picture as soon as the graphics card has it, all of them together would be half a gigabyte; `keep` holds on to it for whoever reads it later; `raw` neither lets go nor packs. */
-export async function tex(url: string, srgb: boolean, repeat = true, image: 'once' | 'keep' | 'raw' = 'once'): Promise<THREE.Texture> {
+/** As soon as the graphics card has the unpacked picture it is let go. All of them together would be half a gigabyte. */
+const letGo = (t: THREE.Texture, im: ImageBitmap): void => { t.onUpdate = () => { t.image = { width: im.width, height: im.height } as never; im.close(); }; };
+/** `image`: `small` keeps a copy half as wide and high in `userData.small` for whoever reads it later; `raw` is not packed, for soft light and relief that would suffer. */
+export async function tex(url: string, srgb: boolean, repeat = true, image: 'once' | 'small' | 'raw' = 'once'): Promise<THREE.Texture> {
   const im = await imageLoader.loadAsync(BASE + url), t = new THREE.Texture(im); t.name = url; t.flipY = false; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
-  t.wrapS = t.wrapT = repeat ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping; t.anisotropy = 8; t.needsUpdate = true;
-  if (image === 'once') t.onUpdate = () => { t.image = { width: im.width, height: im.height } as never; im.close(); }; if (image !== 'raw') await packer?.(t); return t;
+  t.wrapS = t.wrapT = repeat ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping; t.anisotropy = 8; t.needsUpdate = true; if (image === 'small') t.userData.small = await createImageBitmap(im, 0, 0, im.width, im.height, { ...AS_IT_IS, resizeWidth: im.width / 2, resizeHeight: im.height / 2, resizeQuality: 'medium' });
+  letGo(t, im); if (image !== 'raw') await packer?.(t); return t;
 }
-async function pixels(url: string, size: number): Promise<Uint8ClampedArray> {
-  const b = await createImageBitmap(await (await fetch(BASE + url)).blob(), { colorSpaceConversion: 'none' }), c = new OffscreenCanvas(size, size), g = c.getContext('2d', { willReadFrequently: true })!; g.drawImage(b, 0, 0, size, size); b.close(); return g.getImageData(0, 0, size, size).data;
+const AS_IT_IS: ImageBitmapOptions = { premultiplyAlpha: 'none', colorSpaceConversion: 'none' };
+/** Pictures that are not needed for a while. `sleep` gives all their memory back and keeps only the small files as they were downloaded; `wake` unpacks them again, beside the game. */
+export class Album {
+  private list: { t: THREE.Texture; file: Blob; raw: boolean }[] = []; /** All pictures are there. */ ready = true; private wanted = true; private busy: Promise<void> | null = null;
+  async add(url: string, srgb: boolean, repeat = true, raw = true): Promise<THREE.Texture> {
+    const r = await fetch(BASE + url); if (!r.ok) throw new Error(`${url}: ${r.status}`); const file = await r.blob(), t = new THREE.Texture(); t.name = url; t.flipY = false; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.wrapS = t.wrapT = repeat ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping; t.anisotropy = 8; const q = { t, file, raw }; this.list.push(q); await this.fill(q); return t;
+  }
+  private async fill(q: { t: THREE.Texture; file: Blob; raw: boolean }): Promise<void> { const im = await createImageBitmap(q.file, AS_IT_IS); q.t.image = im as never; letGo(q.t, im); q.t.needsUpdate = true; if (!q.raw) await packer?.(q.t); }
+  private drop(): void { for (const { t } of this.list) { t.dispose(); (t.image as Partial<ImageBitmap> | null)?.close?.(); } }
+  sleep(): void { this.wanted = this.ready = false; if (!this.busy) this.drop(); }
+  wake(): Promise<void> { this.wanted = true; if (this.ready) return Promise.resolve(); return this.busy ??= Promise.all(this.list.map(q => this.fill(q))).then(() => { if (this.wanted) this.ready = true; else this.drop(); }).finally(() => { this.busy = null; }); }
+}
+/** Red, green and blue with one exponent between them: four bytes instead of sixteen, and as fine as the file the sky comes from. Last row first, as the graphics card wants it: this kind cannot be turned over there. */
+function ninesAndFive(d: Float32Array, w: number, h: number, ch: number): Uint32Array {
+  const out = new Uint32Array(w * h), f = new Float32Array(1), bits = new Int32Array(f.buffer); for (let y = 0, o = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = (h - 1 - y) * w + x;
+    const r = Math.max(0, d[i * ch]), g = Math.max(0, d[i * ch + 1]), b = Math.max(0, d[i * ch + 2]); f[0] = Math.max(r, g, b); let e = Math.max(0, (bits[0] >> 23) - 127 + 16), k = 2 ** (24 - e); if (Math.floor(f[0] * k + 0.5) > 511) { e++; k /= 2; }
+    out[o++] = Math.floor(r * k + 0.5) | Math.floor(g * k + 0.5) << 9 | Math.floor(b * k + 0.5) << 18 | e << 27;
+  } return out;
+}
+/** Pictures unpacked and put together in a worker, see pictures.worker.ts. */
+function unpacked(job: { size: number; ground?: string[]; stack?: string[] }, part: (done: number) => void = () => undefined): Promise<Uint8Array[]> {
+  return new Promise((ok, no) => { const w = new Worker(new URL('./pictures.worker.ts', import.meta.url), { type: 'module' }), end = () => w.terminate(); w.onerror = e => { end(); no(new Error('pictures worker: ' + e.message)); }; w.onmessage = e => { const m = e.data as { part?: number; error?: string; done?: ArrayBuffer[] }; if (m.part) part(m.part); else { end(); if (m.done) ok(m.done.map(b => new Uint8Array(b))); else no(new Error(m.error)); } }; w.postMessage({ ...job, base: new URL(BASE, document.baseURI).href }); });
 }
 
 export interface GroundTextures { a: THREE.DataArrayTexture; b: THREE.DataArrayTexture }
 /** Layer arrays. a = colour + height, b = normal.xy + roughness + occlusion. */
 /** `into`: write another landscape into the textures that are already there. */
 export async function loadGround(size: number, progress: Progress, layers: string[], into?: GroundTextures): Promise<GroundTextures> {
-  const n = layers.length, blank = () => new Uint8Array(size * size * 4 * n), A = into ? room(into.a, blank) : blank(), B = into ? room(into.b, blank) : blank(); let done = 0;
-  await Promise.all(layers.map(async (k, l) => {
-    const [c, m, h] = await Promise.all([pixels(`ground/${k}.webp`, size), pixels(`ground/${k}_n.webp`, size), pixels(`ground/${k}_h.webp`, size)]), o = l * size * size * 4;
-    for (let i = 0; i < c.length; i += 4) { A[o + i] = c[i]; A[o + i + 1] = c[i + 1]; A[o + i + 2] = c[i + 2]; A[o + i + 3] = h[i]; B[o + i] = m[i]; B[o + i + 1] = m[i + 1]; B[o + i + 2] = m[i + 2]; B[o + i + 3] = h[i + 1]; }
-    progress('ground', ++done / n);
-  }));
+  const n = layers.length, [A, B] = await unpacked({ size, ground: layers }, v => progress('ground', v)); if (into) { (into.a.image as { data: unknown }).data = A; (into.b.image as { data: unknown }).data = B; }
   if (into) { if (into.a.userData.packed) into.a.dispose(); /* nothing can be written into a packed one: a new one takes its place */ into.a.needsUpdate = into.b.needsUpdate = true; await packer?.(into.a); return into; }
   const mk = (d: Uint8Array, srgb: boolean, name: string) => { const t = new THREE.DataArrayTexture(d as never, size, size, n); t.name = name; t.format = THREE.RGBAFormat; t.type = THREE.UnsignedByteType; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; return once(t); };
   const a = mk(A, true, 'ground-a'); await packer?.(a); return { a, /* relief, roughness and shade have nothing to do with each other and would lose too much */ b: Object.assign(mk(B, false, 'ground-b'), { anisotropy: 4 }) };
@@ -97,7 +115,7 @@ export async function loadGround(size: number, progress: Progress, layers: strin
 
 /** Several colour pictures as layers of one texture, all brought to the same size. */
 export async function stack(files: string[], size: number, name: string): Promise<THREE.DataArrayTexture> {
-  const all = new Uint8Array(size * size * 4 * files.length); await Promise.all(files.map(async (f, i) => { all.set(await pixels(f, size), i * size * size * 4); })); const t = new THREE.DataArrayTexture(all as never, size, size, files.length); t.name = name; t.format = THREE.RGBAFormat; t.type = THREE.UnsignedByteType; t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; once(t); await packer?.(t); return t;
+  const [all] = await unpacked({ size, stack: files }), t = new THREE.DataArrayTexture(all as never, size, size, files.length); t.name = name; t.format = THREE.RGBAFormat; t.type = THREE.UnsignedByteType; t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; once(t); await packer?.(t); return t;
 }
 
 /** Tiling noise: four independent octave mixes. */
@@ -124,7 +142,7 @@ export async function loadLevels(): Promise<(name: string, level: string) => Uin
   for (const q of list) { const a = new Uint32Array(q.n); MeshoptDecoder.decodeIndexBuffer(new Uint8Array(a.buffer), q.n, 4, new Uint8Array(b, at, q.size)); all.set(`${q.name}|${q.level}`, a); at += q.size; } return (name, level) => { const a = all.get(`${name}|${level}`); if (!a) throw new Error(`levels.bin has no ${level} of ${name}`); return a; };
 }
 
-export interface SkyInfo { texture: THREE.DataTexture; sun: THREE.Vector3; sunColor: THREE.Color; haze: THREE.Color; glow: THREE.Color; zenith: THREE.Color; /** Light on a matt surface, see `skyLight`. */ matt: THREE.Vector3[] }
+export interface SkyInfo { texture: THREE.DataTexture; /** The sky in numbers, until everything has been worked out from it. */ light: Float32Array | null; sun: THREE.Vector3; sunColor: THREE.Color; haze: THREE.Color; glow: THREE.Color; zenith: THREE.Color; /** Light on a matt surface, see `skyLight`. */ matt: THREE.Vector3[] }
 /** Loads the sky, measures the sun and haze, and swaps the mirrored lower half for ground light. */
 export async function loadSky(land: Pick<Land, 'sky' | 'gain' | 'sunColor'>): Promise<SkyInfo> {
   const t = await new HDRLoader().setDataType(THREE.FloatType).loadAsync(BASE + land.sky) as THREE.DataTexture, d = t.image.data as Float32Array, w = t.image.width, h = t.image.height, ch = d.length / (w * h); if (land.gain !== 1) for (let i = 0; i < d.length; i++) if (ch < 4 || i % 4 < 3) d[i] *= land.gain;
@@ -138,6 +156,6 @@ export async function loadSky(land: Pick<Land, 'sky' | 'gain' | 'sunColor'>): Pr
   // The finished sky gathered into nine colours: every part counts by its size, then each of the nine is weakened as a matt surface blurs it (pi, 2/3 pi, 1/4 pi)
   const matt = Array.from({ length: 9 }, () => new THREE.Vector3()), step = 8; let full = 0; for (let y = step >> 1; y < h; y += step) for (let x = step >> 1; x < w; x += step) { const q = dir(x, y), k = Math.sqrt(Math.max(0, 1 - q.y * q.y)), i = (y * w + x) * ch; full += k; [0.282095, 0.488603 * q.y, 0.488603 * q.z, 0.488603 * q.x, 1.092548 * q.x * q.y, 1.092548 * q.y * q.z, 0.315392 * (3 * q.z * q.z - 1), 1.092548 * q.x * q.z, 0.546274 * (q.x * q.x - q.y * q.y)].forEach((Y, l) => { matt[l].x += d[i] * k * Y; matt[l].y += d[i + 1] * k * Y; matt[l].z += d[i + 2] * k * Y; }); }
   [0.282095 * Math.PI, ...Array(3).fill(0.488603 * Math.PI * 2 / 3), ...[1.092548, 1.092548, 0.315392, 1.092548, 0.546274].map(v => v * Math.PI / 4)].forEach((v, l) => matt[l].multiplyScalar(v * 4 * Math.PI / full));
-  t.mapping = THREE.EquirectangularReflectionMapping; t.colorSpace = THREE.LinearSRGBColorSpace; t.onUpdate = () => { t.userData.sent = true; }; t.needsUpdate = true; t.minFilter = t.magFilter = THREE.LinearFilter; t.generateMipmaps = false;
-  return { texture: t, sun, sunColor: new THREE.Color(...land.sunColor), haze: H, glow: C(glow, ng), zenith: C(zen, nz), matt };
+  t.image.data = ninesAndFive(d, w, h, ch) as never; t.flipY = false; t.format = THREE.RGBFormat; t.type = THREE.UnsignedInt5999Type; once(t); t.mapping = THREE.EquirectangularReflectionMapping; t.colorSpace = THREE.LinearSRGBColorSpace; t.needsUpdate = true; t.minFilter = t.magFilter = THREE.LinearFilter; t.generateMipmaps = false;
+  return { texture: t, light: d, sun, sunColor: new THREE.Color(...land.sunColor), haze: H, glow: C(glow, ng), zenith: C(zen, nz), matt };
 }

@@ -25,4 +25,4 @@ export async function unpack(id: string, buf: ArrayBuffer): Promise<CarPack> {
   for (let a = 0, i = 1; i <= P.length; i++) if (i === P.length || P[i][0] - P[i - 1][0] > 0.05) { const g = P.slice(a, i); if (g.length) lamps.push([0, 1, 2].map(k => { let lo = 1e9, hi = -1e9; for (const p of g) { lo = Math.min(lo, p[k]); hi = Math.max(hi, p[k]); } return (lo + hi) / 2; }) as [number, number, number]); a = i; }
   return { id, lo: h.lo, hi: h.hi, own: h.own, points: N, pos, nor, tex, info, lists: { front, both, glass, shadow: shade ?? only(FLAG.shadow, [front, both]), ghost: only(FLAG.ghost, [front1, both1, glass]), front1, both1, front2, both2 }, lamps };
 }
-export const parcels = (p: CarPack): ArrayBuffer[] => [p.pos, p.nor, p.tex, p.info, ...Object.values(p.lists)].map(a => a.buffer as ArrayBuffer);
+export const parcels = (p: CarPack): ArrayBuffer[] => [...new Set([p.pos, p.nor, p.tex, p.info, ...Object.values(p.lists)].map(a => a.buffer as ArrayBuffer))]; // each one only once: a file from before the simpler shapes has several names for the same list

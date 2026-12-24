@@ -19,7 +19,7 @@ function boards(): THREE.CanvasTexture {
   // For the mountain: ice ahead, and the name of the event
   cell(11, () => { fill('#f2f2ee'); g.strokeStyle = '#b81c1c'; g.lineWidth = 18; g.strokeRect(9, 9, 494, 238); g.save(); g.translate(104, 128); g.strokeStyle = '#14202b'; g.lineWidth = 11; g.lineCap = 'round'; for (let k = 0; k < 6; k++) { g.rotate(Math.PI / 3); g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -78); for (const y of [-34, -56]) { g.moveTo(0, y); g.lineTo(18, y - 17); g.moveTo(0, y); g.lineTo(-18, y - 17); } g.stroke(); } g.restore(); g.font = '800 92px "Arial Narrow", Arial, sans-serif'; g.fillStyle = '#14202b'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('VERGLAS', 336, 134, 290); });
   cell(14, () => { fill('#f4f4f0'); word('COURSE DE CÔTE', 70, '#101f55', 96); word('GRUS SERIEN', 70, '#c21d1d', 180); });
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.flipY = false; return t;
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.flipY = false; t.onUpdate = () => { t.image = { width: 2048, height: 1024 } as never; c.width = c.height = 1; }; return t;
 }
 
 const M4 = (x: number, y: number, z: number, ry = 0, sx = 1, sy = 1, sz = 1, rx = 0, rz = 0) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz, 'YXZ')), new THREE.Vector3(sx, sy, sz));

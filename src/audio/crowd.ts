@@ -14,25 +14,26 @@ export function heard(e: Ears, x: number, z: number, out: { gain: number; pan: n
 export function voices(joy: number, claps: number, count: number, out: { cheer: number; claps: number; murmur: number }): void { out.cheer = Math.min(1, (Math.max(0, joy - 0.4) / 13) ** 0.62); out.claps = Math.min(1, Math.sqrt(Math.max(0, claps - 0.3) / 9)); out.murmur = Math.min(1, Math.sqrt(count / 22)) * (1 - 0.6 * out.cheer); }
 
 /** A gathering that is heard now: three endless recordings with a place. */
-interface Stand { g: number; in: { cheer: GainNode; claps: GainNode; murmur: GainNode }; all: GainNode; tone: BiquadFilterNode; pan: StereoPannerNode; swap: number }
+interface Stand { g: number; /** Silent since; 0 while it is heard. Its recordings then lead nowhere and cost nothing. */ idle: number; in: { cheer: GainNode; claps: GainNode; murmur: GainNode }; all: GainNode; tone: BiquadFilterNode; pan: StereoPannerNode; swap: number }
 const STANDS = 3, LOUD = { cheer: 1.25, claps: 0.80, murmur: 0.62, yell: 0.80, whistle: 0.40, bell: 0.50, horn: 0.72 };
 const BELL = MOVES.indexOf('bell'), HORN = MOVES.indexOf('horn');
 
 /** The spectators as they are heard from the car: murmur, cheering that swells as it comes, single voices, whistles, cowbells and air horns. */
 export class CrowdSound {
   private master: GainNode; private wall: BiquadFilterNode; private clips = new Map<string, AudioBuffer>(); private list: Record<Kind, string[]> | null = null; private stands: Stand[] = []; private loading = false; private at = { gain: 0, pan: 0, tone: 0 }; private v = { cheer: 0, claps: 0, murmur: 0 }; private seen = 0; private known: CrowdLife | null = null; private next = 0; private busy: number[] = []; private last: Partial<Record<Kind, number>> = {}; private rung = new Map<number, number>(); private when = -9; private wasInside = -1; private order: { g: number; d: number }[] = [];
-  constructor(private ctx: BaseAudioContext, out: AudioNode) { this.master = ctx.createGain(); this.master.gain.value = 0; this.wall = ctx.createBiquadFilter(); this.wall.type = 'lowpass'; this.wall.frequency.value = 16000; this.wall.Q.value = 0.4; this.master.connect(this.wall).connect(out); }
+  private was = 0; private heardAt = 0; private linked = true;
+  constructor(private ctx: BaseAudioContext, private out: AudioNode) { this.master = ctx.createGain(); this.master.gain.value = 0; this.wall = ctx.createBiquadFilter(); this.wall.type = 'lowpass'; this.wall.frequency.value = 16000; this.wall.Q.value = 0.4; this.master.connect(this.wall).connect(out); }
   /** Fetched the first time somebody stands beside the road. */
   private async load(): Promise<void> {
     this.loading = true; const get = async (f: string) => { const r = await fetch(DIR + f); if (!r.ok) throw new Error(`${f}: ${r.status}`); return r; }, list = await (await get('list.json')).json() as Record<Kind, string[]>; await Promise.all(Object.values(list).flat().map(async f => { this.clips.set(f, await this.ctx.decodeAudioData(await (await get(f)).arrayBuffer())); }));
     const C = this.ctx, gain = (v = 0) => { const n = C.createGain(); n.gain.value = v; return n; }; for (let i = 0; i < STANDS; i++) {
-      const all = gain(), tone = C.createBiquadFilter(), pan = C.createStereoPanner(), inn = { cheer: gain(), claps: gain(), murmur: gain() }; tone.type = 'lowpass'; tone.Q.value = 0.3; for (const k of ['cheer', 'claps', 'murmur'] as const) { const s = C.createBufferSource(), b = this.clips.get(list[k][i % list[k].length])!; s.buffer = b; s.loop = true; s.playbackRate.value = 0.96 + 0.04 * i; s.connect(inn[k]).connect(all); s.start(0, b.duration * (0.37 * i % 1)); } all.connect(tone).connect(pan).connect(this.master); this.stands.push({ g: -1, in: inn, all, tone, pan, swap: 0 });
+      const all = gain(), tone = C.createBiquadFilter(), pan = C.createStereoPanner(), inn = { cheer: gain(), claps: gain(), murmur: gain() }; tone.type = 'lowpass'; tone.Q.value = 0.3; for (const k of ['cheer', 'claps', 'murmur'] as const) { const s = C.createBufferSource(), b = this.clips.get(list[k][i % list[k].length])!; s.buffer = b; s.loop = true; s.playbackRate.value = 0.96 + 0.04 * i; s.connect(inn[k]).connect(all); s.start(0, b.duration * (0.37 * i % 1)); } all.connect(tone).connect(pan); this.stands.push({ g: -1, idle: 1, in: inn, all, tone, pan, swap: 0 });
     }
     this.list = list;
   }
   /** Volume as set by the player, 0 while the game is paused. Silent as well when nobody has listened for a moment, as in the garage. */
   level(volume: number, inside: boolean): void {
-    const t = this.ctx.currentTime, on = t - this.when < 0.3 ? volume : 0; this.master.gain.setTargetAtTime(on * (inside ? 0.42 : 1), t, 0.06); if (this.wasInside !== +inside) { this.wasInside = +inside; this.wall.frequency.setTargetAtTime(inside ? 1500 : 16000, t, 0.05); }
+    const t = this.ctx.currentTime, on = t - this.when < 0.3 ? volume : 0, to = on * (inside ? 0.42 : 1); if (to !== this.was) { this.was = to; this.master.gain.setTargetAtTime(to, t, 0.06); } if (on > 0) { this.heardAt = t; if (!this.linked) { this.linked = true; this.wall.connect(this.out); } } else if (this.linked && t - this.heardAt > 1) { this.linked = false; this.wall.disconnect(this.out); } /* what leads nowhere is not worked out */ if (this.wasInside !== +inside) { this.wasInside = +inside; this.wall.frequency.setTargetAtTime(inside ? 1500 : 16000, t, 0.05); }
   }
   /** What the spectators do, heard from the camera. `m`: the camera's place in the world. */
   hear(life: CrowdLife | null, places: CrowdSpots, m: ArrayLike<number>): void {
@@ -41,7 +42,7 @@ export class CrowdSound {
     // The nearest gatherings get a stand each; one that is taken over fades out first
     for (let i = 0; i < Math.min(STANDS, O.length); i++) { const g = O[i].g; if (O[i].d > 190 || this.stands.some(s => s.g === g)) continue; let s = this.stands[0], far = -1; for (const q of this.stands) { const d = q.g < 0 ? 1e9 : Math.hypot(G[q.g].x - E.x, G[q.g].z - E.z); if (d > far) { far = d; s = q; } } if (s.g >= 0 && s.swap === 0) { s.swap = t + 0.25; s.all.gain.setTargetAtTime(0, t, 0.06); continue; } if (t < s.swap) continue; s.swap = 0; s.g = g; }
     for (const s of this.stands) {
-      if (s.g < 0 || s.g >= G.length) { s.g = -1; s.all.gain.setTargetAtTime(0, t, 0.1); continue; } if (s.swap) continue; const g = G[s.g], q = this.at, v = this.v; heard(E, g.x, g.z, q); voices(life.joy[s.g], life.claps[s.g], g.count, v); s.all.gain.setTargetAtTime(q.gain, t, 0.05); s.pan.pan.setTargetAtTime(q.pan, t, 0.04); s.tone.frequency.setTargetAtTime(q.tone, t, 0.05); for (const k of ['cheer', 'claps', 'murmur'] as const) { const to = v[k] * LOUD[k], p = s.in[k].gain; p.setTargetAtTime(to, t, to > p.value ? 0.16 : 0.55); }
+      const far = s.g < 0 || s.g >= G.length || O.find(o => o.g === s.g)!.d > 260; if (far) { if (!s.idle) { s.idle = t; s.all.gain.setTargetAtTime(0, t, 0.1); } else if (s.idle > 1 && t - s.idle > 1) { s.idle = 1; s.pan.disconnect(); } s.g = -1; continue; } if (s.idle) { if (s.idle === 1) s.pan.connect(this.master); s.idle = 0; } if (s.swap) continue; const g = G[s.g], q = this.at, v = this.v; heard(E, g.x, g.z, q); voices(life.joy[s.g], life.claps[s.g], g.count, v); s.all.gain.setTargetAtTime(q.gain, t, 0.05); s.pan.pan.setTargetAtTime(q.pan, t, 0.04); s.tone.frequency.setTargetAtTime(q.tone, t, 0.05); for (const k of ['cheer', 'claps', 'murmur'] as const) { const to = v[k] * LOUD[k], p = s.in[k].gain; p.setTargetAtTime(to, t, to > p.value ? 0.16 : 0.55); }
       // Cowbells ring as long as their arms go up and down
       for (let i = g.first; i < g.first + g.count; i++) if (life.now[i] === BELL && (this.rung.get(i) ?? 0) < t) { this.rung.set(i, t + 1.9 + Math.random() * 0.3); this.call('bell', life, i, E); }
     }

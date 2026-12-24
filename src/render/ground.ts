@@ -12,8 +12,8 @@ export function setNoise(n: THREE.Texture): void { noise = n; }
 export const noiseAt = (p: N): N => texture(noise, p);
 
 export interface Layer { a: N; b: N }
-/** How much of the relief is worth looking up: beyond some forty metres a pixel covers so many bumps that only their average is left, and that can be had for next to nothing. */
-const relief = (): N => smoothstep(50, 36, positionWorld.sub(cameraPosition).length()).toVar();
+/** How much of the relief is worth looking up: beyond some forty metres, further through a long lens, a pixel covers so many bumps that only their average is left, and that can be had for next to nothing. */
+const relief = (): N => smoothstep(50, 36, positionWorld.sub(cameraPosition).length().mul(U.lens)).toVar();
 /** Below this weight a layer cannot be seen. */
 const SEEN = 0.004;
 /**

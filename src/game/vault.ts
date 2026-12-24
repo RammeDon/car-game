@@ -13,6 +13,8 @@ export class Vault {
   private open(): Promise<IDBDatabase | null> {
     return new Promise(done => { if (!this.factory) { done(null); return; } try { const q = this.factory.open('grus', 1); q.onupgradeneeded = () => { const s = q.result.createObjectStore('runs', { keyPath: 'id', autoIncrement: true }); s.createIndex('key', 'key'); }; q.onsuccess = () => done(q.result); q.onerror = q.onblocked = () => done(null); } catch { done(null); } });
   }
+  /** Only the runs under these keys: a run is up to a megabyte, and there may be many. */
+  private async of(keys: string[]): Promise<Row[]> { const db = await this.db; if (!db) return []; try { const by = db.transaction('runs').objectStore('runs').index('key'); return (await Promise.all(keys.map(k => new Promise<Row[]>(done => { const q = by.getAll(k); q.onsuccess = () => done(q.result as Row[]); q.onerror = () => done([]); })))).flat(); } catch { return []; } }
   private async all(): Promise<Row[]> { const db = await this.db; if (!db) return []; return new Promise(done => { try { const q = db.transaction('runs').objectStore('runs').getAll(); q.onsuccess = () => done(q.result as Row[]); q.onerror = () => done([]); } catch { done([]); } }); }
   private async change(f: (s: IDBObjectStore) => void): Promise<boolean> { const db = await this.db; if (!db) return false; return new Promise(done => { try { const t = db.transaction('runs', 'readwrite'); t.oncomplete = () => done(true); t.onerror = t.onabort = () => done(false); f(t.objectStore('runs')); } catch { done(false); } }); }
   /** Keeps a run and lets go of what is neither among the latest nor the fastest of its kind. */
@@ -22,7 +24,7 @@ export class Vault {
   }
   /** The fastest recording among these keys, or null. A damaged one is skipped. */
   async best(keys: string[]): Promise<Run | null> {
-    const rows = (await this.all()).filter(r => keys.includes(r.key)).sort((a, b) => a.total - b.total); let from: Run | null = null; for (const k of keys) { const h = this.here.get(k); if (h && (!from || h.info.total < from.info.total)) from = h; }
+    const rows = (await this.of(keys)).sort((a, b) => a.total - b.total); let from: Run | null = null; for (const k of keys) { const h = this.here.get(k); if (h && (!from || h.info.total < from.info.total)) from = h; }
     for (const r of rows) { if (from && from.info.total <= r.total) break; try { return await unpack(r.bytes); } catch { /* damaged: the next one */ } } return from;
   }
 }

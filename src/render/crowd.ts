@@ -6,7 +6,7 @@ import { CrowdLife, type Move, MOVES } from '../game/crowdlife.ts';
 import { rng } from '../game/layout.ts';
 import type { Scatter } from '../game/scatter.ts';
 import type { Stage } from '../game/stage.ts';
-import { BASE, tex } from './assets.ts';
+import { BASE, once, tex } from './assets.ts';
 import { LAYER_MIRROR } from './mirror.ts';
 import { dither, heightAt, type N, RoughMaterial, skyAt, toView, U } from './shared.ts';
 import { LAYER_NEAR } from './sky.ts';
@@ -29,7 +29,7 @@ async function unpack<T extends Header>(file: string): Promise<[T, (name: string
   return [h, name => { const [k, at, size] = h.arrays[name]; return new kinds[k](b, 4 + n + at, size); }];
 }
 function table(d: Float32Array | Uint16Array, wide: number, channels: 1 | 4, name: string): THREE.DataTexture {
-  const t = new THREE.DataTexture(d as never, wide, d.length / channels / wide, channels === 4 ? THREE.RGBAFormat : THREE.RedFormat, d instanceof Uint16Array ? THREE.HalfFloatType : THREE.FloatType); t.name = name; t.minFilter = t.magFilter = THREE.NearestFilter; t.generateMipmaps = false; t.needsUpdate = true; return t;
+  const t = new THREE.DataTexture(d as never, wide, d.length / channels / wide, channels === 4 ? THREE.RGBAFormat : THREE.RedFormat, d instanceof Uint16Array ? THREE.HalfFloatType : THREE.FloatType); t.name = name; t.minFilter = t.magFilter = THREE.NearestFilter; t.generateMipmaps = false; t.needsUpdate = true; return once(t);
 }
 
 /** Colours of clothes as they are seen beside a stage: mostly dark and muted, now and then something loud. Linear, with how common they are. */

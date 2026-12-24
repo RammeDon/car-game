@@ -17,7 +17,7 @@ export const U = {
   /** World to car and back for reflections, contact shade and motion. */
   carInv: common(new THREE.Matrix4()), carPrev: common(new THREE.Matrix4()), carNow: common(new THREE.Matrix4()), carPrevInv: common(new THREE.Matrix4()), carOn: common(1), /** Half the car's width and length, for its shade. */ carHalf: common(new THREE.Vector2(0.78, 2.10)),
   viewProj: common(new THREE.Matrix4()), prevViewProj: common(new THREE.Matrix4()),
-  invViewProj: common(new THREE.Matrix4()), eye: common(new THREE.Vector3()), dirt: common(0), wet: common(0), brake: common(0), lamps: common(1),
+  invViewProj: common(new THREE.Matrix4()), eye: common(new THREE.Vector3()), /** Below 1 through a long lens: things look so much closer. */ lens: common(1), dirt: common(0), wet: common(0), brake: common(0), lamps: common(1),
   /** Winter: snow on what grows, below and above the snow line (metres). Zero in the forests. */ frost: common(new THREE.Vector2(0, 0)), snowline: common(1e4), peaks: common(0), /** The car's lamps at night: 0 by day or switched off. */ beam: common(0), /** What sticks to the car: 0 earth, 1 the grey film of salt and slush. */ salt: common(0), /** How much of the sky reaches the car, 1 in the open. */ canopy: common(1),
 };
 
@@ -51,7 +51,7 @@ class Matt extends (THREE as unknown as { LightingModel: new () => { start(b: N)
  * of the lens turns them all white. Unless it is `glossy`, it takes the light of the sky from nine numbers instead of several lookups per pixel.
  */
 export class RoughMaterial extends THREE.MeshStandardNodeMaterial {
-  shine: N = 0.2; glossy = false; /** Fine and busy, like needles: its shadows make do with fewer samples. */ leafy = false; /** Share of the sun it gets, if it does not ask the shadow maps pixel by pixel. */ sunShare: N = null;
+  shine: N = 0.2; glossy = false; /** Fine and busy, like needles: its shadows make do with fewer samples. */ leafy = false; /** Share of the sun it gets by the big shadow map, if it does not ask that pixel by pixel. */ sunShare: N = null;
   setupSpecular(): void { const s = float(this.shine).toVar(), f = vec3(0.04).mul(s); specularColor.assign(f); specularColorBlended.assign(f); specularF90.assign(s); }
   setupLightingModel(): N { return this.glossy ? (super.setupLightingModel as () => N)() : new Matt(this.shine); }
   /** Without the extra roughness three.js gives to edges of polished things. */

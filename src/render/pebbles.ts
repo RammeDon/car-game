@@ -11,10 +11,10 @@ export class Pebbles {
   readonly mesh: THREE.Mesh; private spots: THREE.InstancedBufferAttribute; private geo: THREE.InstancedBufferGeometry;
   constructor(private side = 72, private cell = 0.36) { [this.mesh, this.geo, this.spots] = field(side, cell); }
   /** Name the cells between the sides of the picture. */
-  update(eye: THREE.Vector3, view: THREE.Frustum): void {
+  update(eye: THREE.Vector3, view: THREE.Frustum, ground: number): void {
     if (!this.mesh.visible) return; const { side, cell } = this, h = side / 2, r2 = (side * cell * 0.49) ** 2, A = this.spots.array as Float32Array, i0 = Math.floor(eye.x / cell) - h, j0 = Math.floor(eye.z / cell) - h; let n = 0;
     // Left, right, lower and upper side of the picture, at the height of the ground under the camera, with room for slopes
-    const P = view.planes, y0 = eye.y - 6, y1 = eye.y + 4, a = [0, 1, 2, 3].map(k => { const q = P[k], N = q.normal; return [N.x, N.z, q.constant + Math.max(N.y * y0, N.y * y1) + cell * 2]; });
+    const P = view.planes, y0 = ground - 5, y1 = ground + 6, a = [0, 1, 2, 3].map(k => { const q = P[k], N = q.normal; return [N.x, N.z, q.constant + Math.max(N.y * y0, N.y * y1) + cell * 2]; });
     for (let j = 0; j < side; j++) for (let i = 0; i < side; i++) { const x = (i0 + i + 0.5) * cell, z = (j0 + j + 0.5) * cell, dx = x - eye.x, dz = z - eye.z; if (dx * dx + dz * dz > r2) continue; let k = 0; while (k < 4 && a[k][0] * x + a[k][1] * z + a[k][2] > 0) k++; if (k < 4) continue; A[n * 2] = i0 + i; A[n * 2 + 1] = j0 + j; n++; }
     this.geo.instanceCount = Math.max(1, n); this.spots.clearUpdateRanges(); this.spots.addUpdateRange(0, Math.max(1, n) * 2); this.spots.needsUpdate = true;
   }

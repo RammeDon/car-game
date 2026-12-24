@@ -139,11 +139,12 @@ export class Music {
   private spare(p: Pool, song: Song): Deck { const [a, b, c] = this.decks, free = (p.use === 'finish' ? [c, a, b] : [a, b]).filter(d => d !== this.live); return free.find(d => d.song === song && d.pool === p) ?? free[0]; }
   /** While driving, the next finish song already waits at its blow: after the line there is no time to fetch it. */
   private arm(): void {
-    const d = this.decks[2], p = this.pools.finish; if (this.scene !== 'drive' || !this.on || this.away || !d || d === this.live || d === this.coming || !d.el.paused) return; const n = this.peek(p), at = this.start(p, n);
+    const d = this.decks[2], p = this.pools.finish; if (this.scene !== 'drive' || !this.on || !this.loud || this.away || !d || d === this.live || d === this.coming || !d.el.paused) return; const n = this.peek(p), at = this.start(p, n);
     if (n && (d.song !== n || d.pool !== p)) d.load(n, at, p); else if (n && Math.abs(d.position - at) > 0.05) d.seek(at);
   }
   /** Starts the song of a pool. The one before plays on until the new one really sounds, so a slow connection makes no gap. `at` below 0: go on where it was. */
   private cue(p: Pool, at: number, fade: number): void {
+    if (!this.loud) { this.coming = null; for (const d of this.decks) d.rest(STOP); return; } // turned down completely: songs are still chosen, but none is fetched and unpacked for nobody
     const song = p.now!, go = at < 0 && this.live?.song === song, d = go ? this.live! : this.spare(p, song), held = go || (d.song === song && d.pool === p); if (go) d.pool = p;
     if (this.coming !== d) this.coming?.rest(0); if (go) { this.coming = null; if (d.wanted) { d.fade(1, STOP); return; } } else this.coming = d;
     const turn = d.wake(), start = () => {
@@ -186,7 +187,7 @@ export class Music {
   private wish(): void { if (!this.on) { this.on = true; this.save(); } }
   toggle(): void { this.on = !this.on; this.bad.clear(); this.save(); this.sync(); }
   /** 0 to 1. Squared on its way to the speakers, because ears count in ratios. */
-  get volume(): number { return this.loud; } set volume(v: number) { if (!Number.isFinite(v)) return; this.loud = Math.max(0, Math.min(1, v)); this.save(); if (this.ctx) this.out.gain.setTargetAtTime(this.loud ** 2, this.ctx.currentTime, 0.03); this.onChange?.(); }
+  get volume(): number { return this.loud; } set volume(v: number) { if (!Number.isFinite(v)) return; const was = this.loud; this.loud = Math.max(0, Math.min(1, v)); this.save(); if (this.ctx) this.out.gain.setTargetAtTime(this.loud ** 2, this.ctx.currentTime, 0.03); if (!was !== !this.loud) this.sync(); else this.onChange?.(); }
   /** Volume of the music while driving, on top of `volume`: 0 to 2, see `driveGain`. At 0 nothing plays there and nothing is fetched. The menus and the finish line keep their level. */
   get drive(): number { return this.force; } set drive(v: number) {
     if (!Number.isFinite(v)) return; const was = this.force; this.force = Math.max(0, Math.min(DRIVE_MOST, v)); if (this.force === was) return; this.save();
@@ -208,7 +209,7 @@ export class Music {
 
   /** The song that plays, is paused or is about to start. Null in a silent scene. */
   get song(): Song | null { return this.wants?.now ?? null; }
-  get playing(): boolean { return !!this.live?.wanted; }
+  get playing(): boolean { return !!this.live?.wanted || this.on && !this.loud && !!this.song; }
   /** Seconds. */ get position(): number { const p = this.wants, s = p?.now; return !p || !s ? 0 : this.live?.song === s && !this.coming ? this.live.position : p.at; }
   get duration(): number { const s = this.song; return !s ? 0 : this.live?.song === s ? this.live.duration : s.seconds; }
 }

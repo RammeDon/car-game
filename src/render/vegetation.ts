@@ -93,7 +93,7 @@ function cutCard(): THREE.BufferGeometry { const g = treeCard(); g.setIndex([...
 const CUT = 18, PLAIN = 6, PLAIN_FROM = 330;
 /** All distant trees as one draw call: camera-facing pictures taken from 8 sides, lit with their own normals. */
 function impostorMaterial(alb: THREE.Texture, nor: THREE.Texture, meta: Record<string, ImpMeta>, forShadow: boolean, sun: ((p: N) => N) | null = null): THREE.MeshStandardNodeMaterial {
-  const hull = uniformArray(TREE_KINDS.flatMap(k => meta[k].hull).flatMap(h => [new THREE.Vector4(h[0], h[1], h[2], h[6]), new THREE.Vector4(h[3], h[7], h[4], h[8]), new THREE.Vector4(h[5], h[9], 0, 0)]), 'vec4');
+  const hull = uniformArray(TREE_KINDS.flatMap(k => meta[k].hull ?? /* an old file from the browser's cache: the whole picture */ Array.from({ length: 8 }, () => [1 / 3, 2 / 3, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5])).flatMap(h => [new THREE.Vector4(h[0], h[1], h[2], h[6]), new THREE.Vector4(h[3], h[7], h[4], h[8]), new THREE.Vector4(h[5], h[9], 0, 0)]), 'vec4');
   const m = Object.assign(new RoughMaterial({ side: THREE.DoubleSide }), { leafy: true }), rows = TREE_KINDS.length, S = uniformArray(TREE_KINDS.map(k => new THREE.Vector3(meta[k].w, meta[k].h, meta[k].H)), 'vec3');
   const a = ia(), b = ib(), kind = b.w;
   const size = S.element(int(kind.add(0.5)));

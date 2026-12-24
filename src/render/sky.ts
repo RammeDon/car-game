@@ -69,7 +69,7 @@ export class StageShadowNode extends (THREE as unknown as { ShadowBaseNode: new 
   }
   private asked: { value: THREE.Texture }[] = []; private blank = new THREE.DepthTexture(1, 1);
   setup(builder: N): N {
-    if (builder.material.sunShare) return builder.material.sunShare; // knows for itself how much sun it gets
+    const share = builder.material.sunShare as N; // some know for themselves how much sun they get out where only the big map counts
     if (this.maps[0].node === null) for (const m of this.maps) { const n = m.node = (shadow as N)(m.light, m.light.shadow), make = n.setupRenderTarget.bind(n); /* 16 bits are 4 cm of depth in the map of the whole forest and 4 mm around the car: half the memory, nothing to see */ n.setupRenderTarget = (...a: unknown[]) => { const r = make(...a); r.depthTexture.type = THREE.UnsignedShortType; return r; }; }
     const [car, near, far] = this.maps.map(m => m.node);
     return Fn((b: N) => {
@@ -77,7 +77,7 @@ export class StageShadowNode extends (THREE as unknown as { ShadowBaseNode: new 
       // What faces away from the sun is dark without asking a map. Elsewhere only the map that counts at this place is read, two only in the narrow ring where one passes into the other. The car's own is part of the near one
       const lit = float(1).toVar(); If(normalWorld.dot(U.sunDir).greaterThan(0), () => {
         const t = smoothstep(this.nearHalf * 0.70, this.nearHalf * 0.92, positionWorld.sub(this.centre).length()).toVar();
-        If(t.lessThan(1), () => { lit.assign(near); If(lit.greaterThan(0), () => { lit.assign(min(lit, car)); }); }); If(t.greaterThan(0), () => { lit.assign(mix(lit, far, t)); }); }); return lit;
+        If(t.lessThan(1), () => { lit.assign(near); If(lit.greaterThan(0), () => { lit.assign(min(lit, car)); }); }); If(t.greaterThan(0), () => { lit.assign(mix(lit, share ?? far, t)); }); }); return lit;
     })();
   }
   updateBefore(): void {

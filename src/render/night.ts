@@ -3,7 +3,7 @@ import { WORLD } from '../game/layout.ts';
 import { heightAt, mapUV, type N, U } from './shared.ts';
 import { LAYER_NEAR } from './sky.ts';
 import type { Lamp } from './roadside.ts';
-import { attribute, cameraPosition, cameraViewMatrix, float, Fn, mix, normalize, positionGeometry, positionWorld, smoothstep, texture, uv, varying, vec3, vec4 } from './tsl.ts';
+import { attribute, cameraPosition, cameraViewMatrix, float, Fn, If, mix, normalize, positionGeometry, positionWorld, smoothstep, texture, uv, varying, vec3, vec4 } from './tsl.ts';
 
 const WARM = [1.0, 0.63, 0.30], COOL = [0.92, 0.96, 1.0], SIZE = 1024, REACH: Record<Lamp['kind'], number> = { street: 21, flood: 40 };
 /** All lamps beside the road as one light: a map says for every two metres how bright it is, from where, and how warm. However many lamps there are, it costs one look into the map. */
@@ -11,7 +11,7 @@ class Field extends THREE.Light { constructor(readonly map: THREE.DataTexture) {
 const Analytic = (THREE as unknown as { AnalyticLightNode: new (l: THREE.Light) => { light: Field; colorNode: N; setupDirect(b: unknown): unknown } }).AnalyticLightNode;
 class FieldNode extends Analytic {
   setupDirect(): unknown {
-    const p = positionWorld, s = texture(this.light.map, mapUV(p.xz)).toVar(), way = s.xy.sub(0.5).mul(2).mul(24), h = p.y.sub(heightAt(p.xz)).toVar(), up = float(4.7).sub(h).max(0.35), dir = normalize(vec3(way.x, up, way.y));
+    const p = positionWorld, s = texture(this.light.map, mapUV(p.xz)).toVar(), way = s.xy.sub(0.5).mul(2).mul(24), h: N = Fn(() => { const y = float(0).toVar(); If(s.z.greaterThan(0), () => { y.assign(p.y.sub(heightAt(p.xz))); }); /* most of a stage lies far from any lamp */ return y; })().toVar(), up = float(4.7).sub(h).max(0.35), dir = normalize(vec3(way.x, up, way.y));
     return { lightDirection: cameraViewMatrix.mul(vec4(dir, 0)).xyz.normalize(), lightColor: this.colorNode.mul(s.z.mul(s.z)).mul(mix(vec3(...COOL as [number, number, number]), vec3(...WARM as [number, number, number]), s.w)).mul(smoothstep(11, 4.5, h)) };
   }
 }

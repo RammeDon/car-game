@@ -37,12 +37,12 @@ export class Streaks {
     // Where the lamps were
     const now = this.lamps.map(l => l.clone().applyMatrix4(body)), last = this.past[0]; if (last && last.p[0].distanceTo(now[0]) > 6) this.past.length = 0; this.past.unshift({ p: now }); if (this.past.length > KEEP) this.past.pop();
     const on = trails && amount > 0.004 && this.past.length > 3, len = Math.min(FEEL.trailMax, FEEL.trail * speed) * (0.35 + 0.65 * amount); this.ribbon.visible = on || this.warm; this.hot.value += (brake - this.hot.value) * Math.min(1, dt * 14); this.power.value = on ? Math.min(1, amount * 1.7) * U.lamps.value * (0.75 + 1.5 * this.hot.value) : 0;
-    if (on) { const eye = cam.position, P = this.pos, side = new THREE.Vector3(), c = new THREE.Vector3(), tan = new THREE.Vector3();
+    if (on) { const eye = cam.position, P = this.pos, side = new THREE.Vector3(), c = new THREE.Vector3(), tan = new THREE.Vector3(), to = new THREE.Vector3();
       this.lamps.forEach((_, l) => {
         let k = 0, gone = 0, seg = this.past[0].p[l].distanceTo(this.past[1].p[l]);
         for (let i = 0; i < SEG; i++) {
           const want = len * (i / (SEG - 1)) ** 1.25; while (want > gone + seg && k < this.past.length - 2) { gone += seg; k++; seg = this.past[k].p[l].distanceTo(this.past[k + 1].p[l]); }
-          const a = this.past[k].p[l], b = this.past[k + 1].p[l], f = seg > 1e-5 ? Math.min(1, (want - gone) / seg) : 0; c.lerpVectors(a, b, f); tan.subVectors(a, b); if (tan.lengthSq() < 1e-8) tan.set(0, 0, 1); side.crossVectors(tan, eye.clone().sub(c)).normalize().multiplyScalar(0.082 - 0.030 * (i / (SEG - 1)));
+          const a = this.past[k].p[l], b = this.past[k + 1].p[l], f = seg > 1e-5 ? Math.min(1, (want - gone) / seg) : 0; c.lerpVectors(a, b, f); tan.subVectors(a, b); if (tan.lengthSq() < 1e-8) tan.set(0, 0, 1); side.crossVectors(tan, to.subVectors(eye, c)).normalize().multiplyScalar(0.082 - 0.030 * (i / (SEG - 1)));
           const o = (l * SEG + i) * 6; P[o] = c.x - side.x; P[o + 1] = c.y - side.y; P[o + 2] = c.z - side.z; P[o + 3] = c.x + side.x; P[o + 4] = c.y + side.y; P[o + 5] = c.z + side.z;
         }
       }); this.ribbon.geometry.attributes.position.needsUpdate = true; }

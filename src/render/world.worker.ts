@@ -69,8 +69,9 @@ function strip(stage: Stage): void {
   post({ type: 'strip', pos, nor, road, nA, nS }, [pos.buffer, nor.buffer, road.buffer]);
 }
 
+let stage: Stage;
 self.onmessage = (e: MessageEvent) => {
-  const m = e.data, stage = new Stage(m.stage);
+  const m = e.data; if (m.stage) stage = new Stage(m.stage); // comes with the first piece of work
   if (m.job === 'raster') raster(stage, m.r0, m.r1);
   else if (m.job === 'strip') strip(stage);
   else { const s = buildScatter(stage); post({ type: 'scatter', ...s }, [s.trees.buffer, s.treeStart.buffer, s.plants.buffer, s.plantStart.buffer, s.sky.buffer]); }

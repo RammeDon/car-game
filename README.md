@@ -99,6 +99,10 @@ The options have a setting for the speed effects (strong, normal, off). Their st
     npx tsx tests/visual/tour.ts                                        twelve pictures along the stage
     npx tsx tests/visual/weight.ts "stage=givre&car=car41"               how much is downloaded and how much memory a stage takes
     npx tsx tests/visual/hitches.ts "stage=forest&car=car12"             script time of every picture along a stage, and the slowest ones
+    npx tsx tests/visual/passes.ts "stage=forest&car=car12" --at 1480    what every pass of a picture costs on the software card, and how many triangles and draw commands it takes
+    npx tsx tests/visual/page.ts                                        what clock, dial and bars cost the page around the picture
+    npx tsx tests/visual/twins.ts a b                                   how alike two folders of pictures are
+    npx tsx tests/audio/cost.ts                                         processor time of the car's sound
     npx tsx tests/visual/parcels.ts                                     is the picture the same when all its passes are sent together. After every update of three.js
 
 ## Building the parts again
@@ -106,6 +110,9 @@ The options have a setting for the speed effects (strong, normal, off). Their st
     npx tsx tools/assets/fetch.ts                                       source models and materials (CC0) into .cache
     python tools/blender/car_export.py                                  number 17; the others: tools/blender/<car>/export.py, their pictures: livery.py beside it
     npx tsx tools/car/pack.ts car12                                     packs a car for the game, then `npx tsx tools/car/bodies.ts` for its shape in the physics
+    npx tsx tools/car/lod.ts                                            simpler shapes of a car for a distance (pack.ts calls it)
+    npx tsx tools/assets/levels.ts                                      simpler shapes of trees and plants, after every change to their models
+    python tools/assets/hulls.py                                        outlines of the pictures of distant trees, after every change to them
     npx tsx tools/car/facts.ts                                          the figures on the car screen, measured in the simulation
     npx tsx tools/stage/balance.ts                                      every car on every stage, both ways: how even the groups are
     npx tsx tools/assets/squeeze.ts <file.glb>                          packs trees, props and roadside models for the download, once after building them

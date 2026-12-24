@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
-import { BASE, tex } from './assets.ts';
+import { Album, BASE } from './assets.ts';
 import type { Brand } from '../game/brands.ts';
 import { noiseAt } from './ground.ts';
 import { NeonSign } from './neonsign.ts';
@@ -17,6 +17,7 @@ export const ANGLES: Record<string, Angle> = {
   stages: { turn: -24, lift: 7, far: 8.2, at: [0, 0.6, 0], fov: 42, aside: 0 }, records: { turn: 112, lift: 6, far: 7.0, at: [0, 0.8, 0], fov: 42, aside: 0 }, controls: { turn: -128, lift: 9, far: 7.0, at: [0, 0.6, 0], fov: 40, aside: 1.9 }, credits: { turn: 3, lift: 3, far: 7.4, at: [0, 1.35, -1], fov: 40, aside: 0 }, loading: { turn: 8, lift: 1.5, far: 4.6, at: [0, 0.75, 0], fov: 34, aside: 0 },
 };
 
+/** Size of the mirrored picture in the floor, as a share of the whole. */ const MIRROR = 0.42;
 /** Where the sign of the maker hangs: behind the bonnet, seen from where one looks at cars. */ const SIGN = { at: [-4.7, 1.93, -0.55] as [number, number, number], turn: 62 * Math.PI / 180 };
 
 // Six groups of lamps, computed apart and only as brightness: tubes, the one that flickers, the town | neon, glow under the car, sodium lamps. Three share one map.
@@ -46,7 +47,7 @@ class Colours extends (THREE as unknown as { TempNode: new (type: string) => any
 export class Garage {
   readonly scene = new THREE.Scene(); /** How bright each group is, 0-1: tubes and town, sodium lamps, neon. */ readonly cold = uniform(0); readonly warm = uniform(0); readonly neon = uniform(0);
   private angle: Angle = { ...ANGLES.title }; private want: Angle = ANGLES.title; private speed = 1.6; private t = 0; private on = 0; /** The player's own turn of the car, radians, and how far they came closer. */ private spin = 0; private tip = 0; free = false;
-  private at = new THREE.Vector3(); private side = new THREE.Vector3(); private maps: THREE.Texture[] = [];
+  private at = new THREE.Vector3(); private side = new THREE.Vector3(); private maps = new Album(); private mirrored: { resolutionScale: number } | null = null;
   /** Colour of the neon now and where it is going. */ private hue = uniform(light('#2f9bff')); private next = this.hue.value.clone();
   /** The town at the top of the ramp and the tube that is about to die. */ private city = uniform(0); private flick = uniform(0); private under = uniform(0);
   /** Rows: colour times strength of each group. */ private groups = [uniform(new THREE.Matrix3()), uniform(new THREE.Matrix3())];
@@ -57,8 +58,8 @@ export class Garage {
   tint(css: string): void { this.next.copy(light(css)); if (!this.on) this.hue.value.copy(this.next); }
 
   async load(renderer: THREE.WebGPURenderer): Promise<void> {
-    const map = (n: string, srgb = true, repeat = false) => tex(`garage/${n}.webp`, srgb, repeat, 'raw'), [info, bin, tiles, stains, art, ground, bump, hallA, hallB, propC, propA, propB, floorA, floorB, sky] = await Promise.all([fetch(BASE + 'garage/garage.json').then(r => r.json() as Promise<Info>), fetch(BASE + 'garage/garage.bin').then(r => r.arrayBuffer()), map('tiles', true, true), map('stains'), map('art'), map('ground', false), map('bump', false, true), map('hall_a'), map('hall_b'), map('props_c'), map('props_a'), map('props_b'), map('floor_a'), map('floor_b'), new HDRLoader().setDataType(THREE.HalfFloatType).loadAsync(BASE + 'garage/sky.hdr')]);
-    const env = (new THREE.PMREMGenerator(renderer as never) as unknown as { fromEquirectangular(t: THREE.Texture): THREE.RenderTarget }).fromEquirectangular(sky).texture; sky.dispose(); this.maps = [tiles, stains, art, ground, bump, hallA, hallB, propC, propA, propB, floorA, floorB];
+    const map = (n: string, srgb = true, repeat = false) => this.maps.add(`garage/${n}.webp`, srgb, repeat, !/^(art|stains|props_c)$/.test(n)) /* what is painted can be packed. Soft light would show steps */, [info, bin, tiles, stains, art, ground, bump, hallA, hallB, propC, propA, propB, floorA, floorB, sky] = await Promise.all([fetch(BASE + 'garage/garage.json').then(r => r.json() as Promise<Info>), fetch(BASE + 'garage/garage.bin').then(r => r.arrayBuffer()), map('tiles', true, true), map('stains'), map('art'), map('ground', false), map('bump', false, true), map('hall_a'), map('hall_b'), map('props_c'), map('props_a'), map('props_b'), map('floor_a'), map('floor_b'), new HDRLoader().setDataType(THREE.HalfFloatType).loadAsync(BASE + 'garage/sky.hdr')]);
+    const env = (new THREE.PMREMGenerator(renderer as never) as unknown as { fromEquirectangular(t: THREE.Texture): THREE.RenderTarget }).fromEquirectangular(sky).texture; sky.dispose();
     this.scene.userData.hall = { map: env, gain: new Colours(this.cold.mul(1.35), this.hue.mul(this.neon).mul(1.7), vec3(...WARM).mul(this.warm).mul(1.3)) };
 
     const part = (name: string, m: THREE.Material): THREE.Mesh => {
@@ -76,8 +77,9 @@ export class Garage {
 
     // Wet concrete: puddles are mirrors, damp patches smear what they show, dry concrete hardly shines
     const q = positionWorld.xz, tile = q.mul(1 / 2.6), seen = texture(ground, at).toVar(), grain = texture(bump, tile).toVar(), turn = grain.xy.sub(0.5).toVar(), wet = smoothstep(0.40, 0.62, seen.y.add(grain.z.sub(0.5).mul(0.10))).toVar();
-    const R = reflector({ resolutionScale: 0.6, generateMipmaps: true, bounces: false }); R.target.rotateX(-Math.PI / 2); this.scene.add(R.target); const flat = R.uvNode;
-    const mirror = Fn(() => { const shift = turn.mul(mix(float(0.06), float(0.006), wet)), blur = mix(float(3.8), float(0.8), wet); let s: N = vec3(0); for (const [x, y] of [[0, 0], [0.004, 0.011], [-0.004, -0.011], [0.005, -0.006], [-0.005, 0.006]]) s = s.add(R.sample(flat.add(shift).add(vec2(x, y).mul(wet.oneMinus().mul(1.4).add(0.12)))).level(blur).xyz); return s.div(5); })();
+    // The mirrored hall is only ever seen blurred: 0.42 of the picture is enough
+    const R = reflector({ resolutionScale: MIRROR, generateMipmaps: true, bounces: false }); this.mirrored = R.reflector; R.target.rotateX(-Math.PI / 2); this.scene.add(R.target); const flat = R.uvNode;
+    const mirror = Fn(() => { const shift = turn.mul(mix(float(0.06), float(0.006), wet)), blur = mix(float(3.3), float(0.3), wet); let s: N = vec3(0); for (const [x, y] of [[0, 0], [0.004, 0.011], [-0.004, -0.011], [0.005, -0.006], [-0.005, 0.006]]) s = s.add(R.sample(flat.add(shift).add(vec2(x, y).mul(wet.oneMinus().mul(1.4).add(0.12)))).level(blur).xyz); return s.div(5); })();
     const look = normalize(cameraPosition.sub(positionWorld)), f = float(1).sub(look.y.max(0)).pow(5).mul(0.94).add(0.05), A = texture(floorA, at).xyz.mul(vec3(...S.floor_a)).mul(GA).mul(carShade(positionWorld).mul(0.35).add(0.65)), B = texture(floorB, at).xyz.mul(vec3(...S.floor_b)).mul(GB);
     const line = smoothstep(0.47, 0.53, seen.x).mul(0.80), dry = vec3(0.180, 0.179, 0.175).mul(texture(tiles, tile).z).mul(2).mul(seen.z.mul(2)), stone = mix(dry, vec3(0.34, 0.335, 0.32), line).mul(mix(float(1), float(0.5), wet)); part('floor', plain(stone.mul(A.add(B)).add(mirror.mul(f).mul(mix(float(0.34), float(1.12), wet)))));
     this.sign.group.position.set(...SIGN.at); this.sign.group.rotation.y = SIGN.turn; this.scene.add(this.sign.group); this.street(); this.dust();
@@ -106,12 +108,15 @@ export class Garage {
     const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.renderOrder = 7; this.scene.add(mesh);
   }
 
-  /** Give the graphics memory back while the player is out on a stage. Everything is sent there again on the way back. */
-  sleep(): void { for (const t of this.maps) t.dispose(); }
+  /** Give the memory back while the player is out on a stage. */
+  sleep(): void { this.maps.sleep(); for (const t of (this.mirrored as unknown as { renderTargets: Map<unknown, THREE.RenderTarget> } | null)?.renderTargets.values() ?? []) t.setSize(1, 1); }
+  /** All pictures are there again, and the hall can be shown. */ get ready(): boolean { return this.maps.ready; }
+  /** At another resolution of the whole picture the mirror in the floor follows. */ sharp(scale: number): void { if (this.mirrored) this.mirrored.resolutionScale = MIRROR * scale; }
+  /** The camera has arrived, the lamps are lit and nobody turns the car: very little moves now. */ get still(): boolean { const a = this.angle, w = this.want; return this.on > 3 && Math.abs((w.turn - a.turn + 540) % 360 - 180) < 0.05 && Math.abs(w.lift - a.lift) + Math.abs(w.far - a.far) + Math.abs(w.aside - a.aside) + Math.abs(this.spin) < 0.02; }
   /** Go to the place for a screen. `at once` for the first look and after a drive. */
   show(screen: string, atOnce = false): void { const a = ANGLES[screen]; if (!a) return; this.want = a; this.speed = 0.3; if (atOnce) { this.angle = { ...a, at: [...a.at] }; this.spin = this.tip = 0; } }
   /** Lights out: first only the glow from the street, then the neon strikes, then the tubes. */
-  wake(): void { this.on = 1e-6; this.cold.value = this.warm.value = this.neon.value = this.city.value = this.flick.value = this.under.value = 0; }
+  wake(): void { void this.maps.wake().catch(e => console.error('Garage', e)); this.on = 1e-6; this.cold.value = this.warm.value = this.neon.value = this.city.value = this.flick.value = this.under.value = 0; }
   /** `x`, `y`: turning the car by stick or mouse, radians per second. */
   turn(x: number, y: number, dt: number): void { if (this.free) { this.spin += x * dt; this.tip = Math.max(-0.10, Math.min(0.75, this.tip + y * dt)); } }
   update(dt: number, cam: THREE.PerspectiveCamera): void {
