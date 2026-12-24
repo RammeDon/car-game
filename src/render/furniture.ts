@@ -5,7 +5,7 @@ import { rng } from '../game/layout.ts';
 import type { Stage, Way } from '../game/stage.ts';
 import { Still } from './herd.ts';
 import { glow, type Lamp } from './roadside.ts';
-import { type N, skyAt, toView } from './shared.ts';
+import { type N, RoughMaterial, skyAt, toView } from './shared.ts';
 import { LAYER_NEAR } from './sky.ts';
 import { normalWorld, positionWorld, texture, uv, vec3, vec4, vertexColor, float } from './tsl.ts';
 
@@ -68,6 +68,6 @@ export function furniture(stage: Stage, way: Way = stage, crowd: Gathering[] = [
 let looks: THREE.MeshStandardNodeMaterial[] | undefined, lampGlass: THREE.Material | undefined;
 /** Painted things and printed boards. Made once, every stage uses them. */
 function materials(): THREE.MeshStandardNodeMaterial[] {
-  const sm = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide }), sky = (): N => skyAt(positionWorld.xz); sm.colorNode = vec4(vertexColor().xyz, 1); sm.roughnessNode = float(0.85); sm.aoNode = normalWorld.y.mul(0.25).add(0.75).mul(sky());
-  const pm = new THREE.MeshStandardNodeMaterial(); pm.colorNode = vec4(texture(boards(), uv()).xyz.mul(0.82), 1); pm.roughnessNode = float(0.6); pm.aoNode = sky(); void toView; return [sm, pm];
+  const sm = new RoughMaterial({ side: THREE.DoubleSide }), sky = (): N => skyAt(positionWorld.xz); sm.colorNode = vec4(vertexColor().xyz, 1); sm.roughnessNode = float(0.85); sm.aoNode = normalWorld.y.mul(0.25).add(0.75).mul(sky());
+  const pm = new RoughMaterial(); sm.shine = pm.shine = 1; pm.colorNode = vec4(texture(boards(), uv()).xyz.mul(0.82), 1); pm.roughnessNode = float(0.6); pm.aoNode = sky(); void toView; return [sm, pm];
 }

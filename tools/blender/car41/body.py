@@ -45,7 +45,7 @@ _h = plan(GB, np.linspace(0, NG, 90))[0]; HULL = np.concatenate([_h, (_h * [1, -
 f_cowl = lambda p, u: when((p[:, 2] > .82) & (p[:, 0] > .5), np.maximum(np.maximum(-poly_sdf(xy(p), BONNET) + .008, p[:, 0] - .95), np.abs(p[:, 1]) - .672))
 
 # ---- Wheel openings: nearly square, with a bolted eyebrow of even width ----
-AF = dict(cx=WB, a=.366, zc=.350, b=.392, lip=.017, e=2.7, z0=.5195, z1=.206); AR = dict(cx=-WB, a=.360, zc=.345, b=.372, lip=.022, e=2.7, z0=.206, z1=.5765)
+AF = dict(cx=WB, a=.366, zc=.350, b=.404, lip=.017, e=2.7, z0=.5195, z1=.206); AR = dict(cx=-WB, a=.360, zc=.345, b=.372, lip=.022, e=2.7, z0=.206, z1=.5765)
 FLANK, BROW = .888, .058
 def f_open(A, grow=0.0):
     def f(p, u=None): x, z = np.abs(p[:, 0] - A['cx']), p[:, 2] - A['zc']; a, b = A['a'] + grow, A['b'] + grow; q = (np.abs(x / a) ** A['e'] + np.abs(np.maximum(z, 0) / b) ** A['e']) ** (1 / A['e']); return np.where((p[:, 1] > .40) & (np.abs(p[:, 0] - A['cx']) < .7), np.where(z < 0, x - a, (q - 1) * min(a, b)), big)
@@ -70,7 +70,7 @@ def nose():
     zs = [MID + k * .0222 for k in (-4, -3, -2, -1, 1, 2, 3, 4)]; add('nose_slats', slats(on_nose, 0, .508, zs, .024, .0058, .003, -.004, .064).both(), 'black_gloss')
     core = cat(bend(plate(0, .520, B0 - .004, B1 + .004, -.034, 24, 2), on_nose), bend(plate(.752, .806, B0 - .004, B1 + .004, -.030, 8, 2), on_nose)); up = [boxb(on_nose, a, MID, -.024, .004, B1 - B0, .010) for a in (.0, .125, .250, .375)]; add('nose_core', cat(core, *up).both(), 'black_plastic'); add('nose_mesh', bend(honeyflat([(0, B0), (.508, B0), (.508, B1), (0, B1)], .0135, .0017), lambda q: on_nose(q + [0, 0, -.030])).both(), 'steel')
     # The line of light: a glass rod in a slim rail
-    rod = slats(on_nose, 0, .7475, [MID], .0095, .0088, 0, .0010, .022); rail = cat(*[slats(on_nose, 0, .7475, [MID + s * .0074], .020, .0036, 0, -.0020, .05) for s in (1, -1)])
+    rod = slats(on_nose, 0, .7475, [MID], .0095, .0088, 0, .0010, .045); rail = cat(*[slats(on_nose, 0, .7475, [MID + s * .0074], .020, .0036, 0, -.0020, .05) for s in (1, -1)])
     # Lamp: black frame, two wide reflectors one above the other
     m, h, hb = .6325, .1050, .0425; cells = [(m, MID + .0575, h, hb), (m, MID - .0575, h, hb)]; hole = lambda q: np.min([np.power(np.abs((q[:, 0] - a) / ha) ** 7 + np.abs((q[:, 1] - b) / hh) ** 7, 1 / 7) - 1 for a, b, ha, hh in cells], 0) * .04
     face = bend(plate(.510, .752, B0, B1, -.016, 64, 34, hole), on_nose); fr = [slats(on_nose, .510, .754, (B0 + .0022, B1 - .0022), .018, .0044, 0, -.0005, .04), boxb(on_nose, .5120, MID, -.010, .006, B1 - B0, .018, .0015), boxb(on_nose, .7510, MID, -.010, .0055, B1 - B0, .018, .0015)]
@@ -158,7 +158,7 @@ def glasshouse():
     p, nr = plan(GB, np.linspace(0, NG, 90)); z = top(p[:, 0], p[:, 1]); q = np.c_[p + nr * .0025, z + .003]; q[0, 1] = q[-1, 1] = 0; add('belt', tube(slim(q), .0075, 8, caps=False).both(), 'black_plastic')
     # Cabin air leaves through three upright slots in the wide rear pillar
     sl = []
-    for k in range(4): x = -1.300 - k * .0225; z = np.linspace(1.02, 1.19, 6); xx = x + (z - 1.02) * .33; y = glassy(xx, z); sl.append(band(np.stack([xx, y - .0005, z], 1), np.array([.0055, -.0004, 0]), .0022))
+    for k in range(3): x = -1.258 - k * .0215; z = np.linspace(1.02, 1.17, 6); xx = x + (z - 1.02) * .33; y = glassy(xx, z); sl.append(band(np.stack([xx, y - .0005, z], 1), np.array([.0055, -.0004, 0]), .0022))
     add('pillar_slots', cat(*sl).both(), 'black_plastic'); return black
 
 def build():
@@ -167,7 +167,7 @@ def build():
     for A in (AF, AR):
         _, body = body.split(f_brow(A)); b, O, sc = brow(A); side.append(b); scr.append(sc); e = b.edges(); zz = A['z0'] if A is AF else A['z1']; k = (np.abs(e[0][..., 2] - zz) < 1e-4).all(1); side.append(wall((e[0][k], e[1][k], e[2][k]), along=.030)); Oh = arch_path({**A, 'z0': .206, 'z1': .206})[0]; O = np.c_[Oh[:, 0], flank(*Oh.T), Oh[:, 1]]; c0 = np.array([A['cx'], 0, A['zc']])
         # Dark tub behind the edge: a step outwards, then in to the frame
-        e = O - [0, A['lip'], 0]; gr = np.where(e[:, 2] > A['zc'], .050 if A is AF else .080, .020 + 0 * e[:, 0]); d = (e - c0) * [1, 0, 1]; d /= np.linalg.norm(d, axis=1, keepdims=True); h1 = e + d * gr[:, None] * (.30 if A is AF else .72); h1[:, 1] = .824; h = e + d * gr[:, None]; h[:, 1] = .795; ins = h.copy(); ins[:, 1] = .43; lo = ins.copy(); lo[:, 2] = np.minimum(lo[:, 2], .21); hub = c0 + [0, .62, 0]
+        e = O - [0, A['lip'], 0]; gr = np.where(e[:, 2] > A['zc'], .062 if A is AF else .080, .020 + 0 * e[:, 0]); d = (e - c0) * [1, 0, 1]; d /= np.linalg.norm(d, axis=1, keepdims=True); h1 = e + d * gr[:, None] * (.40 if A is AF else .72); h1[:, 1] = .824; h = e + d * gr[:, None]; h[:, 1] = .795; ins = h.copy(); ins[:, 1] = .43; lo = ins.copy(); lo[:, 2] = np.minimum(lo[:, 2], .21); hub = c0 + [0, .62, 0]
         dark += [outward(grid(np.stack([e, h1], 1)), (0, .5, 0), -1), outward(grid(np.stack([h1, h], 1)), hub, -1), outward(grid(np.stack([h, ins], 1)), hub, -1), fix(grid(np.stack([ins, lo], 1), np.tile([0, 1.0, 0], (len(e), 2, 1))))]
     side.append(sills()); dark += bumpers(); add('brow_screws', cat(*scr).both(), 'alu')
     a, body, w = opening(body, f_nose, .036); gloss.append(w); a, body, w = opening(body, f_tail, .038); gloss.append(w); nose(); tail()

@@ -8,6 +8,8 @@ from carlib import *
 import carlib
 FONTS = '.cache/fonts/'; SAIRA, SAIRA5 = FONTS + 'saira-condensed-latin-800-normal.ttf', FONTS + 'saira-condensed-latin-500-normal.ttf'
 
+def box(cx, cy, cz, sx, sy, sz, bevel=0.0, seg=2): return carlib.box(cx, cy, cz, sx, sy, sz, bevel, 1 if bevel < .0035 else seg)     # small edges need no more than one step
+
 # ---- Lines and ribs ----
 def spl(*p):
     """Smooth curve through (x, value) points, straight on beyond the ends."""

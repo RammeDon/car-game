@@ -1,19 +1,10 @@
 import * as THREE from 'three/webgpu';
-import { cameraPosition, cameraViewMatrix, Fn, floor, float, fract, ivec2, mat4, mix, mrt, normalize, positionWorld, renderGroup, screenCoordinate, smoothstep, texture, textureLoad, uniform, specularColor, specularColorBlended, specularF90, vec2, vec3, vec4 } from './tsl.ts';
+import { cameraPosition, cameraViewMatrix, Fn, floor, float, fract, ivec2, mat4, mix, mrt, normalize, normalWorld, positionWorld, renderGroup, screenCoordinate, smoothstep, texture, textureLoad, uniform, specularColor, specularColorBlended, specularF90, vec2, vec3, vec4 } from './tsl.ts';
 import { WORLD } from '../game/layout.ts';
 import { MAP_N, type SkyInfo, type World } from './assets.ts';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 export type N = any;
-
-/**
- * Standard material whose surface shine can be turned down. Needles, grass and gravel shade their own highlights;
- * at full strength a low sun in front of the lens turns them all white.
- */
-export class RoughMaterial extends THREE.MeshStandardNodeMaterial {
-  shine: N = 0.2;
-  setupSpecular(): void { const s = float(this.shine).toVar(), f = vec3(0.04).mul(s); specularColor.assign(f); specularColorBlended.assign(f); specularF90.assign(s); }
-}
 
 /** A value that is the same for everything in a picture. It is sent once per pass; without a group of its own every single object would get a copy of it. */
 export const common = (v: unknown): N => uniform(v).setGroup(renderGroup);
@@ -29,8 +20,22 @@ export const U = {
   /** Winter: snow on what grows, below and above the snow line (metres). Zero in the forests. */ frost: common(new THREE.Vector2(0, 0)), snowline: common(1e4), peaks: common(0), /** The car's lamps at night: 0 by day or switched off. */ beam: common(0), /** What sticks to the car: 0 earth, 1 the grey film of salt and slush. */ salt: common(0), /** How much of the sky reaches the car, 1 in the open. */ canopy: common(1),
 };
 
+/** The light the whole sky throws on a matt surface, by the way the surface faces: nine colours (spherical harmonics) say it as well as a blurred picture of the sky. */
+const SKY = Array.from({ length: 9 }, () => common(new THREE.Vector3()));
+export function skyLight(n: N): N { const x = n.x, y = n.y, z = n.z; return SKY[0].add(SKY[1].mul(y)).add(SKY[2].mul(z)).add(SKY[3].mul(x)).add(SKY[4].mul(x.mul(y))).add(SKY[5].mul(y.mul(z))).add(SKY[6].mul(z.mul(z).mul(3).sub(1))).add(SKY[7].mul(x.mul(z))).add(SKY[8].mul(x.mul(x).sub(y.mul(y)))).max(0); }
+class SkyLight extends THREE.LightingNode { override setup(b: N): undefined { const e = skyLight(normalWorld).toVar(); b.context.irradiance.addAssign(e); b.context.radiance.addAssign(e.mul(1 / Math.PI)); return undefined; } }
+/**
+ * Standard material whose surface shine can be turned down. Needles, grass and gravel shade their own highlights; at full strength a low sun in front
+ * of the lens turns them all white. Unless it is `glossy`, it takes the light of the sky from nine numbers instead of several lookups per pixel.
+ */
+export class RoughMaterial extends THREE.MeshStandardNodeMaterial {
+  shine: N = 0.2; glossy = false;
+  setupSpecular(): void { const s = float(this.shine).toVar(), f = vec3(0.04).mul(s); specularColor.assign(f); specularColorBlended.assign(f); specularF90.assign(s); }
+  setupEnvironment(b: N): N { return this.glossy ? (super.setupEnvironment as (b: N) => N)(b) : new SkyLight(); }
+}
+
 export let W!: World;
-export function setWorld(w: World, sky: SkyInfo): void { W = w; U.sunDir.value.copy(sky.sun); U.haze.value.copy(sky.haze).multiply(new THREE.Color(0.95, 1.0, 1.05)); U.glow.value.copy(sky.glow); U.zenith.value.copy(sky.zenith); }
+export function setWorld(w: World, sky: SkyInfo): void { W = w; U.sunDir.value.copy(sky.sun); U.haze.value.copy(sky.haze).multiply(new THREE.Color(0.95, 1.0, 1.05)); U.glow.value.copy(sky.glow); U.zenith.value.copy(sky.zenith); SKY.forEach((u, i) => u.value.copy(sky.matt[i])); }
 
 const HALF = WORLD / 2, CELL = WORLD / MAP_N;
 export const mapUV = (xz: N): N => xz.add(HALF).div(WORLD);

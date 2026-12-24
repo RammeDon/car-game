@@ -3,8 +3,8 @@ import shape as S
 from kit import *
 from exhaust import System
 from shape import ARCH, FACE, WB, way, back, sill, when
-A = Atlas(2.180, 1.300, .930, front=.760, rear=1.050, sqf=.80, sqr=.72)
-A.place('plateL', .9060, .003, lambda x, y, z: (-1.60 - x, 1.36 - z)); A.place('plateR', .9060, .125, lambda x, y, z: (x + 2.27, 1.36 - z)); A.place('blade', .9060, .380, lambda x, y, z: (-1.82 - x, .78 - y))
+A = Atlas(2.180, 1.320, .930, front=.760, rear=1.050, sqf=.80, sqr=.72)
+A.place('blade', .9060, .380, lambda x, y, z: (-1.82 - x, .78 - y))
 BASE, SIGNAL, DARK, TITAN = patch(.9945, .640), patch(.9945, .615), patch(.9945, .590), patch(.9945, .565)     # flat patches of the atlas
 # Two pipes side by side low in the middle: four cylinders without a turbo need length and room
 EX = System(tips=[(-2.170, .052, .318), (-2.170, -.052, .318)], r=.040, slash=10, gap=.016, collar=.008, can=((-2.020, 0, .318), (-1.700, 0, .312), (.140, .078)), run=[(-1.610, -.060, .290), (-1.520, -.110, .268), (-1.400, -.150, .256), (-1.200, -.150, .248), (-1.000, -.090, .245), (-.850, -.030, .243), (-.600, 0, .243), (-.250, 0, .243), (.100, 0, .243)], flange_at=.40, hang=[((-1.960, .120, .318), .430), ((-1.120, -.130, .278), .320)], shields=((.10, .30), (.44, .99)))
@@ -56,16 +56,16 @@ def build():
         add('glass_' + k, c.both(), 'glass_front' if k == 'wind' else 'glass')
     dark.append(fine(cowl).offset(-.004).both()); dark.append(fine(H['lip']).offset(-.002).both())
     # ---- Behind the openings ----
-    dark += [q.both() for q in liners(ARCH, FACE)]; h = {k: fine(v, 5) for k, v in H.items() if v is not None}; EX.around(h['val'].move(.040).both()); dark += [h['gill'].offset(-.020).both(), h['duct'].move(-.055, -.014).both(), h['val'].move(.040).both(), h['val'].move(.044).flip().both(), h['ventr'].move(.045, -.020).both(), h['plate'].move(.012).both(), slats(h['duct'], 3, -.012).both(), slats(h['ventr'], 3, .012).both()]
+    dark += [q.both() for q in liners(ARCH, .880, over=.040)]; h = {k: fine(v, 5) for k, v in H.items() if v is not None}; EX.around(h['val'].move(.040).both()); dark += [h['gill'].offset(-.020).both(), h['duct'].move(-.055, -.014).both(), h['val'].move(.040).both(), h['val'].move(.044).flip().both(), h['ventr'].move(.045, -.020).both(), h['plate'].move(.012).both(), slats(h['duct'], 3, -.012).both(), slats(h['ventr'], 3, .012).both()]
     # Blades in the open end of the front arch, level like everything here
     gl = []
     for z in np.linspace(.375, .595, 6): q, _ = H['gill'].split(lambda p, u: np.abs(p[:, 2] - z) - .0045); q = q.offset(-.005); gl += [q, wall(q.edges(), along=.014)]
     add('gill_vanes', cat(*gl).both(), 'black_gloss')
-    dark += [wall(on_line(h['mouth'].edges(), S.f_mouth), vec=(-.150, 0, 0)).flip().both(), h['mouth'].move(-.190).both()]; add('mesh_low', cat(*[vane(z, .500 - k * .035, .018, .0045) for k, z in enumerate((.262, .302, .342, .382))]), 'black_gloss'); a, b = radiator(2.010, .215, .440, .480); add('cooler', a, 'alu'); add('cooler_fins', b, 'steel')
+    dark += [wall(on_line(h['mouth'].edges(), S.f_mouth), vec=(-.150, 0, 0)).flip().both(), h['mouth'].move(-.190).both()]; add('mesh_low', cat(*[vane(z, .500 - k * .035, .018, .0045) for k, z in enumerate((.262, .302, .342, .382))]), 'black_gloss'); a, b = radiator(2.010, .215, .440, .480); add('cooler', a, 'steel'); add('cooler_fins', b, 'lamp_black')
     # Two narrow outlets beside the fold, in the direction of the air
     dark += [wall(on_line(H['outlet'].edges(), S.f_outlet), vec=(0, 0, -.070)).flip().both(), h['outlet'].move(0, 0, -.074).both()]; lv = []; t = np.linspace(0, 1, 6)
     for i in range(6):
-        xa = 1.605 - i * .066; xb = xa - .047; y0 = lambda x: np.interp(x, [1.215, 1.250, 1.640], [.285, .262, .172]); y1 = lambda x: np.interp(x, [1.215, 1.250, 1.560, 1.640], [.312, .328, .228, .182]); lv.append(shell(np.array([[C.top(xa + (xb - xa) * q, y0(xa) + (y1(xa) - y0(xa)) * v)[0] + [0, 0, dz] for v in t] for q, dz in ((0, -.018), (.5, -.004), (1, .0050))]), .0022))
+        xa = 1.605 - i * .066; xb = xa - .047; y0 = lambda x: np.interp(x, [1.215, 1.250, 1.640], [.297, .276, .186]); y1 = lambda x: np.interp(x, [1.215, 1.250, 1.560, 1.640], [.303, .318, .219, .190]); lv.append(shell(np.array([[C.top(xa + (xb - xa) * q, y0(xa) + (y1(xa) - y0(xa)) * v)[0] + [0, 0, dz] for v in t] for q, dz in ((0, -.020), (.5, -.010), (1, -.0010))]), .0022))
     add('louvres', cat(*lv).both(), 'black_gloss')
     # ---- Lamps ----
     ho, ch, bl, am = slim_lamp(H['slim']); h2, c2, b2 = deep_lamp(H['deep']); add('head_lens', cat(fine(H['slim'], 2.5), fine(H['deep'], 2.5)).offset(-.0012).both(), 'lens'); add('head_house', cat(*ho, *h2).both(), 'lamp_black'); add('head_reflector', cat(*ch, *c2).both(), 'chrome'); add('head_bulb', cat(bl, *b2).both(), 'emit_head'); add('head_indicator', cat(*am).both(), 'lens_orange')

@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu';
 import type { Thing, Wire } from '../game/roadworld.ts';
 import { BASE, loadGLB, tex } from './assets.ts';
 import { glow } from './roadside.ts';
-import { type N, skyAt, U } from './shared.ts';
+import { type N, RoughMaterial, skyAt, U } from './shared.ts';
 import { LAYER_NEAR } from './sky.ts';
 import { attribute, cameraPosition, float, fract, max, mix, normalMap, positionLocal, positionWorld, sin, smoothstep, step, texture, uniform, uv, varyingProperty, vec2, vec3, vec4, vertexColor } from './tsl.ts';
 
@@ -30,18 +30,18 @@ export class RoadThings {
   }
   private dress(map: THREE.Texture, relief: THREE.Texture, signs: THREE.Texture, prints: THREE.Texture, faces: Faces): void {
     const vc = vertexColor(), P = positionWorld, sky = (): N => skyAt(P.xz).mul(U.ambient);
-    const std = (color: N, rough: N, ao: N = vc.x, o: { side?: THREE.Side; metal?: number } = {}): THREE.MeshStandardNodeMaterial => { const m = new THREE.MeshStandardNodeMaterial({ side: o.side ?? THREE.FrontSide }); m.colorNode = vec4(color, 1); m.roughnessNode = typeof rough === 'number' ? float(rough) : rough; m.metalnessNode = float(o.metal ?? 0); m.aoNode = ao.mul(0.85).add(0.15).mul(sky()); return m; };
+    const std = (color: N, rough: N, ao: N = vc.x, o: { side?: THREE.Side; metal?: number; /** Mirrors the sky. */ gloss?: boolean } = {}): THREE.MeshStandardNodeMaterial => { const m = o.gloss ? new THREE.MeshStandardNodeMaterial({ side: o.side ?? THREE.FrontSide }) : Object.assign(new RoughMaterial({ side: o.side ?? THREE.FrontSide }), { shine: 1 }); m.colorNode = vec4(color, 1); m.roughnessNode = typeof rough === 'number' ? float(rough) : rough; m.metalnessNode = float(o.metal ?? 0); m.aoNode = ao.mul(0.85).add(0.15).mul(sky()); return m; };
     const base = texture(map, uv()), nt = texture(relief, uv()), bump = (m: THREE.MeshStandardNodeMaterial): THREE.MeshStandardNodeMaterial => { const d = nt.xy.sub(0.5).mul(2); m.normalNode = normalMap(vec3(d, d.dot(d).oneMinus().max(0.05).sqrt()).mul(0.5).add(0.5)); return m; };
     // `tint` is multiplied by the colour of each copy, see BatchedMesh.setColorAt
-    this.looks.things = bump(std(base.xyz, nt.z)); this.looks.tint = bump(std(base.xyz, nt.z)); this.looks.sign = std(texture(signs, uv()).xyz.mul(0.80), 0.42, vc.x); this.looks.print = std(texture(prints, uv()).xyz.mul(0.80), 0.62, vc.x, { side: THREE.DoubleSide });
+    this.looks.things = bump(std(base.xyz, nt.z)); this.looks.tint = bump(std(base.xyz, nt.z, vc.x, { gloss: true })); this.looks.sign = std(texture(signs, uv()).xyz.mul(0.80), 0.42, vc.x); this.looks.print = std(texture(prints, uv()).xyz.mul(0.80), 0.62, vc.x, { side: THREE.DoubleSide });
     // The arches are lit from inside at night: the cloth glows in its own colour, the prints a little less
     { const lit = (m: THREE.MeshStandardNodeMaterial, c: N): THREE.Material => { m.emissiveNode = c.mul(glow); return m; }; this.looks.archtint = lit(bump(std(base.xyz, nt.z)), base.xyz.mul(varyingProperty('vec4', 'vBatchColor').xyz).mul(vec3(1, 0.90, 0.76)).mul(0.62)); this.looks.archprint = lit(std(texture(prints, uv()).xyz.mul(0.80), 0.62, vc.x, { side: THREE.DoubleSide }), texture(prints, uv()).xyz.mul(vec3(1, 0.90, 0.76)).mul(0.40)); }
     // Reflecting foil: in the beam of the car's lamps a sign shines back to where the light comes from
     const from = positionWorld.sub(cameraPosition).length(), foil = U.beam.mul(smoothstep(140, 20, from)).mul(0.55); (this.looks.sign as THREE.MeshStandardNodeMaterial).emissiveNode = texture(signs, uv()).xyz.mul(foil);
-    const glass = std(vec3(0.010, 0.012, 0.013), 0.06, vc.x, { side: THREE.DoubleSide }); glass.transparent = glass.forceSinglePass = true; glass.depthWrite = false; glass.colorNode = vec4(vec3(0.010, 0.012, 0.013), 0.74); this.looks.glass = glass;
+    const glass = std(vec3(0.010, 0.012, 0.013), 0.06, vc.x, { side: THREE.DoubleSide, gloss: true }); glass.transparent = glass.forceSinglePass = true; glass.depthWrite = false; glass.colorNode = vec4(vec3(0.010, 0.012, 0.013), 0.74); this.looks.glass = glass;
     // Lamps carry their own colour. Amber ones blink, day and night, each at its own moment
     const amber = step(0.35, vc.x).mul(step(0.15, vc.y)).mul(step(vc.z, 0.2)), blink = step(0.62, fract(U.time.mul(0.9).add(P.x.mul(0.37)).add(P.z.mul(0.53)))), lamp = std(vc.xyz.mul(0.5), 0.3, float(1)); lamp.emissiveNode = vc.xyz.mul(mix(glow.mul(9).add(0.05), blink.mul(glow.mul(6).add(1.6)), amber)); this.looks.lamp = lamp;
-    const wx = fract(uv().x), pane = std(vec3(0.03, 0.033, 0.036), 0.12, vc.x); pane.emissiveNode = mix(vec3(1, 0.60, 0.26), vec3(1, 0.50, 0.19).mul(0.5), smoothstep(0.30, 0.36, wx.sub(0.5).abs())).mul(glow).mul(1.1).mul(step(0.42, fract(uv().x.floor().mul(0.618).add(0.21)))) /* not everybody is at home */; this.looks.window = pane;
+    const wx = fract(uv().x), pane = std(vec3(0.03, 0.033, 0.036), 0.12, vc.x, { gloss: true }); pane.emissiveNode = mix(vec3(1, 0.60, 0.26), vec3(1, 0.50, 0.19).mul(0.5), smoothstep(0.30, 0.36, wx.sub(0.5).abs())).mul(glow).mul(1.1).mul(step(0.42, fract(uv().x.floor().mul(0.618).add(0.21)))) /* not everybody is at home */; this.looks.window = pane;
     // Beach flags wave: more the farther from the pole and the higher up
     const flag = std(texture(prints, uv()).xyz.mul(0.80), 0.75, float(1), { side: THREE.DoubleSide }), far = vc.x /* where on its own cloth, see `faced` */, w = sin(U.time.mul(5.2).add(vc.y.mul(4)).add(far.mul(3.4)).add(positionLocal.x.mul(0.7))).mul(far).mul(0.085); flag.positionNode = positionLocal.add(vec3(w, w.mul(0.25), w.mul(0.8))); this.looks.flag = flag;
     // The clock at the start: counts down with the driver, else it shows zero

@@ -12,7 +12,7 @@ def wheel():
     for k in range(n):
         a0 = 2 * math.pi * k / n; r = .060 + .127 * f; a = a0 + .10 * f ** 2; y = .0720 + .0190 * f; P = np.stack([np.sin(a) * r, y, np.cos(a) * r], 1); e = np.stack([np.cos(a), 0 * a, -np.sin(a)], 1); w = np.stack([e * .0100 * (.55 + .45 * f[:, None]) + np.array([0, .0070, 0])], 0)[0]; T = np.array([[p - q, p, p + q] for p, q in zip(P, w)]); N = np.cross(np.gradient(T, axis=0), np.gradient(T, axis=1)); N /= np.linalg.norm(N, axis=-1, keepdims=True); N *= np.sign(N[..., 1:2]); g = fix(grid(T, N)); sp += [g.offset(.0014), g.offset(-.0014).flip()]
     hub = lathe([(.0270, .0640), (.0290, .0780), (.0330, .0800), (.0470, .0790), (.0560, .0760), (.0660, .0720), (.0700, .0640), (.0700, .0350)], 40); add('rim', cat(barrel(.1080, n=56), hub, ring(bolt(.0036, .0035, False).rot('x', -90).move(.1890, .0960, 0), 24), *sp), 'rim_bronze')
-    cap, em = centre(.0810, .0235, .036); holes = brake(.150, colour='alu', pots=2); add('nuts', cat(nuts(5, .0500, .0750, 18, .0095), em), 'steel'); add('disc_holes', cat(holes[0], cap), 'black_plastic'); legs(.44, (-.018, -.175, .392), 'yellow')
+    cap, em = centre(.0810, .0235, .036); holes = brake(.150, colour='alu', pots=2); add('nuts', cat(nuts(5, .0500, .0750, 18, .0095), em), 'steel'); q, m = PARTS['tyre']; PARTS['tyre'] = (cat(q, holes[0], cap), m); add('disc_holes', words(RW, .1180), 'mark_white'); legs(.44, (-.018, -.175, .298), 'yellow'); cups(S, caster(S), (-.018, -.175, .298))
 
 def wing():
     """Two planes in the gap between the air boxes, carried by fins that stand on the boxes; the upper one falls to the middle."""

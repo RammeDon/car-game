@@ -9,7 +9,7 @@ import { LAYER_FAR, LAYER_NEAR } from './sky.ts';
 import { attribute, cameraPosition, cos, cross, dFdx, dFdy, float, floor, Fn, fract, max, mix, normalize, normalGeometry, positionGeometry, sin, smoothstep, step, texture, uv, varying, vec2, vec3, vec4, vertexColor } from './tsl.ts';
 
 /** Trees turn from meshes into pictures over this distance, where a picture has as many pixels as the screen shows. Long lenses push it out. */
-const FADE = { from: 42, to: 44.5 }, fadeU = common(new THREE.Vector2(FADE.from, FADE.to));
+const FADE = { from: 39.5, to: 45 }, fadeU = common(new THREE.Vector2(FADE.from, FADE.to));
 
 /** Eight numbers per copy, as the materials read them: position + scale, cos, sin, tint, kind. */
 const ROW = 8;
@@ -59,7 +59,7 @@ function through(color: N, wp: N, amount: number): N {
 /** Bare larch twigs keep their own brown and yellow. */
 const BARE = (tint: N): N => mix(vec3(0.42, 0.42, 0.37), vec3(0.58, 0.54, 0.41), tint);
 function treeMaterials(kind: 'fir' | 'spruce' | 'larch', t: Record<string, THREE.Texture>, fade: boolean): { wood: THREE.Material; leaf: THREE.Material } {
-  const vc = vertexColor(), wood = new THREE.MeshStandardNodeMaterial(), leaf = new RoughMaterial({ side: THREE.DoubleSide }), dist = varying(ia().xyz.sub(cameraPosition).length());
+  const vc = vertexColor(), wood = new RoughMaterial(), leaf = new RoughMaterial({ side: THREE.DoubleSide }), dist = varying(ia().xyz.sub(cameraPosition).length());
   const cut = fade ? dither().greaterThan(smoothstep(fadeU.x, fadeU.y, dist)) : float(1).greaterThan(0.5);
   wood.positionNode = place(vc.y.mul(0.5), 0.20); const bark = texture(t.bark, uv()), wp = varying(place(vc.y.mul(0.5), 0));
   // Moss creeps up the shady side

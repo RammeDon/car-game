@@ -1,5 +1,6 @@
 """Number 41: wheels, brakes, suspension, spoiler, auxiliary lamps with lighthouse lenses, mirrors, flaps, exhaust, underbody and everything else that is bolted on."""
 from body import *
+from running import brake, struts, bent_word
 
 def wheel():
     """Gravel tyre on a one-piece wheel with eight straight spokes; the bird on the cap."""
@@ -18,19 +19,7 @@ def wheel():
     seat_ = lathe([(.1800, .0520), (.1800, .0660), (.1815, .0690), (.1815, .0690), (.1960, .0700), (.2015, .0640)], 64); hub = cat(lathe([(.0270, .0660), (.0300, .0680), (.0300, .0680), (.0610, .0680), (.0660, .0650), (.0680, .0560), (.0680, .010)], 40), lathe([(0, .0730), (.0230, .0730), (.0262, .0712), (.0270, .0660)], 28))
     letters = [bent_word('HJULSPOR', .0200, .2465, a) for a in (math.pi / 2, -math.pi / 2)]; add('rim', cat(hub, seat_, *sp, lip, barrel, outer, *letters), 'rim_sand')
     nut = cat(lathe([(0, .0850), (.0062, .0850), (.0088, .0818), (.0092, .0660)], 6), lathe([(.0125, .0680), (.0125, .0698), (.0090, .0698)], 14)).move(.0465, 0, 0); emb = Soup(*[getattr(bird(.0440, .0720, .0745, .0003, .012), k)[..., i] if k != 'U' else bird(.0440, .0720, .0745, .0003, .012).U for k, i in (('P', [0, 2, 1]), ('N', [0, 2, 1]), ('U', None))]); emb = fix(Soup(emb.P * [-1, 1, 1], emb.N * [-1, 1, 1], emb.U)); valve = tube([(.1880, .0660, .0), (.1800, .0760, .0)], .0032, 7); add('nuts', cat(ring(nut, 5, start=18), emb, valve.rot('y', 22.5)), 'alu')
-    # Brake: vented disc on a black-red bell, four-piston caliper in the yellow of the maker
-    DR = .1560; vanes = ring(box(.125, .0040, 0, .056, .0125, .0035), 24); disc = cat(lathe([(.0840, .0215), (.0840, .0215), (DR - .001, .0215), (DR, .0205), (DR, .0095), (DR, .0095), (.0840, .0095)], 60), lathe([(.0840, -.0015), (.0840, -.0015), (DR, -.0015), (DR, -.0125), (DR - .001, -.0135), (.0840, -.0135)], 60), vanes, lathe([(.0, .0410), (.0660, .0410), (.0740, .0370), (.0790, .0260), (.0800, .0215), (.0860, .0215)], 40))
-    slot = box(0, .0217, 0, .0018, .0006, .050).rot('y', 30).move(.120, 0, 0); hole = disk(.0036, .0219, 7); add('disc', disc, 'steel'); add('disc_holes', cat(ring(slot, 10), ring(hole.move(.0815, 0, 0), 10, start=9)), 'black_plastic')
-    sect = lambda r0, r1, a0, a1, n=12: [(r1 * math.cos(t), r1 * math.sin(t)) for t in np.linspace(a0, a1, n)] + [(r0 * math.cos(t), r0 * math.sin(t)) for t in np.linspace(a1, a0, n)]; A = math.radians(33); cal = [extrude(sect(.108, .1780, -A, A), .0250, .0400, .003), extrude(sect(.108, .1780, -A, A), -.0370, -.0170, .003)]
-    for a0, a1 in ((-A, -A + .16), (-.05, .05), (A - .16, A)): cal.append(extrude(sect(.1600, .1810, a0, a1, 5), -.0360, .0390, .002))
-    for t in (-.30, .30): cal.append(lathe([(0, .0420), (.0150, .0420), (.0170, .0400), (.0170, .0380)], 18).move(.134 * math.cos(t), 0, .134 * math.sin(t)))
-    add('caliper', cat(*cal).rot('y', 180), 'signal'); add('knuckle', cat(box(0, -.055, 0, .085, .055, .16, .018), lathe([(0, -.014), (.052, -.014), (.052, -.10), (.032, -.12), (0, -.12)], 24)), 'steel')
-def bent_word(t, cap, r0, start):
-    """Raised letters on the tyre wall, bent round the axle."""
-    L, w = glyphs(t, SAIRA, cap, .003); s = cat(*[solid(l, 0, .0006) for l in L]); s = Soup(s.P[(s.N[..., 2] > .5).all(1)], s.N[(s.N[..., 2] > .5).all(1)], s.U[(s.N[..., 2] > .5).all(1)]); r = r0 + s.P[..., 1]; a = start + s.P[..., 0] / r0; P = np.stack([np.cos(a) * r, np.interp(r, [.2310, .2560, .2790], [.1088, .1083, .1048]) + .0006, np.sin(a) * r], -1); return fix(Soup(P, np.tile([0, 1.0, 0], (len(P), 3, 1)), s.U * 0))
-def suspension():
-    top_ = (-.018, -.215, .480); add('damper', cat(tube([(0, -.105, .01), (-.006, -.142, .17)], .029, 16), tube([(-.006, -.142, .17), top_], .013, 10), lathe([(0, .004), (.050, .004), (.058, 0), (.050, -.006), (0, -.006)], 20).rot('x', 90).rot('x', 12).move(-.0045, -.134, .135)), 'alu'); add('spring', spring((-.005, -.137, .142), top_, wire=.0066, turns=6.4), 'signal')
-    add('arms', cat(tube([(0, -.07, -.085), (.03, -.42, -.050)], .017, 8), tube([(.01, -.09, -.085), (-.26, -.40, -.050)], .015, 8), tube([(0, -.07, 0), (0, -.46, .018)], .015, 10), tube([(-.10, -.08, .02), (-.11, -.44, .03)], .010, 8), lathe([(.0, -.115), (.036, -.12), (.043, -.16), (.034, -.20), (.017, -.22)], 16)), 'black_plastic')
+    brake()
 
 def wing_uv(P, N, U):
     """Lettering strip of the livery on the upper side of the plank, plain sand on the rest."""
@@ -53,7 +42,7 @@ def pods():
         for i in range(m): a, b = r * .955 * i / m, r * .955 * (i + 1) / m; rr.append((a, b))
         th = np.linspace(0, 2 * math.pi, 37); F = []
         for i, (a, b) in enumerate(rr): # every ring is a slice of a strong lens: the normals lean outwards more and more, then start again
-            q = np.linspace(a, b, 3); T, Q = np.meshgrid(th, q, indexing='ij'); lean = .10 + .55 * (Q - a) / (b - a) * (.35 + .65 * (i + 1) / m); xx = .0135 - .8 * Q ** 2 + .0016 * (1 - (Q - a) / (b - a)); P = np.stack([xx, Q * np.cos(T), Q * np.sin(T)], -1); N = np.stack([0 * Q + 1, np.cos(T) * lean, np.sin(T) * lean], -1); F.append(fix(grid(P, N / np.linalg.norm(N, axis=-1, keepdims=True))))
+            q = np.linspace(a, b, 2); T, Q = np.meshgrid(th, q, indexing='ij'); lean = .10 + .55 * (Q - a) / (b - a) * (.35 + .65 * (i + 1) / m); xx = .0135 - .8 * Q ** 2 + .0016 * (1 - (Q - a) / (b - a)); P = np.stack([xx, Q * np.cos(T), Q * np.sin(T)], -1); N = np.stack([0 * Q + 1, np.cos(T) * lean, np.sin(T) * lean], -1); F.append(fix(grid(P, N / np.linalg.norm(N, axis=-1, keepdims=True))))
         gl.append(cat(*F).move(x, y, z)); hoop = np.linspace(0, 2 * math.pi, 41)[:-1]
         body += [box(x - .040, y, z - .092, .036, .034, .020, .003), box(x - .040, y, z - .0800, .034, .100, .007, .002)] + [tube([(x - .040, y + s * .042, z - .100), (x - .040, y + s * .042, z - .066)], .0055, 6) for s in (1, -1)]
     yy = np.linspace(-.660, .660, 25); zz = top(np.full(25, 1.95), yy); c = np.stack([px(yy) - .040, yy, zz + .0085], 1); prof = [(-.020, -.0055), (.020, -.0055), (.020, .0055), (-.020, .0055)]; G = np.stack([c + [a, 0, b] for a, b in prof], 1); chan = cat(*[fix(grid(G[:, [i, (i + 1) % 4]], np.tile(np.array([(0, 0, -1.), (1., 0, 0), (0, 0, 1.), (-1., 0, 0)][i]), (25, 2, 1)))) for i in range(4)], *[box(c[k][0], c[k][1], c[k][2], .040, .003, .011) for k in (0, -1)]); feet = [box(px(y) - .040, y, float(top(1.98, y)) + .001, .060, .046, .010, .002) for y in (.325, .640)] + [hexhead(.0060, .0045).rot('x', 90).move(px(y) - .040, y, float(top(1.95, y)) + .0135) for y in (.325, .640)]
@@ -97,4 +86,4 @@ def trim():
     add('floor', cat(notched(-.92, .120, -.80, .80, .21, .26, -.102, .102, .320), box(.505, 0, .235, .77, 1.60, .05), box(.126, 0, .290, .012, .24, .08), notched(-1.23, -.92, -.40, .40, .21, .26, -.230, .020, .320), box(1.30, 0, .36, .82, .78, .26), box(-1.31, 0, .4475, .80, .80, .225), box(-1.32, .060, .285, .34, .26, .13, .045), tube([(-1.32, -.42, .300), (-1.32, .42, .300)], .036, 10), box(-1.40, .060, .290, .22, .22, .12, .04), box(-1.690, .130, .305, .06, .50, .06, .010),
         *[box(-1.11, y, .2290, .53, w, .010) for y, w in ((.215, .394), (-.325, .174))], box(1.86, 0, .29, .34, 1.36, .14), box(1.86, 0, .44, .34, 1.30, .16), box(-1.98, 0, .451, .58, 1.40, .028), box(-1.98, .170, .385, .52, .88, .15, .030), box(-1.98, -.640, .380, .52, .012, .14), box(.88, 0, .55, .06, 1.40, .56), box(-2.20, 0, .52, .20, 1.40, .12)), 'black_plastic')
 
-def build(): wheel(); suspension(); spoiler(); pods(); panes(); trim()
+def build(): wheel(); struts(); spoiler(); pods(); panes(); trim()

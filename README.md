@@ -44,11 +44,23 @@ Xbox triggers vibrate too where the browser allows it. Firefox has no controller
 
 ## Cars
 
-| | Drive | Engine | |
-|---|---|---|---|
-| Number 17 | Four wheels | 2.0 turbo boxer, 352 hp | Punch out of every corner, slides on all four |
-| Number 30 | Rear | 2.3 straight four, 303 hp at 7500 rpm | The throttle steers the tail |
-| Number 6 | Front | 1.6 straight four, 219 hp at 9000 rpm | Light, pulls wide on power, turns in when you lift |
+Twelve cars by four invented makers, in three groups. Within a group all are within 1 % of each other over all stages, and each group is about 3 % faster than the one below.
+Makers, emblems, stories and cars are in `src/game/brands.ts` and `src/game/cars.ts`, how the cars drive in `src/physics/fleet.ts`.
+
+| Group | Car | Number | Drive | Engine sits | Engine | |
+|---|---|---|---|---|---|---|
+| Z | Skarv Fyr | 41 | rear | front | 2.3 straight four, turbo | 285 hp, 1290 kg |
+| Z | Isegrim Rudel | 30 | rear | front | 2.3 straight four | 303 hp, 1200 kg |
+| Z | Causse Marcassin | 6 | front | front | 1.6 straight four | 219 hp, 1160 kg |
+| Z | Oroshi Nagi | 33 | front | front | 2.0 straight four | 267 hp, 1130 kg |
+| X | Skarv Kuling | 17 | four wheels | front | 2.0 flat four, turbo | 352 hp, 1390 kg |
+| X | Isegrim Fang | 63 | rear | rear | 3.6 flat six | 388 hp, 1230 kg |
+| X | Causse Ragot | 8 | rear | mid | 1.4 straight four, turbo | 355 hp, 1010 kg |
+| X | Oroshi Nowaki | 12 | four wheels | front | 2.0 straight four, turbo | 363 hp, 1370 kg |
+| S | Skarv Rev | 2 | four wheels | mid | 2.1 straight four, turbo | 453 hp, 1180 kg |
+| S | Isegrim Heuler | 10 | four wheels | front | 2.1 straight five, turbo | 479 hp, 1230 kg |
+| S | Causse Solitaire | 21 | four wheels | mid | 1.8 straight four, turbo | 445 hp, 1070 kg |
+| S | Oroshi Kogarashi | 3 | four wheels | mid | 1.8 straight four, compressor and turbo | 490 hp, 1060 kg |
 
 ## Workshop
 

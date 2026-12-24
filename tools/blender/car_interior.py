@@ -5,6 +5,7 @@ from car_shape import *
 from car_body import *
 from car_parts import ball, fix_up
 import crew, crewstyle
+import car_brand
 from thin import lighter
 DY = .37  # seat centre
 def tubes(paths, r, n=10): return cat(*[tube(curve(p, 24) if len(p) > 2 else p, r, n) for p in paths])
@@ -37,10 +38,10 @@ def dash():
     # Interior mirror
     add('int_mirror_body', cat(box(.185, 0, 1.262, .022, .23, .058, .010, 3), tube([(.19, 0, 1.28), (.165, 0, 1.335)], .007, 6)), 'black_plastic'); add('int_mirror', box(.1725, 0, 1.262, .002, .214, .046, .0008), 'mirror')
 
-def steering():
+def steering(emblem=None):
     # Origin at the wheel centre, lying in the YZ plane, axis along -X; the game tilts and turns it
     a = np.linspace(0, 2 * math.pi, 49)[:-1]; rr = .165 - .006 * smooth(.6, 1, -np.sin(a)); ringp = np.stack([np.zeros(48), np.cos(a) * rr, np.sin(a) * rr], 1); add('steer_rim', tube(ringp, .0158, 12, closed=True), 'suede')
-    k = np.linspace(-.09, .09, 5); add('steer_mark', tube(np.stack([k * 0, np.sin(k) * .1652, np.cos(k) * .1652], 1), .0165, 12), 'yellow')
+    k = np.linspace(-.09, .09, 5); add('steer_mark', tube(np.stack([k * 0, np.sin(k) * .1652, np.cos(k) * .1652], 1), .0165, 12) if emblem is None else cat(tube(np.stack([k * 0, np.sin(k) * .1652, np.cos(k) * .1652], 1), .0165, 12), emblem), 'yellow')
     sp = [extrude([(-.021, .02), (.021, .02), (.014, .156), (-.014, .156)], -.002, .002, .0008).rot('z', 90) for _ in range(3)]; ang = (90, 210, 330); body = cat(*[Soup(s.P, s.N, s.U).rot('x', k) for s, k in zip(sp, ang)]); P = body.P.copy(); r = np.hypot(P[..., 1], P[..., 2]); P[..., 0] += .045 * smooth(.155, .06, r); body = Soup(P, body.N, body.U)
     add('steer_hub', cat(body, lathe([(0, -.040), (.030, -.040), (.036, -.044), (.045, -.050), (.045, -.075), (.028, -.08), (.028, -.22)], 24).rot('z', 90)), 'black_gloss'); add('steer_buttons', cat(*[lathe([(0, .012), (.007, .011), (.008, 0)], 10).rot('z', 90).move(.036, y, z) for y, z in ((.05, .03), (-.05, .03), (.03, -.05), (-.03, -.05))]), 'red')
 
@@ -81,7 +82,7 @@ def cage():
     straight = [q for q in p if len(q) == 2]; bent = [q for q in p if len(q) > 2]; add('cage', cat(*[tube(q, .0205, 10) for q in straight], *[tube(curve(q, 36), .0205, 10) for q in bent]), 'cage')
 
 def build():
-    lining(); dash(); steering(); arms(); cage(); sh, ins, rl = zip(*[seat(s) for s in (1, -1)])
+    lining(); dash(); steering(car_brand.hub()); arms(); cage(); sh, ins, rl = zip(*[seat(s) for s in (1, -1)])
     add('seat_shell', cat(*sh), 'carbon'); add('seat_pad', cat(*ins), 'fabric'); add('seat_rails', cat(*rl), 'alu'); crew.build(add, DY, atlas=crewstyle.ATLAS['17'], shell=sh[0])
     preview()
 
