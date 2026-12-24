@@ -174,7 +174,9 @@ class Shop:
         jobs.append(('right', right)); paint, gloss, ribs = [], [], []; s.panels = {}
         s.marks = {}
         for nm, q in jobs:
-            one = nm in ('right', 'flap'); q = thin(q.mirror() if one else q); ln = s.K.line_of(q.U.reshape(-1, 2)); m = ln != -1; s.marks.update({tuple(p): int(l) for p, l in zip(np.round(q.P.reshape(-1, 3)[m] / 1e-5).astype(int).tolist(), ln[m])}); rim = Rim(q); walls, black = [], []
+            one = nm in ('right', 'flap')
+            if not len(q): continue
+            q = thin(q.mirror() if one else q); ln = s.K.line_of(q.U.reshape(-1, 2)); m = ln != -1; s.marks.update({tuple(p): int(l) for p, l in zip(np.round(q.P.reshape(-1, 3)[m] / 1e-5).astype(int).tolist(), ln[m])}); rim = Rim(q); walls, black = [], []
             for f, kw in opens: e = rim.on(f); black.append(wall(e, **kw)) if len(e[0]) else None
             for f in arches: e = rim.on(f); walls.append(turned(e, .011, .0040)) if len(e[0]) else None
             e = rim.e; e = tuple(x[e[0][..., 2].min(1) > hem] for x in e)   # the lower hem of the car stays open
@@ -203,6 +205,6 @@ def liners(arches, face, y0=.46, over=.056, open_=(-24, 204)):
     """Dark inside of the wheel arches: a drum with a lip that lies behind the skin, closed towards the car."""
     out = []; m = 57
     for cx, cz, R in arches:
-        th = np.radians(np.linspace(*open_, m)); Ri = R + over; e = np.stack([cx + np.cos(th) * Ri, cz + np.sin(th) * Ri], 1); yo = face - .012; yy = [yo, .62, y0]; out.append(fix(grid(np.stack([np.stack([e[:, 0], np.full(m, y), e[:, 1]], 1) for y in yy], 1), np.stack([-np.cos(th), 0 * th, -np.sin(th)], 1)[:, None].repeat(3, 1))))
+        th = np.radians(np.linspace(*open_, m)); Ri = R + over; e = np.stack([cx + np.cos(th) * Ri, cz + np.sin(th) * Ri], 1); yo = face - .012; yy = [yo, max(.62, (yo + y0) / 2), y0]; out.append(fix(grid(np.stack([np.stack([e[:, 0], np.full(m, y), e[:, 1]], 1) for y in yy], 1), np.stack([-np.cos(th), 0 * th, -np.sin(th)], 1)[:, None].repeat(3, 1))))
         for y, r0, r1, sg in ((yo, R + .003, Ri, -1.), (y0, 0, Ri, 1.)): out.append(fix(grid(np.stack([np.stack([cx + np.cos(th) * q, np.full(m, y), cz + np.sin(th) * q], 1) for q in (r0, r1)], 1), np.tile([0, sg, 0], (m, 2, 1)))))
     return out

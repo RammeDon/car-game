@@ -12,7 +12,7 @@ PLAN = np.array([(1.985, 0), (1.980, .19), (1.962, .375), (1.925, .545), (1.852,
 SIDE = [(.195, .140), (.205, .045), (.26, .016), (.37, .004), (.49, .000), (.60, .001), (.70, .006), (.775, .016), (.835, .032), (.880, .056), (.905, .092)]
 FRONT = [(.205, .150), (.215, .040), (.255, .010), (.32, .000), (.40, .004), (.470, .014), (.520, .026), (.562, .042), (.598, .070), (.630, .130), (.655, .215)]
 REAR = [(.330, .130), (.342, .040), (.39, .010), (.46, .000), (.54, .000), (.62, .004), (.70, .010), (.78, .018), (.87, .026), (.955, .034), (1.000, .056)]
-SHOULDER = ([-2.0, -1.7, -1.4, -1.0, -.5, 0, .5, .9, 1.22, 1.5, 1.75, 1.95], [1.002, .998, .985, .957, .921, .890, .858, .826, .792, .750, .700, .655])
+SHOULDER = ([-2.0, -1.7, -1.4, -1.0, -.5, 0, .5, .9, 1.22, 1.5, 1.75, 1.95], [1.002, .998, .985, .957, .921, .892, .866, .850, .832, .785, .716, .658])
 K = len(PLAN); i_ = np.arange(K)
 # Foot of the glass: a screen far forward and lying flat, side windows that rise to the back, and behind the crew a long slatted window over the engine
 FOOT = np.array([(.905, 0, .870), (.900, .125, .869), (.885, .255, .866), (.856, .385, .861), (.808, .505, .854), (.735, .600, .846), (.640, .664, .840), (.530, .699, .840), (.410, .715, .845), (.290, .722, .851), (.165, .726, .858), (.040, .729, .866), (-.085, .731, .874), (-.210, .732, .883), (-.335, .733, .893), (-.460, .733, .903), (-.590, .732, .914), (-.730, .731, .926), (-.880, .728, .939), (-1.035, .723, .952), (-1.190, .715, .965), (-1.340, .702, .977), (-1.480, .680, .988), (-1.600, .645, .997), (-1.690, .590, 1.003), (-1.745, .515, 1.007), (-1.780, .42, 1.010), (-1.800, .315, 1.012), (-1.811, .21, 1.013), (-1.817, .105, 1.014), (-1.819, 0, 1.014)])
@@ -25,7 +25,7 @@ way = lambda u: np.interp(u[:, 0], np.arange(K), LP); back = lambda u: LEN - way
 
 # ---- What is pressed into the sheet ----
 ridge = lambda x: .075 + (1.93 - x) * .400                    # half width of the raised middle of the bonnet, runs out at the badge
-crease = lambda x: .700 + (1.62 - x) * .0560                  # shoulder line from lamp to lamp
+crease = lambda x: .712 + (1.62 - x) * .0530                  # shoulder line from lamp to lamp
 sill = lambda x: .345 - .020 * x
 def blister(i, x, z):
     """Outer face of one wide arch, 1985: a flat box with straight upper edges, cut from the round of the wheel."""
@@ -58,25 +58,31 @@ SKIN = Skin(CTRL, swell, creases())
 # ---- Outlines ----
 xz, yz, xy = (lambda p: p[:, [0, 2]]), (lambda p: np.c_[np.abs(p[:, 1]), p[:, 2]]), (lambda p: np.c_[p[:, 0], np.abs(p[:, 1])]); big = 9.; when = lambda c, d: np.where(c, d, big); lz = lambda p, u: np.c_[way(u), p[:, 2]]; bz = lambda p, u: np.c_[back(u), p[:, 2]]
 # Lamps in two steps, drawn with a ruler: a slim blade above, two square eyes in a deep box below and further in
-SLIM = [(.330, .578), (.66, .588), (.930, .628), (1.120, .688), (1.100, .696), (.930, .666), (.66, .622), (.330, .608)]; DEEP = [(.245, .455), (.225, .545), (.560, .556), (.590, .470)]; MOUTH = [(-.40, .270), (-.40, .398), (.500, .398), (.560, .345), (.500, .270)]
+SLIM = [(.330, .578), (.66, .588), (.930, .634), (1.130, .704), (1.110, .711), (.930, .673), (.66, .622), (.330, .608)]; DEEP = [(.245, .455), (.225, .545), (.560, .556), (.590, .470)]; MOUTH = [(-.40, .270), (-.40, .398), (.500, .398), (.560, .345), (.500, .270)]
 DUCT = [(.660, .290), (.820, .312), (.850, .430), (.690, .418)]
 f_slim = lambda p, u: when(p[:, 0] > 1.2, poly_sdf(lz(p, u), SLIM, .005)); f_deep = lambda p, u: when(p[:, 0] > 1.5, poly_sdf(lz(p, u), DEEP, .008)); f_mouth = lambda p, u: when(p[:, 0] > 1.5, poly_sdf(lz(p, u), MOUTH, .010)); f_duct = lambda p, u: when(p[:, 0] > 1.4, poly_sdf(lz(p, u), DUCT, .010))
-OUTLET = [(1.560, -.30), (1.560, .150), (1.300, .245), (1.300, -.30)]; f_outlet = lambda p, u: when((p[:, 2] > .60) & (p[:, 0] > 1), poly_sdf(xy(p), OUTLET, .010))
+OUTLET = [(1.590, .034), (1.590, .170), (1.235, .305), (1.235, .034)]; f_outlet = lambda p, u: when((p[:, 2] > .60) & (p[:, 0] > 1), poly_sdf(xy(p), OUTLET, .010))
 def slots(p, x0, z0, n, pitch, lean, half, high, step=0.):
     d = np.full(len(p), big)
     for k in range(n): q = (p[:, 0] - x0 + pitch * k) - (p[:, 2] - z0) * lean; d = np.minimum(d, np.maximum(np.abs(q) - half, np.abs(p[:, 2] - z0 - step * k) - high * (1 - .10 * k)))
     return d
-f_gill = lambda p, u: when((p[:, 1] > .5) & (p[:, 0] > .5), slots(p, .800, .560, 4, .034, .42, .0085, .085))
+f_gill = lambda p, u: when((p[:, 1] > .5) & (p[:, 0] > .5), slots(p, .795, .560, 4, .034, .42, .0085, .085))
 GF = [(.520, .866), (-.560, .932), (-.560, 1.030), (-.440, 1.262), (-.100, 1.268), (.030, 1.210), (.230, 1.085), (.400, .965)]; f_gF = lambda p, u: when((p[:, 1] > .42) & (u[:, 1] > 16.2), poly_sdf(xz(p), GF, .016))
 WIND = [(-.9, .882), (.655, .856), (.620, .930), (.545, 1.130), (.465, 1.288), (.30, 1.306), (-.9, 1.314)]; f_wind = lambda p, u: when((p[:, 0] > 0) & (u[:, 1] > 16.2), poly_sdf(yz(p), WIND, .02))
 REARW = [(-.9, 1.020), (.440, 1.020), (.400, 1.262), (-.9, 1.268)]; f_rear = lambda p, u: when((p[:, 0] < -.80) & (u[:, 1] > 16.1), poly_sdf(yz(p), REARW, .02))
 TAIL = [(.300, .840), (.70, .834), (.960, .868), (1.130, .893), (.960, .902), (.70, .908), (.300, .904)]; f_tail = lambda p, u: when(p[:, 0] < -1.3, poly_sdf(bz(p, u), TAIL, .005))
 VAL = [(-.4, .10), (.660, .10), (.640, .430), (.560, .505), (-.4, .505)]; f_val = lambda p, u: when(p[:, 0] < -1.5, poly_sdf(bz(p, u), VAL, .012)); PLATE = [(-.4, .660), (.250, .660), (.250, .775), (-.4, .775)]; f_plate = lambda p, u: when(p[:, 0] < -1.5, poly_sdf(bz(p, u), PLATE, .008))
 VENTR = [(.72, .520), (.980, .520), (.980, .605), (.72, .605)]; f_ventr = lambda p, u: when(p[:, 0] < -1.4, poly_sdf(bz(p, u), VENTR, .008))
-DOOR = [(.560, .372), (.590, .620), (.565, .800), (.500, .866), (.390, .960), (.215, 1.090), (.020, 1.214), (-.100, 1.292), (-.425, 1.288), (-.590, 1.020), (-.610, .800), (-.610, .398)]; f_door = lambda p, u: when(p[:, 1] > .42, poly_sdf(xz(p), DOOR, .02))
-def f_arch(i): cx, cz, R = ARCH[i]; return lambda p, u: np.where((p[:, 1] > .42) & (p[:, 2] < .82), np.hypot(p[:, 0] - cx, p[:, 2] - cz) - R, big)
+DOOR = [(.570, .372), (.592, .620), (.570, .800), (.500, .866), (.390, .960), (.215, 1.090), (.020, 1.214), (-.100, 1.292), (-.425, 1.288), (-.590, 1.020), (-.610, .800), (-.610, .398)]; f_door = lambda p, u: when(p[:, 1] > .42, poly_sdf(xz(p), DOOR, .02))
+def f_arch(i): cx, cz, R = ARCH[i]; return lambda p, u: np.where((p[:, 1] > .66) & (p[:, 2] < .82), np.hypot(p[:, 0] - cx, p[:, 2] - cz) - R, big)
+f_cowl = lambda p, u: when((u[:, 1] > 13.5) & (u[:, 1] < 18), np.maximum(np.maximum(u[:, 1] - 16.6, 14.5 - u[:, 1]) * .05, (u[:, 0] - 7.2) * .09)); f_lip = lambda p, u: np.where(p[:, 0] > 1.50, p[:, 2] - (.236 - .006 * smooth(1.75, 1.50, p[:, 0])), big)
 # Two clamshells: the whole nose comes off in front of the doors, the whole tail behind them
-f_clamF = lambda p, u: when((p[:, 0] > .5) & (p[:, 2] > sill(p[:, 0]) + .0), np.maximum(.700 - .10 * (p[:, 2] - .60) - p[:, 0], (u[:, 1] - 14.4) * .10)); f_clamR = lambda p, u: when(p[:, 0] < -.5, np.maximum(p[:, 0] + .705 + .06 * (p[:, 2] - .60) + .0 * p[:, 0], sill(p[:, 0]) + .012 - p[:, 2]))
+f_clamF = lambda p, u: when((p[:, 0] > .5) & (p[:, 2] > sill(p[:, 0]) + .0), np.maximum(.632 - .08 * (p[:, 2] - .60) - p[:, 0], (u[:, 1] - 14.4) * .10)); f_clamR = lambda p, u: when(p[:, 0] < -.5, np.maximum(p[:, 0] + .705 + .06 * (p[:, 2] - .60) + .0 * p[:, 0], sill(p[:, 0]) + .012 - p[:, 2]))
 line = lambda f, w=.0026: (lambda p, u: np.abs(f(p, u)) - w)
 PAINTED = {'a0': (f_arch(0), None), 'a1': (f_arch(1), None), 'deep': (f_deep, 'glassy'), 'mouth': (f_mouth, 'black_plastic'), 'duct': (f_duct, 'black_plastic'), 'slim': (f_slim, 'glassy'), 'outlet': (f_outlet, 'black_plastic'), 'gill': (f_gill, 'black_plastic'), 'gf': (f_gF, 'glassy'), 'wind': (f_wind, 'glassy'), 'rear': (f_rear, 'glassy'), 'tail': (f_tail, 'emit_brake'), 'val': (f_val, 'black_plastic'), 'plate': (f_plate, 'white'), 'ventr': (f_ventr, 'black_plastic'),
     'l1': (line(f_door), 'black_plastic'), 'l3': (line(f_clamF), 'black_plastic'), 'l4': (line(f_clamR), 'black_plastic')}
+# ---- For livery and crew: free places of the atlas in pixels, colours of this car ----
+ATLAS = {'L': (20, 10, 1040, 360), 'R': (2420, 1070, 1040, 360), 'tagL': (3500, 1540, 440, 90), 'tagR': (3500, 1640, 440, 90), 'page': (3500, 1740, 250, 170)}
+MATERIALS = {'rim_bronze': {'color': [.36, .235, .115], 'roughness': .38, 'metalness': .88}, 'suit': {'color': [.030, .032, .038], 'roughness': .94, 'metalness': 0}, 'seat_red': {'color': [.20, .012, .014], 'roughness': .96, 'metalness': 0}}
+STEERING = {'at': [.35, .828, .352], 'tilt': .34}
+VIEWS = {'eyes3': ((-.250, .35, 1.098), (1.35, .25, .863), 17), 'dials3': ((-.28, .35, 1.05), (.40, .30, .84), 32), 'mate3': ((-.250, .35, 1.098), (.05, -.60, .87), 21), 'tail3': ((-3.6, 1.9, 1.75), (-1.2, .2, .95), 45), 'over': ((-3.4, .3, 2.4), (-1.1, 0, 1.0), 45)}
