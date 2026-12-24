@@ -62,7 +62,7 @@ export class StageShadowNode extends (THREE as unknown as { ShadowBaseNode: new 
   /** Share of sunlight reaching a point in the air, 0 or 1 softened by the map filter. The map of the whole forest is fine enough for that. Usable once it has been drawn. */
   airLight(p: N): N { const s = this.maps[2].light.shadow, c = common(s.matrix).mul(vec4(p, 1)); return texture((s.map as unknown as { depthTexture: THREE.DepthTexture }).depthTexture, vec2(c.x, c.y.oneMinus())).compare(c.z.sub(0.0012)); }
   setup(builder: N): N {
-    if (this.maps[0].node === null) for (const m of this.maps) m.node = (shadow as N)(m.light, m.light.shadow);
+    if (this.maps[0].node === null) for (const m of this.maps) { const n = m.node = (shadow as N)(m.light, m.light.shadow), make = n.setupRenderTarget.bind(n); /* 16 bits are 4 cm of depth in the map of the whole forest and 4 mm around the car: half the memory, nothing to see */ n.setupRenderTarget = (...a: unknown[]) => { const r = make(...a); r.depthTexture.type = THREE.UnsignedShortType; return r; }; }
     const [car, near, far] = this.maps.map(m => m.node);
     return Fn((b: N) => {
       this.setupShadowPosition(b);

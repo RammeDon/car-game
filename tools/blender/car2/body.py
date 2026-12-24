@@ -9,7 +9,7 @@ from atlas import ATLAS
 EX = System(tips=[(-1.962, -.430, .318)], r=.050, oval=(1.45, .82), slash=0, gap=.018, collar=.0, can=((-1.760, -.420, .330), (-1.480, -.360, .330), (.110, .068)),
             run=[(-1.400, -.270, .318), (-1.290, -.190, .308), (-1.120, -.150, .300), (-.980, -.150, .300)], flange_at=.45, hang=[((-1.700, -.330, .325), .420)], shields=((.10, .92),), ring=.050)
 paint_uv, round_uv, top_uv, side_uv, patch_uv = ATLAS.paint_uv, ATLAS.round_uv, ATLAS.top_uv, ATLAS.side_uv, ATLAS.patch
-body_uv = ATLAS.sheet_uv(4.35, 16.75, 10.5)
+body_uv = ATLAS.sheet_uv(4.35, 16.75, 11.5)
 def green_uv(P, N, U): m = U.reshape(-1, 3, 2).mean(1); return ATLAS.pick(P, N, U, ((m[:, 0] > 3.8) & (m[:, 0] < 11.85) & (m[:, 1] < 2.95)).repeat(3), np.zeros(len(P), bool))
 
 # ---- Flat coordinates on nose, tail and lip ----
@@ -36,7 +36,7 @@ f_cowl = lambda p, u: when((p[:, 2] > .84) & (p[:, 0] > .62), np.maximum(p[:, 0]
 f_fuel = lambda p, u: when(p[:, 1] < -.5, poly_sdf(xz(p), rounded([(-1.720, .690), (-1.590, .690), (-1.590, .815), (-1.720, .815)], .016)))
 
 # ---- Wheel openings: nearly square like those of the Fyr, with a flat screwed ring round the edge ----
-AF = dict(cx=WB, a=.374, zc=.350, b=.402, lip=.018, e=2.7, z0=.5135, z1=.206); AR = dict(cx=-WB, a=.370, zc=.350, b=.390, lip=.022, e=2.7, z0=.206, z1=.340); FLANK, BROW = .9015, .030
+AF = dict(cx=WB, a=.390, zc=.350, b=.434, lip=.018, e=3.1, z0=.5135, z1=.206); AR = dict(cx=-WB, a=.374, zc=.350, b=.398, lip=.022, e=3.0, z0=.206, z1=.340); FLANK, BROW = .9015, .030
 def f_open(A, grow=0.0):
     def f(p, u=None): x, z = np.abs(p[:, 0] - A['cx']), p[:, 2] - A['zc']; a, b = A['a'] + grow, A['b'] + grow; q = (np.abs(x / a) ** A['e'] + np.abs(np.maximum(z, 0) / b) ** A['e']) ** (1 / A['e']); return np.where((p[:, 1] > .40) & (np.abs(p[:, 0] - A['cx']) < .7), np.where(z < 0, x - a, (q - 1) * min(a, b)), big)
     return f
@@ -74,7 +74,7 @@ def tail():
     def pane(b, c, mat, nm): r = plate(a0 + .003, a1 - .003, b - .001, c + .001, -.003, 16, max(6, int((c - b) / .0032))); n_ = r.N.copy(); n_[..., 1] = .30 * np.sin((r.P[..., 1] - b) / .0125 * 2 * math.pi); s = bend(Soup(r.P, n_ / np.linalg.norm(n_, axis=-1, keepdims=True), r.U), on_tail); add(nm, s.both(), mat)
     pane(*cells['red'], 'lens_red', 'tail_lens'); pane(*cells['amb'], 'lens_orange', 'tail_lens_o'); pane(*cells['rev'], 'lens', 'tail_lens_w'); add('tail_bulbs', cat(*[ball(0, 0, 0, .014).move(*on_tail(np.array([[m, sum(cells[k]) / 2, -.020]]))[0]) for k in ('rev', 'amb')]).both(), 'chrome')
     zs = np.linspace(V0 + .020, V1 - .020, 6); add('tail_slats', cat(slats(on_tail, 0, .620, zs, .026, .0070, .004, -.004, .062), *[boxb(on_tail, a, (V0 + V1) / 2, -.024, .004, V1 - V0, .012) for a in (0., .155, .310, .465)]).both(), 'black_gloss'); add('tail_mesh', bend(honeyflat([(0, V0), (.620, V0), (.620, V1), (0, V1)], .0155, .0019), lambda q: on_tail(q + [0, 0, -.034])).both(), 'steel')
-    e, mt = badge(.066); go = lambda q: flip_a(q).move(.500, .8120, .004); add('badge_tail', bend(go(e), on_tail), 'paint', patch_uv('petrol')); add('badge_tail_m', bend(go(mt), on_tail), 'chrome'); add('name_tail', bend(flip_a(word('REV', .040, -.001, .0036, .014, bevel=.0004)).move(-.500, .8120, 0), on_tail), 'chrome')
+    e, mt = badge(.066); go = lambda q: flip_a(q).move(.500, .8120, .004); add('badge_tail', bend(go(e), on_tail), 'paint', patch_uv('petrol')); add('badge_tail_m', bend(go(mt), on_tail), 'chrome'); add('name_tail', bend(flip_a(word('REV', .040, -.001, .0036, .014, bevel=.0004)).move(-.500, .8120, 0), on_tail), 'black_gloss')
 
 def lip():
     """Lower half of the nose: one deep plate with a wide mouth for the radiator, a flat board under it, held by two stays."""
@@ -86,9 +86,9 @@ def lip():
 
 def cover():
     """Air box: from the middle of the roof over the cabin down onto the engine lid. Straight sides, square mouth with two dividers."""
-    base = lambda x, y: np.where(x > -.742, roof(x, y), np.minimum(lidz(x, np.abs(y)), roof(-.742, y))); x = np.r_[np.linspace(.235, -.42, 12), np.linspace(-.46, -1.06, 20)]; n = len(x); H = .098 * (1 - .10 * smooth(.20, -.42, x)) * smooth(-1.065, -.44, x); w = .300 - .016 * smooth(-.44, -1.06, x); f0, f1 = base(x, w + .012), base(x, 0 * x)
-    V = np.stack([np.c_[x, w + .014, f0 - .010], np.c_[x, w, f0 + H], np.c_[x, 0 * x, f1 * .6 + f0 * .4 + H + .003]], 1); fil = np.minimum(.020, H * .45 + .0005); D = np.stack([0 * x, fil, 0 * x], 1); s = loft(V, D, rows([3, 4], [5]), (0, .4, 1)); e = V[0]; P = ribs(V[:1], D[:1], rows([3, 4], [5]))[0]; inn = P - [0, 0, .008]; inn[:, 1] = P[:, 1] * (.300 - .009) / .300; fr = fix(grid(np.stack([P, inn], 0), np.tile([1.0, 0, 0], (2, len(P), 1)))); deep = inn + [-.150, 0, 0]
-    tun = grid(np.stack([inn, deep], 0)); tun = outward(tun, (.15, .12, 1.34), -1); add('airbox', lighter(cat(s, fr).both(), side_top_uv, 3), 'paint'); z0 = float(roof(.2, 0)); bars = [box(.180, y, z0 + .047, .080, .005, .098) for y in (.098, -.098)]; floor_ = [box(.155, 0, z0 + .001, .150, .60, .008)]; add('airbox_in', cat(tun.both(), box(.090, 0, z0 + .045, .006, .58, .11), *bars, *floor_), 'black_plastic'); Y, Z = np.arange(-.285, .286, .0135), np.arange(z0 + .006, z0 + .092, .0135); add('airbox_mesh', cat(*[box(.125, y, z0 + .047, .0018, .0018, .092) for y in Y], *[box(.1245, 0, z, .0018, .578, .0018) for z in Z]), 'steel')
+    base = lambda x, y: np.where(x > -.742, roof(x, y), np.minimum(lidz(x, np.abs(y)), roof(-.742, y))); x = np.r_[np.linspace(.235, -.34, 11), np.linspace(-.37, -.868, 18)]; n = len(x); H = .098 * (1 - .10 * smooth(.20, -.42, x)) * smooth(-.872, -.36, x); w = .300 - .016 * smooth(-.36, -.87, x); f0, f1 = base(x, w + .012), base(x, 0 * x)
+    V = np.stack([np.c_[x, w + .014, f0 - .010], np.c_[x, w, f0 + H], np.c_[x, 0 * x, f1 * .6 + f0 * .4 + H + .003]], 1); fil = np.minimum(.020, H * .45 + .0005); D = np.stack([0 * x, fil, 0 * x], 1); s = loft(V, D, rows([3, 4], [5]), (0, .4, 1)); e = V[0]; P = ribs(V[:1], D[:1], rows([3, 4], [5]))[0]; inn = P - [0, 0, .008]; inn[:, 1] = P[:, 1] * (.300 - .009) / .300; inn[:, 2] = np.maximum(inn[:, 2], roof(.235, inn[:, 1]) + .003); fr = fix(grid(np.stack([P, inn], 0), np.tile([1.0, 0, 0], (2, len(P), 1)))); deep = inn + [-.150, 0, 0]
+    tun = grid(np.stack([inn, deep], 0)); tun = outward(tun, (.15, .12, 1.34), -1); add('airbox', lighter(cat(s, fr).both(), side_top_uv, 3), 'paint'); z0 = float(roof(.2, 0)); bars = [box(.180, y, z0 + .046, .080, .005, .084) for y in (.098, -.098)]; floor_ = [box(.155, 0, z0 + .001, .150, .60, .008)]; add('airbox_in', cat(tun.both(), box(.090, 0, z0 + .047, .006, .57, .080), *bars, *floor_), 'black_plastic'); Y, Z = np.arange(-.285, .286, .0135), np.arange(z0 + .006, z0 + .092, .0135); add('airbox_mesh', cat(*[box(.125, y, z0 + .047, .0018, .0018, .092) for y in Y], *[box(.1245, 0, z, .0018, .578, .0018) for z in Z]), 'steel')
 def side_top_uv(P, N, U): side = np.abs(N.reshape(-1, 3, 3).mean(1)[:, 1]).repeat(3) > .7; r = top_uv(P, N, U); r[side] = patch_uv('petrol')(P, N, U)[side]; return r
 
 LID = rounded([(-.865, -.505), (-.865, .505), (-1.640, .505), (-1.640, -.505)], .02); f_lid = lambda p, u: when(u[:, 0] > 9.8, poly_sdf(xy(p), LID))
@@ -129,7 +129,7 @@ def build():
     paint, dark, gloss, side, scr = [], [], [], [], []; body = fix(body_sheet(1.25)); _, body = body.split(lambda p, u: np.where(p[:, 2] > .82, poly_sdf(xy(p), HULL) + .030, big)); _, body = body.split(lambda p, u: np.where((p[:, 0] > 1.62) & (p[:, 2] < .60), p[:, 2] - .485, big))
     for A in (AF, AR):
         _, body = body.split(f_open(A, .022)); b, O, sc = ring_(A); side.append(b); scr.append(sc); Oh = arch_path({**A, 'z0': .206, 'z1': .206})[0]; O = np.c_[Oh[:, 0], flank(*Oh.T), Oh[:, 1]]; c0 = np.array([A['cx'], 0, A['zc']])
-        e = O - [0, A['lip'], 0]; gr = np.where(e[:, 2] > A['zc'], .050 if A is AF else .072, .020 + 0 * e[:, 0]); d = (e - c0) * [1, 0, 1]; d /= np.linalg.norm(d, axis=1, keepdims=True); h1 = e + d * gr[:, None] * .5; h1[:, 1] = np.minimum(.862, e[:, 1] - .010); h = e + d * gr[:, None]; h[:, 1] = np.minimum(.80, e[:, 1] - .05); ins = h.copy(); ins[:, 1] = .45; lo = ins.copy(); lo[:, 2] = np.minimum(lo[:, 2], .21); hub = c0 + [0, .64, 0]
+        e = O - [0, A['lip'], 0]; gr = np.where(e[:, 2] > A['zc'], .030 if A is AF else .066, .020 + 0 * e[:, 0]); d = (e - c0) * [1, 0, 1]; d /= np.linalg.norm(d, axis=1, keepdims=True); h1 = e + d * gr[:, None] * .5; h1[:, 1] = np.minimum(.862, e[:, 1] - .010); h = e + d * gr[:, None]; h[:, 1] = np.minimum(.80, e[:, 1] - .05); ins = h.copy(); ins[:, 1] = .45; lo = ins.copy(); lo[:, 2] = np.minimum(lo[:, 2], .21); hub = c0 + [0, .64, 0]
         dark += [outward(grid(np.stack([e, h1], 1)), (0, .5, 0), -1), outward(grid(np.stack([h1, h], 1)), hub, -1), outward(grid(np.stack([h, ins], 1)), hub, -1), fix(grid(np.stack([ins, lo], 1), np.tile([0, 1.0, 0], (len(e), 2, 1))))]
     side.append(sills()); dark += lip(); add('brow_screws', cat(*scr).both(), 'alu'); a, body, w = opening(body, f_nose, .036); gloss.append(w); nose()
     a, body, w = opening(body, f_tail, .038); gloss.append(w); a, body, w = opening(body, f_vent, vec=(.040, 0, 0)); gloss.append(w); tail()

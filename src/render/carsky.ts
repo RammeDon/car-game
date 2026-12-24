@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import type { SkyInfo } from './assets.ts';
+import { release, type SkyInfo } from './assets.ts';
 import { Surroundings } from './carskin.ts';
 import type { Land } from './lands.ts';
 
@@ -21,8 +21,10 @@ function reflectionMap(sky: SkyInfo, imp: THREE.Texture, land: Land): THREE.Data
   const t = new THREE.DataTexture(out as never, w, h, THREE.RGBAFormat, THREE.FloatType); t.mapping = THREE.EquirectangularReflectionMapping; t.colorSpace = THREE.LinearSRGBColorSpace; t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t;
 }
 
-let map: THREE.Texture | null = null, of: SkyInfo | null = null;
+/** What cars mirror under each sky, worked out once. */
+const known = new Map<SkyInfo, THREE.Texture>();
 /** Another sky or landscape: all cars mirror it from now on. */
 export function surround(renderer: THREE.WebGPURenderer, sky: SkyInfo, imp: THREE.Texture, land: Land): void {
-  if (of === sky) return; const was = map, m = reflectionMap(sky, imp, land); of = sky; map = (new THREE.PMREMGenerator(renderer as never) as unknown as { fromEquirectangular(t: THREE.Texture): THREE.RenderTarget }).fromEquirectangular(m).texture; m.dispose(); Surroundings.sky = map; for (const q of Surroundings.looks) q.value = map; was?.dispose();
+  let map = known.get(sky); if (!map) { const m = reflectionMap(sky, imp, land); known.set(sky, map = (new THREE.PMREMGenerator(renderer as never) as unknown as { fromEquirectangular(t: THREE.Texture): THREE.RenderTarget }).fromEquirectangular(m).texture); m.dispose(); release(sky); }
+  if (Surroundings.sky === map) return; Surroundings.sky = map; for (const q of Surroundings.looks) q.value = map;
 }
