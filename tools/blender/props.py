@@ -22,7 +22,7 @@ def finish(o, name, mat):
     for a in list(o.data.color_attributes): o.data.color_attributes.remove(a)
     co = np.empty(len(o.data.vertices) * 3, 'f'); o.data.vertices.foreach_get('co', co); z = co.reshape(-1, 3)[:, 2]; h = np.clip(z / max(z.max(), 1e-3), 0, 1)
     c = np.stack([0.35 + 0.65 * h, h, h, np.ones_like(h)], -1); a = o.data.color_attributes.new('Color', 'FLOAT_COLOR', 'POINT'); a.data.foreach_set('color', c.astype('f').ravel()); o.data.color_attributes.active_color = a; done.append(o)
-for n, mat, tgt, sink in (('rock_moss_set_01', 'rock1', 800, .25), ('rock_moss_set_02', 'rock2', 700, .15), ('boulder_01', 'boulder', 1800, .12), ('tree_stump_01', 'stump1', 1600, .04), ('tree_stump_02', 'stump2', 1600, .04), ('dead_tree_trunk', 'log1', 1300, .04), ('dead_tree_trunk_02', 'log2', 1800, .10), ('dry_branches_medium_01', 'branch', 350, .01)):
+for n, mat, tgt, sink in (('rock_moss_set_01', 'rock1', 800, .25), ('rock_moss_set_02', 'rock2', 700, .15), ('tree_stump_01', 'stump1', 1600, .04), ('tree_stump_02', 'stump2', 1600, .04), ('dead_tree_trunk', 'log1', 1300, .04), ('dead_tree_trunk_02', 'log2', 1800, .10), ('dry_branches_medium_01', 'branch', 350, .01)):
     for i, o in enumerate(load(n)): center(o, sink); decimate(o, tgt); finish(o, f'{mat}_{i}', mat)
 for i, o in enumerate(load('fern_02')): center(o, .01); decimate(o, 1300); finish(o, f'fern_{i}', 'fern')
 for i, o in enumerate(load('shrub_02')):

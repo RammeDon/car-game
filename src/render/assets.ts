@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import { WORLD } from '../game/layout.ts';
@@ -98,7 +99,7 @@ export function noiseTexture(size = 256): THREE.DataTexture {
 }
 
 export const loadGLB = async (url: string): Promise<Map<string, THREE.Mesh>> => {
-  const g = await new GLTFLoader().loadAsync(BASE + url), m = new Map<string, THREE.Mesh>(); g.scene.traverse(o => { if ((o as THREE.Mesh).isMesh) m.set(o.name, o as THREE.Mesh); }); return m;
+  const g = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(BASE + url), m = new Map<string, THREE.Mesh>(); g.scene.traverse(o => { if ((o as THREE.Mesh).isMesh) m.set(o.name, o as THREE.Mesh); }); return m;
 };
 
 export interface SkyInfo { texture: THREE.DataTexture; sun: THREE.Vector3; sunColor: THREE.Color; haze: THREE.Color; glow: THREE.Color; zenith: THREE.Color; /** Light on a matt surface, see `skyLight`. */ matt: THREE.Vector3[] }
