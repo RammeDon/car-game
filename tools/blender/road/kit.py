@@ -2,13 +2,15 @@
 Geometry for the things beside the road. Axes of the game: metres, y up, the front towards +z, origin on the ground.
 
 A model is a function that fills a `Thing`; `@model` runs it twice, the second time with `far` set. Triangles are collected as loose corners;
-`Thing.done` works out normals, welds the corners and measures how much of the sky each of them sees. In the far version small parts leave
+`Thing.done` gives faces whose back can be seen a twin (unless `lone` is set: the back is covered by another thing), works out normals, welds
+the corners and measures how much of the sky each of them sees. In the far version small parts leave
 themselves out, round ones get fewer sides and bevels go. A thing with more than one material becomes several meshes: `van`, `van__glass`.
 """
 import json, math, os, struct, zlib
 from contextlib import contextmanager
 import numpy as np
 import bpy   # brings mathutils
+from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 from mathutils.geometry import tessellate_polygon
 import atlas
@@ -58,7 +60,7 @@ class Reg:
 AT = atlas.table()
 
 class Thing:
-    def __init__(s, name, far=False, ground=True, reach=1.6): s.name, s.far, s.ground, s.reach, s.parts, s.info, s.M, s.rng, s.solid = name, far, ground, reach, {}, {}, np.eye(4), np.random.default_rng(zlib.crc32(name.encode())), []
+    def __init__(s, name, far=False, ground=True, reach=1.6): s.name, s.far, s.ground, s.reach, s.parts, s.info, s.M, s.rng, s.lone = name, far, ground, reach, {}, {}, np.eye(4), np.random.default_rng(zlib.crc32(name.encode())), False; s.single = set()
     def n(s, near, far): return far if s.far else near
     @contextmanager
     def at(s, x=0, y=0, z=0, yaw=0, pitch=0, roll=0, scale=1):
@@ -95,15 +97,15 @@ class Thing:
         """A box from ranges. `skip`: faces to leave out, of xXyYzZ (small: the lower end). `faces`: another region for some, shown whole."""
         lo, hi = np.array([min(q) for q in (x, y, z)], float), np.array([max(q) for q in (x, y, z)], float); d = hi - lo
         if s.small(d) and not keep: return
-        bevel = 0 if s.far else min(bevel, d.min() * .45); g = 'xyz'.index(grain) if grain else int(np.argmax(d)); I = np.eye(3)
+        bevel = 0 if s.far else min(bevel, d.min() * .45); g = 'xyz'.index(grain) if grain else int(np.argmax(d)); I = np.eye(3); has = lambda ax, sg: 'xXyYzZ'[ax * 2 + (sg > 0)] not in skip; low, high = (np.array([bevel * has(ax, sg) for ax in range(3)]) for sg in (-1, 1))   # no bevel towards a face that is left out
         for i, name in enumerate('xXyYzZ'):
             if name in skip: continue
-            ax, up = i // 2, i % 2; R, U_ = {'x': (I[2], I[1]), 'X': (-I[2], I[1]), 'y': (I[0], I[2]), 'Y': (I[0], -I[2]), 'z': (-I[0], I[1]), 'Z': (I[0], I[1])}[name]; ra, ua = int(np.argmax(abs(R))), int(np.argmax(abs(U_))); w, h = d[ra] - 2 * bevel, d[ua] - 2 * bevel
-            o = np.where(R + U_ < 0, hi - bevel, lo + bevel); o[ax] = hi[ax] if up else lo[ax]
+            ax, up = i // 2, i % 2; R, U_ = {'x': (I[2], I[1]), 'X': (-I[2], I[1]), 'y': (I[0], I[2]), 'Y': (I[0], -I[2]), 'z': (-I[0], I[1]), 'Z': (I[0], I[1])}[name]; ra, ua = int(np.argmax(abs(R))), int(np.argmax(abs(U_))); w, h = (d - low - high)[[ra, ua]]
+            o = np.where(R + U_ < 0, hi - high, lo + low); o[ax] = hi[ax] if up else lo[ax]
             if name in faces: s.quads(mat, o + np.array([0, w, w, 0])[:, None] * R + np.array([0, 0, h, h])[:, None] * U_, Reg(faces[name]).full([0, 1, 1, 0], [0, 0, 1, 1]), np.tile(I[ax] * (1 if up else -1), (4, 1)))
             else: s.face(key, o, R, U_, w, h, mat, smooth, grain=(ua == g) if g != ax else None, N=np.tile(I[ax] * (1 if up else -1), (4, 1)))
         if bevel <= 0: return
-        c = lambda sx, sy, sz, ax: np.where(np.array([sx, sy, sz]) > 0, hi, lo) - np.where(np.arange(3) == ax, 0, bevel) * np.array([sx, sy, sz]); n = lambda sg, ax: I[ax] * sg; Q, NN, T3, N3 = [], [], [], []; has = lambda ax, sg: 'xXyYzZ'[ax * 2 + (sg > 0)] not in skip
+        c = lambda sx, sy, sz, ax: np.where(np.array([sx, sy, sz]) > 0, hi - np.where(np.arange(3) == ax, 0, high), lo + np.where(np.arange(3) == ax, 0, low)); n = lambda sg, ax: I[ax] * sg; Q, NN, T3, N3 = [], [], [], []
         for ax in range(3):
             a, b = [q for q in range(3) if q != ax]
             for sa in (-1, 1):
@@ -220,13 +222,26 @@ class Thing:
     def done(s):
         CLEAR = ('glass', 'lamp'); P = [q[0] for m, l in s.parts.items() if m not in CLEAR for q in l] or [q[0] for l in s.parts.values() for q in l]; P = np.concatenate(P); every = np.concatenate([q[0] for l in s.parts.values() for q in l]).reshape(-1, 3); v = P.reshape(-1, 3).tolist(); tris = [(i, i + 1, i + 2) for i in range(0, len(v), 3)]; lo, hi = every.min(0) - 6, every.max(0) + 6
         if s.ground: n = len(v); v += [(lo[0], -.003, lo[2]), (lo[0], -.003, hi[2]), (hi[0], -.003, hi[2]), (hi[0], -.003, lo[2])]; tris += [(n, n + 1, n + 2), (n, n + 2, n + 3)]
-        s.tree = BVHTree.FromPolygons(v, tris); s.meshes = {}
+        s.tree = BVHTree.FromPolygons(v, tris); s.meshes = {}; s.lone or s.twins()
         for m, l in s.parts.items():
             P, U, C, N, K = [np.concatenate([p[k] for p in l]) for k in range(5)]; N = normals(P, C, N); row = np.concatenate([np.round(P.reshape(-1, 3), 4), np.round(N.reshape(-1, 3), 2), np.round(U.reshape(-1, 2), 5), np.nan_to_num(K.reshape(-1, 3), nan=-1)], 1); _, first, inv = np.unique(row, axis=0, return_index=True, return_inverse=True)
             V, NN, T, F, K = P.reshape(-1, 3)[first], N.reshape(-1, 3)[first], U.reshape(-1, 2)[first], inv.reshape(-1, 3), K.reshape(-1, 3)[first]; F = F[(F[:, 0] != F[:, 1]) & (F[:, 1] != F[:, 2]) & (F[:, 0] != F[:, 2])]
             if np.isnan(K).any(): ao = np.ones(len(V)) if m in ('glass', 'window', 'screen') else s.sky(V, NN, F); K = np.where(np.isnan(K), ao[:, None], K)
             s.meshes[m] = (V, NN, T, F, K)
         s.low, s.high = every.min(0), every.max(0); s.tris = sum(len(q[3]) for q in s.meshes.values()); return s
+    def twins(s):
+        """The game does not draw backs. Every triangle whose back can be seen by somebody who walks round the model, through its windows too, gets a twin that looks the other way, a millimetre behind it. Parts in `single` stay as they are."""
+        parts = [(m, i) for m, l in s.parts.items() if m != 'glass' for i in range(len(l)) if (m, i) not in s.single]; P = np.concatenate([s.parts[m][i][0] for m, i in parts]); at = np.concatenate([np.c_[np.full(len(s.parts[m][i][0]), k), np.arange(len(s.parts[m][i][0]))] for k, (m, i) in enumerate(parts)]); N = np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0]); tree = BVHTree.FromPolygons(P.reshape(-1, 3).tolist(), [(i, i + 1, i + 2) for i in range(0, len(P) * 3, 3)])
+        lo, hi = P.reshape(-1, 3).min(0), P.reshape(-1, 3).max(0); lo[1] = max(lo[1], 0); c, r = (lo + hi) / 2, max(np.linalg.norm((hi - lo)[[0, 2]]) / 2, .1); back = set()
+        for far, eye in ((3, 1.7), (9, 1.4), (4, 2.5)):
+            for a in np.arange(12) / 12 * TAU + far:
+                e = vec(c[0] + math.sin(a) * (r + far), eye if s.ground else c[1], c[2] + math.cos(a) * (r + far)); u, v = np.meshgrid(np.linspace(-r, r, 64), np.linspace(lo[1], hi[1], 56)); D = vec(c[0], 0, c[2]) + u.reshape(-1, 1) * vec(math.cos(a), 0, -math.sin(a)) + v.reshape(-1, 1) * vec(0, 1, 0) - e; o = Vector(e)
+                for d in D:
+                    i = tree.ray_cast(o, d)[2]
+                    if i is not None and i not in back and N[i] @ d > 0: back.add(i)
+        for k, (m, i) in enumerate(parts):
+            j = np.array([t for t in back if at[t, 0] == k], int)
+            if len(j): q = at[j, 1]; P, U, C, N, K = s.parts[m][i]; n = unit(np.cross(P[q][:, 1] - P[q][:, 0], P[q][:, 2] - P[q][:, 0])); s.parts[m].append((P[q][:, ::-1] - n[:, None] * .001, U[q][:, ::-1], C[q], -N[q][:, ::-1], K[q][:, ::-1]))
     def sky(s, V, N, F, rays=36):
         """Share of the sky each corner sees. Measured a little towards the middle of its faces: right in a corner everything is dark, and a door has nothing but corners."""
         mid, k = np.zeros_like(V), np.zeros(len(V)); c = V[F].mean(1); [np.add.at(mid, F[:, j], c) for j in range(3)]; np.add.at(k, F.ravel(), 1); d = mid / np.maximum(k, 1)[:, None] - V; V = V + d * np.minimum(.4, .25 / np.maximum(np.linalg.norm(d, axis=1), 1e-6))[:, None]
