@@ -63,7 +63,7 @@ export class Room {
   slope(x: number, z: number): number { const S = this.stage, r = 0.3; return Math.hypot(S.shape(x + r, z) - S.shape(x - r, z), S.shape(x, z + r) - S.shape(x, z - r)) / (2 * r); }
   /** May somebody stand here? Leaves the distance from the road in `e`, the metre and side in `s` and `side`, the height in `y`. */
   free(x: number, z: number, body = 0.34): boolean {
-    const S = this.stage; if (!S.project(x, z, this.p)) return false; this.s = this.p.s; this.side = this.p.d >= 0 ? 1 : -1; this.e = this.p.dist - S.at(S.w, this.p.s) / 2; if (this.e < this.least(this.s, this.side)) return false; const rise = (this.y = S.shape(x, z)) - S.at(S.py, this.s); return rise > LOW && rise < HIGH && this.slope(x, z) <= STEEP && this.gap(x, z) >= body;
+    const S = this.stage; if (!S.project(x, z, this.p)) return false; this.s = this.p.s; this.side = this.p.d >= 0 ? 1 : -1; this.e = this.p.dist - S.at(S.w, this.p.s) / 2; if (this.e < this.least(this.s, this.side)) return false; const rise = (this.y = S.shape(x, z)) - S.at(S.py, this.s); return rise > LOW && rise < HIGH && this.slope(x, z) <= STEEP && this.gap(x, z) >= body && Math.abs(drawn(S, x, z) - this.y) < 0.0899; // the ground is drawn a little coarser than it is
   }
 }
 

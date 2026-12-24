@@ -152,13 +152,13 @@ const KOGARASHI: CarPhysics = {
     brakeTorque: 3700, brakeBias: 0.60, handbrakeTorque: 2300, arbF: 11_500, arbR: 8_000, rearGrip: 1.14, frontShare: 0.32, springs: [0.80, 0.91], dampers: [0.82, 0.92], tyreRadius: 0.320, unsprung: 33, antiRoll: 19_000, dragArea: 0.84, liftF: 0.06, liftR: 0.00, centreLock: { power: 0.30, coast: 0.10, brake: 0.05 },
   }),
 };
-// ---- Harlan: big engines in front, everything to the rear wheels, half a tonne more than the others, and soft enough to feel all of it ----
+// ---- Harlan: big engines in front, everything to the rear wheels, half a tonne more than the others, and soft enough to feel all of it. They leave the line best just off idle: more only burns rubber ----
 /** Number 38. Four litres in a V of six: pulls from idle like a tractor and is out of breath at six. The lightest Harlan, which means little. */
 const COPPERHEAD: CarPhysics = {
   id: 'car38', body: body('car38', 4.65, 1.86, 1.35, 2.57, 0.96, [0.62, -1.40]),
   engine: {
     rpm: [0, 1000, 1500, 2000, 2500, 3000, 3500, 4000, 4500, 5000, 5500, 6000, 6500, 7000], torque: [0, 262, 318, 366, 398, 420, 432, 434, 428, 412, 384, 344, 282, 200], press: null, inertia: 0.215, limiter: 6300, idle: 780, friction: [19, 0.0064], brake: 112, fill: 0.034, peak: 480, crackle: 0.45,
-    shift: { up: [3900, 1850], brake: [5900, 5000], roll: [4700, 2250, 1400], hold: 1.3 }, launch: 2700, clutch: [1150, 2100, 1650, 1250],
+    shift: { up: [3900, 1850], brake: [5900, 5000], roll: [4700, 2250, 1400], hold: 1.3 }, launch: 1550, clutch: [1150, 2100, 1650, 1250],
   },
   drive: two([3.05, 2.10, 1.58, 1.27, 1.05, 0.89], 4.05, 800, { preload: 100, power: 0.44, coast: 0.18 }, false, { wheelInertia: 1.35, gearboxInertia: 0.014 }),
   vehicle: chassis({
@@ -171,7 +171,7 @@ const SIDEWINDER: CarPhysics = {
   id: 'car57', body: body('car57', 4.90, 1.90, 1.31, 2.57, 1.12, [0.72, -1.35]),
   engine: {
     rpm: [0, 800, 1500, 2000, 2500, 3000, 3500, 4000, 4500, 5000, 5500, 6000, 6500, 7000, 7500], torque: [0, 385, 462, 508, 544, 572, 590, 600, 594, 574, 538, 486, 410, 304, 190], press: null, inertia: 0.265, limiter: 6500, idle: 760, friction: [24, 0.0076], brake: 146, fill: 0.036, peak: 650, crackle: 0.72,
-    shift: { up: [4000, 1950], brake: [6100, 5200], roll: [4800, 2300, 1400], hold: 1.3 }, launch: 2600, clutch: [1150, 2150, 1650, 1250],
+    shift: { up: [4000, 1950], brake: [6100, 5200], roll: [4800, 2300, 1400], hold: 1.3 }, launch: 1500, clutch: [1150, 2150, 1650, 1250],
   },
   drive: two([2.85, 1.96, 1.48, 1.19, 0.99, 0.84], 3.95, 1080, { preload: 120, power: 0.46, coast: 0.20 }, false, { wheelInertia: 1.45, gearboxInertia: 0.016 }),
   vehicle: chassis({
@@ -184,7 +184,7 @@ const DIAMONDBACK: CarPhysics = {
   id: 'car52', body: body('car52', 4.82, 1.98, 1.37, 2.72, 0.98, [0.70, -1.45]),
   engine: {
     rpm: [0, 1000, 2000, 3000, 3500, 4000, 4500, 5000, 5500, 6000, 6500, 7000, 7500, 8000, 8500, 9000], torque: [0, 318, 418, 500, 534, 562, 582, 592, 594, 590, 580, 564, 536, 490, 402, 280], press: null, inertia: 0.180, limiter: 8250, idle: 950, friction: [22, 0.0066], brake: 138, fill: 0.020, peak: 650, crackle: 0.85,
-    shift: { up: [4900, 2800], brake: [7800, 6800], roll: [6500, 2950, 2300], hold: 1.3 }, launch: 3000, clutch: [1500, 2600, 2150, 1650],
+    shift: { up: [4900, 2800], brake: [7800, 6800], roll: [6500, 2950, 2300], hold: 1.3 }, launch: 1700, clutch: [1500, 2600, 2150, 1650],
   },
   drive: two([3.10, 2.18, 1.68, 1.37, 1.14, 0.96], 4.25, 1120, { preload: 130, power: 0.48, coast: 0.24 }, false, { wheelInertia: 1.5, gearboxInertia: 0.014 }),
   vehicle: chassis({
