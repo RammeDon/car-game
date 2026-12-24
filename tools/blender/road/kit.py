@@ -60,7 +60,7 @@ class Reg:
 AT = atlas.table()
 
 class Thing:
-    def __init__(s, name, far=False, ground=True, reach=1.6): s.name, s.far, s.ground, s.reach, s.parts, s.info, s.M, s.rng, s.lone = name, far, ground, reach, {}, {}, np.eye(4), np.random.default_rng(zlib.crc32(name.encode())), False
+    def __init__(s, name, far=False, ground=True, reach=1.6): s.name, s.far, s.ground, s.reach, s.parts, s.info, s.M, s.rng, s.lone = name, far, ground, reach, {}, {}, np.eye(4), np.random.default_rng(zlib.crc32(name.encode())), False; s.single = set()
     def n(s, near, far): return far if s.far else near
     @contextmanager
     def at(s, x=0, y=0, z=0, yaw=0, pitch=0, roll=0, scale=1):
@@ -230,10 +230,10 @@ class Thing:
             s.meshes[m] = (V, NN, T, F, K)
         s.low, s.high = every.min(0), every.max(0); s.tris = sum(len(q[3]) for q in s.meshes.values()); return s
     def twins(s):
-        """The game does not draw backs. Every triangle whose back can be seen by somebody who walks round the model, through its windows too, gets a twin that looks the other way, a millimetre behind it."""
-        parts = [(m, i) for m, l in s.parts.items() if m != 'glass' for i in range(len(l))]; P = np.concatenate([s.parts[m][i][0] for m, i in parts]); at = np.concatenate([np.c_[np.full(len(s.parts[m][i][0]), k), np.arange(len(s.parts[m][i][0]))] for k, (m, i) in enumerate(parts)]); N = np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0]); tree = BVHTree.FromPolygons(P.reshape(-1, 3).tolist(), [(i, i + 1, i + 2) for i in range(0, len(P) * 3, 3)])
+        """The game does not draw backs. Every triangle whose back can be seen by somebody who walks round the model, through its windows too, gets a twin that looks the other way, a millimetre behind it. Parts in `single` stay as they are."""
+        parts = [(m, i) for m, l in s.parts.items() if m != 'glass' for i in range(len(l)) if (m, i) not in s.single]; P = np.concatenate([s.parts[m][i][0] for m, i in parts]); at = np.concatenate([np.c_[np.full(len(s.parts[m][i][0]), k), np.arange(len(s.parts[m][i][0]))] for k, (m, i) in enumerate(parts)]); N = np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0]); tree = BVHTree.FromPolygons(P.reshape(-1, 3).tolist(), [(i, i + 1, i + 2) for i in range(0, len(P) * 3, 3)])
         lo, hi = P.reshape(-1, 3).min(0), P.reshape(-1, 3).max(0); lo[1] = max(lo[1], 0); c, r = (lo + hi) / 2, max(np.linalg.norm((hi - lo)[[0, 2]]) / 2, .1); back = set()
-        for far, eye in ((3, 1.7), (9, 1.4)):
+        for far, eye in ((3, 1.7), (9, 1.4), (4, 2.5)):
             for a in np.arange(12) / 12 * TAU + far:
                 e = vec(c[0] + math.sin(a) * (r + far), eye if s.ground else c[1], c[2] + math.cos(a) * (r + far)); u, v = np.meshgrid(np.linspace(-r, r, 64), np.linspace(lo[1], hi[1], 56)); D = vec(c[0], 0, c[2]) + u.reshape(-1, 1) * vec(math.cos(a), 0, -math.sin(a)) + v.reshape(-1, 1) * vec(0, 1, 0) - e; o = Vector(e)
                 for d in D:
