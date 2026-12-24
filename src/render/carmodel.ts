@@ -42,7 +42,7 @@ export class CarModel {
   }
   /** Car origin: on the ground, midway between the axles. The physics origin is the centre of gravity. A setup may lift or lower the body. */
   fit(p: VehicleParams): void { this.body.position.set(0, (p.ride ?? 0) - p.cgHeight, p.wheelbase * (1 - p.frontWeight) - p.wheelbase / 2); }
-  setView(inside: boolean): void { if (inside !== this.inside) { this.inside = inside; this.bones.hide(BONE.head, inside); } }
+  setView(inside: boolean): void { if (inside !== this.inside) { this.inside = inside; this.bones.hide(BONE.head, inside); this.gaugeClock = 0; } }
   /** How brightly the four discs and the tailpipe glow, 0-1. */
   setHeat(disc: number[], pipe: number): void { const h = this.values.heat.array as number[]; for (let i = 0; i < 4; i++) h[i] = disc[i]; h[4] = pipe; }
 
@@ -53,7 +53,7 @@ export class CarModel {
     const rpm = car.engine.rpm, shake = Math.max(0, 1 - (rpm - 900) / 2600) * 0.0009; this.body.rotation.z = Math.sin(performance.now() * 0.001 * rpm / 60 * 6.283) * shake;
     for (let i = 0; i < 4; i++) { const c = car.corners[i], w = car.wheels[i]; B.wheel(i, c.x - o.x, c.y + comp[i] - o.y, c.z - o.z, w.steer, w.camber, spin[i]); }
     this.steerShown += (car.steerAngle * 6.4 - this.steerShown) * Math.min(1, dt * 30); this.steer(); this.root.updateMatrixWorld(true); U.carNow.value.copy(this.body.matrixWorld); inv.copy(this.body.matrixWorld).invert(); if (this.fresh) { this.fresh = false; B.keep(); }
-    U.brake.value = car.input.brake > 0.05 ? 1 : 0; this.gaugeClock -= dt; if (this.gaugeClock <= 0) { this.gaugeClock = 0.05; this.drawGauges(car, info); }
+    U.brake.value = car.input.brake > 0.05 ? 1 : 0; this.gaugeClock -= dt; if (this.gaugeClock <= 0) { this.gaugeClock = this.inside ? 0.05 : 0.4; /* from outside the displays are a few pixels behind glass */ this.drawGauges(car, info); }
   }
 
   private v = Array.from({ length: 6 }, V); private hub = V(); private qa = new THREE.Quaternion(); private qb = new THREE.Quaternion(); private m = M(); private s = V();
