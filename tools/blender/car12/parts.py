@@ -13,7 +13,7 @@ def wheel():
         a0 = math.radians(36 * k); r = .040 + .050 * f; sp.append(bar(np.stack([np.sin(a0) * r, .0660 + .004 * f, np.cos(a0) * r], 1), .0088 - .0012 * f, .0105, .45, 10))
         for sg in (1, -1): r = .082 + f * .106; a = a0 + sg * math.radians(9.2) * smooth(-.15, .85, f); y = .0700 + .0150 * f ** 1.5; sp.append(bar(np.stack([np.sin(a) * r, y, np.cos(a) * r], 1), .0052 + .0030 * smooth(.80, 1, f), .0085 - .0015 * f, .45, 10))
     hub = lathe([(.0270, .0620), (.0290, .0755), (.0330, .0780), (.0400, .0770), (.0445, .0730), (.0560, .0715), (.0640, .0690), (.0660, .0600), (.0660, .0350)], 40); add('rim', cat(barrel(.1030), hub, *sp), 'rim_titan')
-    cap, em = centre(.0790, .0245, .038); holes = brake(.156, colour='gold', pots=2); add('nuts', cat(nuts(5, .0520, .0705, 18), em), 'steel'); add('disc_holes', cat(holes[0], cap), 'black_plastic'); legs()
+    cap, em = centre(.0790, .0245, .038); holes = brake(.156, colour='gold', pots=2); add('nuts', cat(nuts(5, .0520, .0705, 18), em), 'steel'); add('disc_holes', cat(holes[0], cap), 'black_plastic'); legs(.46, (-.018, -.190, .340)); cups(S, caster(S), (-.018, -.190, .340))
 
 def wing():
     """Tall and narrow: two legs that grow out of the corners of the boot, a main plane that falls to the middle, a smaller one below."""

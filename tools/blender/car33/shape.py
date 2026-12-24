@@ -6,8 +6,8 @@ import numpy as np
 from skin import Skin, net, smax
 from carlib import poly_sdf, smooth
 
-WB, RW, TF, TR, TYRE = 1.300, .312, 1.60, 1.57, .215     # half wheelbase, tyre radius, tracks, width of the tyre
-ARCH = ((WB, .340, .388), (-WB, .338, .372)); FACE = .914     # wheel openings: x, height of the centre, radius; outside of the wide arches
+WB, RW, TF, TR, TYRE = 1.300, .312, 1.60, 1.57, .206     # half wheelbase, tyre radius, tracks, width of the tyre
+ARCH = ((WB, .348, .394), (-WB, .344, .376)); FACE = .920     # wheel openings: x, height of the centre, radius; outside of the wide arches
 PLAN = np.array([(2.150, 0), (2.139, .18), (2.103, .355), (2.036, .515), (1.935, .640), (1.812, .722), (1.680, .766), (1.545, .787), (1.415, .797), (1.30, .801), (1.14, .804), (.96, .806), (.77, .807), (.54, .808), (.29, .809), (.01, .810), (-.27, .811), (-.53, .812), (-.77, .812), (-.97, .811), (-1.15, .809), (-1.30, .806), (-1.455, .800), (-1.61, .789), (-1.77, .768), (-1.915, .727), (-2.035, .650), (-2.112, .530), (-2.152, .365), (-2.170, .19), (-2.175, 0)])
 SIDE = [(.180, .150), (.190, .050), (.245, .018), (.36, .006), (.48, .001), (.59, .000), (.69, .005), (.765, .017), (.828, .037), (.875, .064), (.905, .104)]
 FRONT = [(.165, .16), (.175, .045), (.220, .008), (.31, .000), (.40, .002), (.475, .008), (.535, .018), (.585, .034), (.628, .064), (.664, .125), (.692, .215)]
@@ -28,7 +28,7 @@ LEVEL = .738; crease = lambda x: LEVEL + 0 * x                # the horizon: one
 sill = lambda x: .325 - .016 * x
 def blister(i, x, z):
     """One wide arch: no edge anywhere, the sheet swells out of the door, over the wheel and back in."""
-    cx, cz, R = ARCH[i]; dx, dz = x - cx, z - cz; r = np.hypot(dx, dz) + 1e-9; c = (np.clip(dx * np.sign(cx), 0, None) / r) ** 2; b = (np.clip(-dx * np.sign(cx), 0, None) / r) ** 2; t = r - R - .030 - .030 * c; drop = .5 * (t + np.sqrt(t * t + .055 ** 2)); a = np.clip(1 - b - c, 0, 1); return FACE + .017 - drop * (.98 * a + .34 * b + .30 * c) - drop ** 2 * (.9 * b + 1.3 * c), .050 + .030 * (b + c), dx, t
+    cx, cz, R = ARCH[i]; dx, dz = x - cx, z - cz; r = np.hypot(dx, dz) + 1e-9; c = (np.clip(dx * np.sign(cx), 0, None) / r) ** 2; b = (np.clip(-dx * np.sign(cx), 0, None) / r) ** 2; t = r - R - .030 - .030 * c; drop = .5 * (t + np.sqrt(t * t + .042 ** 2)); a = np.clip(1 - b - c, 0, 1); return FACE + .015 - drop * (.98 * a + .34 * b + .30 * c) - drop ** 2 * (.8 * a + .9 * b + 1.3 * c), .050 + .030 * (b + c), dx, t
 def swell(P):
     Q = P.copy(); x, y, z = P[..., 0], P[..., 1], P[..., 2]; ay = np.abs(y); sg = np.where(y < 0, -1., 1.); Y = ay.copy(); out = smooth(.50, .66, ay)
     under = LEVEL - z; Y -= out * .013 * smooth(-.004, .012, under) * smooth(.34, .05, under) * smooth(1.55, 1.25, x) * smooth(-1.95, -1.70, x)     # the horizon
@@ -74,14 +74,14 @@ f_bonnet = lambda p, u: when((p[:, 0] > .55) & (p[:, 2] > .56), np.maximum(np.ma
 def f_arch(i): cx, cz, R = ARCH[i]; return lambda p, u: np.where((p[:, 1] > .66) & (p[:, 2] < .82), np.hypot(p[:, 0] - cx, p[:, 2] - cz) - R, big)
 f_bumpF = lambda p, u: np.where((p[:, 0] > 1.3) & (p[:, 2] < .80), np.maximum(1.600 + .55 * (p[:, 2] - .60) - p[:, 0], u[:, 1] - 7.6), big); f_bumpR = lambda p, u: np.where((p[:, 0] < -1.4) & (p[:, 2] < .74), p[:, 2] - .614 - .03 * smooth(-1.9, -1.5, p[:, 0]), big)
 # Rear hatch: glass and lid come up as one
-f_hatch = lambda p, u: when((p[:, 0] < -1.10) & (p[:, 2] > .6), np.maximum(np.maximum(.632 - p[:, 2], (-1.128 - .0 * p[:, 1] - p[:, 0]) * -1), np.where(p[:, 0] < -2.02, back(u) - np.interp(p[:, 2], [.62, .83, .85, .92, .98], [.56, .56, .56, .62, .64]), np.abs(p[:, 1]) - np.interp(p[:, 0], [-2.02, -1.70, -1.30, -1.10], [.630, .610, .530, .470]))))
+f_hatch = lambda p, u: when((p[:, 0] < -1.10) & (p[:, 2] > .6), np.maximum(np.maximum(.632 - p[:, 2], p[:, 0] + 1.128), np.where(u[:, 1] < 10.8, back(u) - np.interp(p[:, 2], [.62, .84, .91, .96], [.585, .585, .640, .660]), np.abs(p[:, 1]) - np.interp(p[:, 0], [-2.08, -1.95, -1.70, -1.30, -1.10], [.585, .625, .610, .530, .470]))))
 f_cowl = lambda p, u: when((u[:, 1] > 13.5) & (u[:, 1] < 18), np.maximum(np.maximum(u[:, 1] - 16.6, 14.5 - u[:, 1]) * .05, (u[:, 0] - 7.3) * .09)); f_lip = lambda p, u: np.where(p[:, 0] > 1.60, p[:, 2] - (.204 - .006 * smooth(1.9, 1.6, p[:, 0])), big)
 f_fuel = lambda p, u: when(p[:, 1] < -.5, np.hypot(p[:, 0] + 1.590, p[:, 2] - .835) - .062)
 line = lambda f, w=.0026: (lambda p, u: np.abs(f(p, u)) - w)
 PAINTED = {'a0': (f_arch(0), None), 'a1': (f_arch(1), None), 'deep': (f_deep, 'glassy'), 'mouth': (f_mouth, 'black_plastic'), 'duct': (f_duct, 'black_plastic'), 'slim': (f_slim, 'glassy'), 'outlet': (f_outlet, 'black_plastic'), 'gill': (f_gill, 'black_plastic'), 'gf': (f_gF, 'glassy'), 'gr': (f_gR, 'glassy'), 'wind': (f_wind, 'glassy'), 'rear': (f_rear, 'glassy'), 'tail': (f_tail, 'emit_brake'), 'val': (f_val, 'black_plastic'), 'plate': (f_plate, 'white'), 'ventr': (f_ventr, 'black_plastic'),
     'l1': (line(f_door), 'black_plastic'), 'l3': (line(f_bonnet), 'black_plastic'), 'l4': (line(f_bumpF), 'black_plastic'), 'l5': (line(f_bumpR), 'black_plastic'), 'l6': (line(f_hatch), 'black_plastic')}
 # ---- For livery and crew: free places of the atlas in pixels, colours of this car ----
-ATLAS = {'L': (20, 10, 1040, 360), 'R': (2600, 976, 1040, 360), 'tagL': (3710, 1140, 360, 74), 'tagR': (3710, 1222, 360, 74), 'page': (3780, 1310, 250, 170)}
+ATLAS = {'L': (20, 10, 1040, 360), 'R': (2680, 992, 1040, 360), 'tagL': (3200, 3600, 440, 90), 'tagR': (3200, 3700, 440, 90), 'page': (3200, 3800, 250, 170)}
 MATERIALS = {'rim_white': {'color': [.62, .62, .60], 'roughness': .40, 'metalness': .10}, 'suit': {'color': [.27, .018, .022], 'roughness': .94, 'metalness': 0}, 'seat_grey': {'color': [.115, .120, .128], 'roughness': .97, 'metalness': 0}}
-STEERING = {'at': [.37, .822, .318], 'tilt': .36}
-VIEWS = {'eyes3': ((-.300, .37, 1.080), (1.35, .27, .845), 17), 'dials3': ((-.31, .37, 1.03), (.38, .30, .82), 32), 'mate3': ((-.300, .37, 1.080), (.05, -.60, .85), 21), 'tail3': ((-3.9, 1.9, 1.75), (-1.4, .2, .85), 45), 'over': ((-3.8, .3, 2.4), (-1.3, 0, .9), 45), 'over2': ((3.6, .5, 2.3), (1.1, 0, .7), 45)}
+STEERING = {'at': [.37, .792, .326], 'tilt': .34}
+VIEWS = {'eyes3': ((-.265, .37, 1.058), (1.35, .27, .823), 17), 'dials3': ((-.28, .37, 1.01), (.38, .30, .80), 32), 'mate3': ((-.265, .37, 1.058), (.05, -.60, .83), 21), 'tail3': ((-3.9, 1.9, 1.75), (-1.4, .2, .85), 45), 'over': ((-3.8, .3, 2.4), (-1.3, 0, .9), 45), 'over2': ((3.6, .5, 2.3), (1.1, 0, .7), 45)}
