@@ -19,6 +19,7 @@ import type { Brand } from './brands.ts';
 import { type CarInfo, carOf, CARS } from './cars.ts';
 import { Control } from './control.ts';
 import { type Direction, wayOf } from './course.ts';
+import { archLegs } from './roadworld.ts';
 import { FullScreen } from './fullscreen.ts';
 import { clock, Hud } from './hud.ts';
 import { Input } from './input.ts';
@@ -107,7 +108,7 @@ class Game {
   private layout(on = this.on): string { const C = this.choice; return `${on} ${C.dir} ${C.car} ${C.night ? 'night' : 'day'} ${JSON.stringify(this.setups.now(C.car).tune)}`; }
   /** Car, direction, limits and times for the stage that stands. */
   private async lay(): Promise<void> {
-    const C = this.choice, name = this.layout(); if (this.laid === name) return; const world = this.view.world; this.way = wayOf(this.stage, C.dir); const D = this.way.data, old = this.sim; this.sim = await Sim.create(this.stage, { obstacles: world.scatter.obstacles, car: this.spec }); old?.world.free(); await this.view.loadCar(this.sim.car); this.view.dress(this.stage, this.way, C.night); await this.view.daylight(C.night);
+    const C = this.choice, name = this.layout(); if (this.laid === name) return; const world = this.view.world; this.way = wayOf(this.stage, C.dir); const D = this.way.data, old = this.sim; this.sim = await Sim.create(this.stage, { obstacles: [...world.scatter.obstacles, ...archLegs(this.way, !!this.stage.alps)], car: this.spec }); old?.world.free(); await this.view.loadCar(this.sim.car); this.view.dress(this.stage, this.way, C.night); await this.view.daylight(C.night);
     this.hud.car(this.car); this.limits = new Limits(this.way); this.sectors = new Sectors(D.startS, D.finishS, this.key(), store()); this.sim.car.autoShift = this.ui.settings.v.gearbox !== 'manual'; this.control.aids = aidsFrom(this.ui.settings.v); this.auto = new AutoDriver(this.way, this.sim.car, 0.86); this.feel(params.get('feel') ?? this.ui.settings.v.feel); this.prev = makePose();
     this.sound.feed.place = placeOf(this.stage); this.sound.feed.passing = new Passing([...world.scatter.obstacles.filter(o => o.h > 2 || o.id).map(o => ({ x: o.x, z: o.z, size: o.id ? 0.18 + o.h * 0.07 : Math.min(1, 0.35 + o.r * 4) })), ...this.view.posts.map(o => ({ ...o, size: 0.5 }))]); this.view.place('stage'); this.place(D.startS, 0); this.laid = name;
   }
@@ -199,7 +200,7 @@ class Game {
     view.hall(hall, this.hallPrev, this.acc / DT, dt); this.sound.frame(hall, false, this.engineOn < 0.01 ? 0 : this.engineOn * 0.8); this.ui.rev(hall.car.engine.rpm);
   }
   /** One picture of the stage. */
-  private picture(dt: number, pace = 1): void { this.view.car.setHeat(this.heat.disc.map(shine), shine(this.heat.pipe + 40)); const R = this.replay, on = this.state === 'driving' || this.state === 'countdown' || this.state === 'paused' || this.state === 'finished'; this.view.ghost.update(R && on ? R.at(this.time - DT + this.acc) : null, this.view.car.root.position, dt * pace, !!R && this.time < R.length); this.view.frame(this.sim, this.prev, this.acc / DT, dt, { distance: Math.max(0, this.s - this.way.data.startS), time: this.time, s: this.s }, pace); }
+  private picture(dt: number, pace = 1): void { this.view.wayside.clock.value = this.state === 'countdown' ? Math.min(5, Math.max(0, Math.ceil(this.count))) : 0; this.view.car.setHeat(this.heat.disc.map(shine), shine(this.heat.pipe + 40)); const R = this.replay, on = this.state === 'driving' || this.state === 'countdown' || this.state === 'paused' || this.state === 'finished'; this.view.ghost.update(R && on ? R.at(this.time - DT + this.acc) : null, this.view.car.root.position, dt * pace, !!R && this.time < R.length); this.view.frame(this.sim, this.prev, this.acc / DT, dt, { distance: Math.max(0, this.s - this.way.data.startS), time: this.time, s: this.s }, pace); }
   tick(dt: number): void {
     this.input.poll(dt); if (this.state !== 'driving') { this.taste -= dt; this.input.rumble(this.taste > 0 ? { low: 0.34, high: 0.30, left: 0, right: 0 } : null); } if (this.state === 'garage') { this.hallTick(dt); return; } if (this.state === 'staging' || this.state === 'loading') { if (this.hall) this.sound.frame(this.hall, false, 0); return; }
     if (this.state === 'paused') { this.sound.frame(this.sim, false, 0); if (this.still > 0) { this.still--; this.picture(1 / 60); } return; } // the picture stands, and so does the graphics card

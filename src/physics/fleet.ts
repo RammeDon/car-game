@@ -12,7 +12,7 @@ const four = (gears: number[], final: number, clutchMax: number, front: Drivetra
  * until then a box with rounded ends and a cabin stands in for them.
  */
 function body(id: string, l: number, w: number, h: number, wb: number, front: number, cab: [number, number]): BodyShape {
-  const real = (bodies as Record<string, BodyShape>)[id]; if (real) return real;
+  const real = (bodies as unknown as Record<string, BodyShape>)[id]; if (real) return real;
   const x = w / 2, f = wb / 2 + front, r = f - l, both = (p: Points): Points => p.flatMap(([a, b, c]) => [[a, b, c], [-a, b, c]] as Points), [c0, c1] = cab, m = (c0 + c1) / 2;
   return {
     touch: [...both([[x * 0.81, 0.225, f - 0.36], [x * 0.81, 0.225, wb * 0.29], [x * 0.81, 0.225, -wb * 0.29], [x * 0.79, 0.24, r + 0.42], [x * 0.56, 0.28, f], [x * 0.92, 0.40, f - 0.18], [x * 0.60, 0.32, r], [x * 0.92, 0.42, r + 0.14], [x * 0.99, 0.55, wb * 0.27], [x * 0.99, 0.55, -wb * 0.27], [x * 0.80, 0.73, f - 0.20], [x * 0.82, 0.93, r + 0.14], [x * 0.64, h - 0.07, c0 - 0.30], [x * 0.63, h - 0.02, m], [x * 0.62, h - 0.06, c1 + 0.25]]), [0, 0.215, wb * 0.45], [0, 0.22, 0], [0, 0.23, -wb * 0.5]],

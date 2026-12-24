@@ -113,6 +113,14 @@ export function roadWorld(stage: Stage, scatter: Pick<Scatter, 'trees' | 'treeSt
 export function rallyBoards(way: Way, alps: boolean): Thing[] {
   const S = new Site(way, null), D = way.data, at = (s: number, side: number, e: number) => way.place(Math.max(2, Math.min(way.n - 3, s)), side * (way.at(way.w, s) / 2 + e));
   for (const [s, f] of [[D.startS - 26, 'clock'], [D.startS - 3, 'flag_start'], [D.finishS - 96, 'flag_yellow'], [D.finishS, 'flag_red'], [D.finishS + 62, 'stop']] as const) if (s > 4 && s < way.n - 5) for (const side of [1, -1]) { const p = at(s, side, 1.45); S.post(p.x, p.z, p.yaw + Math.PI + side * 0.12, [f]); }
-  { const p = at(D.startS + 1.2, 1, 1.0); S.add('clock', p.x, p.z, p.yaw + Math.PI - 0.55); } for (const s of [D.startS + 4.6, D.finishS]) for (const side of [1, -1]) { const p = at(s, side, 0.55); S.add('beam', p.x, p.z, p.yaw + (side > 0 ? -Math.PI / 2 : Math.PI / 2)); }
-  for (const s of [D.startS + 7, D.finishS]) { const p = way.place(s, 0); S.add('arch', p.x, p.z, p.yaw + Math.PI, { face: s < D.finishS ? 'start' : 'finish' }); for (const [d, o] of [[1, 2.4], [-1, 2.4]] as const) { const q = at(s - 5, d, o); S.add('flagpole', q.x, q.z, q.yaw + Math.PI + d * 0.2, { tint: d > 0 ? [0.52, 0.035, 0.03] : [0.02, 0.022, 0.026] }); } } void alps; return S.things;
+  { const p = at(D.startS + 0.5, 1, 1.0); S.add('clock', p.x, p.z, p.yaw + Math.PI - 0.55); } for (const s of [D.startS + 4.6, D.finishS]) for (const side of [1, -1]) { const p = at(s, side, 0.55); S.add('beam', p.x, p.z, p.yaw + (side > 0 ? -Math.PI / 2 : Math.PI / 2)); }
+  for (const a of arches(way, alps)) { S.add('arch', a.x, a.z, a.yaw, { y: a.y, size: a.size, face: a.face, tint: a.end ? [0.62, 0.62, 0.59] : [0.40, 0.022, 0.018] }); S.add('arch_legs', a.x, a.z, a.yaw, { y: a.y, size: a.size, face: 'leg' }); for (const d of [1, -1]) { const q = at(a.s - 3.2, d, alps ? 0.75 : 2.4); if (Math.abs(q.y - way.at(way.py, a.s - 3.2)) < 0.9) S.add('flagpole', q.x, q.z, q.yaw + Math.PI + d * 0.2, { face: d > 0 ? 'feather_red' : 'feather_dark' }); } }
+  return S.things;
 }
+/** The blown-up arches over the start and the finish. On narrow roads they are a little slimmer, and they stand so deep that no leg floats on a slope. */
+export function arches(way: Way, alps: boolean): { s: number; x: number; y: number; z: number; yaw: number; size: [number, number, number]; face: string; end: boolean }[] {
+  const D = way.data; return [D.startS + 7, D.finishS].map((s, i) => { const k = way.at(way.w, s) > 6.6 ? 1 : 0.9, p = way.place(s, 0), legs = [1, -1].map(d => { const q = way.place(s, d * LEG * k); return way.shape(q.x, q.z); }); return { s, x: p.x, y: Math.min(p.y - 0.05, Math.min(...legs) + 0.35), z: p.z, yaw: p.yaw + Math.PI, size: [k, 1, 1], face: alps ? ['depart', 'arrivee'][i] : ['start', 'finish'][i], end: i > 0 }; });
+}
+/** Metres from the middle of the road to the middle of a leg. */ const LEG = 5.26;
+/** Their legs, for the physics: which end has which arch depends on the way the stage is driven. */
+export function archLegs(way: Way, alps: boolean): Obstacle[] { return arches(way, alps).flatMap(a => [1, -1].map((d): Obstacle => { const q = way.place(a.s, d * LEG * a.size[0]); return { x: q.x, y: a.y - 0.4, z: q.z, r: 0.75, h: 4.6, kind: 'wall', box: { hx: 0.5, hy: 2.3, hz: 0.52, yaw: a.yaw } }; })); }
