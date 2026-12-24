@@ -1,4 +1,4 @@
-"""The emblems of the four car makers as plain polygons: one source for the menu (SVG), the liveries (Pillow) and the badges on the cars (Blender).
+"""The emblems of the five car makers as plain polygons: one source for the menu (SVG), the liveries (Pillow) and the badges on the cars (Blender).
 
     python tools/brands/emblems.py [preview.png]      writes tools/brands/emblems.json; tools/brands/words.py makes what the menu needs of it
 
@@ -58,7 +58,22 @@ def oroshi():
     for i, (y, x1, l) in enumerate([(-0.34, 0.985, 0.0), (-0.57, 0.80, 0.16), (-0.80, 0.56, 0.34)]): gusts.append(unary_union([blade([(-0.86 + l * 0.62, y + 0.075), (-0.40 + l * 0.4, y - 0.035), (0.05 + l * 0.2, y + 0.030), (x1 - 0.18, y - 0.01), (x1, y + 0.075)], [0.0, 0.115, 0.125, 0.115, 0.0])]))
     slope = blade([(-0.165, 0.40), (-0.10, 0.16), (0.075, -0.05), (0.37, -0.165)], [0.0, 0.085, 0.10, 0.0]); return unary_union([peak, slope, *gusts])
 
-EMBLEMS = dict(skarv=skarv(), isegrim=isegrim(), causse=causse(), oroshi=oroshi())
+def harlan():
+    """A rattlesnake on its own coils, neck drawn back like a bow, the rattle up: it warns once."""
+    def turn(half, x, y, w, lean, sag): return LineString(curve([(x - half + w / 2, y + lean), (x - half * .5, y + lean * .55 - sag * .75), (x, y - sag), (x + half * .5, y - lean * .55 - sag * .75), (x + half - w / 2, y - lean)], 10)).buffer(w / 2, 5)
+    diamond = lambda x, y, a, b: Polygon([(x - a, y), (x, y + b), (x + a, y), (x, y - b)])
+    # Two turns of the body, each lying on the next, cut apart by an even gap; diamonds on its back
+    low = turn(.975, 0, -.735, .335, .022, .055).difference(unary_union([diamond(x, -.785 - .040 * abs(x) ** 2 - .024 * x, .150, .098) for x in (-.56, 0, .56)])); mid = turn(.790, .010, -.335, .300, -.022, .050).difference(unary_union([diamond(x, -.380 + .06 * abs(x) ** 2 + .026 * x, .120, .080) for x in (-.42, .02, .46)]))
+    neck = blade([(.52, -.055), (.22, -.020), (-.085, .010), (-.065, .165), (.155, .315), (.270, .515), (.155, .690), (-.06, .745)], [.0, .165, .235, .250, .250, .245, .230, .210], 12)
+    # Head in profile: heavy cheek, flat brow, mouth wide open
+    head = Polygon(curve([(.135, .885), (-.05, .985), (-.27, .975)], 6)[:-1] + curve([(-.27, .975), (-.54, .925), (-.79, .815), (-.850, .720)], 6) + [(-.805, .655), (-.57, .700), (-.37, .672), (-.245, .585), (-.335, .490), (-.56, .425), (-.725, .405), (-.735, .335), (-.57, .285)] + curve([(-.57, .285), (-.30, .310), (-.06, .425), (.08, .585), (.17, .72)], 6))
+    fang = Polygon([(-.725, .685), (-.590, .715), (-.690, .455)]); eye = Polygon([(-.47, .855), (-.275, .805), (-.300, .735), (-.425, .775)])
+    # The rattle: five beads, each smaller than the last, standing straight up on the right
+    beads = []; y = -.085
+    for i in range(5): w = .215 - .024 * i; h = .172 - .012 * i; x = .735 + .030 * i - .004 * i * i; beads.append(Polygon([(x - w * .66, y), (x + w * .66, y), (x + w, y + h * .42), (x + w * .62, y + h), (x - w * .62, y + h), (x - w, y + h * .42)])); y += h + .046
+    return unary_union([low, mid, unary_union([neck, head]).buffer(.016).buffer(-.016).difference(eye), fang, *beads])
+
+EMBLEMS = dict(skarv=skarv(), isegrim=isegrim(), causse=causse(), oroshi=oroshi(), harlan=harlan())
 def rings(g):
     parts = sorted((g.geoms if isinstance(g, MultiPolygon) else [g]), key=lambda p: -p.area); return [dict(out=[[round(x, 4), round(y, 4)] for x, y in p.simplify(0.0012).exterior.coords[:-1]], holes=[[[round(x, 4), round(y, 4)] for x, y in h.coords[:-1]] for h in p.simplify(0.0012).interiors]) for p in parts if p.area > 2e-4]
 def path(rs): return ''.join('M' + 'L'.join(f'{x * 100:.1f} {-y * 100:.1f}' for x, y in r) + 'Z' for p in rs for r in [p['out'], *p['holes']])
@@ -66,7 +81,7 @@ if __name__ == '__main__':
     json.dump({k: rings(g) for k, g in EMBLEMS.items()}, open(f'{TOP}/tools/brands/emblems.json', 'w'), separators=(',', ':'))
     if len(sys.argv) > 1:
         from PIL import Image, ImageDraw
-        S = 520; im = Image.new('RGB', (S * 4, S + 150), (12, 13, 15)); d = ImageDraw.Draw(im); col = dict(skarv=(242, 201, 60), isegrim=(206, 214, 222), causse=(232, 92, 40), oroshi=(226, 44, 52))
+        S = 520; im = Image.new('RGB', (S * len(EMBLEMS), S + 150), (12, 13, 15)); d = ImageDraw.Draw(im); col = dict(skarv=(242, 201, 60), isegrim=(206, 214, 222), causse=(232, 92, 40), oroshi=(226, 44, 52), harlan=(255, 194, 26))
         for i, (k, g) in enumerate(EMBLEMS.items()):
             for sc, ox, oy in ((200, S * i + S / 2, S / 2), (34, S * i + 120, S + 70), (16, S * i + 220, S + 70), (9, S * i + 280, S + 70)):
                 for p in rings(g):
