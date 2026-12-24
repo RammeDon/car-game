@@ -83,7 +83,7 @@ complete with an id of its own (`src/game/setups.ts`), so that a database can ta
 |---|---|---|
 | Skogslandet | 5 km gravel, forest | Twisty, crests, small trees |
 | Långåsen | 5.6 km gravel, forest | Long straights, six jumps |
-| Midvinter | 5.1 km snow, forest | Under five metres wide between high banks, everything white |
+| Midvinter | 5.2 km snow, forest | Under five metres wide between high banks, everything white |
 | Col du Givre | 5.1 km uphill, 361 m of climb | Tarmac with small patches of ice on the straights |
 | Route des Neiges | 4.8 km uphill | Tarmac with a few patches of ice at the bottom, snow at the top |
 | Kazemori Pass | 5.2 km downhill, 331 m of fall | Japanese mountain road: dry tarmac, 43 corners, five hairpins in a row, rails, concrete gutters, woods |
