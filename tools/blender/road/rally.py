@@ -160,7 +160,7 @@ def arch(T):
 @model('arch_legs', 'rally', reach=1.0)
 def arch_legs(T):
     """The prints on the legs of the arch, front and back: a thing of its own, to be put exactly where the arch stands, so that it can show another picture."""
-    T.lone = True; H = Hoop(); [H.panel(T, a, b, .55 / (H.r + .03), back, T.n(4, 1), T.n(6, 3)) for a, b in ((.75, 3.50), (H.end - 3.50, H.end - .75)) for back in (False, True)]; T.hull((.1, .1, .1), (H.x, 2.1, 0))
+    T.lone = True; H = Hoop(); [H.panel(T, a, b, .55 / (H.r + .03), back, T.n(4, 1), T.n(6, 3)) for a, b in ((.75, 3.50), (H.end - 3.50, H.end - .75)) for back in (False, True)]
 
 @model('flagpole', 'rally', reach=1.0)
 def flagpole(T):
