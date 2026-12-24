@@ -71,7 +71,7 @@ def build():
     # ---- Glass ----
     for k, (f, wd) in PANES.items():
         c, b = W.glass(k, f, wd); frit.append(b.both())
-        if k == 'wind': strip_ = lambda p, u: 1.312 - .012 * (p[:, 1] / .45) ** 2 - p[:, 2]; band, c = c.split(strip_); add('sunstrip', A.on(band.offset(.0006).both(), 'top'), 'paint'); add('sunstrip_in', band.offset(-.004).flip().both(), 'lining')
+        if k == 'wind': strip_ = lambda p, u: 1.288 - .012 * (p[:, 1] / .45) ** 2 - p[:, 2]; band, c = c.split(strip_); add('sunstrip', A.on(band.offset(.0006).both(), 'top'), 'paint'); add('sunstrip_in', band.offset(-.004).flip().both(), 'lining')
         add('glass_' + k, c.both(), 'glass_front' if k == 'wind' else 'glass')
     dark.append(fine(cowl).offset(-.004).both()); dark.append(fine(H['lip']).offset(-.002).both())
     # ---- Behind the openings ----

@@ -18,7 +18,9 @@ def blades(x, z, grow=0., shift=0.):
 def design(k):
     area, (x, y, z) = L.region(k)
     if k in ('left', 'right'):
-        lay(area, blades(x, z, .010, .10), TITAN); lay(area, blades(x, z, -.001), PEARL); lay(area, hi(z - (S.sill(x) + .020), np.abs(x) - .93), BLACK)
+        # Behind the rear wheel the blades run together and fall to the line of the bumper
+        crest = z - np.interp(x, [-2.02, -1.86, -1.62, -1.36], [.655, .672, .770, .900]); foot = np.interp(x, [-1.92, -1.74], [.632, .664]); full = lambda g: hi(x + 1.60 + .5 * (z - .60) - g, z - foot)
+        lay(area, hi(lo(blades(x, z, .010, .10), full(.02)), crest - .010), TITAN); lay(area, hi(lo(blades(x, z, -.001), full(0)), crest), PEARL); lay(area, hi(slab(z, foot + .002, foot + .0145), x + 1.70), RED); lay(area, hi(slab(z, .646, .654), x + 1.74), PEARL); lay(area, hi(z - (S.sill(x) + .020), np.abs(x) - .93), BLACK)
     if k == 'top':
         e = S.ridge(x); on = hi(.94 - x, .60 - z); lay(area, hi(y - e - .004, on), PEARL); lay(area, hi(-(y - e - .022), y - e - .030, on), PEARL)
         # Roof: the same blades run over the edge of the roof from the back, the number between them
@@ -35,16 +37,16 @@ L.ink()
 for k in ('left', 'right'):
     r = k == 'right'; L.door(k, .560, .010, .560, .850, '12'); X = lambda x: L.at(k, x, 0, 0)[0]; Z = lambda z: L.at(k, 0, 0, z)[1]; T = lambda x, z, *q, **o: L.text(X(x), Z(z), *q, **o); up = -1 if r else 1
     T(-.660, .755, 'KORPILA', BB, 104, WHITE, shear=SLANT); T(-1.88, .800, 'BOREAL', BC, 58, WHITE); T(1.800, .505, 'ÅSKA', BC, 64, WHITE)
-    T(-.020, .281 + .002, 'GRUSKRAFT    VINTERSOL    HJULSPOR', SB, 38, PEARL, track=4, rot=-1.3 * -up); T(-1.700, .505, 'GRUSKRAFT', SB, 34, RED)
+    T(-.020, .281 + .002, 'GRUSKRAFT    VINTERSOL    HJULSPOR', SB, 38, PEARL, track=4, rot=-1.3 * -up)
     T(-.655, .905, 'S. KUROGANE   A. MIZUHARA', SB, 34, WHITE, track=2, rot=3.0 * up); L.maker(X(1.020), Z(.790), 'NOWAKI', 40, WHITE, rot=2.5 * up); L.signs(k, (.660 if 0 else .905, .455), ((.62, .285), (-.66, .310)))
 xy = lambda x, y: L.at('top', x, y, 0); T = lambda x, y, *q, **o: L.text(*xy(x, y), *q, **o)
 T(-.830, 0, '12', XB, 330, WHITE, rot=-90, flip=True); T(1.155, 0, 'GRUS', XB, 92, RED, rot=90, flip=True, track=10); L.emblem(*xy(-1.985, 0), 40, RED, rot=-90, flip=True) if 0 else None
-x0, _ = xy(.115, 0); x1, _ = xy(-.02, 0); L.rect(x0, xy(0, .62)[1], x1, xy(0, -.62)[1], BLACK); L.maker(*xy(.082, 0), 'OROSHI', 62, WHITE, rot=90, flip=True)
-for q in (1, -1): L.emblem(*xy(.082, .335 * q), 24, RED, rot=90, flip=True); T(.080, .455 * q, 'GRUS', XB, 34, WHITE, rot=90, flip=True)
-b = L.at('blade', -2.015, 0, 0); L.text(*b, 'KORPILA', BB, 150, RED, rot=-90, flip=True, track=26, shear=-SLANT)
+x0, _ = xy(.240, 0); x1, _ = xy(.096, 0); L.rect(x0, xy(0, .56)[1], x1, xy(0, -.56)[1], BLACK); L.maker(*xy(.140, 0), 'OROSHI', 66, WHITE, rot=90, flip=True)
+for q in (1, -1): L.emblem(*xy(.136, .225 * q), 25, RED, rot=90, flip=True); T(.126, .350 * q, 'GRUS', XB, 36, WHITE, rot=90, flip=True)
+b = L.at('blade', -2.015, 0, 0); L.text(*b, 'KORPILA', BB, 150, WHITE, rot=-90, flip=True, track=26, shear=-SLANT)
 for k in ('plateL', 'plateR'): L.text(*L.at(k, -2.02, 0, 1.392), '12', XB, 118, WHITE); L.emblem(*L.at(k, -1.915, 0, 1.36), 26, WHITE) if 0 else None
 fr = lambda y, z: L.at('front', 0, y, z); rr = lambda y, z: L.at('rear', 0, y, z); sq = lambda q: 1 / q
-L.text(*rr(-.30, .505), 'BOREAL OIL', BC, 54, RED, stretch=sq(A.sqr)); L.text(*rr(.36, .505), 'VINTERSOL', SB, 42, RED, stretch=sq(A.sqr)); L.text(*rr(.0, .575), 'GRUS SERIEN', SB, 22, BLACK, stretch=sq(A.sqr), track=3); L.text(*rr(-.52, .775), 'ÅSKA', BC, 42, WHITE, stretch=sq(A.sqr))
+L.text(*rr(-.31, .520), 'BOREAL OIL', BC, 54, RED, stretch=sq(A.sqr)); L.text(*rr(.33, .520), 'VINTERSOL', SB, 40, RED, stretch=sq(A.sqr)); L.maker(*rr(.44, .700), 'KUDARI DE KATSU.', 17, WHITE, stretch=sq(A.sqr)); L.text(*rr(-.52, .775), 'ÅSKA', BC, 42, WHITE, stretch=sq(A.sqr))
 for q in (1, -1): L.text(*fr(q * .56, .640), 'ÅSKA' if q > 0 else 'GRUS', BC if q > 0 else XB, 27, WHITE, stretch=sq(A.sqf))
 L.plates(PLATE_UV, 'KZM  012')
 from body import BASE, DARK, SIGNAL

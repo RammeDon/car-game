@@ -47,11 +47,10 @@ def backing(e, depth=.011, half=.012):
     """Dark ribbon under a shut line, so that nobody looks through the car."""
     P, N, U = e; n = N.mean(1); t = P[:, 1] - P[:, 0]; c = np.cross(n, t); c = (c / (np.linalg.norm(c, axis=1, keepdims=True) + 1e-9) * half)[:, None]; B = P - N * depth; q = [B[:, 0] - c[:, 0], B[:, 1] - c[:, 0], B[:, 1] + c[:, 0], B[:, 0] + c[:, 0]]
     return fix(Soup(np.concatenate([np.stack([q[0], q[1], q[2]], 1), np.stack([q[0], q[2], q[3]], 1)]), np.concatenate([np.repeat(n[:, None], 3, 1)] * 2), np.zeros((len(P) * 2, 3, 2))))
-def turned(e, depth=.013, r=.0022):
-    """Edge of a panel: a small rounded roll, then a flange going in."""
-    P, N, U = e; t = P[:, 1] - P[:, 0]; t = t / (np.linalg.norm(t, axis=1, keepdims=True) + 1e-12); n = N.mean(1); o = np.cross(t, n); o /= np.linalg.norm(o, axis=1, keepdims=True) + 1e-12; o = np.repeat(o[:, None], 2, 1); out = []; C = P + o * r * .45 - N * r; D = P + o * r * .45 - N * depth
-    for (p, m), (q, k) in (((P, N), (C, o)), ((C, o), (D, o))): out.append((np.concatenate([np.stack([p[:, 1], p[:, 0], q[:, 0]], 1), np.stack([p[:, 1], q[:, 0], q[:, 1]], 1)]), np.concatenate([np.stack([m[:, 1], m[:, 0], k[:, 0]], 1), np.stack([m[:, 1], k[:, 0], k[:, 1]], 1)]), np.concatenate([np.stack([U[:, 1], U[:, 0], U[:, 0]], 1), np.stack([U[:, 1], U[:, 0], U[:, 1]], 1)])))
-    return fix(Soup(*[np.concatenate(z) for z in zip(*out)]))
+def turned(e, depth=.012, r=.0022):
+    """Edge of a panel: folded in, with the light of a small round roll at its rim."""
+    P, N, U = e; t = P[:, 1] - P[:, 0]; t = t / (np.linalg.norm(t, axis=1, keepdims=True) + 1e-12); n = N.mean(1); o = np.cross(t, n); o /= np.linalg.norm(o, axis=1, keepdims=True) + 1e-12; o = np.repeat(o[:, None], 2, 1); D = P + o * r * .45 - N * depth; m = N * .5 + o; m /= np.linalg.norm(m, axis=-1, keepdims=True)
+    return fix(Soup(np.concatenate([np.stack([P[:, 1], P[:, 0], D[:, 0]], 1), np.stack([P[:, 1], D[:, 0], D[:, 1]], 1)]), np.concatenate([np.stack([m[:, 1], m[:, 0], o[:, 0]], 1), np.stack([m[:, 1], o[:, 0], o[:, 1]], 1)]), np.concatenate([np.stack([U[:, 1], U[:, 0], U[:, 0]], 1), np.stack([U[:, 1], U[:, 0], U[:, 1]], 1)])))
 GAP = .0030
 def take(rest, f, gap=GAP):
     """Cut a panel out of `rest` with a gap between the two."""
@@ -168,9 +167,9 @@ class Shop:
         for k in s.part:
             if k not in skip: a, s.part[k] = s.part[k].split(f); got.append(a)
         a, s.body = s.body.split(f); s.pane[name] = cat(*got, a); return s.pane[name]
-    def finish(s, opens, arches, fuel=None, angle=4.5, dev=.0007, hem=.19, quiet=()):
+    def finish(s, opens, arches, fuel=None, angle=5., dev=.0008, hem=.19, quiet=()):
         """opens: list of (outline, how its edge is folded in, as arguments of wall). Returns paint, dark edges, ribbons under the gaps, all for the whole car."""
-        thin = lambda q: s.K.fewer(q, angle, dev, 1.7); right = s.body.mirror(); jobs = [(k, q) for k, q in s.part.items()] + [('left', s.body)]
+        thin = lambda q: s.K.fewer(q, angle, dev, 2.0); right = s.body.mirror(); jobs = [(k, q) for k, q in s.part.items()] + [('left', s.body)]
         if fuel: flap, right = take(right, fuel); jobs.append(('flap', flap))
         jobs.append(('right', right)); paint, gloss, ribs = [], [], []; s.panels = {}
         s.marks = {}

@@ -13,6 +13,7 @@ VIEWS = {'mate': ((-.255, .37, 1.15), (.05, -.60, .92), 21), 'eyes': ((-.255, .3
     'bonnetc': ((1.02, 0, 1.045), (4.0, 0, .75), 20), 'bon': ((3.1, 1.0, 2.0), (1.35, 0, .80), 50), 'flank': ((1.9, 2.6, .85), (.75, .8, .60), 50), 'cock': ((-.27, .37, 1.13), (1.4, .26, .90), 17), 'dials': ((-.30, .37, 1.10), (.36, .37, .88), 40), 'badgeF': ((2.9, .22, .95), (2.05, .0, .66), 80), 'badgeR': ((-3.0, .25, 1.1), (-2.1, .0, .83), 60)}
 P_ = dict(black_plastic=((.016,) * 3, .62, 0, 0), black_gloss=((.014,) * 3, .20, 0, .6), rubber=((.022,) * 3, .88, 0, 0), gold=((.62, .40, .13), .34, .95, 0), steel=((.40, .40, .41), .36, 1, 0), alu=((.68, .68, .70), .40, 1, 0), red=((.46, .022, .016), .48, 0, 0), chrome=((.86, .87, .88), .10, 1, 0), mirror=((.9,) * 3, .05, 1, 0), flap=((.20, .013, .011), .7, 0, 0), lamp_black=((.02,) * 3, .35, 0, 0), carbon=((.036,) * 3, .42, 0, .3), dash=((.032,) * 3, .95, 0, 0), lining=((.052,) * 3, .92, 0, 0), fabric=((.036,) * 3, .95, 0, 0), harness=((.42, .02, .018), .8, 0, 0), cage=((.085, .088, .096), .58, 0, 0), suede=((.018,) * 3, .96, 0, 0), yellow=((.75, .62, .03), .6, 0, 0), suit=((.021, .031, .088), .94, 0, 0), glove=((.05, .05, .052), .8, 0, 0), white=((.72,) * 3, .7, 0, 0),
     emit_head=((.9, .9, .88), .3, 0, 0), emit_tail=((.55, .02, .015), .35, 0, 0), emit_brake=((.60, .03, .02), .35, 0, 0), gauge=((.02, .03, .04), .25, 0, 0), trip=((.02, .10, .05), .25, 0, 0), paint=((.42, .035, .03), .35, 0, 1), helmet=((.78, .79, .80), .18, 0, 1), floor=((.20, .19, .175), .9, 0, 0))
+DOUBLE = {'black_gloss', 'steel', 'chrome', 'flap', 'lamp_black', 'carbon', 'lining', 'fabric', 'harness', 'floor'}     # drawn from both sides in the game
 CLEAR = dict(glass=((.004,) * 3, .45), glass_front=((.006,) * 3, .16), lens=((.02,) * 3, .12), lens_red=((.20, .004, .004), .55), lens_orange=((.8, .22, .02), .7))
 
 @njit(cache=True, fastmath=True)
@@ -93,7 +94,7 @@ class Scene:
         W, H = size[0] * ss, size[1] * ss; eye = np.array(eye, float); M = view_matrix(eye, at); F = f / 36 * W
         def buffers(T, z0=None):
             P = T[0]; keep = np.ones(len(P), bool)
-            if cull: g = np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0]); keep = ((eye - P[:, 0]) * g).sum(1) > 0
+            if cull and z0 is None: g = np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0]); keep = (((eye - P[:, 0]) * g).sum(1) > 0) | np.isin(T[3], [i for i, k in enumerate(s.mats) if k in DOUBLE])
             i = np.flatnonzero(keep); z = np.zeros((H, W)) if z0 is None else z0.copy(); t, a, b = np.full((H, W), -1), np.zeros((H, W)), np.zeros((H, W)); raster(s.project(P[i], M, eye, F, W, H), W, H, z, t, a, b); m = t >= 0; t = i[t[m]]; a, b = a[m][:, None], b[m][:, None]; c = 1 - a - b; mix = lambda X: X[t, 0] * a + X[t, 1] * b + X[t, 2] * c; N = mix(T[1]); N /= np.linalg.norm(N, axis=1, keepdims=True) + 1e-9; Q = mix(P); V = eye - Q; V /= np.linalg.norm(V, axis=1, keepdims=True); N = np.where((N * V).sum(1, keepdims=True) < -.15, -N, N); s.tri = t; return z, m, Q, N, V, mix(T[2]), T[3][t]
         z, m, Q, N, V, U, k = buffers(s.op); T = s.tab[k]; col, ro, me, co = T[:, :3].copy(), T[:, 3].copy(), T[:, 4], T[:, 5].copy()
         if s.im is not None:
@@ -149,4 +150,5 @@ def from_glb(f):
 
 if __name__ == '__main__':
     import json; a = sys.argv[1:]; o = dict(x.split('=') for x in a if '=' in x); glb, livery, js, out, *views = [x for x in a if '=' not in x]
-    shots(from_glb(glb), out, views, livery, json.load(open(js)), tuple(int(v) for v in o.get('size', '960x540').split('x')), cull='cull' in o, lock=float(o.get('lock', 0)), bump=float(o.get('bump', 0)))
+    parts = from_glb(glb); [parts.pop(k) for h in ((o.get('hide', '') + (',' + HEAD if 'eyes' in o else '')).split(',')) for k in list(parts) if h and k.startswith(h)]
+    shots(parts, out, views, livery, json.load(open(js)), tuple(int(v) for v in o.get('size', '960x540').split('x')), cull='cull' in o, sheet=int(o.get('cols', 0)), mesh='mesh' in o, lock=float(o.get('lock', 0)), bump=float(o.get('bump', 0)))
