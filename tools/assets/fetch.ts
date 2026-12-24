@@ -18,7 +18,9 @@ export const ALPS_TEXTURES = ['asphalt_02', 'snow_02', 'rock_face_03', 'snow_flo
 /** Walls, houses and cliffs beside the mountain roads, see tools/assets/alps.py and tools/blender/alps.py. */
 const ALPS_MODEL_TEXTURES = ['stone_wall', 'marble_cliff_02', 'rock_face_03', 'rock_boulder_dry', 'plaster_stone_wall_02', 'concrete_wall_003', 'weathered_planks', 'weathered_brown_planks', 'roof_slates_02', 'green_rough_planks', 'rough_pine_door', 'pine_bark', 'corrugated_iron', 'plastered_wall_04', 'rusty_metal_02'];
 const ALPS_MODELS = ['rock_face_01', 'rock_face_02', 'mountainside', 'namaqualand_cliff_02', 'coastal_cliff_02', 'namaqualand_boulder_03', 'namaqualand_boulder_04', 'namaqualand_boulder_06'];
-const HDRIS = ['kloofendal_28d_misty_puresky', 'syferfontein_18d_clear_puresky', 'snow_field_puresky', 'qwantani_night_puresky'];
+/** The Japanese pass and the Greek hills: see tools/assets/alps_ground.py. */
+export const LAND_TEXTURES = ['asphalt_04', 'concrete_wall_007', 'mossy_rock', 'forest_leaves_03', 'leafy_grass', 'brown_mud_leaves_01', 'dry_ground_rocks', 'gravelly_sand', 'rocky_trail', 'marble_cliff_01', 'rocks_ground_08'];
+const HDRIS = ['kloofendal_28d_misty_puresky', 'syferfontein_18d_clear_puresky', 'snow_field_puresky', 'qwantani_night_puresky', 'table_mountain_1_puresky', 'kloofendal_48d_partly_cloudy_puresky', 'rosendal_park_sunset_puresky'];
 
 async function get(url: string, file: string): Promise<void> {
   if (existsSync(file)) return;
@@ -36,7 +38,7 @@ type Files = Record<string, any>;
 const files = async (id: string): Promise<Files> => (await fetch(`https://api.polyhaven.com/files/${id}`, { headers: { 'User-Agent': 'asset-fetch/1.0' } })).json() as Promise<Files>;
 
 const jobs: Record<string, () => Promise<void>> = {};
-for (const [id, group] of [...TEXTURES.map(t => [t, 'tex']), ...GARAGE_TEXTURES.map(t => [t, 'garage-tex']), ...ALPS_TEXTURES.map(t => [t, 'alps-tex']), ...ALPS_MODEL_TEXTURES.map(t => [t, 'alps-model-tex'])]) jobs[`${group}:${id}`] = async () => {
+for (const [id, group] of [...TEXTURES.map(t => [t, 'tex']), ...GARAGE_TEXTURES.map(t => [t, 'garage-tex']), ...ALPS_TEXTURES.map(t => [t, 'alps-tex']), ...ALPS_MODEL_TEXTURES.map(t => [t, 'alps-model-tex']), ...LAND_TEXTURES.map(t => [t, 'land-tex'])]) jobs[`${group}:${id}`] = async () => {
   const f = await files(id);
   for (const m of ['Diffuse', 'nor_gl', 'arm', 'Displacement']) { const e = f[m]?.['2k']?.jpg ?? f[m]?.['2k']?.png; if (e) await get(e.url, join(ROOT, 'tex', id, m + (e.url.endsWith('png') ? '.png' : '.jpg'))); }
 };

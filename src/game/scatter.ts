@@ -1,4 +1,5 @@
 import { alpScatter } from './alpscatter.ts';
+import { landScatter } from './landscatter.ts';
 import { baseHeight, rng, vnoise, WORLD } from './layout.ts';
 import type { Obstacle } from '../physics/sim.ts';
 import { roadWorld } from './roadworld.ts';
@@ -63,7 +64,7 @@ export function openSky(trees: number[]): Uint8Array {
 }
 
 export function buildScatter(stage: Stage): Scatter {
-  if (stage.alps) return alpScatter(stage);
+  if (stage.alps) return stage.land === 'alps' ? alpScatter(stage) : landScatter(stage);
   const R = rng(stage.data.seed + 99), half = WORLD / 2, trees: number[] = [], plants: number[] = [], obstacles: Obstacle[] = [];
   const p: RoadPoint = { s: 0, d: 0, i: 0, dist: 0 };
   // Coarse distance to the road for the hills beyond the corridor

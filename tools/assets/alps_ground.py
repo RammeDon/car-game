@@ -1,7 +1,7 @@
 """
-The winter mountain's ground layers and the skies, from Poly Haven sources (CC0) into public/assets.
+Ground layers of the winter mountain, the Japanese pass and the Greek hills, and the skies, from Poly Haven sources (CC0) into public/assets.
 
-    python tools/assets/alps_ground.py [ground] [sky]
+    python tools/assets/alps_ground.py [ground] [touge] [hellas] [sky] [newsky]
 
 Same format as pack.py: <layer>.webp colour, _n.webp normal x, y and roughness, _h.webp height, occlusion, height.
 """
@@ -24,7 +24,7 @@ def layer(name, src, tone, mean, grey=0.0, bump=1.0, rough=(0, 1), keep=.35):
     size = (2048, 2048); d = lin(np.asarray(img(src, 'Diffuse').convert('RGB').resize(size, Image.LANCZOS)).astype('f')); n = np.asarray(img(src, 'nor_gl').convert('RGB').resize(size, Image.LANCZOS)).astype('f') / 255; a = np.asarray(img(src, 'arm').convert('RGB').resize(size, Image.LANCZOS)).astype('f') / 255
     h = np.asarray(img(src, 'Displacement').convert('I;16') if img(src, 'Displacement').mode.startswith('I') else img(src, 'Displacement').convert('L')).astype('f'); lo, hi = np.percentile(h, [.5, 99.5]); h = np.asarray(Image.fromarray(np.clip((h - lo) / (hi - lo + 1e-6), 0, 1).astype('f')).resize(size, Image.BICUBIC))
     d = even(d, keep); y = d @ np.array([.2126, .7152, .0722]); d = d * (1 - grey) + y[..., None] * grey; d = d / d.reshape(-1, 3).mean(0) * np.array(tone) * mean / (np.array(tone) @ np.array([.2126, .7152, .0722])) if tone else d * mean / y.mean()
-    n[..., :2] = (n[..., :2] - .5) * bump + .5; r = rough[0] + (rough[1] - rough[0]) * a[..., 1]; u8 = lambda x: np.uint8(np.clip(x, 0, 1) * 255 + .5); p = O + f'ground/alps/{name}'
+    n[..., :2] = (n[..., :2] - .5) * bump + .5; r = rough[0] + (rough[1] - rough[0]) * a[..., 1]; u8 = lambda x: np.uint8(np.clip(x, 0, 1) * 255 + .5); p = O + 'ground/' + (name if '/' in name else f'alps/{name}'); os.makedirs(os.path.dirname(p), exist_ok=True)
     Image.fromarray(np.uint8(srgb(d) + .5)).save(p + '.webp', quality=88, method=4); Image.fromarray(np.stack([u8(n[..., 0]), u8(n[..., 1]), u8(r)], -1)).save(p + '_n.webp', quality=90, method=4); Image.fromarray(np.stack([u8(h), u8(a[..., 0]), u8(h)], -1)).save(p + '_h.webp', quality=88, method=4)
     print(name, [os.path.getsize(p + e + '.webp') // 1024 for e in ('', '_n', '_h')], 'kB')
 def read_hdr(p):
@@ -60,6 +60,13 @@ what = sys.argv[1:] or ['ground', 'sky']
 if 'ground' in what:
     layer('asphalt', 'asphalt_02', (.150, .148, .145), .148, .75, 1.0, (.10, 1.0)); layer('snow', 'snow_02', (.80, .84, .90), .80, 1, .9, (.55, .95), .2); layer('rock', 'rock_face_03', (.245, .232, .215), .235, .62, 1.0, (.2, 1), .5)
     layer('ice', 'snow_floor', (.40, .455, .50), .44, .8, .35, (.02, .30)); layer('alpgrass', 'withered_grass', (.235, .190, .115), .185, .35, 1.0, (.2, 1)); layer('scree', 'gravel_floor_02', (.255, .245, .230), .245, .7, 1.0, (.2, 1))
-if 'sky' in what:
-    for name, src in (('givre', 'syferfontein_18d_clear_puresky'), ('neiges', 'snow_field_puresky'), ('night', 'qwantani_night_puresky')):
+if 'touge' in what:
+    layer('touge/asphalt', 'asphalt_04', (.142, .140, .137), .140, .85, 1.3, (.25, 1.0), .25); layer('touge/concrete', 'concrete_wall_007', (.345, .330, .300), .325, .45, .8, (.3, 1), .5); layer('touge/rock', 'mossy_rock', (.180, .185, .150), .175, .25, 1.0, (.2, 1), .45)
+    layer('touge/leaves', 'forest_leaves_03', (.105, .088, .058), .088, .30, 1.0, (.3, 1), .3); layer('touge/green', 'leafy_grass', (.088, .125, .038), .108, .15, 1.0, (.2, 1), .35); layer('touge/moss', 'brown_mud_leaves_01', (.082, .092, .040), .084, .10, 1.0, (.2, 1), .45)
+if 'hellas' in what:
+    layer('hellas/packed', 'dry_ground_rocks', (.430, .330, .215), .335, .35, 1.0, (.3, 1), .30); layer('hellas/loose', 'gravelly_sand', (.400, .312, .210), .315, .35, 1.2, (.3, 1), .30); layer('hellas/stones', 'rocky_trail', (.420, .365, .285), .365, .45, 1.1, (.2, 1), .35)
+    layer('hellas/rock', 'marble_cliff_01', (.470, .425, .355), .420, .55, 1.0, (.3, 1), .5); layer('hellas/earth', 'rocks_ground_08', (.330, .255, .170), .255, .30, 1.1, (.2, 1), .40); layer('hellas/grass', 'withered_grass', (.350, .275, .140), .270, .25, 1.0, (.2, 1), .35)
+SKIES = [q for k, l in (('sky', (('givre', 'syferfontein_18d_clear_puresky'), ('neiges', 'snow_field_puresky'), ('night', 'qwantani_night_puresky'))), ('newsky', (('touge', 'table_mountain_1_puresky'), ('hellas', 'kloofendal_48d_partly_cloudy_puresky'), ('midvinter', 'rosendal_park_sunset_puresky')))) if k in what for q in l]
+if SKIES:
+    for name, src in SKIES:
         a = read_hdr(f'{S}hdri/{src}.hdr'); a = a.reshape(a.shape[0] // 2, 2, a.shape[1] // 2, 2, 3).mean((1, 3)); a = a[:, :a.shape[1]]; y = a @ np.array([.2126, .7152, .0722]); i = np.unravel_index(y.argmax(), y.shape); print(name, a.shape, 'sun at elevation %.0f degrees, brightest %.0f, upper half %.3f' % (90 - i[0] / a.shape[0] * 180, y.max(), np.median(y[:a.shape[0] // 2]))); write_hdr(O + f'sky/{name}.hdr', a)

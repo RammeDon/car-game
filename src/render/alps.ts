@@ -7,7 +7,7 @@ const TAR = 0, SNOW = 1, ROCK = 2, ICE = 3, GRASS = 4, SCREE = 5, MEAN = [0.58, 
 
 interface Ground extends Surface { shine: N }
 /** Snow: bright, faintly blue in the shade, with single crystals that catch the sun up close. */
-function snowy(p: N, when?: N): { l: Layer; color: N; glint: N } {
+export function snowy(p: N, when?: N): { l: Layer; color: N; glint: N } {
   const l = layer(SNOW, p, 3.6, true, when), near = smoothstep(16, 3, positionWorld.sub(cameraPosition).length()).toVar(), some = when ?? float(1), big = where(some.greaterThan(0), () => [noiseAt(p.mul(0.013))])[0], spark = where(some.mul(near).greaterThan(0), () => [vec4(smoothstep(0.80, 0.86, noiseAt(p.mul(7.3)).x.mul(0.55).add(noiseAt(p.yx.mul(9.1)).z.mul(0.45))).mul(near), 0, 0, 0)])[0].x;
   return { l, /* blue in its own hollows */ color: l.a.xyz.mul(mix(vec3(0.93, 0.96, 1.0), vec3(1.0, 0.995, 0.98), big.x)).mul(big.y.mul(0.10).add(0.93)).mul(mix(vec3(0.74, 0.82, 0.93), vec3(1.02), smoothstep(0.30, 0.60, l.a.w))), glint: spark };
 }

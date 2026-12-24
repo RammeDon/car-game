@@ -153,6 +153,7 @@ export class Stage implements Ground, Way {
     return ys + (h - yr) * own + slope + cut * fade + sstep(0.4, 3, reach) * (0.10 * vnoise(x / 2.1, z / 2.1, 25) + 0.05 * vnoise(x / 0.9, z / 0.9, 26)) * (0.3 + 0.7 * Math.min(1, F / 20));
   }
   /** Which patch of ice lies at a metre of the road, -1 for none. */ private lumpAt = new Int16Array(0);
+  /** Is there a slope of rock right beside the road, 0-1? */ edgeRise(p: RoadPoint): number { return this.alps ? sstep(0.8, 1.8, this.at(this.rise[p.d >= 0 ? 0 : 1], p.s)) : 0; }
   /** Ice and snow on the road at a place. What the tyres feel is what the picture shows, down to half a metre. */
   cover(p: RoadPoint, x: number, z: number, out: Cover): void {
     const k = this.lumpAt[p.i]; if (k >= 0) { const [s, d, l, w] = this.alps!.lumps![k]; out.ice = 1 - sstep(0.80, 1.0, Math.hypot((p.s - s) / l, (p.d - d) / w) + 0.24 * vnoise(x / 1.5, z / 1.5, 71) + 0.10 * vnoise(x / 0.6, z / 0.6, 72)); } else out.ice = 0;

@@ -51,7 +51,7 @@ export class Effects {
     // Lit by the open sky and, against the sun, glowing through
     const pw = positionWorld, bil = noiseAt(vec2(pw.x.add(pw.z.mul(0.6)).mul(0.13), pw.y.mul(0.19).sub(U.time.mul(0.018)))).x, fine = noiseAt(vec2(pw.z.sub(pw.x.mul(0.7)).mul(0.41), pw.y.mul(0.52).sub(U.time.mul(0.05)))).y, puffy = bil.mul(0.65).add(fine.mul(0.35)).toVar();
     // Light and height above the ground are the same for a whole puff but for its corners, so only those ask
-    const sky = varying(texture(W.skyTex, mapUV(corner.xz)).level(0).r), beam = sun ? varying(sun(corner)).mul(0.92).add(0.08) : sky.pow(1.6), high = varying(corner.y.sub(heightAt(corner.xz))), body = mix(mix(vec3(0.70, 0.625, 0.515), vec3(0.34, 0.30, 0.25), wet.min(1)), vec3(0.92, 0.95, 1.0), wet.sub(1).clamp(0, 1)), // dust, mud, snow and tyre smoke
+    const sky = varying(texture(W.skyTex, mapUV(corner.xz)).level(0).r), beam = sun ? varying(sun(corner)).mul(0.92).add(0.08) : sky.pow(1.6), high = varying(corner.y.sub(heightAt(corner.xz))), body = mix(mix(U.dust, vec3(0.34, 0.30, 0.25), wet.min(1)), vec3(0.92, 0.95, 1.0), wet.sub(1).clamp(0, 1)), // dust, mud, snow and tyre smoke
     light = U.haze.mul(sky.mul(0.85).add(0.10)).mul(t.y.mul(0.50).add(0.50)).mul(puffy.mul(1.25).add(0.38)).add(U.sunColor.mul(beam).mul(hg.mul(1.25).add(0.30)).mul(t.y)).add(varying(lampLight(corner)).mul(puffy.mul(0.8).add(0.35)));
     // Every puff is eaten away from its edge inwards by its own noise, so the cloud ends in wisps instead of a dome
     const own = vec2(uv().x.add(f.mul(0.31)), uv().y.add(varying(b.x).mul(0.17))), eat = noiseAt(own.mul(0.55)).x.mul(0.6).add(noiseAt(own.mul(1.7)).y.mul(0.4)), dens = smoothstep(0.0, 0.62, t.x.sub(eat.oneMinus().mul(0.62)).add(0.06));

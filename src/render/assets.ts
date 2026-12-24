@@ -137,10 +137,12 @@ export async function loadLevels(): Promise<(name: string, level: string) => Uin
   for (const q of list) { const a = new Uint32Array(q.n); MeshoptDecoder.decodeIndexBuffer(new Uint8Array(a.buffer), q.n, 4, new Uint8Array(b, at, q.size)); all.set(`${q.name}|${q.level}`, a); at += q.size; } return (name, level) => { const a = all.get(`${name}|${level}`); if (!a) throw new Error(`levels.bin has no ${level} of ${name}`); return a; };
 }
 
+/** The sun of a photograph, brought up to at least so many degrees above the horizon. */
+const lifted = (v: THREE.Vector3, least: number): THREE.Vector3 => { const a = Math.max(Math.asin(v.y), least * Math.PI / 180), f = Math.hypot(v.x, v.z) || 1; return v.set(v.x / f * Math.cos(a), Math.sin(a), v.z / f * Math.cos(a)); };
 export interface SkyInfo { texture: THREE.DataTexture; /** The sky in numbers, half as wide and high, until everything has been worked out from it. */ light: Float32Array | null; sun: THREE.Vector3; sunColor: THREE.Color; haze: THREE.Color; glow: THREE.Color; zenith: THREE.Color; /** Light on a matt surface, see `skyLight`. */ matt: THREE.Vector3[] }
 /** Loads a sky and everything the game wants to know about it. Unpacked and measured in a worker: some eight million numbers. */
-export async function loadSky(land: Pick<Land, 'sky' | 'bounce' | 'gain' | 'sunColor'>): Promise<SkyInfo> {
+export async function loadSky(land: Pick<Land, 'sky' | 'bounce' | 'gain' | 'sunColor' | 'sunAbove'>): Promise<SkyInfo> {
   const [q] = await inWorker<SkyNumbers>({ sky: land.sky, land: { bounce: land.bounce, gain: land.gain } }), V = (a: number[]): THREE.Vector3 => new THREE.Vector3(...a), C = (a: number[]): THREE.Color => new THREE.Color(...a as [number, number, number]);
   const t = new THREE.DataTexture(q.packed as never, q.w, q.h, THREE.RGBFormat, THREE.UnsignedInt5999Type); t.name = land.sky; once(t); t.mapping = THREE.EquirectangularReflectionMapping; t.colorSpace = THREE.LinearSRGBColorSpace; t.flipY = false; t.minFilter = t.magFilter = THREE.LinearFilter; t.generateMipmaps = false; t.needsUpdate = true;
-  return { texture: t, light: q.light, sun: V(q.sun), sunColor: C(land.sunColor), haze: C(q.haze), glow: C(q.glow), zenith: C(q.zenith), matt: q.matt.map(V) };
+  return { texture: t, light: q.light, sun: lifted(V(q.sun), land.sunAbove ?? 0), sunColor: C(land.sunColor), haze: C(q.haze), glow: C(q.glow), zenith: C(q.zenith), matt: q.matt.map(V) };
 }
