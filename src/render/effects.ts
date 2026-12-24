@@ -37,7 +37,7 @@ interface Stone { x: number; y: number; z: number; vx: number; vy: number; vz: n
 
 export class Effects {
   readonly group = new THREE.Group(); private puffs: P[] = []; private stones: Stone[] = []; private leaves: Leaf[] = []; private sparks: Spark[] = []; private fire: Pool; private leafAcc = 0; private litter: Pool; private readonly maxLeaves = 300; /** Speed effects, 0..1. */ amount = 0; private dust: Pool; private rocks: Pool; private acc = [0, 0, 0, 0]; private sacc = [0, 0, 0, 0]; private seed = 3;
-  private trail: { mesh: THREE.Mesh; pos: Float32Array; col: Float32Array; head: number; last: THREE.Vector3; on: boolean[] }[] = []; readonly maxPuffs = 640; private order: number[] = []; readonly SEG = 360;
+  /** Tyre marks: four ribbons one after the other in one mesh. */ private marks!: THREE.Mesh; private trail: { pos: Float32Array; col: Float32Array; from: number; head: number; last: THREE.Vector3 }[] = []; readonly maxPuffs = 640; private order: number[] = []; private away = new Float64Array(this.maxPuffs + 16); readonly SEG = 360;
   /** Wind carries the dust sideways between the trees. */
   drift = new THREE.Vector3(0.55, 0, 0.35);
   constructor(private ground: (x: number, z: number) => number) {
@@ -60,15 +60,16 @@ export class Effects {
     const fm = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, forceSinglePass: true }), along = b.xyz, across = normalize(along.cross(a.xyz.sub(cameraPosition)).add(vec3(1e-5, 0, 0))), age = varying(a.w); fm.positionNode = a.xyz.add(along.mul(positionGeometry.y)).add(across.mul(positionGeometry.x).mul(float(0.009).add(cameraPosition.sub(a.xyz).length().mul(0.0011)))); fm.colorNode = vec4(mix(vec3(1.0, 0.26, 0.04), vec3(1.0, 0.80, 0.42), age).mul(age.mul(age)).mul(smoothstep(0.5, 0.1, uv().x.sub(0.5).abs())).mul(26), 1); fm.fog = false; (fm as unknown as { mrtNode: N }).mrtNode = noMotionMRT(); this.fire = new Pool(new THREE.PlaneGeometry(1, 1), fm, 320); this.fire.mesh.renderOrder = 11; this.group.add(this.fire.mesh);
     // Tyre marks: a ribbon behind each wheel that darkens and streaks the road
     const tm = new THREE.MeshStandardNodeMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }), k = attribute('mark', 'vec4'), kv = varying(k), n = noiseAt(vec2(kv.y.mul(0.8), kv.x.mul(0.4))), rib = smoothstep(0.05, 0.35, kv.x.abs().oneMinus()).mul(n.x.mul(1.1).add(0.25)); tm.colorNode = vec4(mix(mix(mix(vec3(0.105, 0.092, 0.072), vec3(0.060, 0.048, 0.034), kv.w.min(1)), vec3(0.016, 0.016, 0.017), kv.w.sub(1).clamp(0, 1)), vec3(0.42, 0.50, 0.59), kv.w.sub(2).clamp(0, 1)), rib.mul(kv.z).clamp(0, 0.85)); /* dust, mud, rubber, pressed snow */ tm.roughnessNode = mix(float(0.92), float(0.5), kv.w.min(1)); tm.aoNode = skyAt(positionWorld.xz); tm.normalNode = cameraViewMatrix.mul(vec4(0, 1, 0, 0)).xyz;
-    for (let i = 0; i < 4; i++) {
-      const S = this.SEG, g2 = new THREE.BufferGeometry(), pos = new Float32Array(S * 6), col = new Float32Array(S * 8), idx: number[] = []; for (let j = 0; j < S - 1; j++) idx.push(j * 2, j * 2 + 2, j * 2 + 1, j * 2 + 1, j * 2 + 2, j * 2 + 3); g2.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g2.setAttribute('mark', new THREE.BufferAttribute(col, 4)); g2.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(S * 6).map((_, q2) => q2 % 3 === 1 ? 1 : 0), 3)); g2.setIndex(idx);
-      const mesh = new THREE.Mesh(g2, tm); mesh.frustumCulled = false; mesh.receiveShadow = true; mesh.renderOrder = 1; this.group.add(mesh); this.trail.push({ mesh, pos, col, head: 0, last: new THREE.Vector3(1e9, 0, 0), on: [] });
-    }
+    const S = this.SEG, g2 = new THREE.BufferGeometry(), all = new Float32Array(S * 24), col = new Float32Array(S * 32), idx: number[] = []; for (let i = 0; i < 4; i++) for (let j = 0, o = i * S * 2; j < S - 1; j++) idx.push(o + j * 2, o + j * 2 + 2, o + j * 2 + 1, o + j * 2 + 1, o + j * 2 + 2, o + j * 2 + 3);
+    g2.setAttribute('position', new THREE.BufferAttribute(all, 3)); g2.setAttribute('mark', new THREE.BufferAttribute(col, 4)); g2.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(S * 24).map((_, q) => q % 3 === 1 ? 1 : 0), 3)); g2.setIndex(idx); this.marks = new THREE.Mesh(g2, tm); this.marks.frustumCulled = false; this.marks.receiveShadow = true; this.marks.renderOrder = 1; this.group.add(this.marks);
+    for (let i = 0; i < 4; i++) this.trail.push({ pos: all.subarray(i * S * 6, (i + 1) * S * 6), col: col.subarray(i * S * 8, (i + 1) * S * 8), from: i * S * 2, head: 0, last: new THREE.Vector3(1e9, 0, 0) });
   }
+  /** Points `at` (two of them) of a ribbon are new: only those go to the graphics card. */
+  private inked(t: { from: number }, at: number): void { const g = this.marks.geometry.attributes, p = g.position as THREE.BufferAttribute, m = g.mark as THREE.BufferAttribute; p.addUpdateRange((t.from + at) * 3, 6); m.addUpdateRange((t.from + at) * 4, 8); p.needsUpdate = m.needsUpdate = true; }
   set warm(on: boolean) { Pool.warm = on; }
   private R(): number { this.seed = (this.seed * 48271) % 2147483647; return this.seed / 2147483647; }
 
-  clear(): void { this.puffs.length = this.stones.length = this.leaves.length = this.sparks.length = 0; for (const t of this.trail) { t.pos.fill(0); t.col.fill(0); t.mesh.geometry.attributes.position.needsUpdate = true; t.mesh.geometry.attributes.mark.needsUpdate = true; t.last.set(1e9, 0, 0); } }
+  clear(): void { this.puffs.length = this.stones.length = this.leaves.length = this.sparks.length = 0; for (const t of this.trail) { t.pos.fill(0); t.col.fill(0); t.last.set(1e9, 0, 0); } for (const k of ['position', 'mark']) { const a = this.marks.geometry.attributes[k] as THREE.BufferAttribute; a.clearUpdateRanges(); a.addUpdateRange(0, a.array.length); a.needsUpdate = true; } }
 
   /** Needles and twigs from a small tree that has just been hit. */
   shed(x: number, y: number, z: number, tall: number, vx: number, vz: number): void {
@@ -109,7 +110,7 @@ export class Effects {
       if (d > 0.22) {
         const fresh = d > 3, dx = fresh ? car.F[0] : (w.px - t.last.x) / d, dz = fresh ? car.F[2] : (w.pz - t.last.z) / d, half = 0.095 + Math.min(0.05, slip * 0.006), h = t.head, S = this.SEG, str = g.kind > 2 ? 0.25 : Math.min(1, 0.16 + slip * 0.10) * (0.55 + 0.45 * g.loose), lx = dz * half, lz = -dx * half, y = 0.022;
         const set = (j: number, sd: number, k: number) => { const q = (j * 2 + (sd > 0 ? 0 : 1)); t.pos[q * 3] = w.px + lx * sd; t.pos[q * 3 + 1] = this.ground(w.px + lx * sd, w.pz + lz * sd) + y; t.pos[q * 3 + 2] = w.pz + lz * sd; t.col[q * 4] = sd; t.col[q * 4 + 1] = (t.col[(((j + S - 1) % S) * 2) * 4 + 1] || 0) % 4000 + d % 3; t.col[q * 4 + 2] = k; t.col[q * 4 + 3] = wet; };
-        set(h, 1, fresh ? 0 : str); set(h, -1, fresh ? 0 : str); const nx = (h + 1) % S; for (const q of [nx * 2, nx * 2 + 1]) { t.pos[q * 3] = w.px; t.pos[q * 3 + 1] = w.py; t.pos[q * 3 + 2] = w.pz; t.col[q * 4 + 2] = 0; } t.head = nx; t.last.set(w.px, 0, w.pz); t.mesh.geometry.attributes.position.needsUpdate = true; t.mesh.geometry.attributes.mark.needsUpdate = true;
+        set(h, 1, fresh ? 0 : str); set(h, -1, fresh ? 0 : str); const nx = (h + 1) % S; for (const q of [nx * 2, nx * 2 + 1]) { t.pos[q * 3] = w.px; t.pos[q * 3 + 1] = w.py; t.pos[q * 3 + 2] = w.pz; t.col[q * 4 + 2] = 0; } t.head = nx; t.last.set(w.px, 0, w.pz); this.inked(t, h * 2); this.inked(t, nx * 2);
       }
     }
   }
@@ -124,15 +125,15 @@ export class Effects {
     // Black lines from locked and spinning wheels on tarmac, pressed tracks in snow, scratches in ice
     const t = this.trail[i], d = Math.hypot(w.px - t.last.x, w.pz - t.last.z); if (d <= 0.22) return; const fresh = d > 3, dx = fresh ? F[0] : (w.px - t.last.x) / d, dz = fresh ? F[2] : (w.pz - t.last.z) / d, half = 0.09 + Math.min(0.03, slip * 0.003), h = t.head, S = this.SEG, str = soft ? 0.30 + Math.min(0.25, slip * 0.04) : k === KIND.ice ? Math.min(0.12, slip * 0.012) : Math.max(0, Math.min(0.85, (slip - 2.5) * 0.13)), lx = dz * half, lz = -dx * half;
     for (const sd of [1, -1]) { const q = h * 2 + (sd > 0 ? 0 : 1); t.pos[q * 3] = w.px + lx * sd; t.pos[q * 3 + 1] = this.ground(w.px + lx * sd, w.pz + lz * sd) + 0.018; t.pos[q * 3 + 2] = w.pz + lz * sd; t.col[q * 4] = sd; t.col[q * 4 + 1] = (t.col[(((h + S - 1) % S) * 2) * 4 + 1] || 0) % 4000 + d % 3; t.col[q * 4 + 2] = fresh ? 0 : str; t.col[q * 4 + 3] = soft ? 3 : 2; }
-    const nx = (h + 1) % S; for (const q of [nx * 2, nx * 2 + 1]) { t.pos[q * 3] = w.px; t.pos[q * 3 + 1] = w.py; t.pos[q * 3 + 2] = w.pz; t.col[q * 4 + 2] = 0; } t.head = nx; t.last.set(w.px, 0, w.pz); t.mesh.geometry.attributes.position.needsUpdate = true; t.mesh.geometry.attributes.mark.needsUpdate = true;
+    const nx = (h + 1) % S; for (const q of [nx * 2, nx * 2 + 1]) { t.pos[q * 3] = w.px; t.pos[q * 3 + 1] = w.py; t.pos[q * 3 + 2] = w.pz; t.col[q * 4 + 2] = 0; } t.head = nx; t.last.set(w.px, 0, w.pz); this.inked(t, h * 2); this.inked(t, nx * 2);
   }
 
   update(dt: number, cam: THREE.Vector3): void {
-    const D = this.drift; let n = 0;
+    const D = this.drift, k = Math.exp(-dt * 1.7), sink = Math.exp(-dt * 1.3), far = this.away; let n = 0;
     for (const p of this.puffs) {
-      p.age += dt; const k = Math.exp(-dt * 1.7); p.vx = D.x + (p.vx - D.x) * k; p.vz = D.z + (p.vz - D.z) * k; p.vy = 0.04 + (p.vy - 0.04) * Math.exp(-dt * 1.3); p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.rot += p.vr * dt * Math.exp(-p.age);
+      p.age += dt; p.vx = D.x + (p.vx - D.x) * k; p.vz = D.z + (p.vz - D.z) * k; p.vy = 0.04 + (p.vy - 0.04) * sink; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.rot += p.vr * dt * Math.exp(-p.age);
     }
-    this.puffs = this.puffs.filter(p => p.age < p.life); const o = this.order; o.length = this.puffs.length; for (let i = 0; i < o.length; i++) o[i] = i; const dist = (p: P) => (p.x - cam.x) ** 2 + (p.y - cam.y) ** 2 + (p.z - cam.z) ** 2; o.sort((a, b) => dist(this.puffs[b]) - dist(this.puffs[a]));
+    this.puffs = this.puffs.filter(p => p.age < p.life); const o = this.order; o.length = this.puffs.length; for (let i = 0; i < o.length; i++) { const p = this.puffs[i], x = p.x - cam.x, y = p.y - cam.y, z = p.z - cam.z; o[i] = i; far[i] = x * x + y * y + z * z; } o.sort((a, b) => far[b] - far[a]);
     for (const i of o) { const p = this.puffs[i], t = p.age / p.life, s = p.s0 + (p.s1 - p.s0) * (1 - Math.exp(-p.age * 1.7)), al = p.a * Math.min(1, p.age * 9) * (1 - t) ** 2.1; this.dust.put(n++, p.x, p.y + s * 0.08, p.z, s, p.rot, al, p.f, p.wet); } this.dust.flush(n); n = 0;
     for (const q of this.stones) { q.age += dt; q.vy -= 9.81 * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt; q.r += q.vr * dt; if (q.vy < 0) { const h = this.ground(q.x, q.z) + q.s * 0.6; if (q.y < h) { q.y = h; q.vy *= -0.32; q.vx *= 0.55; q.vz *= 0.55; q.vr *= 0.5; } } }
     this.stones = this.stones.filter(q => q.age < 2.2); for (const q of this.stones) this.rocks.put(n++, q.x, q.y, q.z, q.s, q.r, q.white ? 4.2 : 0.7 + (q.s * 731 % 0.6), 0, 0); this.rocks.flush(n); n = 0;

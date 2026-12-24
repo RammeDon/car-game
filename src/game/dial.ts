@@ -24,7 +24,7 @@ function rgb(c: string): number[] { const n = parseInt(c.replace('#', ''), 16); 
  * of it, so it costs next to nothing.
  */
 export class Dial {
-  readonly canvas = document.createElement('canvas'); private g: G2; private dim!: HTMLCanvasElement; private lit!: HTMLCanvasElement; private hot!: HTMLCanvasElement; private small!: HTMLCanvasElement; private k = 2; private shown = 0; private peak = 0; private hold = 0; private trail: number[] = []; private gear = 0; private snap = 0; private up = 1; private boost = 0; private most = 0; private clutch = 0; private t = 0; private neon: number[]; private key = '';
+  readonly canvas = document.createElement('canvas'); private g: G2; private dim!: HTMLCanvasElement; private lit!: HTMLCanvasElement; private hot!: HTMLCanvasElement; private small!: HTMLCanvasElement; private k = 2; private shown = 0; private peak = 0; private hold = 0; private trail: number[] = []; private gear = 0; private snap = 0; private up = 1; private boost = 0; private most = 0; private clutch = 0; private t = 0; private neon: number[]; private key = ''; private rest = 1;
   /** What is on the display right now, for tests and for screen readers. */ readonly now: Reading = { rpm: 0, gear: 1, kmh: 0, boost: 0, throttle: 0, brake: 0, clutch: false, launch: null };
   constructor(root: Element, private G: Gauge, neon: string, private face: Face = FACE) { this.neon = rgb(neon); this.g = this.canvas.getContext('2d')!; this.canvas.className = 'dial'; this.canvas.setAttribute('role', 'img'); this.canvas.setAttribute('aria-label', 'Rev counter'); root.replaceChildren(this.canvas); this.fit(); }
   private at(v: number): number { return A0 + (A1 - A0) * Math.max(0, Math.min(1, v / this.G.top)); }
@@ -70,7 +70,8 @@ export class Dial {
     // The highest point stays for a moment and then falls back
     if (v >= this.peak) { this.peak = v; this.hold = 0.35; } else if ((this.hold -= dt) < 0) this.peak = Math.max(v, this.peak - dt * G.top * 0.9);
     if (o.gear !== this.gear) { this.up = o.gear > this.gear ? 1 : -1; this.gear = o.gear; this.snap = 1; } this.snap = Math.max(0, this.snap - dt / 0.17); this.boost += (Math.max(0, o.boost) - this.boost) * Math.min(1, dt * 16); this.most = Math.max(this.boost, this.most - dt * 0.35); this.clutch += ((o.clutch ? 1 : 0) - this.clutch) * Math.min(1, dt * 22);
-    // Nothing moved: leave the picture as it is
+    // At most about 75 pictures a second, on a fast screen every other one: nobody reads a dial faster. And when nothing moved it stays as it is
+    if ((this.rest += dt) < 0.0125) return; this.rest = 0;
     const key = `${v.toFixed(0)}|${this.peak.toFixed(0)}|${o.gear}|${Math.round(o.kmh)}|${this.boost.toFixed(2)}|${this.most.toFixed(2)}|${o.throttle.toFixed(2)}|${o.brake.toFixed(2)}|${this.snap.toFixed(2)}|${this.clutch.toFixed(2)}|${o.launch?.join()}|${this.trail.length ? this.trail[0].toFixed(0) : ''}|${o.rpm > G.red ? this.t.toFixed(2) : ''}`; if (key === this.key) return; this.key = key; this.draw(o, v);
     this.trail.unshift(v); if (this.trail.length > 7) this.trail.pop();
   }
