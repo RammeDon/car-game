@@ -76,6 +76,26 @@ export class Limiter {
   }
 }
 
+/**
+ * The last stop before the speakers: the car and the music come in side by side and leave as one sound that never exceeds the ceiling. At usual levels it adds
+ * them up and nothing else. Music that has been turned up a lot gets room in two slow steps, or the limiter would dip the engine with every bass drum:
+ * the car steps back by as much as the music is above LOUD, 4 dB at most, and if single beats still go over the top, everything together is turned down a little.
+ */
+export class Master {
+  /** Gains right now, 1 = untouched. */ car = 1; all = 1; private limiter: Limiter; private power = 0; private tops = new Float32Array(4); private at = 0; private music: number; private down: number; private up: number;
+  /** Effective level of the music from which the car makes room, and the ceiling for everything. */ static readonly LOUD = 0.115; static readonly TOP = 0.96;
+  constructor(private sr: number, block = 128) { const near = (sec: number) => 1 - Math.exp(-block / (sr * sec)); this.limiter = new Limiter(sr, Master.TOP, 0.004, 0.4); this.music = near(1.2); this.down = near(0.4); this.up = near(3); }
+  /** What the limiter does right now, 1 = nothing. */ get lim(): number { return this.limiter.gain; }
+  /** One block. An input that is missing is silent, one with a single channel goes to both sides. */
+  mix(car: Float32Array[], music: Float32Array[], L: Float32Array, R: Float32Array): void {
+    const n = L.length, a = car[0], b = car[1] ?? a, c = music[0], d = music[1] ?? c, T = this.tops; let e = 0; if (c) for (let i = 0; i < n; i++) e += c[i] * c[i] + d[i] * d[i]; this.power += (e / (2 * n) - this.power) * this.music;
+    // A level that was reached in each of the last three half seconds: beats count, a single crash is left to the limiter
+    const beat = Math.min(T[1], T[2], T[3]), g0 = this.car, a0 = this.all, room = Math.max(0.63, Math.min(1, Master.LOUD / Math.sqrt(this.power + 1e-9))), low = beat > Master.TOP ? Master.TOP / beat : 1; this.car += (room - g0) * this.down; this.all += (low - a0) * (low < a0 ? this.down : this.up);
+    for (let i = 0; i < n; i++) { const t = i / n, g = g0 + (this.car - g0) * t, k = a0 + (this.all - a0) * t, l = (a ? a[i] * g : 0) + (c ? c[i] : 0), r = (b ? b[i] * g : 0) + (d ? d[i] : 0), pk = Math.max(Math.abs(l), Math.abs(r)); if (pk > T[0]) T[0] = pk; L[i] = l * k; R[i] = r * k; this.limiter.run(L, R, i); }
+    if ((this.at += n) >= this.sr / 2) { this.at = 0; T.copyWithin(1, 0); T[0] = 0; }
+  }
+}
+
 interface Cylinder { phase: number; delay: number; gain: number; age: number; amp: number; rise: number; fall: number; line: Delay; lp: LP; jitter: number }
 
 export class CarSynth {

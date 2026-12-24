@@ -43,7 +43,7 @@ export class Mixer {
   }
   async load(files: Clips | null): Promise<void> {
     const c = this.ctx as BaseAudioContext & { audioWorklet: AudioWorklet }; await c.audioWorklet.addModule(url); this.node = new AudioWorkletNode(c, 'car-synth', { numberOfInputs: 0, outputChannelCount: [2] }); this.node.connect(this.engine);
-    const last = new AudioWorkletNode(c, 'master', { numberOfInputs: 1, outputChannelCount: [2] }); this.sum.connect(last); last.connect(c.destination); this.sum.disconnect(c.destination);
+    const last = new AudioWorkletNode(c, 'master', { numberOfInputs: 2, outputChannelCount: [2] }); this.wool.connect(last, 0, 0); this.side.connect(last, 0, 1); last.connect(c.destination); this.sum.disconnect(c.destination); // instead of the plain sum
     if (!files) return; // the engine still runs
     this.picker = new Picker(files.bank); await Promise.all([...files.data].map(async ([k, v]) => { this.clips.set(k, await c.decodeAudioData(v.slice(0))); }));
   }

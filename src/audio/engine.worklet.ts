@@ -1,4 +1,4 @@
-import { CarSynth, Limiter, type SoundEvent, type SoundState, VOICES } from './synth.ts';
+import { CarSynth, Master, type SoundEvent, type SoundState, VOICES } from './synth.ts';
 declare const sampleRate: number; declare function registerProcessor(n: string, c: unknown): void; declare class AudioWorkletProcessor { port: MessagePort; }
 class CarProcessor extends AudioWorkletProcessor {
   private synth = new CarSynth(sampleRate);
@@ -6,11 +6,9 @@ class CarProcessor extends AudioWorkletProcessor {
   process(_i: Float32Array[][], out: Float32Array[][]): boolean { const o = out[0]; this.synth.render(o[0], o[1] ?? o[0]); return true; }
 }
 registerProcessor('car-synth', CarProcessor);
-/** The last stop before the speakers: car, crashes and music together. Has nothing to do unless all of them are loud at the same moment. */
+/** Input 0 is the car with all crashes, input 1 the music. */
 class MasterProcessor extends AudioWorkletProcessor {
-  private limiter = new Limiter(sampleRate, 0.96, 0.004, 0.4);
-  process(inp: Float32Array[][], out: Float32Array[][]): boolean {
-    const o = out[0], a = inp[0], L = o[0], R = o[1] ?? o[0]; if (a.length) { L.set(a[0]); R.set(a[1] ?? a[0]); } else { L.fill(0); R.fill(0); } for (let i = 0; i < L.length; i++) this.limiter.run(L, R, i); return true;
-  }
+  private master = new Master(sampleRate);
+  process(inp: Float32Array[][], out: Float32Array[][]): boolean { const o = out[0]; this.master.mix(inp[0], inp[1], o[0], o[1] ?? o[0]); return true; }
 }
 registerProcessor('master', MasterProcessor);
