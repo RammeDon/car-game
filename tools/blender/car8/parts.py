@@ -3,6 +3,7 @@ import body as B
 import shape as S
 from body import A, BASE, DARK, EX, SECOND, THIRD
 from bolton import *
+from tusk import lampbox
 from shape import ARCH, FACE, RW, TF, TR, WB
 
 def wheel():
@@ -34,15 +35,8 @@ def top_details():
     # Hinges of the hatch
     add('hinges', cat(*[box(-1.395, y, float(C.top(-1.395, abs(y))[0][2]) + .004, .060, .030, .008, .003, 1) for y in (.33, -.33)]), 'black_gloss')
 def pods():
-    """Four lamps in one box on the nose, as wide as the mouth below it."""
-    C = caster(S); body, refl, glass = [], [], []; r = .0730; xf, zc = 1.752, .842; e = lambda v, k: np.sign(v) * np.abs(v) ** k; a = np.linspace(0, 2 * math.pi, 57)
-    ring_ = lambda x, w, h, z, k: np.stack([np.full(57, x), e(np.cos(a), k) * w, z + e(np.sin(a), k) * h], 1); bow = lambda R: np.stack([R[:, 0] - .30 * R[:, 1] ** 2, R[:, 1], R[:, 2]], 1)
-    zt = lambda x: float(C.top(x, .02)[0][2]); rows = [bow(ring_(xf - .055, .372, .080, zc, .42)), bow(ring_(xf + .012, .374, .082, zc, .42)), bow(ring_(xf + .018, .380, .088, zc, .42)), bow(ring_(xf + .010, .386, .094, zc, .42)), bow(ring_(xf - .040, .384, .092, zc + .001, .44)), bow(ring_(xf - .110, .372, .078, zc + .002, .48)), bow(ring_(xf - .180, .345, .052, zt(xf - .18) + .040, .55)), bow(ring_(xf - .240, .300, .022, zt(xf - .24) + .012, .6)), bow(ring_(xf - .255, .280, .006, zt(xf - .255) - .006, .6))]
-    g = grid(np.array(rows)); mid = np.array([xf - .10, 0, zc]); out = fix(Soup(g.P, g.N * np.sign(((g.P - mid) * g.N)[2 * 56 * 3:].sum(-1).mean()), g.U)); add('pod_shell', out, 'paint', SECOND); back_ = rows[0]; m = back_.mean(0); body.append(fix(Soup(np.stack([np.tile(m, (56, 1)), back_[:-1], back_[1:]], 1), np.tile([1., 0, 0], (56, 3, 1)), np.zeros((56, 3, 2)))))
-    for y in (.0865, .2610):
-        x = xf + .006 - .30 * y * y; PODS.append((x + .02, y, zc)); c, q, g = spot(x, y, zc, r, 36); body.append(c.both()); refl.append(q.both()); glass.append(g.both())
-    for y in (.17, -.17): body += [tube([(xf - .05, y, zt(1.70) - .005), (xf - .05, y, zc - .05)], .012, 9), box(xf - .05, y, zt(1.70) + .006, .060, .034, .010, .003, 1)]
-    add('pod_body', cat(*body), 'black_gloss'); add('pod_reflector', cat(*refl), 'chrome'); add('pod_glass', cat(*glass), 'lens')
+    """Four lamps in one box on the nose, let into its edge so low that the driver sees the road over it."""
+    out, dark, refl, glass, at = lampbox(caster(S), 1.815, .788, .0600, 0, .330, (.0790, .2370, -.0790, -.2370)); add('pod_shell', out, 'paint', SECOND); add('pod_body', cat(*dark), 'black_gloss'); add('pod_reflector', cat(*refl), 'chrome'); add('pod_glass', cat(*glass), 'lens'); PODS.extend(at[:2])
 
 def trim():
     C = caster(S); h, g = mirror(.470, .790, .948, .082, .056, .074, .16, .50); add('mirrors', h.both(), 'paint', SECOND); add('mirror_glass', g.both(), 'mirror'); f0 = C.side(.425, .872)[0]; add('mirror_arm', bar([f0 + [0, -.008, 0], (.460, .728, .900), (.482, .765, .920)], [.020, .013, .016], [.008, .007, .008], .6, 12, up=(0, 0, 1)).both(), 'black_plastic')
