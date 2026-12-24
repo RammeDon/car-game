@@ -28,10 +28,11 @@ def twig_sheet(kind, base, vary, seed):
     for cell in range(4):
         C = Image.new('RGBA', (N, N), (*[int(v * .5) for v in base], 0)); d = ImageDraw.Draw(C); ox, oy = N / 2, N * .985
         stems = []; bend = r.uniform(-.25, .25); main = [(ox + bend * N * .5 * t ** 2, oy - t * N * .78) for t in np.linspace(0, 1, 24)]; stems.append((main, 13))
-        for k in range(9 if kind not in ('birch',) else 15):
-            t = .10 + .82 * k / (8 if kind != 'birch' else 14) + r.uniform(-.03, .03); i = min(22, int(t * 23)); p = main[i]; side = 1 if k % 2 else -1; a = side * r.uniform(.6, 1.15) + bend; L = N * (.40 - .27 * abs(t - .30)) * r.uniform(.72, 1.08)
+        n_ = {'birch': 15, 'needles': 9, 'olive': 9}.get(kind, 13)
+        for k in range(n_):
+            t = .10 + .82 * k / (n_ - 1) + r.uniform(-.03, .03); i = min(22, int(t * 23)); p = main[i]; side = 1 if k % 2 else -1; a = side * r.uniform(.6, 1.15) + bend; L = N * (.40 - .27 * abs(t - .30)) * r.uniform(.72, 1.08)
             if kind == 'birch': pts = [(p[0] + math.sin(a) * L * q, p[1] - math.cos(a) * L * q * .55 + L * .75 * q ** 2.2) for q in np.linspace(0, 1, 14)]
-            else: pts = [(p[0] + math.sin(a * (1 - .25 * q)) * L * q, p[1] - math.cos(a * (1 - .35 * q)) * L * q) for q in np.linspace(0, 1, 12)]
+            else: pts = [(p[0] + math.sin(a * (1 - .25 * q)) * L * q, p[1] - math.cos(a * (1 - .35 * q)) * L * q) for q in np.linspace(0, 1, 12 if kind in ('needles', 'olive') else 17)]
             stems.append((pts, 9))
         wood = (92, 74, 56) if kind != 'birch' else (128, 106, 100)
         def line(pts, w0, col):
@@ -55,7 +56,7 @@ def twig_sheet(kind, base, vary, seed):
                 for _ in range(26):
                     a = a0 + r.normal() * .62; L = N * r.uniform(.075, .13); c = base * deep * r.uniform(.78, 1.2) * np.array([1 + r.uniform(-.1, .14), 1, 1]); x2, y2 = x + math.sin(a) * L, y - math.cos(a) * L; d.line([(x, y), ((x + x2) / 2 + r.uniform(-5, 5), (y + y2) / 2), (x2, y2)], fill=(*[int(min(255, v)) for v in c], 255), width=int(r.integers(5, 9)))
         else:
-            T, W = leaf_shape(kind); leaves = []; size = N * {'oak': .098, 'beech': .102, 'maple': .094, 'olive': .115}[kind]
+            T, W = leaf_shape(kind); leaves = []; size = N * {'oak': .068, 'beech': .068, 'maple': .066, 'olive': .115}[kind]  # broad leaves as small as a picture of this size can hold: large ones look like crumpled paper
             for pts, w in stems:
                 line(pts, w, wood)
                 for i in range(2 if w < 12 else 5, len(pts)):

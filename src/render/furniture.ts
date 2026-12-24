@@ -34,9 +34,11 @@ export function furniture(stage: Stage, way: Way = stage, crowd: Gathering[] = [
   const posts: { x: number; z: number }[] = group.userData.posts = [];
   const post = (x: number, y: number, z: number, h: number, col = wood, r = 0.03) => { posts.push({ x, z }); stake(x, y, z, h, col, r); };
   const stake = (x: number, y: number, z: number, h: number, col = wood, r = 0.03) => paint(pole, col, M4(x, y + h / 2 - 0.1, z, 0, r, h, r, (R() - 0.5) * 0.08, (R() - 0.5) * 0.08));
+  /** Does a wall or rail of the pass or the Greek road stand on this side? Boards there have to look over it. */
+  const barred = (s: number, side: number): boolean => { if (stage.land !== 'touge' && stage.land !== 'hellas') return false; const back = way.data !== stage.data, q = back ? stage.n - 1 - s : s, sd = back ? -side : side; return stage.alps!.edges.some(e => e.kind !== 'rock' && e.side === sd && q > e.from - 2 && q < e.to + 2); };
   // Arrow boards on the outside of tighter corners, facing the oncoming car
   for (const n of way.data.notes) if (n.dir && n.grade <= 4) {
-    const w = way.at(way.w, n.s) / 2; for (let k = 0; k < (n.grade <= 2 ? 4 : 2); k++) { const s = n.s + 12 + k * (n.grade <= 2 ? 5 : 11), p = way.place(s, -n.dir * (w + 2.1)), y0 = p.y; board(n.dir > 0 ? 1 : 0, 1.15, 0.48, M4(p.x, y0 + 0.98, p.z, p.yaw + Math.PI - n.dir * 0.35)); const c = Math.cos(p.yaw), sn = Math.sin(p.yaw); for (const o of [-0.42, 0.42]) post(p.x + c * o + sn * 0.05, y0, p.z - sn * o + c * 0.05, 1.3); }
+    const w = way.at(way.w, n.s) / 2; for (let k = 0; k < (n.grade <= 2 ? 4 : 2); k++) { const s = n.s + 12 + k * (n.grade <= 2 ? 5 : 11), p = way.place(s, -n.dir * (w + 2.1)), y0 = p.y + (barred(s, -n.dir) ? 0.55 : 0) /* over the wall or the rail in front of it */; board(n.dir > 0 ? 1 : 0, 1.15, 0.48, M4(p.x, y0 + 0.98, p.z, p.yaw + Math.PI - n.dir * 0.35)); const c = Math.cos(p.yaw), sn = Math.sin(p.yaw); for (const o of [-0.42, 0.42]) post(p.x + c * o + sn * 0.05, y0, p.z - sn * o + c * 0.05, 1.3); }
   }
   // Before straights with ice on them, but not at every one: a warning in good time
   let warned = -999; if (stage.alps) for (const n of way.data.notes) if (n.extra === 'ice' && n.s - warned > 260) { warned = n.s; const s = Math.max(12, n.s - 38), w = way.at(way.w, s) / 2, p = way.place(s, -(w + 0.95)), c = Math.cos(p.yaw), sn = Math.sin(p.yaw); board(11, 1.0, 0.5, M4(p.x, p.y + 1.45, p.z, p.yaw + Math.PI - 0.12)); post(p.x + sn * 0.05, p.y, p.z + c * 0.05, 1.8, [0.30, 0.31, 0.32], 0.026); }
