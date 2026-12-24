@@ -2,7 +2,7 @@
  * The soundtrack: techno and hip-hop, streamed songs with crossfades, and everything a menu needs to show and control them. It knows nothing about the
  * game: tell it the scene, and it plays what fits. Nothing in here throws, a song that cannot be played is skipped.
  */
-const DIR = `${import.meta.env.BASE_URL}assets/music/`, KEY = 'grus-music', /** The first song anyone hears, of the first of these that fits the chosen style: full on from its first second. */ OPENERS = ['256x-oversampling', 'heavyweights'];
+const DIR = `${import.meta.env.BASE_URL}assets/music/`, KEY = 'grus-music', /** The first song anyone hears, of the first of these that fits the chosen style: full on from its first second. */ OPENERS = ['club-diver', 'heavyweights'];
 /** Seconds. FADE: one song into the next. SKIP: the same after a press on a button. STOP: falling silent and going on. */
 export const FADE = 1.5, SKIP = 0.6, STOP = 0.3;
 /** Seconds. The finish line: its song is there after HIT, just in time for the blow it starts with, and the driving song is gone after OUT. */
