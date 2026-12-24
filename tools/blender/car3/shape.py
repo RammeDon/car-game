@@ -36,6 +36,7 @@ def swell(P):
     Y += out * smooth(-.84, -.72, x) * smooth(.84, .72, x) * smooth(.015, -.015, z - sill(x)) * .040     # sill box between the wheels
     for i in (0, 1): plate, k, dx, _ = blister(i, x, z); Y = np.where(np.abs(dx) < .85, smax(Y, plate, k), Y) * out + Y * (1 - out)
     Q[..., 1] = sg * Y
+    Q[..., 2] += .054 * smooth(.84, 1.17, x) * smooth(1.78, 1.40, x) * smooth(.43, .655, ay) * smooth(.60, .75, z)     # humps over the front wheels, room for the travel
     # Bonnet: raised wedge with a fold along its middle
     e = ridge(x); on = smooth(.945, 1.06, x) * smooth(2.02, 1.95, x) * (z > .50); a = np.sqrt(ay * ay + .007 ** 2) - .007; Q[..., 2] += on * (.013 * smooth(e + .011, e - .011, ay) + .026 * np.clip(1 - a / e, 0, 1) * smooth(1.97, 1.62, x) ** .5)
     d = np.stack([x + 1.30, .8 * y], -1); d /= np.linalg.norm(d, axis=-1, keepdims=True) + 1e-9; k = .012 * smooth(-1.50, -1.66, x) * smooth(.628, .640, z) * smooth(.80, .68, z); Q[..., :2] -= d * k[..., None]     # step over the rear bumper
@@ -82,7 +83,7 @@ line = lambda f, w=.0026: (lambda p, u: np.abs(f(p, u)) - w)
 PAINTED = {'a0': (f_arch(0), None), 'a1': (f_arch(1), None), 'deep': (f_deep, 'glassy'), 'mouth': (f_mouth, 'black_plastic'), 'duct': (f_duct, 'black_plastic'), 'slim': (f_slim, 'glassy'), 'outlet': (f_outlet, 'black_plastic'), 'gill': (f_gill, 'black_plastic'), 'gf': (f_gF, 'glassy'), 'wind': (f_wind, 'glassy'), 'rear': (f_rear, 'glassy'), 'tail': (f_tail, 'emit_brake'), 'val': (f_val, 'black_plastic'), 'plate': (f_plate, 'white'), 'ventr': (f_ventr, 'black_plastic'),
     'l1': (line(f_door), 'black_plastic'), 'l3': (line(f_clamF), 'black_plastic'), 'l4': (line(f_clamR), 'black_plastic')}
 # ---- For livery and crew: free places of the atlas in pixels, colours of this car ----
-ATLAS = {'L': (20, 10, 1040, 360), 'R': (2420, 1070, 1040, 360), 'tagL': (3500, 1540, 440, 90), 'tagR': (3500, 1640, 440, 90), 'page': (3500, 1740, 250, 170)}
+ATLAS = {'L': (20, 10, 1040, 360), 'R': (2420, 1070, 1040, 360), 'tagL': (3500, 1740, 440, 90), 'tagR': (3500, 1836, 440, 90), 'page': (3500, 2420, 250, 170)}
 MATERIALS = {'rim_bronze': {'color': [.36, .235, .115], 'roughness': .38, 'metalness': .88}, 'suit': {'color': [.030, .032, .038], 'roughness': .94, 'metalness': 0}, 'seat_red': {'color': [.20, .012, .014], 'roughness': .96, 'metalness': 0}}
 STEERING = {'at': [.35, .828, .352], 'tilt': .34}
 VIEWS = {'eyes3': ((-.250, .35, 1.098), (1.35, .25, .863), 17), 'dials3': ((-.28, .35, 1.05), (.40, .30, .84), 32), 'mate3': ((-.250, .35, 1.098), (.05, -.60, .87), 21), 'tail3': ((-3.6, 1.9, 1.75), (-1.2, .2, .95), 45), 'over': ((-3.4, .3, 2.4), (-1.1, 0, 1.0), 45)}

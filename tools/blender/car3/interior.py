@@ -7,7 +7,7 @@ from shape import ATLAS
 
 WHEEL = (.352, .828, .340); DY = .35
 # Dials in the livery picture: centre and radius in pixels
-DIALS = {'tach': (3930, 1960, 100), 'boost': (3560, 2010, 56), 'blower': (3690, 2010, 56), 'oil': (3560, 2135, 56), 'water': (3690, 2135, 56), 'fuel': (3560, 2260, 56), 'temp': (3690, 2260, 56)}
+DIALS = {'tach': (3900, 2080, 100), 'boost': (3560, 2010, 56), 'blower': (3690, 2010, 56), 'oil': (3560, 2135, 56), 'water': (3690, 2135, 56), 'fuel': (3560, 2260, 56), 'temp': (3690, 2260, 56)}
 def dash(c):
     yy = np.linspace(-.700, .700, 41); front = np.array([caster(S).front(y, .905)[0][0] - .016 for y in yy]); prof = [(1., .876), (.62, .894), (.18, .902), (.06, .901), (.006, .893), (.0, .884), (.010, .874), (.040, .868), (.045, .850)]
     P = np.array([[(.462 + (f - .462) * max(k, 0) + .030 * (abs(y) / .70) ** 3, y, z) for k, z in prof] for y, f in zip(yy, front)]); g = grid(P); top = fix(Soup(g.P, g.N * np.sign(((g.P - np.array([.62, 0, .80])) * g.N)[..., [0, 2]].sum(-1).mean()), g.U)); lu = np.linspace(0, 6.4, 22); lp = np.stack([c.Q(lu, np.full(22, 17.0), .008), c.Q(lu, np.full(22, 16.6), .012), c.Q(lu, np.full(22, 16.6), .012) + [-.040, 0, -.022]], 1); lg = grid(lp); scut = fix(Soup(lg.P, lg.N * np.sign(((np.array([-.2, 0, 1.2]) - lg.P) * lg.N).sum(-1).mean()), lg.U)).both()
