@@ -68,12 +68,13 @@ export class Finale {
   }
   /** Tries every shot on both sides with the car where it will be, and leaves out those that end up in a tree or look through one. */
   private pick(finishS: number, speed: number, forced: string, random: () => number): void {
-    const way = (t: number): number => { let x = 0; const was = this.t; for (let q = 0; q < t; q += 0.05) { this.t = q; x += this.pace * speed * 0.05; } this.t = was; return x; }, times = [0.1, 1.2, 2.4, 3.6, 5], good: [string, number][] = [];
+    const way = (t: number): number => { let x = 0; const was = this.t; for (let q = 0; q < t; q += 0.05) { this.t = q; x += this.pace * speed * 0.05; } this.t = was; return x; }, times = [0.1, 0.7, 1.3, 1.9, 2.5, 3.1, 3.7, 4.4, 5.1], good: [string, number][] = [];
     for (const name of forced ? [forced] : Object.keys(SHOTS)) for (const side of [1, -1]) {
-      let free = 9; for (const t of times) {
+      let free = 9; for (const t of times) { if (free <= 0.25) break;
         const g = this.stage.place(finishS + way(t), 0), F = new THREE.Vector3(Math.sin(g.yaw), 0, Math.cos(g.yaw)), P = new THREE.Vector3(g.x, g.y + 0.44, g.z), s: Scene = { P, F, L: new THREE.Vector3(F.z, 0, -F.x), ground: () => 0, gate: this.gate }, f = SHOTS[name](s, t / TAKE.result, side);
         const floor = this.stage.shape(f.eye.x, f.eye.z); if (floor > f.eye.y + 0.5) free = -1; // the hill is in the way
-        for (let i = 0; i <= 5; i++) { const q = f.eye.clone().lerp(P, i / 7), up = q.y - this.stage.shape(q.x, q.z); if (up < 5) free = Math.min(free, this.clear(q.x, q.z, q.y)); if (i && up < -0.15) free = -1; }
+        const n = Math.ceil(f.eye.distanceTo(P) / 0.9), q = new THREE.Vector3(); /* a post or a parked car is not wide */
+        for (let i = 0; i <= n * 0.84; i++) { q.lerpVectors(f.eye, P, i / n); const up = q.y - this.stage.shape(q.x, q.z); if (up < 5) free = Math.min(free, this.clear(q.x, q.z, q.y)); if (i && up < -0.15) free = -1; }
       } if (free > 0.25 || forced && side === 1) good.push([name, side]);
     }
     const last = Finale.last, names = [...new Set(good.map(g => g[0]))], fresh = names.filter(n => !last.includes(n)), from = fresh.length ? fresh : names.filter(n => n !== last[last.length - 1]); this.name = (from.length ? from : names.length ? names : ['crane'])[Math.floor(random() * (from.length || names.length || 1))];
