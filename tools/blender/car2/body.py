@@ -36,7 +36,7 @@ f_cowl = lambda p, u: when((p[:, 2] > .84) & (p[:, 0] > .62), np.maximum(p[:, 0]
 f_fuel = lambda p, u: when(p[:, 1] < -.5, poly_sdf(xz(p), rounded([(-1.720, .690), (-1.590, .690), (-1.590, .815), (-1.720, .815)], .016)))
 
 # ---- Wheel openings: nearly square like those of the Fyr, with a flat screwed ring round the edge ----
-AF = dict(cx=WB, a=.374, zc=.350, b=.402, lip=.018, e=2.7, z0=.5135, z1=.206); AR = dict(cx=-WB, a=.370, zc=.350, b=.390, lip=.022, e=2.7, z0=.206, z1=.340); FLANK, BROW = .9015, .030
+AF = dict(cx=WB, a=.386, zc=.350, b=.420, lip=.018, e=3.0, z0=.5135, z1=.206); AR = dict(cx=-WB, a=.374, zc=.350, b=.398, lip=.022, e=3.0, z0=.206, z1=.340); FLANK, BROW = .9015, .030
 def f_open(A, grow=0.0):
     def f(p, u=None): x, z = np.abs(p[:, 0] - A['cx']), p[:, 2] - A['zc']; a, b = A['a'] + grow, A['b'] + grow; q = (np.abs(x / a) ** A['e'] + np.abs(np.maximum(z, 0) / b) ** A['e']) ** (1 / A['e']); return np.where((p[:, 1] > .40) & (np.abs(p[:, 0] - A['cx']) < .7), np.where(z < 0, x - a, (q - 1) * min(a, b)), big)
     return f
@@ -129,7 +129,7 @@ def build():
     paint, dark, gloss, side, scr = [], [], [], [], []; body = fix(body_sheet(1.25)); _, body = body.split(lambda p, u: np.where(p[:, 2] > .82, poly_sdf(xy(p), HULL) + .030, big)); _, body = body.split(lambda p, u: np.where((p[:, 0] > 1.62) & (p[:, 2] < .60), p[:, 2] - .485, big))
     for A in (AF, AR):
         _, body = body.split(f_open(A, .022)); b, O, sc = ring_(A); side.append(b); scr.append(sc); Oh = arch_path({**A, 'z0': .206, 'z1': .206})[0]; O = np.c_[Oh[:, 0], flank(*Oh.T), Oh[:, 1]]; c0 = np.array([A['cx'], 0, A['zc']])
-        e = O - [0, A['lip'], 0]; gr = np.where(e[:, 2] > A['zc'], .050 if A is AF else .072, .020 + 0 * e[:, 0]); d = (e - c0) * [1, 0, 1]; d /= np.linalg.norm(d, axis=1, keepdims=True); h1 = e + d * gr[:, None] * .5; h1[:, 1] = np.minimum(.862, e[:, 1] - .010); h = e + d * gr[:, None]; h[:, 1] = np.minimum(.80, e[:, 1] - .05); ins = h.copy(); ins[:, 1] = .45; lo = ins.copy(); lo[:, 2] = np.minimum(lo[:, 2], .21); hub = c0 + [0, .64, 0]
+        e = O - [0, A['lip'], 0]; gr = np.where(e[:, 2] > A['zc'], .040 if A is AF else .066, .020 + 0 * e[:, 0]); d = (e - c0) * [1, 0, 1]; d /= np.linalg.norm(d, axis=1, keepdims=True); h1 = e + d * gr[:, None] * .5; h1[:, 1] = np.minimum(.862, e[:, 1] - .010); h = e + d * gr[:, None]; h[:, 1] = np.minimum(.80, e[:, 1] - .05); ins = h.copy(); ins[:, 1] = .45; lo = ins.copy(); lo[:, 2] = np.minimum(lo[:, 2], .21); hub = c0 + [0, .64, 0]
         dark += [outward(grid(np.stack([e, h1], 1)), (0, .5, 0), -1), outward(grid(np.stack([h1, h], 1)), hub, -1), outward(grid(np.stack([h, ins], 1)), hub, -1), fix(grid(np.stack([ins, lo], 1), np.tile([0, 1.0, 0], (len(e), 2, 1))))]
     side.append(sills()); dark += lip(); add('brow_screws', cat(*scr).both(), 'alu'); a, body, w = opening(body, f_nose, .036); gloss.append(w); nose()
     a, body, w = opening(body, f_tail, .038); gloss.append(w); a, body, w = opening(body, f_vent, vec=(.040, 0, 0)); gloss.append(w); tail()

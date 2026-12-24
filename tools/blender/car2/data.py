@@ -1,7 +1,7 @@
 """Number 2: measurements for the game, in its axes (X left, Y up, Z forward)."""
 from shape import *
 DX, DZ = .030, -.045   # the crew sits lower and a little further forward than in number 17
-MAT = {'rim_sea': {'color': [.035, .125, .155], 'roughness': .36, 'metalness': 0.25}, 'shell': {'color': [.44, .43, .39], 'roughness': .56, 'metalness': 0.0}, 'suit': {'color': [.30, .275, .215], 'roughness': .94, 'metalness': 0}, 'signal': {'color': [.66, .42, .012], 'roughness': .46, 'metalness': 0.0}, 'seat_cloth': {'color': [.045, .043, .040], 'roughness': .95, 'metalness': 0.0}}
+MAT = {'rim_sea': {'color': [.050, .155, .185], 'roughness': .36, 'metalness': 0.25}, 'shell': {'color': [.44, .43, .39], 'roughness': .56, 'metalness': 0.0}, 'suit': {'color': [.30, .275, .215], 'roughness': .94, 'metalness': 0}, 'signal': {'color': [.66, .42, .012], 'roughness': .46, 'metalness': 0.0}, 'seat_cloth': {'color': [.045, .043, .040], 'roughness': .95, 'metalness': 0.0}}
 def game(p): return [round(float(p[1]), 3), round(float(p[2]), 3), round(float(p[0]), 3)]
 def both(*p): return [[s * x, y, z] for x, y, z in p for s in (1, -1)]
 PODS = [(1.985, .165), (1.950, .460)]   # x and y of the auxiliary lamps
