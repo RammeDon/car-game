@@ -6,6 +6,7 @@ from carlib import *
 from car_body import honey
 from car_parts import aerofoil, ball, fix_up, spring
 import body as B
+import causse
 import shape as S
 from body import EX, PLAIN, PLAIN2, charted
 from exhaust import notched
@@ -46,10 +47,10 @@ def wheel():
             r = .040 + f * .152; a = math.radians(72 * k) + sg * (.150 + .030 * f ** 2 + .040 * np.exp(-((r - .04) / .030) ** 2)); y = .0600 + .0170 * smooth(.05, 1, f) - .0060 * smooth(.0, .35, f) * smooth(.75, .35, f); w = .0128 - .0020 * smooth(0, .5, f) + .0060 * smooth(.76, 1, f); t = .0110 + .0 * f; sp.append(bar(np.stack([np.sin(a) * r, y, np.cos(a) * r], 1), w, t, .45, 14))
         a = math.radians(72 * k); sp.append(bar(np.array([[math.sin(a) * q, .0560, math.cos(a) * q] for q in np.linspace(.030, .104, 6)]), [.018, .018, .016, .013, .008, .003], .0080, .5, 14))  # web between the two
     hub = lathe([(.0, .0560), (.0270, .0560), (.0270, .0560), (.0290, .0700), (.0330, .0725), (.0560, .0705), (.0660, .0660), (.0700, .0560), (.0700, .0380)], 44); hub = Soup(hub.P, hub.N * np.where((np.hypot(hub.P[..., 0], hub.P[..., 2]).max(1) < .0291) & (hub.P[..., 1].min(1) > .0555) & (hub.P[..., 1].max(1) > .0565), 1, 1)[:, None, None], hub.U); add('rim', cat(barrel, fix(lip), hub, *sp), 'rim_white')
-    nut = cat(lathe([(.0, .0840), (.0040, .0840), (.0050, .0820), (.0050, .0790), (.0050, .0790), (.0078, .0790), (.0096, .0770), (.0096, .0680)], 6), lathe([(.0095, .0722), (.0130, .0718), (.0140, .0690)], 16)).move(0, 0, .0445); cap = lathe([(0, .0660), (.0180, .0655), (.0240, .0630), (.0262, .0590), (.0262, .0540)], 28); add('nuts', cat(around(nut, 4, 'y', 45), cap), 'steel')
+    nut = cat(lathe([(.0, .0840), (.0040, .0840), (.0050, .0820), (.0050, .0790), (.0050, .0790), (.0078, .0790), (.0096, .0770), (.0096, .0680)], 6), lathe([(.0095, .0722), (.0130, .0718), (.0140, .0690)], 16)).move(0, 0, .0445); black, boar = causse.cap(); add('nuts', cat(around(nut, 4, 'y', 45), boar), 'steel')
     # Brake: 300 mm vented disc with a bell, slots and holes, four-piston caliper behind the axle
     dr = .1500; disc = cat(lathe([(.0830, .034), (.0830, .034), (dr - .001, .034), (dr, .033), (dr, .024), (dr, .024), (.0850, .024)], 60), lathe([(.0850, .018), (.0850, .018), (dr, .018), (dr, .018), (dr, .009), (dr - .001, .008), (.0800, .008)], 60), lathe([(.0, .050), (.055, .050), (.070, .0475), (.078, .040), (.0800, .034), (.0800, .008)], 40)); web = around(box(0, .021, .117, .003, .006, .060), 30); add('disc', cat(disc, web), 'steel')
-    hole = lathe([(0, .0347), (.0036, .0347)], 8); slot = Soup(*[np.asarray(x) for x in (lambda b: (b.P, b.N, b.U))(box(0, .0338, .117, .0028, .0014, .046))]).rot('y', 0); add('disc_holes', cat(around(cat(hole.move(.100, 0, 0), hole.move(.1180, 0, .018), hole.move(.1340, 0, .040)), 10), around(slot.rot('y', 14), 10)), 'black_plastic')
+    hole = lathe([(0, .0347), (.0036, .0347)], 8); slot = Soup(*[np.asarray(x) for x in (lambda b: (b.P, b.N, b.U))(box(0, .0338, .117, .0028, .0014, .046))]).rot('y', 0); add('disc_holes', cat(around(cat(hole.move(.100, 0, 0), hole.move(.1180, 0, .018), hole.move(.1340, 0, .040)), 10), around(slot.rot('y', 14), 10), black), 'black_plastic')
     cal = []
     for a in np.linspace(-34, 34, 9): cal.append(box(.1300, .0210, 0, .0560 - abs(a) * .0002, .0640, .0300, .0080, 2).rot('y', a + 180))
     for a in (-17, 17): cal += [lathe([(.0, .0585), (.0135, .0585), (.0165, .0560), (.0180, .0500)], 18).move(.124, 0, 0).rot('y', a + 180)]
@@ -155,7 +156,7 @@ def trim():
     hx = 2.018; hook = tube(curve([(hx - .10, 0, 0), (hx - .02, 0, 0), (hx + .030, 0, 0), (hx + .044, 0, .020), (hx + .030, 0, .040), (hx - .02, 0, .040), (hx - .10, 0, .040)], 30), .0075, 9); add('tow', cat(hook.move(0, .300, .262), hook.scale(-1, 1, 1).move(hx - 1.800, .335, .335)), 'red')
     q = lambda x, sg, y, z, w, h, v0, lean: grid(np.array([[[x + lean, y - sg * w / 2, z - h / 2], [x - lean, y - sg * w / 2, z + h / 2]], [[x + lean, y + sg * w / 2, z - h / 2], [x - lean, y + sg * w / 2, z + h / 2]]]), np.tile([float(sg), 0, .12], (2, 2, 1)), np.array([[[.780, v0], [.780, v0 + .026]], [[.985, v0], [.985, v0 + .026]]]))
     pb = C.back(0, .752)[0][0]; add('plates', cat(fix(q(pb + .010, -1, 0, .752, .46, .100, .022, -.0095)), fix(q(2.0425, 1, 0, .533, .40, .052, .022, 0))), 'paint'); add('plate_back', cat(box(2.0330, 0, .533, .012, .415, .064, .002), box(2.022, .12, .533, .020, .02, .03), box(2.022, -.12, .533, .020, .02, .03)), 'black_plastic')
-    EX.build(add)
+    EX.build(add); causse.marks(add, C)
 
 def under():
     # Guard, floor and wheel boxes: nothing is hollow when the car is on its side

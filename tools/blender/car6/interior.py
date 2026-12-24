@@ -7,6 +7,7 @@ import car_interior as CI
 import crew, crewstyle
 from car_parts import ball
 import body as B
+import causse
 import shape as S
 from body import PANES, f_door, near, xz, when
 from parts import bar, tilt
@@ -95,7 +96,7 @@ def rear(trim):
     add('tub', cat(plain(trim).both(), *[box(-.475, y, .245, 1.19, .618, .02) for y in (-.421, .421)], box(.495, 0, .245, .75, 1.46, .02), *[box(-.02, y, .262, 1.46, .090, .010) for y in (-.765, .765)], box(.880, 0, .560, .03, 1.30, .62), box(-1.180, 0, .560, .82, 1.36, .05, .012), box(-.790, 0, .441, .04, 1.40, .258), *[box(-.790, y, .280, .04, .56, .07) for y in (-.42, .42)], box(-1.535, 0, .630, .03, 1.42, .60)), 'lining')
 
 def build():
-    trim = lining(); dash(); CI.steering(); CI.arms(); cage(); rear(trim); sh, ins, rl = zip(*[CI.seat(s) for s in (1, -1)])
+    trim = lining(); dash(); CI.steering(causse.hub()); CI.arms(); cage(); rear(trim); sh, ins, rl = zip(*[CI.seat(s) for s in (1, -1)])
     add('seat_shell', cat(*sh), 'carbon'); add('seat_pad', cat(*ins), 'fabric'); add('seat_rails', cat(*rl), 'alu'); crew.build(add, DY, atlas=crewstyle.ATLAS['6'], shell=sh[0])
     preview()
 

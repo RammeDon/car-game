@@ -9,6 +9,7 @@ from PIL import Image, ImageDraw, ImageFont
 from scipy.ndimage import zoom, distance_transform_edt
 import body as B
 import crew, crewstyle
+from causse import kit; EMBLEM = kit.EMBLEM
 import shape as S
 from carlib import poly_sdf
 
@@ -78,6 +79,11 @@ def text(x, y, t, fn, size, c, anchor='m', rot=0, stretch=1.0, flip=False, track
     o = (int(x - {'l': 0, 'm': T.width / 2, 'r': T.width}[anchor]), int(y - T.height / 2)); im.paste(Image.new('RGB', T.size, c), o, T); vm.paste(Image.new('L', T.size, 255), o, T)
 def rect(x0, y0, x1, y1, c, r=0): x0, x1 = sorted((x0, x1)); y0, y1 = sorted((y0, y1)); d.rounded_rectangle((x0, y0, x1, y1), r, fill=c); v.rounded_rectangle((x0, y0, x1, y1), r, fill=255)
 def poly(p, c): d.polygon(p, fill=c); v.polygon(p, fill=255)
+def boar(x, y, r, c):
+    """The emblem of the maker, r pixels to each side."""
+    k = 4; n = 2 * r * k; T = Image.new('L', (n, n), 0); q = ImageDraw.Draw(T); at = lambda ring: [(n / 2 + a * r * k, n / 2 - b * r * k) for a, b in ring]
+    for p in EMBLEM: q.polygon(at(p['out']), fill=255); [q.polygon(at(h), fill=0) for h in p['holes']]
+    T = T.resize((2 * r, 2 * r), Image.LANCZOS); o = (int(x - r), int(y - r)); im.paste(Image.new('RGB', T.size, c), o, T); vm.paste(Image.new('L', T.size, 255), o, T)
 for right in (0, 1):
     k = 'right' if right else 'left'; at = lambda x, z: tuple(np.array(B.chart_uv(k, np.array([x, 0., z]))) * [W, -W] + [0, W]); X = lambda x: at(x, 0)[0]; Z = lambda z: at(0, z)[1]
     # Door plate with the start number
@@ -85,6 +91,7 @@ for right in (0, 1):
     text(X(-.655), Z(.893), 'BOREAL OIL', XB, 62, MATT); text(X(.130), Z(.424), 'VINTERSOL   GRUSKRAFT   HJULSPOR', SB, 34, GREY, track=4, rot=-3.3 if right else 3.3)
     text(X(1.695), Z(.522), 'ÅSKA', BC, 50, MATT)
     text(X(.340), Z(.533), 'M. LINDQVIST   E. HAAPALA', SB, 27, WHITE, track=2)
+    boar(X(.765), Z(.640), 46, GREY)
     # Safety signs: fire extinguisher, main switch, jacking point
     ex, ez = X(.700), Z(.835); d.ellipse((ex - 19, ez - 19, ex + 19, ez + 19), fill=WHITE); d.ellipse((ex - 16, ez - 16, ex + 16, ez + 16), fill=RED); v.ellipse((ex - 19, ez - 19, ex + 19, ez + 19), fill=255); text(ex, ez, 'E', SB, 26, WHITE)
     for jx in (.52, -.62): poly([(X(jx) - 16, Z(.292)), (X(jx) + 16, Z(.292)), (X(jx), Z(.292) + 24)], WHITE)
