@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { BASE, tex } from './assets.ts';
+import { BASE, pressed, tex } from './assets.ts';
 import type { CarPack } from './carpack.ts';
 import type { Parcel } from './carpack.worker.ts';
 import { type CarShape, loadShape } from './carshape.ts';
@@ -23,7 +23,7 @@ function onCard(p: CarPack, shape: CarShape, livery: THREE.Texture): CarSet {
 const GEO = ['front', 'both', 'glass', 'shadow', 'ghost'] as const, sets = new Map<string, { set: Promise<CarSet>; users: number }>(), warm = new Set<string>();
 /** Take a car. Every `take` needs a `leave`. */
 export function take(id: string): Promise<CarSet> {
-  let s = sets.get(id); if (!s) { const set = (async () => { const [p, shape, plain] = await Promise.all([unpacked(id), loadShape(id), slow ? null : tex(`car/${id}.webp`, true, false, 'raw')]); if (plain) return onCard(p.pack!, shape, plain); const t = new SlowTexture(slow!, p.paint!, `paint of ${id}`); t.texture.anisotropy = 16; await t.send(); return onCard(p.pack!, shape, t.texture); })(); s = { set, users: 0 }; sets.set(id, s); set.catch(() => sets.delete(id)); } s.users++; return s.set;
+  let s = sets.get(id); if (!s) { const set = (async () => { const [p, shape, plain] = await Promise.all([unpacked(id), loadShape(id), slow ? null : tex(`car/${id}.webp`, true, false, 'raw')]); if (plain) return onCard(p.pack!, shape, plain); const t = new SlowTexture(slow!, p.paint!, `paint of ${id}`); t.texture.anisotropy = 16; await t.send(); const press = pressed(); if (press) await t.pack(press); return onCard(p.pack!, shape, t.texture); })(); s = { set, users: 0 }; sets.set(id, s); set.catch(() => sets.delete(id)); } s.users++; return s.set;
 }
 export function leave(id: string): void { const s = sets.get(id); if (!s || --s.users > 0) return; sets.delete(id); void s.set.then(c => { for (const k of GEO) c[k].dispose(); for (const l of c.levels.slice(1)) for (const g of l) g.dispose(); c.livery.dispose(); (c.livery.image as Partial<ImageBitmap> | undefined)?.close?.(); }, () => undefined); }
 /** Fetches the files of cars that may be chosen next into the browser's cache, quietly and one after the other. */

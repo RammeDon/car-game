@@ -8,7 +8,7 @@ import { noiseAt } from './ground.ts';
 import { Still } from './herd.ts';
 import { common, heightAt, type N, RoughMaterial, skyAt, toView, U } from './shared.ts';
 import { LAYER_NEAR } from './sky.ts';
-import { float, mix, normalWorld, positionLocal, positionWorld, smoothstep, texture, uniform, uv, vec2, vec3, vec4, vertexColor } from './tsl.ts';
+import { float, mix, normalWorld, normalWorldGeometry, positionLocal, positionWorld, smoothstep, texture, uniform, uv, vec2, vec3, vec4, vertexColor } from './tsl.ts';
 
 /** A lamp beside the road: where its light hangs. */
 export interface Lamp { x: number; y: number; z: number; kind: 'street' | 'flood'; /** The way a floodlight looks. */ yaw: number }
@@ -26,7 +26,7 @@ export class Roadside {
     const look = (map: [THREE.Texture, THREE.Texture] | null, plain: [number, number, number], rough: number, metal = 0, white = 1): THREE.MeshStandardNodeMaterial => {
       const m = metal ? new THREE.MeshStandardNodeMaterial() : Object.assign(new RoughMaterial(), { shine: 1 }), P = positionWorld, vc = vertexColor(), c: N = map ? texture(map[0], uv()).xyz : vec3(...plain), nt: N = map ? texture(map[1], uv()) : null, snow = smoothstep(0.45, 0.85, normalWorld.y.add(noiseAt(P.xz.mul(0.7)).x.sub(0.5).mul(0.5))).mul(U.frost.y).mul(white).toVar();
       m.colorNode = vec4(mix(c.mul(noiseAt(P.xz.mul(0.11).add(P.y.mul(0.2))).y.mul(0.3).add(0.85)), vec3(0.76, 0.82, 0.90), snow), 1); m.roughnessNode = mix(nt ? nt.z.mul(0.5).add(0.45) : float(rough), float(0.6), snow); m.metalnessNode = float(metal).mul(snow.oneMinus()); m.aoNode = vc.x.mul(skyAt(P.xz)).mul(U.ambient);
-      if (nt) { const d = nt.xy.sub(0.5).mul(2), side = vec3(normalWorld.z, 0, normalWorld.x.negate()); m.normalNode = toView(normalWorld.add(side.mul(d.x.mul(0.8))).add(vec3(0, d.y.mul(0.8), 0)).normalize()); } return m;
+      if (nt) { const d = nt.xy.sub(0.5).mul(2), side = vec3(normalWorldGeometry.z, 0, normalWorldGeometry.x.negate()); m.normalNode = toView(normalWorldGeometry.add(side.mul(d.x.mul(0.8))).add(vec3(0, d.y.mul(0.8), 0))); } return m;
     };
     this.looks = { stone: look(T.stone, [0.3, 0.29, 0.27], 0.9), rock: look(T.rock, [0.25, 0.24, 0.22], 0.9), plaster: look(T.house, [0.5, 0.47, 0.42], 0.9, 0, 0.3), timber: look(T.house, [0.12, 0.08, 0.05], 0.85, 0, 0.3), roof: look(T.house, [0.1, 0.09, 0.09], 0.8, 0, 1.2), metal: look(T.metal, [0.4, 0.41, 0.42], 0.45, 0.8, 0.5), paint: look(null, [0.55, 0.53, 0.5], 0.7, 0, 0.5), snow: look(null, [0.78, 0.83, 0.90], 0.6) };
     // Where a block of rock only just comes out of the hill it would show as torn shards: up to about 70 cm above the ground it is drawn back under it

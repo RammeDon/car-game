@@ -1,7 +1,11 @@
 import * as THREE from 'three/webgpu';
-import { Fn, If, float, fract, ivec2, min, mix, normalWorld, positionWorld, screenCoordinate, shadow, smoothstep, step, texture, vec2, vec4 } from './tsl.ts';
-import { common, type N, U } from './shared.ts';
+import { cameraViewMatrix, Fn, If, float, fract, ivec2, min, mix, positionWorld, screenCoordinate, shadow, smoothstep, step, texture, vec2, vec4 } from './tsl.ts';
+import { common, facingOf, type N, U } from './shared.ts';
 
+/** The sun. It shines the same way everywhere, so where it stands is looked up instead of worked out again for each pixel. */
+export class Sun extends THREE.DirectionalLight {}
+class SunNode extends (THREE as unknown as { DirectionalLightNode: new (l: THREE.Light) => { colorNode: N; setupDirect(): unknown } }).DirectionalLightNode { override setupDirect(): unknown { return { lightDirection: cameraViewMatrix.mul(vec4(U.sunDir, 0)).xyz, lightColor: this.colorNode }; } }
+(Sun as unknown as { registerNode(n: unknown): void }).registerNode(SunNode);
 class LwLight extends THREE.Object3D { target = new THREE.Object3D(); shadow!: THREE.DirectionalLightShadow; castShadow = true; }
 
 /**
@@ -10,9 +14,11 @@ class LwLight extends THREE.Object3D { target = new THREE.Object3D(); shadow!: T
  */
 /** Width of the soft edge as a share of the map, which may change its size. */
 const widths = new WeakMap<object, N>(), softness = (s: THREE.DirectionalLightShadow): N => { let u = widths.get(s); if (!u) widths.set(s, u = common(s.radius / s.mapSize.x)); return u; };
+const spun = (): N => { const a = fract(fract(screenCoordinate.x.mul(0.06711056).add(screenCoordinate.y.mul(0.00583715))).mul(52.9829189).add(U.time.mul(37.08))).mul(6.28319).toVar(); return vec2(a.cos(), a.sin()).toVar(); };
+/** The turn of this pixel, shared by all maps it asks, for every shader that is being put together. */ const turns = new WeakMap<object, N>();
 const softEdge = Fn(({ depthTexture, shadowCoord, shadow: s }: { depthTexture: THREE.DepthTexture; shadowCoord: N; shadow: THREE.DirectionalLightShadow }, b: { material: { leafy?: boolean } }) => {
   /* needles and grass hide the grain of three samples, and the smoothing adds up thirty pictures anyway */ const n6 = b.material.leafy ? 3 : 6;
-  const spin = fract(fract(screenCoordinate.x.mul(0.06711056).add(screenCoordinate.y.mul(0.00583715))).mul(52.9829189).add(U.time.mul(37.08))).mul(6.28319).toVar(), r = softness(s), c = spin.cos().mul(r).toVar(), n = spin.sin().mul(r).toVar(); let sum: N = float(0);
+  const turn = turns.get(b) ?? spun(), r = softness(s), c = turn.x.mul(r).toVar(), n = turn.y.mul(r).toVar(); let sum: N = float(0);
   for (let i = 0; i < n6; i++) { const a = i * 2.39996, d = Math.sqrt((i + 0.5) / n6), x = Math.cos(a) * d, y = Math.sin(a) * d; /* one turn for all six */ sum = sum.add(texture(depthTexture, shadowCoord.xy.add(vec2(c.mul(x).sub(n.mul(y)), n.mul(x).add(c.mul(y))))).compare(shadowCoord.z)); }
   return sum.div(n6);
 });
@@ -42,6 +48,8 @@ export class StageShadowNode extends (THREE as unknown as { ShadowBaseNode: new 
   }
   /** Other sizes for the maps, drawn afresh with the next picture. */
   resize(sizes: { car: number; near: number; far: number }): void { [sizes.car, sizes.near, sizes.far].forEach((n, i) => { const s = this.maps[i].light.shadow; if (s.mapSize.x === n) return; s.mapSize.set(n, n); softness(s).value = s.radius / n; s.needsUpdate = true; }); this.renew(); }
+  /** Width of the soft edge near the car. */
+  soften(radius: number): void { const s = this.maps[1].light.shadow; s.radius = radius; softness(s).value = radius / s.mapSize.x; }
   /** Fit the big map to a stage and draw it afresh. */
   cover(box: THREE.Box3): void {
     const c = box.getCenter(new THREE.Vector3()), sz = box.getSize(new THREE.Vector3()), m = this.maps[2], s = m.light.shadow, cam = s.camera; m.half = Math.max(sz.x, sz.z) / 2 + 40; cam.left = cam.bottom = -m.half; cam.right = cam.top = m.half; cam.updateProjectionMatrix(); this.place(2, c, 1300); s.needsUpdate = true; this.last.set(1e9, 0, 0);
@@ -69,15 +77,16 @@ export class StageShadowNode extends (THREE as unknown as { ShadowBaseNode: new 
   }
   private asked: { value: THREE.Texture }[] = []; private blank = new THREE.DepthTexture(1, 1);
   setup(builder: N): N {
-    const share = builder.material.sunShare as N; // some know for themselves how much sun they get out where only the big map counts
+    const share = builder.material.sunShare as N, low = builder.material.low as N; // some know for themselves how much sun they get out where only the big map counts
     if (this.maps[0].node === null) for (const m of this.maps) { const n = m.node = (shadow as N)(m.light, m.light.shadow), make = n.setupRenderTarget.bind(n); /* 16 bits are 4 cm of depth in the map of the whole forest and 4 mm around the car: half the memory, nothing to see */ n.setupRenderTarget = (...a: unknown[]) => { const r = make(...a); r.depthTexture.type = THREE.UnsignedShortType; return r; }; }
     const [car, near, far] = this.maps.map(m => m.node);
     return Fn((b: N) => {
       this.setupShadowPosition(b);
       // What faces away from the sun is dark without asking a map. Elsewhere only the map that counts at this place is read, two only in the narrow ring where one passes into the other. The car's own is part of the near one
-      const lit = float(1).toVar(); If(normalWorld.dot(U.sunDir).greaterThan(0), () => {
+      const lit = float(1).toVar(), high = facingOf(b).dot(U.sunDir).toVar(); If(high.greaterThan(0), () => {
+        turns.set(b, spun());
         const t = smoothstep(this.nearHalf * 0.70, this.nearHalf * 0.92, positionWorld.sub(this.centre).length()).toVar();
-        If(t.lessThan(1), () => { lit.assign(near); If(lit.greaterThan(0), () => { lit.assign(min(lit, car)); }); }); If(t.greaterThan(0), () => { lit.assign(mix(lit, share ?? far, t)); }); }); return lit;
+        If(t.lessThan(1), () => { lit.assign(near); If(lit.greaterThan(0), () => { lit.assign(min(lit, car)); }); }); If(t.greaterThan(0), () => { lit.assign(mix(lit, share ?? far, t)); }); }); /* a flat sun leaves the hollows between stones dark */ if (low) lit.mulAssign(high.mul(1.4).add(low.mul(0.85)).sub(0.28).clamp(0, 1)); return lit;
     })();
   }
   updateBefore(): void {

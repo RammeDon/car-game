@@ -36,7 +36,7 @@ export class Streaks {
   update(dt: number, cam: THREE.Camera, body: THREE.Matrix4, speed: number, amount: number, brake: number, trails: boolean): void {
     // Where the lamps were
     const now = this.lamps.map(l => l.clone().applyMatrix4(body)), last = this.past[0]; if (last && last.p[0].distanceTo(now[0]) > 6) this.past.length = 0; this.past.unshift({ p: now }); if (this.past.length > KEEP) this.past.pop();
-    const on = trails && amount > 0.004 && this.past.length > 3, len = Math.min(FEEL.trailMax, FEEL.trail * speed) * (0.35 + 0.65 * amount); this.ribbon.visible = on || this.warm; this.hot.value += (brake - this.hot.value) * Math.min(1, dt * 14); this.power.value = on ? Math.min(1, amount * 1.7) * U.lamps.value * (0.75 + 1.5 * this.hot.value) : 0;
+    const on = trails && amount > 0.004 && this.past.length > 3, len = Math.min(FEEL.trailMax, FEEL.trail * speed) * (0.35 + 0.65 * amount); this.ribbon.visible = on || this.warm; this.hot.value += (brake - this.hot.value) * Math.min(1, dt * 14); this.power.value = on ? Math.min(1, amount * 1.7) * U.lamps.value * (0.22 + 0.6 * this.hot.value) : 0;
     if (on) { const eye = cam.position, P = this.pos, side = new THREE.Vector3(), c = new THREE.Vector3(), tan = new THREE.Vector3(), to = new THREE.Vector3();
       this.lamps.forEach((_, l) => {
         let k = 0, gone = 0, seg = this.past[0].p[l].distanceTo(this.past[1].p[l]);

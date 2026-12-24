@@ -5,7 +5,7 @@ import type { Land } from './lands.ts';
 
 /** What the car reflects: sky above a wall of trees with a gap along the road, gravel below. */
 function reflectionMap(sky: SkyInfo, imp: THREE.Texture, land: Land): THREE.DataTexture {
-  const w = 1024, h = 512, src = sky.light!, sw = sky.texture.image.width, sh = sky.texture.image.height, sc = src.length / (sw * sh), out = new Float32Array(w * h * 4), c = new OffscreenCanvas(w, h), g = c.getContext('2d', { willReadFrequently: true })!; let seed = 5; const R = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  const w = 1024, h = 512, src = sky.light!, sw = sky.texture.image.width >> 1, sh = sky.texture.image.height >> 1, sc = 3, out = new Float32Array(w * h * 4), c = new OffscreenCanvas(w, h), g = c.getContext('2d', { willReadFrequently: true })!; let seed = 5; const R = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
   const im = imp.userData.small as ImageBitmap, el = (y: number) => (0.5 - y / h) * Math.PI;
   for (const [n, d0, d1] of [[260, 40, 90], [170, 16, 40], [70, 8, 16]]) for (let i = 0; i < n * land.mirror.trees; i++) {
     const az = R() * 2 * Math.PI, dist = d0 + (d1 - d0) * R(), gap = Math.abs(Math.sin(az - Math.PI / 2)) ; // the road runs along the car's Z axis

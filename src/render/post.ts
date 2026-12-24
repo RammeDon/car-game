@@ -5,6 +5,8 @@ import { dot, If, float, Fn, fract, Loop, luminance, mix, mrt, normalize, output
 import type { StageShadowNode } from './sky.ts';
 import { Upscaler } from './upscale.ts';
 
+/** How gently the darkest and the brightest tones run out. */
+const TOE = 0.05, SHOULDER = 0.045;
 /** Scene at reduced resolution -> temporal upscaling -> motion blur -> bloom -> film response -> lens and grain. */
 export class Post {
   readonly pipeline: THREE.RenderPipeline; private scenePass: N; private compose: (shafts: N | null) => N; private depthTex: N; private shutter = uniform(0.34); /** Speed effects, 0..1. */ readonly rush = uniform(0); /** Share of each new frame in the smoothed picture. */ readonly blend = uniform(0.03); readonly exposure = uniform(1); /** Film grain, 0 none. */ readonly grain = uniform(0); /** How much fine detail is brought out, 0-1. */ readonly crisp = uniform(0.55); /** Motion blur, 1 = as a film camera. */ readonly smear = uniform(1); scale = 1;
@@ -41,8 +43,8 @@ export class Post {
         if (haze) { const hp = vec2(1).div(vec2(haze.size())).toVar(), s = float(0).toVar(); for (const [x, y] of [[-1.2, -0.5], [0.5, -1.2], [1.2, 0.5], [-0.5, 1.2], [0, 0]]) s.addAssign(haze.sample(screenUV.add(hp.mul(vec2(x, y)))).level(0).w); c.addAssign(U.glow.mul(U.sunColor.div(U.sunColor.x.max(1e-3))).mul(s.mul(0.145))); }
         c.mulAssign(this.exposure.mul(float(1).sub(r2.mul(this.rush.mul(FEEL.vignette).add(0.55)))));
         const o = renderOutput(vec4(c, 1), THREE.AgXToneMapping, THREE.SRGBColorSpace).xyz.toVar();
-        // Grade: deeper shadows, a little more colour, warm highlights
-        const g0 = o.sub(0.47).mul(1.41).add(0.466).clamp(0, 1).toVar(), g = g0.add(smoothstep(0.60, 0.92, luminance(g0)).mul(0.09)).min(1).toVar(), y = luminance(g), s = mix(vec3(y), g, 0.98).mul(mix(vec3(0.91, 1.0, 1.07), vec3(0.985, 1.0, 1.01), smoothstep(0.0, 0.7, y))).toVar();
+        // Grade: strong contrast in the middle, but as on film shadows and highlights run out softly. Cut off hard, clouds would be a white sheet and every shade a black hole
+        const l = o.sub(0.47).mul(1.41).add(0.466).toVar(), a = l.add(l.mul(l).add(4 * TOE * TOE).sqrt()).mul(0.5).sub(o.oneMinus().mul(0.012)).max(0).oneMinus().toVar(), g0 = a.add(a.mul(a).add(4 * SHOULDER * SHOULDER).sqrt()).mul(0.5).oneMinus().toVar(), g = g0.add(smoothstep(0.60, 0.92, luminance(g0)).mul(0.02)).min(1).toVar(), y = luminance(g), s = mix(vec3(y), g, 0.98).mul(mix(vec3(0.91, 1.0, 1.07), vec3(0.985, 1.0, 1.01), smoothstep(0.0, 0.7, y))).toVar();
         // Half a step of noise hides the bands of an 8-bit picture; more of it is film grain, a matter of taste
         const h = fract(vec3(screenCoordinate.xyx).mul(vec3(0.1031, 0.1030, 0.0973)).add(U.time.mul(vec3(1.7, 2.3, 3.1)))).toVar(), q = h.add(dot(h, h.yzx.add(33.33))), gn = fract(q.x.add(q.y).mul(q.z)).sub(0.5);
         return vec4(s.add(gn.mul(this.grain.mul(0.055).mul(y.oneMinus().mul(0.7).add(0.3)).add(1 / 255))), 1);
@@ -80,10 +82,10 @@ export class Post {
   }
   /** What is added on top of the picture: glow around bright things, and sunbeams. Both are gathered at half size in one go. The graphics card halves the result again and again by itself, and a small picture adds those up into soft halos of every width. */
   private lights(beam: N | null): { haze: N | null; glow: N } {
-    const bright = Fn(() => { const c = this.base.sample(screenUV).level(0).xyz.min(vec3(60)).toVar(); return vec4(c.mul(smoothstep(1.45, 2.3, luminance(c))), beam ?? float(0)); })(), half = rtt(bright, null, null, { resolutionScale: 0.5, depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter } as never) as N;
+    const bright = Fn(() => { const c = this.base.sample(screenUV).level(0).xyz.min(vec3(60)).toVar(), y = luminance(c); /* only what is above the brightest white glares: a pale sky would otherwise lie over everything in front of it like milk */ return vec4(c.mul(y.sub(1.5).max(0).div(y.max(1e-3))), beam ?? float(0)); })(), half = rtt(bright, null, null, { resolutionScale: 0.5, depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter } as never) as N;
     // Four samples give a smooth bell over four by four points, so the coarse levels leave no blocks
     const bell = (level: number): N => { const size = vec2(half.size()).div(2 ** level).floor().max(1), p = screenUV.mul(size).sub(0.5), i = p.floor(), f = p.sub(i), f2 = f.mul(f), f3 = f2.mul(f), a = float(1).sub(f), b0 = a.mul(a).mul(a).div(6), b1 = f3.mul(3).sub(f2.mul(6)).add(4).div(6), b2 = f3.mul(-3).add(f2.mul(3)).add(f.mul(3)).add(1).div(6), b3 = f3.div(6), g0 = b0.add(b1), g1 = b2.add(b3), h0 = b1.div(g0).sub(1).add(i).add(0.5).div(size), h1 = b3.div(g1).add(1).add(i).add(0.5).div(size), t = (x: N, y: N): N => half.sample(vec2(x, y)).level(level).xyz; return t(h0.x, h0.y).mul(g0.x).add(t(h1.x, h0.y).mul(g1.x)).mul(g0.y).add(t(h0.x, h1.y).mul(g0.x).add(t(h1.x, h1.y).mul(g1.x)).mul(g1.y)); };
-    const sum = Fn(() => { const s = vec3(0).toVar(); for (const [l, w] of [[1, 0.42], [2, 0.42], [3, 0.42], [4, 0.44], [5, 0.44], [6, 0.40], [7, 0.36]]) s.addAssign(bell(l).mul(w * 0.16)); return vec4(s, 1); })(); const glow = rtt(sum, null, null, { resolutionScale: 0.25, depthBuffer: false } as never) as N; this.made.push(half, glow); return { haze: beam ? half : null, glow };
+    const sum = Fn(() => { const s = vec3(0).toVar(); for (const [l, w] of [[1, 0.42], [2, 0.42], [3, 0.42], [4, 0.36], [5, 0.24], [6, 0.13], [7, 0.08]]) s.addAssign(bell(l).mul(w * 0.16)); return vec4(s, 1); })(); const glow = rtt(sum, null, null, { resolutionScale: 0.25, depthBuffer: false } as never) as N; this.made.push(half, glow); return { haze: beam ? half : null, glow };
   }
   /** Without sunbeams. */
   noShafts(): void { this.beam = null; this.wire(); }

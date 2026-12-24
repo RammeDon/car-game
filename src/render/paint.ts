@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import type { Press } from './press.ts';
 
 /** A picture with all its smaller versions, ready for the graphics card: four bytes a point. */
 export interface Levels { width: number; height: number; data: Uint8Array[] }
@@ -24,6 +25,8 @@ export class SlowTexture {
     const d = (renderer.backend as unknown as { device: { createTexture(o: object): { destroy(): void } } }).device; this.gpu = d.createTexture({ label: name, size: [levels.width, levels.height], mipLevelCount: levels.data.length, format: 'rgba8unorm-srgb', usage: 0x04 | 0x02 }); // to be sampled and written to
     const t = this.texture = new THREE.ExternalTexture(this.gpu as never); t.name = name; t.image = { width: levels.width, height: levels.height } as never; t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.generateMipmaps = false; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.needsUpdate = true; t.addEventListener('dispose', () => { if (!this.gone) { this.gone = true; this.gpu.destroy(); } });
   }
+  /** Packs it into a quarter of its size, a stretch per picture, before anybody looks at it. */
+  async pack(p: Press): Promise<void> { if (this.gone || !p.can(this.gpu)) return; const now = await p.pack(this.gpu, nextPicture, 160_000); if (this.gone) { now.destroy(); return; } this.gpu.destroy(); this.gpu = now; (this.texture as unknown as { sourceTexture: object }).sourceTexture = now; }
   /** Hands over everything, a few megabytes per picture. */
   async send(): Promise<void> {
     const q = (this.renderer.backend as unknown as { device: { queue: { writeTexture(...a: unknown[]): void } } }).device.queue, { width, height, data } = this.levels; let budget = SLICE;

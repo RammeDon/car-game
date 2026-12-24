@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import TAAUNode from 'three/addons/tsl/display/TAAUNode.js';
 import { type N, U } from './shared.ts';
-import { context, float, Fn, getViewPosition, ivec2, luminance, max, mix, OnAfterRenderPipeline, OnBeforeRenderPipeline, projectionDepth, safeHalfFloat, uv, vec2, vec3, vec4, viewZToPerspectiveDepth } from './tsl.ts';
+import { context, float, Fn, getViewPosition, If, ivec2, luminance, max, mix, OnAfterRenderPipeline, OnBeforeRenderPipeline, projectionDepth, safeHalfFloat, uv, vec2, vec3, vec4, viewZToPerspectiveDepth } from './tsl.ts';
 
 /**
  * Smoothing over time and enlarging in one: every picture is drawn with a slightly shifted grid, and this adds them up along the motion of every point.
@@ -36,7 +36,7 @@ export class Upscaler extends (TAAUNode as unknown as new (color: N, depth: N, v
       }
       const covered = w.greaterThan(1e-5), now = covered.select(sum.div(w.max(1e-5)).clamp(lo, hi), centre).toVar(), mean = m1.div(9).toVar(), rush = at.sub(was).mul(sizeF).length().div(128).saturate().toVar(), wide = m2.div(9).sub(mean.mul(mean)).max(0).sqrt().mul(mix(0.5, 1, rush.oneMinus().mul(rush.oneMinus()))).toVar();
       // What the sum says so far, pulled towards the colours that are there now. Thin bright or dark lines on a surface that was there before are left alone
-      const old = this.history(H, was).toVar(), off = old.sub(mean).toVar(), out = off.abs().div(wide.add(1e-7)).toVar(), far1 = out.x.max(out.y).max(out.z).max(1), held = mean.add(off.div(far1)), lm = luminance(mean).toVar(), thin = luminance(now).sub(lm).abs().div(lm.max(1e-5)).smoothstep(0, 0.2), lock = inside.and(near.x.sub(before).abs().lessThanEqual(most)).select(thin, float(0)), past = mix(held, old, lock).toVar();
+      const old = this.history(H, was, rush).toVar(), off = old.sub(mean).toVar(), out = off.abs().div(wide.add(1e-7)).toVar(), far1 = out.x.max(out.y).max(out.z).max(1), held = mean.add(off.div(far1)), lm = luminance(mean).toVar(), thin = luminance(now).sub(lm).abs().div(lm.max(1e-5)).smoothstep(0, 0.2), lock = inside.and(near.x.sub(before).abs().lessThanEqual(most)).select(thin, float(0)), past = mix(held, old, lock).toVar();
       const add = known.select(covered.select(w.mul(scale.x.mul(scale.y)), float(0)).mul(this.weight).add(rush).saturate(), float(1)).toVar();
       // Averaged in a scale where a single bright spot does not count for more than all the rest
       const cw = add.div(luminance(now.div(max(now.x, now.y, now.z).add(1))).add(1)).toVar(), pw = add.oneMinus().div(luminance(past.div(max(past.x, past.y, past.z).add(1))).add(1)).toVar(), res = now.mul(cw).add(past.mul(pw)).div(cw.add(pw).max(1e-5));
@@ -44,7 +44,18 @@ export class Upscaler extends (TAAUNode as unknown as new (color: N, depth: N, v
     });
     const shared = context(b.getSharedContext()); this._resolveMaterial.contextNode = shared; this._resolveMaterial.fragmentNode = resolve(); this._seedMaterial.contextNode = shared; this._seedMaterial.fragmentNode = this.beautyNode.sample(uv()); return this._textureNode;
   }
-  private history(H: N, at: N): N { return safeHalfFloat(H.sample(at)).xyz; }
+  /**
+   * The sum so far, between its pixels. It is read again with every picture, and reading it with straight lines between the pixels would blur it a little more each time; a curve through four by
+   * four pixels keeps it sharp (Catmull-Rom, the corners left out, five looks for sixteen). Never beyond what the five say, or bright lines would grow a dark rim. What rushes past is blurred anyway.
+   */
+  private history(H: N, at: N, rush: N): N {
+    const out = safeHalfFloat(H.sample(at).level(0)).xyz.toVar(); If(rush.lessThan(0.30), () => {
+      const size = vec2(H.size()).toVar(), p = at.mul(size).toVar(), c = p.sub(0.5).floor().add(0.5).toVar(), f = p.sub(c).toVar(), f2 = f.mul(f).toVar(), f3 = f2.mul(f).toVar(), w0 = f2.sub(f3.add(f).mul(0.5)).toVar(), w1 = f3.mul(1.5).sub(f2.mul(2.5)).add(1).toVar(), w3 = f3.sub(f2).mul(0.5).toVar(), w2 = w0.add(w1).add(w3).oneMinus().toVar(), w12 = w1.add(w2).toVar();
+      const m = c.add(w2.div(w12)).div(size).toVar(), a = c.sub(1).div(size).toVar(), b = c.add(2).div(size).toVar(), t = (x: N, y: N): N => safeHalfFloat(H.sample(vec2(x, y)).level(0)).xyz.toVar(), mid = t(m.x, m.y), up = t(m.x, a.y), down = t(m.x, b.y), left = t(a.x, m.y), right = t(b.x, m.y);
+      const kc = w12.x.mul(w12.y), ku = w12.x.mul(w0.y), kd = w12.x.mul(w3.y), kl = w0.x.mul(w12.y), kr = w3.x.mul(w12.y), sum = mid.mul(kc).add(up.mul(ku)).add(down.mul(kd)).add(left.mul(kl)).add(right.mul(kr)).div(kc.add(ku).add(kd).add(kl).add(kr));
+      out.assign(sum.clamp(mid.min(up).min(down).min(left).min(right), mid.max(up).max(down).max(left).max(right)));
+    }); return out;
+  }
   /** Depth that the surface of the last picture should have now. Whatever was inside the car has moved along with it. */
   private depthBefore(r: N, at: N, nf: N): N {
     const p = r.previousCameraWorldMatrix.mul(vec4(getViewPosition(at, projectionDepth(r.previousDepthNode.sample(at).r, nf.x, nf.y), r.previousCameraProjectionMatrixInverse), 1)).xyz.toVar(), q = U.carPrevInv.mul(vec4(p, 1)).xyz.toVar();

@@ -1,12 +1,12 @@
 import * as THREE from 'three/webgpu';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import { WORLD } from '../game/layout.ts';
 import type { StageData } from '../game/layout.ts';
 import type { Scatter } from '../game/scatter.ts';
 import type { Land } from './lands.ts';
 import { Press } from './press.ts';
+import type { SkyNumbers } from './skymath.ts';
 
 export const BASE = `${import.meta.env.BASE_URL}assets/`;
 export const MAP_N = 4096;
@@ -62,12 +62,13 @@ export async function loadWorld(world: World, progress: Progress, file = 'stage.
 }
 
 /** Packs a picture right after it came onto the graphics card, where the card can do that. See press.ts. */
-let packer: ((t: THREE.Texture) => Promise<void>) | null = null;
+let packer: ((t: THREE.Texture) => Promise<void>) | null = null; let press: Press | null = null;
+/** The packer itself, for pictures that come onto the card by a way of their own. Null where the card cannot do it. */ export const pressed = (): Press | null => press;
 /** From now on pictures are packed on the graphics card of this renderer, if it can. */
 export async function packOn(r: THREE.WebGPURenderer | null): Promise<Press | null> {
-  packer = null;
-  const B = r?.backend as unknown as { device: unknown; get(t: THREE.Texture): Record<string, unknown> & { texture?: { destroy(): void } } } | undefined; if (!r || !B?.device || !Press.fits(B.device)) return null; const press = new Press(B.device); if (!await press.works().catch(() => false)) { console.warn('This card does not pack pictures'); return null; }
-  packer = async t => { r.initTexture(t); const d = B.get(t), old = d.texture; if (!old || !press.can(old)) return; const now = await press.pack(old); if (d.texture !== old) { now.destroy(); return; } d.texture = now; for (const k of Object.keys(d)) if (k.startsWith('view-')) delete d[k]; old.destroy(); t.userData.packed = true; }; return press;
+  packer = press = null;
+  const B = r?.backend as unknown as { device: unknown; get(t: THREE.Texture): Record<string, unknown> & { texture?: { destroy(): void } } } | undefined; if (!r || !B?.device || !Press.fits(B.device)) return null; const p = new Press(B.device); if (!await p.works().catch(() => false)) { console.warn('This card does not pack pictures'); return null; } press = p;
+  packer = async t => { r.initTexture(t); const d = B.get(t), old = d.texture; if (!old || !p.can(old)) return; const now = await p.pack(old); if (d.texture !== old) { now.destroy(); return; } d.texture = now; for (const k of Object.keys(d)) if (k.startsWith('view-')) delete d[k]; old.destroy(); t.userData.packed = true; }; return p;
 }
 
 const imageLoader = new THREE.ImageBitmapLoader(); imageLoader.setOptions({ imageOrientation: 'none', premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
@@ -91,17 +92,11 @@ export class Album {
   sleep(): void { this.wanted = this.ready = false; if (!this.busy) this.drop(); }
   wake(): Promise<void> { this.wanted = true; if (this.ready) return Promise.resolve(); return this.busy ??= Promise.all(this.list.map(q => this.fill(q))).then(() => { if (this.wanted) this.ready = true; else this.drop(); }).finally(() => { this.busy = null; }); }
 }
-/** Red, green and blue with one exponent between them: four bytes instead of sixteen, and as fine as the file the sky comes from. Last row first, as the graphics card wants it: this kind cannot be turned over there. */
-function ninesAndFive(d: Float32Array, w: number, h: number, ch: number): Uint32Array {
-  const out = new Uint32Array(w * h), f = new Float32Array(1), bits = new Int32Array(f.buffer); for (let y = 0, o = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = (h - 1 - y) * w + x;
-    const r = Math.max(0, d[i * ch]), g = Math.max(0, d[i * ch + 1]), b = Math.max(0, d[i * ch + 2]); f[0] = Math.max(r, g, b); let e = Math.max(0, (bits[0] >> 23) - 127 + 16), k = 2 ** (24 - e); if (Math.floor(f[0] * k + 0.5) > 511) { e++; k /= 2; }
-    out[o++] = Math.floor(r * k + 0.5) | Math.floor(g * k + 0.5) << 9 | Math.floor(b * k + 0.5) << 18 | e << 27;
-  } return out;
+/** Work on pictures that would hold up the loading screen, done beside it. See pictures.worker.ts. */
+function inWorker<T>(job: object, part: (done: number) => void = () => undefined): Promise<T[]> {
+  return new Promise((ok, no) => { const w = new Worker(new URL('./pictures.worker.ts', import.meta.url), { type: 'module' }), end = () => w.terminate(); w.onerror = e => { end(); no(new Error('pictures worker: ' + e.message)); }; w.onmessage = e => { const m = e.data as { part?: number; error?: string; done?: T[] }; if (m.part) part(m.part); else { end(); if (m.done) ok(m.done); else no(new Error(m.error)); } }; w.postMessage({ ...job, base: new URL(BASE, document.baseURI).href }); });
 }
-/** Pictures unpacked and put together in a worker, see pictures.worker.ts. */
-function unpacked(job: { size: number; ground?: string[]; stack?: string[] }, part: (done: number) => void = () => undefined): Promise<Uint8Array[]> {
-  return new Promise((ok, no) => { const w = new Worker(new URL('./pictures.worker.ts', import.meta.url), { type: 'module' }), end = () => w.terminate(); w.onerror = e => { end(); no(new Error('pictures worker: ' + e.message)); }; w.onmessage = e => { const m = e.data as { part?: number; error?: string; done?: ArrayBuffer[] }; if (m.part) part(m.part); else { end(); if (m.done) ok(m.done.map(b => new Uint8Array(b))); else no(new Error(m.error)); } }; w.postMessage({ ...job, base: new URL(BASE, document.baseURI).href }); });
-}
+const unpacked = (job: { size: number; ground?: string[]; stack?: string[] }, part?: (done: number) => void): Promise<Uint8Array[]> => inWorker<ArrayBuffer>(job, part).then(l => l.map(b => new Uint8Array(b)));
 
 export interface GroundTextures { a: THREE.DataArrayTexture; b: THREE.DataArrayTexture }
 /** Layer arrays. a = colour + height, b = normal.xy + roughness + occlusion. */
@@ -110,7 +105,7 @@ export async function loadGround(size: number, progress: Progress, layers: strin
   const n = layers.length, [A, B] = await unpacked({ size, ground: layers }, v => progress('ground', v)); if (into) { (into.a.image as { data: unknown }).data = A; (into.b.image as { data: unknown }).data = B; }
   if (into) { if (into.a.userData.packed) into.a.dispose(); /* nothing can be written into a packed one: a new one takes its place */ into.a.needsUpdate = into.b.needsUpdate = true; await packer?.(into.a); return into; }
   const mk = (d: Uint8Array, srgb: boolean, name: string) => { const t = new THREE.DataArrayTexture(d as never, size, size, n); t.name = name; t.format = THREE.RGBAFormat; t.type = THREE.UnsignedByteType; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; return once(t); };
-  const a = mk(A, true, 'ground-a'); await packer?.(a); return { a, /* relief, roughness and shade have nothing to do with each other and would lose too much */ b: Object.assign(mk(B, false, 'ground-b'), { anisotropy: 4 }) };
+  const a = Object.assign(mk(A, true, 'ground-a'), { anisotropy: 16 }); /* the road is seen at a very flat angle */ await packer?.(a); return { a, /* relief, roughness and shade have nothing to do with each other and would lose too much */ b: Object.assign(mk(B, false, 'ground-b'), { anisotropy: 4 }) };
 }
 
 /** Several colour pictures as layers of one texture, all brought to the same size. */
@@ -142,20 +137,10 @@ export async function loadLevels(): Promise<(name: string, level: string) => Uin
   for (const q of list) { const a = new Uint32Array(q.n); MeshoptDecoder.decodeIndexBuffer(new Uint8Array(a.buffer), q.n, 4, new Uint8Array(b, at, q.size)); all.set(`${q.name}|${q.level}`, a); at += q.size; } return (name, level) => { const a = all.get(`${name}|${level}`); if (!a) throw new Error(`levels.bin has no ${level} of ${name}`); return a; };
 }
 
-export interface SkyInfo { texture: THREE.DataTexture; /** The sky in numbers, until everything has been worked out from it. */ light: Float32Array | null; sun: THREE.Vector3; sunColor: THREE.Color; haze: THREE.Color; glow: THREE.Color; zenith: THREE.Color; /** Light on a matt surface, see `skyLight`. */ matt: THREE.Vector3[] }
-/** Loads the sky, measures the sun and haze, and swaps the mirrored lower half for ground light. */
-export async function loadSky(land: Pick<Land, 'sky' | 'gain' | 'sunColor'>): Promise<SkyInfo> {
-  const t = await new HDRLoader().setDataType(THREE.FloatType).loadAsync(BASE + land.sky) as THREE.DataTexture, d = t.image.data as Float32Array, w = t.image.width, h = t.image.height, ch = d.length / (w * h); if (land.gain !== 1) for (let i = 0; i < d.length; i++) if (ch < 4 || i % 4 < 3) d[i] *= land.gain;
-  let best = 0, bx = 0, by = 0; for (let y = 0; y < h / 2; y++) for (let x = 0; x < w; x++) { const i = (y * w + x) * ch, l = d[i] + d[i + 1] + d[i + 2]; if (l > best) { best = l; bx = x; by = y; } }
-  const dir = (x: number, y: number) => { const u = (x + 0.5) / w, v = 1 - (y + 0.5) / h, th = (u - 0.5) * 2 * Math.PI, ph = (v - 0.5) * Math.PI; return new THREE.Vector3(Math.cos(ph) * Math.cos(th), Math.sin(ph), Math.cos(ph) * Math.sin(th)); };
-  const sun = dir(bx, by).normalize(), haze = [0, 0, 0], glow = [0, 0, 0], zen = [0, 0, 0]; let nh = 0, ng = 0, nz = 0;
-  for (let y = 0; y < h / 2; y += 4) for (let x = 0; x < w; x += 4) { const v = dir(x, y), i = (y * w + x) * ch, c = v.dot(sun); if (v.y < 0.12) { if (c > 0.72) { for (let k = 0; k < 3; k++) glow[k] += d[i + k]; ng++; } else if (c < 0.3) { for (let k = 0; k < 3; k++) haze[k] += d[i + k]; nh++; } } else if (v.y > 0.7) { for (let k = 0; k < 3; k++) zen[k] += d[i + k]; nz++; } }
-  const C = (a: number[], n: number) => new THREE.Color(a[0] / n, a[1] / n, a[2] / n), H = C(haze, nh);
-  // Tame the sun disc (the directional light supplies it) and fill the ground half with dim bounced light
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = (y * w + x) * ch; if (y < h * 0.5) { const m = Math.max(d[i], d[i + 1], d[i + 2]), lim = 14; if (m > lim) for (let k = 0; k < 3; k++) d[i + k] *= lim / m; } else { const f = Math.min(1, (y / h - 0.5) / 0.06), g = [0.20 * H.r, 0.19 * H.g, 0.13 * H.b], src = (Math.floor(h * 0.5) - 1) * w + x; for (let k = 0; k < 3; k++) d[i + k] = d[src * ch + k] * (1 - f) + g[k] * f; } }
-  // The finished sky gathered into nine colours: every part counts by its size, then each of the nine is weakened as a matt surface blurs it (pi, 2/3 pi, 1/4 pi)
-  const matt = Array.from({ length: 9 }, () => new THREE.Vector3()), step = 8; let full = 0; for (let y = step >> 1; y < h; y += step) for (let x = step >> 1; x < w; x += step) { const q = dir(x, y), k = Math.sqrt(Math.max(0, 1 - q.y * q.y)), i = (y * w + x) * ch; full += k; [0.282095, 0.488603 * q.y, 0.488603 * q.z, 0.488603 * q.x, 1.092548 * q.x * q.y, 1.092548 * q.y * q.z, 0.315392 * (3 * q.z * q.z - 1), 1.092548 * q.x * q.z, 0.546274 * (q.x * q.x - q.y * q.y)].forEach((Y, l) => { matt[l].x += d[i] * k * Y; matt[l].y += d[i + 1] * k * Y; matt[l].z += d[i + 2] * k * Y; }); }
-  [0.282095 * Math.PI, ...Array(3).fill(0.488603 * Math.PI * 2 / 3), ...[1.092548, 1.092548, 0.315392, 1.092548, 0.546274].map(v => v * Math.PI / 4)].forEach((v, l) => matt[l].multiplyScalar(v * 4 * Math.PI / full));
-  t.image.data = ninesAndFive(d, w, h, ch) as never; t.flipY = false; t.format = THREE.RGBFormat; t.type = THREE.UnsignedInt5999Type; once(t); t.mapping = THREE.EquirectangularReflectionMapping; t.colorSpace = THREE.LinearSRGBColorSpace; t.needsUpdate = true; t.minFilter = t.magFilter = THREE.LinearFilter; t.generateMipmaps = false;
-  return { texture: t, light: d, sun, sunColor: new THREE.Color(...land.sunColor), haze: H, glow: C(glow, ng), zenith: C(zen, nz), matt };
+export interface SkyInfo { texture: THREE.DataTexture; /** The sky in numbers, half as wide and high, until everything has been worked out from it. */ light: Float32Array | null; sun: THREE.Vector3; sunColor: THREE.Color; haze: THREE.Color; glow: THREE.Color; zenith: THREE.Color; /** Light on a matt surface, see `skyLight`. */ matt: THREE.Vector3[] }
+/** Loads a sky and everything the game wants to know about it. Unpacked and measured in a worker: some eight million numbers. */
+export async function loadSky(land: Pick<Land, 'sky' | 'bounce' | 'gain' | 'sunColor'>): Promise<SkyInfo> {
+  const [q] = await inWorker<SkyNumbers>({ sky: land.sky, land: { bounce: land.bounce, gain: land.gain } }), V = (a: number[]): THREE.Vector3 => new THREE.Vector3(...a), C = (a: number[]): THREE.Color => new THREE.Color(...a as [number, number, number]);
+  const t = new THREE.DataTexture(q.packed as never, q.w, q.h, THREE.RGBFormat, THREE.UnsignedInt5999Type); t.name = land.sky; once(t); t.mapping = THREE.EquirectangularReflectionMapping; t.colorSpace = THREE.LinearSRGBColorSpace; t.flipY = false; t.minFilter = t.magFilter = THREE.LinearFilter; t.generateMipmaps = false; t.needsUpdate = true;
+  return { texture: t, light: q.light, sun: V(q.sun), sunColor: C(land.sunColor), haze: C(q.haze), glow: C(q.glow), zenith: C(q.zenith), matt: q.matt.map(V) };
 }

@@ -15,6 +15,14 @@ class FieldNode extends Analytic {
     return { lightDirection: cameraViewMatrix.mul(vec4(dir, 0)).xyz.normalize(), lightColor: this.colorNode.mul(s.z.mul(s.z)).mul(mix(vec3(...COOL as [number, number, number]), vec3(...WARM as [number, number, number]), s.w)).mul(smoothstep(11, 4.5, h)) };
   }
 }
+/** What the lit road ahead throws back into the forest, and what the tail lamps throw behind the car. One soft light without a shadow of its own: without it the night would be a bright hole in black. */
+class Spill extends THREE.Light {}
+class SpillNode extends Analytic {
+  setupDirect(): unknown {
+    const q = U.carInv.mul(vec4(positionWorld, 1)).xyz.toVar(), red = smoothstep(-0.9, -1.7, q.z).toVar(), way = mix(vec3(0, 0.5, 13), vec3(0, 0.75, -2.15), red).sub(q).toVar(), d2 = way.dot(way).toVar();
+    return { lightDirection: cameraViewMatrix.mul(vec4(U.carNow.mul(vec4(way, 0)).xyz, 0)).xyz.normalize(), lightColor: mix(this.colorNode.mul(vec3(1, 0.86, 0.66)).div(d2.add(60)), vec3(1, 0.05, 0.02).mul(U.brake.mul(2.6).add(0.55)).mul(U.beam).div(d2.add(0.9)), red) };
+  }
+}
 /**
  * The car's lamps. They sit so low that their light only grazes the road, and by the book the road would stay black beside glaring grass.
  * Eyes make up for that; here the light arrives a little more from above than it really does.
@@ -27,21 +35,21 @@ let known = false;
 /** The beam of a rally car's lamps as a picture: a long narrow core, a wide spread to the sides, less light the closer the road is, almost none above the trees. */
 function beamPicture(): THREE.DataTexture {
   const n = 256, d = new Uint8Array(n * n * 4), half = Math.tan(BEAM); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
-    const x = Math.atan(((i + 0.5) / n * 2 - 1) * half) * 57.3, y = Math.atan(((j + 0.5) / n * 2 - 1) * half) * 57.3 + DIP, g = (v: number, s: number) => Math.exp(-((v / s) ** 2)), low = y < 0 ? (1 + (-y / 2.2) ** 1.45) ** -1 : 1, high = y > 0 ? Math.exp(-((y / 6.5) ** 1.6)) : 1;
-    const rim = Math.max(0, Math.min(1, (45 - Math.hypot(x, y)) / 24)), v = (0.72 * g(x, 10) + 0.24 * g(x, 25) + 0.08 * g(x, 46)) * low * high * rim * rim * (3 - 2 * rim) * (1 + 0.05 * Math.sin(x * 1.9) * Math.sin(y * 2.7 + 1)), k = (j * n + i) * 4, q = Math.round(255 * Math.min(1, v) ** (1 / 2.2)); d[k] = q; d[k + 1] = q; d[k + 2] = q; d[k + 3] = 255;
+    const x = Math.atan(((i + 0.5) / n * 2 - 1) * half) * 57.3, y = Math.atan(((j + 0.5) / n * 2 - 1) * half) * 57.3 + DIP, g = (v: number, s: number) => Math.exp(-((v / s) ** 2)), low = y < 0 ? (1 + (-y / 2.2) ** 1.45) ** -1 : 1, high = y > 0 ? Math.exp(-((y / 8.5) ** 1.6)) : 1;
+    const rim = Math.max(0, Math.min(1, (45 - Math.hypot(x, y)) / 24)), v = (0.72 * g(x, 10) + 0.27 * g(x, 26) + 0.14 * g(x, 48)) * low * high * rim * rim * (3 - 2 * rim) * (1 + 0.05 * Math.sin(x * 1.9) * Math.sin(y * 2.7 + 1)), k = (j * n + i) * 4, q = Math.round(255 * Math.min(1, v) ** (1 / 2.2)); d[k] = q; d[k + 1] = q; d[k + 2] = q; d[k + 3] = 255;
   } const t = new THREE.DataTexture(d as never, n, n, THREE.RGBAFormat, THREE.UnsignedByteType); t.colorSpace = THREE.SRGBColorSpace; t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t;
 }
 /** Half opening of the beam (radians), and how far it is tilted down (degrees). */
-const BEAM = 0.80, DIP = 1.3;
+const BEAM = 0.80, DIP = 1.3; /** Strength of the light the road throws back. */ const SPILL = 1600;
 
 /** Night: no sun, no sky light, only the car's own lamps, lamps beside the road, and stars. */
 export class Night {
-  readonly head = new Head(new THREE.Color(1, 0.91, 0.77), 0, 340, BEAM, 0.35, 1.6); private field: Field; readonly halos = new THREE.Group(); on = false; private aim = new THREE.Vector3(); private nose = new THREE.Vector3(0, 0.72, 2.25);
+  readonly head = new Head(new THREE.Color(1, 0.91, 0.77), 0, 340, BEAM, 0.35, 1.6); private field: Field; private spill = new Spill(0xffffff, 0); readonly halos = new THREE.Group(); on = false; private aim = new THREE.Vector3(); private nose = new THREE.Vector3(0, 0.72, 2.25);
   private spots: THREE.InstancedBufferAttribute; private halo: THREE.Mesh; private cones: THREE.Mesh;
   constructor(shadow: number) {
     const map = new THREE.DataTexture(new Uint8Array(SIZE * SIZE * 4) as never, SIZE, SIZE, THREE.RGBAFormat, THREE.UnsignedByteType); map.colorSpace = THREE.NoColorSpace; map.minFilter = map.magFilter = THREE.LinearFilter; map.needsUpdate = true; this.field = new Field(map);
-    if (!known) { known = true; for (const [L, n] of [[Field, FieldNode], [Head, HeadNode]] as unknown as [{ registerNode(n: unknown): void }, unknown][]) L.registerNode(n); }
-    const h = this.head, s = h.shadow; h.castShadow = true; h.map = beamPicture(); s.mapSize.set(shadow, shadow); s.camera.near = 0.4; s.camera.far = 90; s.bias = -0.0012; s.normalBias = 0.05; s.radius = 2; s.camera.layers.set(LAYER_NEAR); h.visible = this.field.visible = false; this.halos.visible = false;
+    if (!known) { known = true; for (const [L, n] of [[Field, FieldNode], [Head, HeadNode], [Spill, SpillNode]] as unknown as [{ registerNode(n: unknown): void }, unknown][]) L.registerNode(n); }
+    const h = this.head, s = h.shadow; h.castShadow = true; h.map = beamPicture(); s.mapSize.set(shadow, shadow); s.camera.near = 0.4; s.camera.far = 90; s.bias = -0.0012; s.normalBias = 0.05; s.radius = 2; s.camera.layers.set(LAYER_NEAR); h.visible = this.field.visible = this.spill.visible = false; this.halos.visible = false;
     // Glare around every lamp, seen from afar as a star of light
     const g = new THREE.InstancedBufferGeometry(), q = new THREE.PlaneGeometry(2, 2); g.index = q.index; g.setAttribute('position', q.attributes.position); g.setAttribute('uv', q.attributes.uv); this.spots = new THREE.InstancedBufferAttribute(new Float32Array(96 * 4), 4); g.setAttribute('spot', this.spots); g.instanceCount = 0;
     const m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }), a = attribute('spot', 'vec4') as N, right = vec3(cameraViewMatrix[0].x, cameraViewMatrix[1].x, cameraViewMatrix[2].x), up = vec3(cameraViewMatrix[0].y, cameraViewMatrix[1].y, cameraViewMatrix[2].y), flood = a.w, far = a.xyz.sub(cameraPosition).length(), size = mix(float(0.9), float(1.6), flood).add(far.mul(0.012)); m.positionNode = a.xyz.add(right.mul(positionGeometry.x).add(up.mul(positionGeometry.y)).mul(size));
@@ -50,8 +58,8 @@ export class Night {
     const cg = new THREE.CylinderGeometry(0.10, 3.1, 15, 24, 6, true); cg.translate(0, -7.5, 0); cg.rotateX(-Math.PI / 2 - 0.03); const cm = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false }), v = uv().y, near = smoothstep(1.0, 5, positionWorld.sub(cameraPosition).length()); cm.colorNode = vec4(vec3(1, 0.92, 0.80).mul(v.pow(3.2)).mul(U.beam).mul(near).mul(0.030), 1); this.cones = new THREE.Mesh(cg, cm); this.cones.frustumCulled = false; this.cones.renderOrder = 11; this.halos.add(this.cones);
   }
   /** Add to the scene once; `set` then switches between day and night. */
-  join(scene: THREE.Scene): void { scene.add(this.head, this.head.target, this.field, this.halos); }
-  set(on: boolean): void { this.on = on; this.head.visible = this.field.visible = this.halos.visible = on; if (!on) U.beam.value = 0; }
+  join(scene: THREE.Scene): void { scene.add(this.head, this.head.target, this.field, this.spill, this.halos); }
+  set(on: boolean): void { this.on = on; this.head.visible = this.field.visible = this.spill.visible = this.halos.visible = on; if (!on) U.beam.value = 0; }
   /** Where the lamps of the car on show are: the light comes from the middle between them. */
   wear(lamps: [number, number, number][]): void { const n = lamps.length; this.nose.set(0, lamps.reduce((a, l) => a + l[1], 0) / n + 0.06, Math.max(...lamps.map(l => l[2])) + 0.16); }
   /** Works out the light of all lamps along a stage. */
@@ -63,7 +71,7 @@ export class Night {
   }
   /** Follow the car. `lamps` 0 or 1: switched on. */
   update(body: THREE.Matrix4, lamps: number, inside: boolean): void {
-    if (!this.on) return; const h = this.head; h.position.copy(this.nose).applyMatrix4(body); this.aim.set(this.nose.x, this.nose.y - Math.tan(DIP / 57.3) * 20, this.nose.z + 20).applyMatrix4(body); h.target.position.copy(this.aim); h.updateMatrixWorld(true); h.target.updateMatrixWorld(true); h.intensity = lamps * 5200; this.field.intensity = 3.4; U.beam.value = lamps; this.cones.visible = lamps > 0 && !inside; this.cones.position.copy(h.position); this.cones.quaternion.setFromRotationMatrix(body);
+    if (!this.on) return; const h = this.head; h.position.copy(this.nose).applyMatrix4(body); this.aim.set(this.nose.x, this.nose.y - Math.tan(DIP / 57.3) * 20, this.nose.z + 20).applyMatrix4(body); h.target.position.copy(this.aim); h.updateMatrixWorld(true); h.target.updateMatrixWorld(true); h.intensity = lamps * 5200; this.field.intensity = 3.4; this.spill.intensity = lamps * SPILL; U.beam.value = lamps; this.cones.visible = lamps > 0 && !inside; this.cones.position.copy(h.position); this.cones.quaternion.setFromRotationMatrix(body);
   }
 }
 /** What the car's lamps throw on dust, snow and fog at a place: white ahead, red behind. Not blocked by anything. Zero by day. */

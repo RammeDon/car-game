@@ -3,11 +3,11 @@ import { CHUNK, CHUNKS, PLANT_KINDS, STRIDE, TREE_KINDS } from '../game/scatter.
 import { WORLD } from '../game/layout.ts';
 import { BASE, loadGLB, loadLevels, stack, tex } from './assets.ts';
 import { noiseAt } from './ground.ts';
-import { common, dither, heightAt, mapUV, type N, RoughMaterial, skyAt, toView, U, W } from './shared.ts';
+import { bundle, common, dither, heightAt, mapUV, type N, RoughMaterial, skyAt, toView, U, W } from './shared.ts';
 import { Cells } from './cells.ts';
 import { commandsAllowed, Flock, Herd } from './herd.ts';
 import { LAYER_FAR, LAYER_NEAR } from './sky.ts';
-import { attribute, cameraPosition, cos, cross, dFdx, dFdy, float, floor, Fn, fract, If, int, max, mix, normalize, normalGeometry, positionGeometry, sin, smoothstep, step, texture, uniformArray, uv, varying, vec2, vec3, vec4, vertexColor } from './tsl.ts';
+import { attribute, cameraPosition, cos, cross, dFdx, dFdy, float, floor, Fn, fract, If, int, max, mix, normalize, normalGeometry, positionGeometry, positionWorld, sin, smoothstep, step, texture, uniformArray, uv, varying, vec2, vec3, vec4, vertexColor } from './tsl.ts';
 
 /** Trees turn from meshes into pictures over this distance, where a picture has as many pixels as the screen shows. Long lenses push it out. */
 const FADE = { from: 39.5, to: 45 }, fadeU = common(new THREE.Vector2(FADE.from, FADE.to));
@@ -15,6 +15,15 @@ const FADE = { from: 39.5, to: 45 }, fadeU = common(new THREE.Vector2(FADE.from,
 /** Eight numbers per copy, as the materials read them: position + scale, cos, sin, tint, kind. */
 const ROW = 8;
 function rows(list: Float32Array): Float32Array<ArrayBuffer> { const n = list.length / STRIDE, r = new Float32Array(n * ROW); for (let i = 0; i < n; i++) { const o = i * STRIDE, q = i * ROW; r[q] = list[o]; r[q + 1] = list[o + 1]; r[q + 2] = list[o + 2]; r[q + 3] = list[o + 3]; r[q + 4] = Math.cos(list[o + 4]); r[q + 5] = Math.sin(list[o + 4]); r[q + 6] = list[o + 6]; r[q + 7] = list[o + 5]; } return r; }
+/** For trees the seventh number says three things more than their tint, in steps before the point: from which side the open sky shines in (64 directions, 16 strengths), and how open it is above (32 steps). */
+function toLight(R: Float32Array, sky: Uint8Array): void {
+  const n = Math.sqrt(sky.length), at = (x: number, z: number): number => sky[Math.max(0, Math.min(n - 1, Math.floor((z + WORLD / 2) / 2))) * n + Math.max(0, Math.min(n - 1, Math.floor((x + WORLD / 2) / 2)))] / 255;
+  for (let q = 0; q < R.length; q += ROW) { const x = R[q], z = R[q + 2], gx = at(x + 9, z) - at(x - 9, z) + at(x + 4, z) - at(x - 4, z), gz = at(x, z + 9) - at(x, z - 9) + at(x, z + 4) - at(x, z - 4), a = Math.round((Math.atan2(gz, gx) / (2 * Math.PI) + 1) * 64) % 64, s = Math.min(15, Math.round(Math.hypot(gx, gz) * 15)), o = Math.round((at(x, z) * 2 + at(x + 3, z) + at(x - 3, z) + at(x, z + 3) + at(x, z - 3)) / 6 * 31); R[q + 6] = Math.min(0.996, R[q + 6]) + a + 64 * s + 1024 * o; }
+}
+/** The same, taken apart: how open the sky is above a tree, and a flat arrow to where it is most open. */
+const lightOf = (): { open: N; side: N } => { const n = floor(ib().z).add(0.5), a = n.mod(64).floor().mul(Math.PI / 32), s = n.div(64).floor().mod(16).div(15); return { open: n.div(1024).floor().div(31), side: varying(vec3(a.cos(), 0, a.sin()).mul(s)) }; };
+/** A tree gets more light on the side of the road than on that of the forest. */
+const facing = (n: N, side: N): N => n.dot(side).mul(0.75).add(1).clamp(0.3, 1.6);
 /** A long list of copies that never changes, apart from single trees that are taken out of it. */
 class Fixed {
   readonly mesh: THREE.Mesh; private a: THREE.InstancedInterleavedBuffer;
@@ -26,18 +35,20 @@ class Fixed {
 const ia = (): N => attribute('ia', 'vec4'), ib = (): N => attribute('ib', 'vec4');
 const rotY = (p: N, b: N): N => vec3(p.x.mul(b.x).add(p.z.mul(b.y)), p.y, p.z.mul(b.x).sub(p.x.mul(b.y)));
 
-/** World position of a copy, bent by the wind. `flex` 0-1 comes from the vertex colours. */
-function place(flex: N, amount: number): N {
+/** Air the car drags along: what grows beside the road is pressed outwards and forwards as it rushes past, flutters behind it and comes to rest. `root`: where the plant stands. In metres for the most pliable tip. */
+const stirred = (root: N): N => { const q = U.carInv.mul(vec4(root, 1)).xyz.toVar(), side = q.x.abs().sub(1).max(0).div(2.2), k = side.mul(side).negate().exp().mul(smoothstep(2.5, -1, q.z)).mul(smoothstep(-16, -2, q.z)).mul(U.wake).toVar(), t = U.time.mul(21).add(root.x.mul(3)).add(root.z.mul(5)); return U.carNow.mul(vec4(q.x.sign().mul(t.sin().mul(0.45).add(0.75)), 0, t.mul(0.83).cos().mul(0.4).add(0.35), 0)).xyz.mul(k.mul(0.36)); };
+/** World position of a copy, bent by the wind. `flex` 0-1 comes from the vertex colours. `low`: small enough to be stirred by the car. */
+function place(flex: N, amount: number, low = false): N {
   const lean = leaning; return Fn(() => {
-    const a = ia(), b = ib(), p = rotY(positionGeometry, b).mul(a.w).toVar(), ph = b.z.mul(6.28).add(a.x.mul(0.07)).add(a.z.mul(0.05)), t = U.time;
+    const a = ia(), b = ib(), p = rotY(positionGeometry, b).mul(a.w).toVar(), ph = b.z.fract().mul(6.28).add(a.x.mul(0.07)).add(a.z.mul(0.05)), t = U.time;
     const gust = sin(t.mul(0.9).add(a.x.mul(0.045)).add(a.z.mul(0.03))).mul(0.5).add(0.75), sway = sin(t.mul(1.7).add(ph)).mul(0.6).add(sin(t.mul(4.3).add(ph.mul(2.3)).add(p.y.mul(1.3))).mul(0.35)).mul(gust);
-    const k = flex.mul(flex).mul(amount); return lean ? tip(p).add(a.xyz) : p.add(vec3(U.wind.x, 0, U.wind.y).mul(sway.mul(k))).add(a.xyz);
+    const k = flex.mul(flex).mul(amount); const at = p.add(vec3(U.wind.x, 0, U.wind.y).mul(sway.mul(k))).add(a.xyz); return lean ? tip(p).add(a.xyz) : low ? at.add(stirred(a.xyz).mul(flex.mul(flex))) : at;
   })();
 }
 /** Tip around the break, a hand above the ground, towards the direction of the fall. Set while the materials for fallen trees are made. */
 let leaning = false;
 const tip = (p: N, at = 0.16): N => { const c = attribute('ic', 'vec4'), k = vec3(c.y, 0, c.x.negate()), q = p.sub(vec3(0, at, 0)), cs = cos(c.z), sn = sin(c.z), r = q.mul(cs).add(cross(k, q).mul(sn)).add(k.mul(k.dot(q)).mul(cs.oneMinus())).add(vec3(0, at, 0)); return at > 0 ? p.y.lessThan(at).select(p, r) : r; };
-const worldNormal = (): N => varying(leaning ? tip(rotY(normalGeometry, ib()), 0) : rotY(normalGeometry, ib()));
+const facingRaw = (): N => leaning ? tip(rotY(normalGeometry, ib()), 0) : rotY(normalGeometry, ib()), worldNormal = (): N => varying(facingRaw());
 
 /**
  * Alpha cut-off for needles. Far away a texture averages needles and gaps to one value, and a fixed cut-off turns whole twigs
@@ -55,26 +66,33 @@ const SNOW = vec3(0.76, 0.82, 0.90);
 const snowlit = (ao: N, white: N): N => mix(ao, ao.mul(0.45).add(0.50), white);
 const snowOn = (up: N, wp: N): N => Fn(() => { const s = float(0).toVar(); If(U.frost.x.add(U.frost.y).greaterThan(0), () => { s.assign(mix(U.frost.x, U.frost.y, smoothstep(U.snowline.sub(80), U.snowline.add(30), wp.y)).mul(smoothstep(-0.10, 0.62, up.add(noiseAt(wp.xz.mul(0.23).add(wp.y.mul(0.31))).x.sub(0.5).mul(1.1)))).clamp(0, 1)); }); return s; })();
 /** Light that shines through leaves and needles when looking towards the sun. */
-function through(color: N, wp: N, amount: number, open: N = skyAt(wp.xz)): N {
-  const v = normalize(wp.sub(cameraPosition)), f = v.dot(U.sunDir).max(0).pow(3); return color.mul(U.sunColor).mul(f.mul(amount * 0.42)).mul(open.pow(1.4)).min(vec3(1.4));
-}
+const backlit = (wp: N, amount: number, open: N): N => normalize(wp.sub(cameraPosition)).dot(U.sunDir).max(0).pow(3).mul(amount * 0.42).mul(open.pow(1.4));
+/** `gleam`: how much of it, from `backlit` at the corners. It changes too little across a twig to ask at every pixel. */
+const through = (color: N, gleam: N): N => color.mul(U.sunColor).mul(gleam).min(vec3(1.4));
 
 /** Bare larch twigs keep their own brown and yellow. */
 /** How much light of the sky reaches the branches at a place: deep in the forest still about a quarter, or near trees in the shade turn into black shapes. */
-const under = (open: N): N => open.pow(1.15).mul(0.78).add(0.27);
+const under = (open: N): N => open.pow(1.15).mul(0.82).add(0.18);
+/** Trees standing together: the tops reach the open sky, down among the trunks it gets dark, the more so the denser they stand. `h`: 0 at the ground, 1 at the top. `sky`: how much of it is seen up there, `foot`: the light that leaves, also between the trunks. Asked at the corners. */
+const amid = (open: N, h: N): { up: N; sky: N; foot: N } => { const up = h.mul(h), sky = mix(open, float(0.95), up); return { up, sky, foot: under(sky).mul(mix(mix(float(0.5), float(1), smoothstep(0, 0.35, h)), float(1), open)) }; };
+/** Height of every kind of tree in metres, set when their models have arrived. */ let heights: number[] = [];
 /** The same open sky, asked at the corners of something small instead of at each of its pixels. */
 const skyOver = (xz: N, level: number): N => varying(texture(W.skyTex, mapUV(xz)).level(level).r);
+/** Through a long lens a single blade right in front of it would fill the picture: what stands within the first metres is left out there, the more so the longer the lens. Nothing with the usual one. */
+const before = (d: N): N => { const near = float(1).div(U.lens).sub(1).mul(1.8).toVar(); return smoothstep(near.add(0.02), near.mul(0.6), d).mul(step(0.05, near)); };
+const openAt = (level: number): N => texture(W.skyTex, mapUV(ia().xz)).level(level).r;
 const BARE = (tint: N): N => mix(vec3(0.42, 0.42, 0.37), vec3(0.58, 0.54, 0.41), tint);
 function treeMaterials(kind: 'fir' | 'spruce' | 'larch', t: Record<string, THREE.Texture>, fade: boolean): { wood: THREE.Material; leaf: THREE.Material } {
-  const vc = vertexColor(), wood = new RoughMaterial(), leaf = Object.assign(new RoughMaterial({ side: THREE.DoubleSide }), { leafy: true }), dist = varying(ia().xyz.sub(cameraPosition).length());
+  const vc = vertexColor(), wood = Object.assign(new RoughMaterial(), { leafy: true }), leaf = Object.assign(new RoughMaterial({ side: THREE.DoubleSide }), { leafy: true }), dist = varying(ia().xyz.sub(cameraPosition).length());
   const cut = fade ? dither().greaterThan(smoothstep(fadeU.x, fadeU.y, dist)) : float(1).greaterThan(0.5);
   wood.positionNode = place(vc.y.mul(0.5), 0.20); const bark = texture(t.bark, uv()), wp = varying(place(vc.y.mul(0.5), 0));
   // Moss creeps up the shady side
-  const wn = worldNormal(), moss = smoothstep(0.45, 0.75, noiseAt(wp.xz.mul(0.31).add(wp.y.mul(0.23))).x.add(wn.z.mul(-0.12))).mul(smoothstep(4.5, 0.2, wp.y.sub(varying(ia().y)))).mul(0.75);
-  wood.colorNode = vec4(mix(mix(bark.xyz.mul(vec3(0.92, 0.86, 0.78)), vec3(0.075, 0.095, 0.022), moss), SNOW, snowOn(wn.y.sub(0.45), wp).mul(0.9)), 1); wood.normalNode = toView(wn); wood.roughnessNode = float(0.9); wood.aoNode = vc.x.mul(skyAt(wp.xz)).mul(U.ambient); if (fade) wood.maskNode = cut;
-  leaf.positionNode = place(vc.y, 0.34); const c = texture(t[kind + '_twig'], uv()), tint = varying(ib().z), wl = varying(place(vc.y, 0)), age = vc.z;
+  const tall = uniformArray(heights, 'float').element(int(ib().w.add(0.5))).mul(ia().w), wn = worldNormal(), moss = smoothstep(0.45, 0.75, noiseAt(wp.xz.mul(0.31).add(wp.y.mul(0.23))).x.add(wn.z.mul(-0.12))).mul(smoothstep(4.5, 0.2, wp.y.sub(varying(ia().y)))).mul(0.75);
+  wood.colorNode = vec4(mix(mix(bark.xyz.mul(vec3(0.92, 0.86, 0.78)), vec3(0.075, 0.095, 0.022), moss), SNOW, snowOn(wn.y.sub(0.45), wp).mul(0.9)), 1); // Ridges of the bark, up close
+  { const q = uv(), dx = dFdx(q), dy = dFdy(q), n = normalize(wn).toVar(); wood.normalNode = toView(Fn(() => { const o = n.toVar(); If(dist.lessThan(20), () => { const d = texture(t.bark_n, q).grad(dx, dy).xy.sub(0.5).mul(2).mul(smoothstep(20, 14, dist)).toVar(), side = normalize(cross(vec3(0.02, 1, 0.01), n)).toVar(); o.addAssign(side.mul(d.x).add(cross(n, side).mul(d.y)).mul(1.15)); }); return o; })()); } wood.roughnessNode = float(0.9); const sun = lightOf(); { const s = amid(sun.open, place(vc.y.mul(0.5), 0).y.sub(ia().y).div(tall).clamp(0, 1)); wood.aoNode = vc.x.mul(varying(s.foot)).mul(facing(wn, sun.side)).mul(U.ambient); } if (fade) wood.maskNode = cut;
+  leaf.positionNode = place(vc.y, 0.34); const c = texture(t[kind + '_twig'], uv()), wl = varying(place(vc.y, 0)), age = vc.z, l0 = amid(sun.open, place(vc.y, 0).y.sub(ia().y).div(tall).clamp(0, 1)), [tint, gleam, up, foot] = bundle(ib().z.fract(), backlit(place(vc.y, 0), 0.60, l0.sky), l0.up, l0.foot);
   const full = c.xyz.mul(kind === 'larch' ? BARE(tint) : mix(vec3(0.36, 0.45, 0.44), vec3(0.54, 0.55, 0.42), tint)).mul(kind === 'fir' ? 1.05 : 0.95).mul(mix(float(0.75), float(1.12), age)).mul(vc.x.mul(0.62).add(0.38)), dapple = smoothstep(0.36, 0.62, noiseAt(vec2(wl.x.add(wl.z.mul(0.6)).mul(0.83), wl.y.add(wl.z.mul(0.35)).mul(0.71))).x).mul(0.62).add(0.46), col = (kind === 'larch' ? full : olive(full)).mul(dapple).toVar();
-  const white = snowOn(worldNormal().y.abs().mul(0.9).sub(0.12), wl).toVar(), open = skyAt(wl.xz).toVar(); leaf.colorNode = vec4(mix(col, SNOW, white), 1);  leaf.normalNode = toView(normalize(worldNormal())); leaf.roughnessNode = float(0.72); leaf.aoNode = snowlit(vc.x.mul(vc.x.mul(0.4).add(0.6)).mul(0.82).add(0.18).mul(under(open)), white).mul(U.ambient); leaf.emissiveNode = through(col, wl, 0.60, open).mul(vc.x).mul(white.oneMinus()); leaf.maskNode = cut.and(c.w.greaterThan(cutoff(uv(), vec2(2048, 2048))));
+  const white = snowOn(worldNormal().y.abs().mul(0.9).sub(0.12), wl).toVar(); leaf.colorNode = vec4(mix(col, SNOW, white), 1);  leaf.normalNode = toView(worldNormal()); leaf.corner = normalize(facingRaw()); leaf.roughnessNode = float(0.72); leaf.aoNode = snowlit(mix(vc.x.mul(vc.x.mul(0.4).add(0.6)).mul(0.82).add(0.18), vc.x.mul(0.45).add(0.55), up).mul(foot).mul(facing(worldNormal(), sun.side)), white).mul(U.ambient); leaf.emissiveNode = through(col, gleam).mul(vc.x).mul(white.oneMinus()); leaf.maskNode = cut.and(c.w.greaterThan(cutoff(uv(), vec2(2048, 2048))));
   return { wood, leaf };
 }
 
@@ -106,34 +124,33 @@ function impostorMaterial(alb: THREE.Texture, nor: THREE.Texture, meta: Record<s
   const pos = Fn(() => { const h = g.y.mul(size.y).sub(size.z.mul(0.02)), p = a.xyz.add(right.mul(g.x.mul(size.x)).add(vec3(0, 1, 0).mul(h)).mul(a.w)).toVar(); const keep = forShadow ? float(1) : step(fadeU.x.sub(3), d); return mix(a.xyz.sub(vec3(0, 50, 0)), p, keep); })();
   m.positionNode = pos; const u = varying(vec2(view.add(g.x.add(0.5).mul(0.996).add(0.002)).div(8), kind.add(g.y.oneMinus().mul(0.996).add(0.002)).div(rows))), c = texture(alb, u).bias(-0.35);
   if (forShadow) { m.colorNode = vec4(0, 0, 0, c.w); m.alphaTest = 0.4; return m; }
-  if (sun) m.sunShare = varying(sun(pos)); // one answer per corner: tops in the sun, feet in the shade
   const n = texture(nor, u).xyz.toVar(), nx = n.x.sub(0.5).mul(2), ny = n.y.sub(0.5).mul(2), nz = float(1).sub(nx.mul(nx)).sub(ny.mul(ny)).max(0.05).sqrt(), vr = varying(right), vf = varying(flat), wn = vr.mul(nx).add(vec3(0, ny, 0)).add(vf.mul(nz));
-  const tint = varying(b.z), wp = varying(pos), open = skyOver(pos.xz, 1), bare = varying(step(11.5, kind)), col = c.xyz.mul(mix(mix(vec3(0.36, 0.45, 0.44), vec3(0.54, 0.55, 0.42), tint), BARE(tint), bare)).toVar(), vd = varying(d);
+  const light = lightOf(), s0 = amid(light.open, g.y.mul(size.y).sub(size.z.mul(0.02)).div(size.z).clamp(0, 1)), [tint, bare, vd, gleam, up, foot, share] = bundle(b.z.fract(), step(11.5, kind), d, backlit(pos, 0.58, s0.sky), s0.up, s0.foot, ...(sun ? [sun(pos)] : [])), wp = positionWorld, col = c.xyz.mul(mix(mix(vec3(0.36, 0.45, 0.44), vec3(0.54, 0.55, 0.42), tint), BARE(tint), bare)).toVar(); if (sun) m.sunShare = share; // one answer per corner: tops in the sun, feet in the shade
   // The cut-off varies with noise fixed to the tree, which breaks up solid outlines. Noise fixed to the screen would leave dots against the sky
-  const white = snowOn(wn.y.sub(0.02), wp).mul(n.z.mul(0.5).add(0.5)).toVar(); const deep = smoothstep(0.02, 0.42, n.z).mul(0.62).add(0.38); m.colorNode = vec4(mix(mix(olive(col), col, bare), SNOW, white).mul(mix(deep, deep.mul(0.35).add(0.65), white)), 1); m.maskNode = dither().lessThan(smoothstep(fadeU.x, fadeU.y, vd)).and(c.w.greaterThan(cutoff(u, vec2(2048, 512 * rows)))); m.normalNode = toView(normalize(wn)); m.roughnessNode = float(0.8); m.aoNode = snowlit(n.z.mul(0.88).add(0.12).mul(under(open)), white).mul(U.ambient); m.emissiveNode = through(col, wp, 0.58, open).mul(n.z).mul(white.oneMinus()); return m;
+  const white = snowOn(wn.y.sub(0.02), wp).mul(n.z.mul(0.5).add(0.5)).toVar(); const deep0 = smoothstep(0.02, 0.42, n.z).mul(0.62).add(0.38), deep = mix(deep0, deep0.sqrt(), up).toVar(); m.colorNode = vec4(mix(mix(olive(col), col, bare), SNOW, white).mul(mix(deep, deep.mul(0.35).add(0.65), white)), 1); m.maskNode = dither().lessThan(smoothstep(fadeU.x, fadeU.y, vd)).and(c.w.greaterThan(cutoff(u, vec2(2048, 512 * rows)))); m.normalNode = toView(wn); m.roughnessNode = float(0.8); m.aoNode = snowlit(mix(n.z.mul(0.88).add(0.12), n.z.mul(0.45).add(0.55), up).mul(foot).mul(facing(wn, light.side)), white).mul(U.ambient); m.emissiveNode = through(col, gleam).mul(n.z).mul(white.oneMinus()); return m;
 }
 
 function cardMaterial(alb: THREE.Texture, nor: THREE.Texture): THREE.MeshStandardNodeMaterial {
   const m = Object.assign(new RoughMaterial({ side: THREE.DoubleSide }), { leafy: true }), b = ib(), k = b.w, cell = varying(vec2(k.mod(4), k.div(4).floor())), u = vec2(uv().x.mul(0.99).add(0.005), uv().y.oneMinus().mul(0.99).add(0.005)), c = texture(alb, cell.add(u).div(vec2(4, 2)));
   const h = uv().y, wp = varying(place(h, 0)), d = varying(ia().xyz.sub(cameraPosition).length()); m.positionNode = Fn(() => { const q = place(h, 0.12).toVar(); return vec3(q.x, q.y.add(heightAt(q.xz).sub(ia().y).sub(0.03)), q.z); })(); // the foot follows the slope
   const n = texture(nor, cell.add(u).div(vec2(4, 2))), wn = varying(rotY(normalGeometry, b)); m.colorNode = vec4(c.xyz.mul(mix(vec3(0.54, 0.60, 0.51), vec3(0.76, 0.70, 0.58), varying(b.z))), c.w.mul(smoothstep(-0.02, 0.20, h.add(noiseAt(wp.xz.mul(0.7).add(uv().x.mul(0.35))).x.sub(0.5).mul(0.35))))); m.alphaTest = 0.35;
-  const open = skyOver(ia().xz, 0); m.maskNode = dither().lessThan(smoothstep(23.5, 25.5, d).mul(smoothstep(135, 122, d))); m.normalNode = toView(normalize(vec3(wn.x.mul(0.3).add(n.x.sub(0.5).mul(0.8)), 1, wn.z.mul(0.3)))); m.roughnessNode = float(0.85); m.aoNode = n.z.mul(open).mul(U.ambient); m.emissiveNode = through(c.xyz, wp, 0.7, open).mul(h); return m;
+  const open = skyOver(ia().xz, 0); m.maskNode = dither().lessThan(smoothstep(23.5, 25.5, d).mul(smoothstep(135, 122, d))); m.normalNode = toView(vec3(wn.x.mul(0.3).add(n.x.sub(0.5).mul(0.8)), 1, wn.z.mul(0.3))); m.roughnessNode = float(0.85); m.aoNode = n.z.mul(open).mul(h.mul(0.6).add(0.4)).mul(U.ambient); /* dark down between the blades */ m.emissiveNode = through(c.xyz, varying(backlit(place(h, 0), 0.7, openAt(0)))).mul(h); return m;
 }
 
 function grassMaterial(): THREE.MeshStandardNodeMaterial {
-  const m = Object.assign(new RoughMaterial({ side: THREE.DoubleSide }), { leafy: true }), vc = vertexColor(), b = ib(), wp = varying(place(vc.w, 0)), d = varying(ia().xyz.sub(cameraPosition).length()); m.positionNode = place(vc.w, 0.13);
+  const m = Object.assign(new RoughMaterial({ side: THREE.DoubleSide }), { leafy: true }), vc = vertexColor(), b = ib(), wp = varying(place(vc.w, 0)), d = varying(ia().xyz.sub(cameraPosition).length()); m.positionNode = place(vc.w, 0.13, true);
   const green = vc.xyz.mul(mix(vec3(0.55, 0.60, 0.50), vec3(0.77, 0.70, 0.58), varying(b.z))), col = mix(green, vec3(green.dot(vec3(0.3, 0.6, 0.1))).mul(vec3(1.55, 1.18, 0.66)), U.frost.y.min(1).mul(0.85)).toVar(); // dead and yellow in winter
-  m.colorNode = vec4(col, 1); m.maskNode = dither().greaterThan(smoothstep(23.5, 25.5, d)); m.normalNode = toView(normalize(worldNormal().mul(vec3(0.7, 1, 0.7)).add(vec3(0, 0.6, 0)))); m.roughnessNode = float(0.62); const open = skyAt(wp.xz).toVar(); m.aoNode = vc.w.mul(0.75).add(0.25).mul(open).mul(U.ambient); m.emissiveNode = through(col, wp, 0.9, open).mul(vc.w); return m;
+  m.colorNode = vec4(col, 1); m.maskNode = dither().greaterThan(smoothstep(23.5, 25.5, d).max(before(d))); m.normalNode = toView(worldNormal().mul(vec3(0.7, 1, 0.7)).add(vec3(0, 0.6, 0))); m.corner = normalize(facingRaw().mul(vec3(0.7, 1, 0.7)).add(vec3(0, 0.6, 0))); m.roughnessNode = float(0.62); const open = skyOver(ia().xz, 0); m.aoNode = vc.w.mul(0.75).add(0.25).mul(open).mul(U.ambient); m.emissiveNode = through(col, varying(backlit(place(vc.w, 0), 0.9, openAt(0)))).mul(vc.w); return m;
 }
 function leafyMaterial(map: THREE.Texture, tint: N, flex: number): THREE.MeshStandardNodeMaterial {
-  const m = Object.assign(new RoughMaterial({ side: THREE.DoubleSide }), { leafy: true }), vc = vertexColor(), wp = varying(place(vc.y, 0)), c = texture(map, uv()).xyz.mul(tint).toVar(), d = varying(ia().xyz.sub(cameraPosition).length()); m.positionNode = place(vc.y, flex);
-  m.colorNode = vec4(c, 1); m.maskNode = dither().greaterThan(smoothstep(23.5, 25.5, d)); m.normalNode = toView(normalize(worldNormal().add(vec3(0, 0.5, 0)))); m.roughnessNode = float(0.6); const open = skyAt(wp.xz).toVar(); m.aoNode = vc.x.mul(open).mul(U.ambient); m.emissiveNode = through(c, wp, 0.7, open).mul(vc.x); return m;
+  const m = Object.assign(new RoughMaterial({ side: THREE.DoubleSide }), { leafy: true }), vc = vertexColor(), wp = varying(place(vc.y, 0)), c = texture(map, uv()).xyz.mul(tint).toVar(), d = varying(ia().xyz.sub(cameraPosition).length()); m.positionNode = place(vc.y, flex, true);
+  m.colorNode = vec4(c, 1); m.maskNode = dither().greaterThan(smoothstep(23.5, 25.5, d).max(before(d))); m.normalNode = toView(worldNormal().add(vec3(0, 0.5, 0))); m.corner = normalize(facingRaw().add(vec3(0, 0.5, 0))); m.roughnessNode = float(0.6); const open = skyOver(ia().xz, 0); m.aoNode = vc.x.mul(open).mul(U.ambient); m.emissiveNode = through(c, varying(backlit(place(vc.y, 0), 0.7, openAt(0)))).mul(vc.x); return m;
 }
 /** Rocks, stumps, logs and branches, all with one material: which layer of the picture they show, and how much moss they carry. */
 const SOLID: [string, number][] = [['rock1', 0.85], ['rock2', 0.85], ['stump1', 0.55], ['stump2', 0.55], ['log1', 0.55], ['log2', 0.55], ['branch', 0.2]], solidOf = (k: string): number => SOLID.findIndex(([n]) => k.split('_')[0] === n);
 function solidMaterial(maps: THREE.DataArrayTexture): THREE.MeshStandardNodeMaterial {
-  const look = varying(uniformArray(PLANT_KINDS.map(k => new THREE.Vector2(Math.max(0, solidOf(k)), SOLID[solidOf(k)]?.[1] ?? 0)), 'vec2').element(int(ib().w.add(0.5)))), mossy = look.y, m = new RoughMaterial(), vc = vertexColor(), wp = varying(place(float(0), 0)), wn = worldNormal(); m.positionNode = place(float(0), 0);
-  const moss = smoothstep(0.45, 0.72, wn.y.mul(0.55).add(noiseAt(wp.xz.mul(0.55)).x.mul(0.6)).sub(0.12)).mul(mossy); const winter = U.frost.y.min(1); m.colorNode = vec4(mix(mix(texture(maps, uv()).depth(int(look.x.add(0.5))).xyz, vec3(0.085, 0.10, 0.025).mul(noiseAt(wp.xz.mul(2.1)).y.add(0.5)), moss.mul(winter.oneMinus())), SNOW, snowOn(wn.y.sub(0.35), wp)), 1); m.normalNode = toView(normalize(wn)); m.roughnessNode = float(0.88); m.aoNode = vc.x.mul(skyAt(wp.xz)).mul(U.ambient); return m;
+  const look = varying(uniformArray(PLANT_KINDS.map(k => new THREE.Vector2(Math.max(0, solidOf(k)), SOLID[solidOf(k)]?.[1] ?? 0)), 'vec2').element(int(ib().w.add(0.5)))), mossy = look.y, m = Object.assign(new RoughMaterial(), { airy: true }), vc = vertexColor(), wp = varying(place(float(0), 0)), wn = worldNormal(); m.positionNode = place(float(0), 0);
+  const moss = smoothstep(0.45, 0.72, wn.y.mul(0.55).add(noiseAt(wp.xz.mul(0.55)).x.mul(0.6)).sub(0.12)).mul(mossy); const winter = U.frost.y.min(1); m.colorNode = vec4(mix(mix(texture(maps, uv()).depth(int(look.x.add(0.5))).xyz, vec3(0.085, 0.10, 0.025).mul(noiseAt(wp.xz.mul(2.1)).y.add(0.5)), moss.mul(winter.oneMinus())), SNOW, snowOn(wn.y.sub(0.35), wp)), 1); m.normalNode = toView(wn); m.corner = normalize(facingRaw()); m.roughnessNode = float(0.88); m.aoNode = vc.x.mul(skyOver(ia().xz, 0)).mul(U.ambient); return m;
 }
 
 function quad(crossed: number, w = 1): THREE.BufferGeometry {
@@ -167,9 +184,9 @@ export class Vegetation {
   set warm(on: boolean) { Herd.warm = on; this.stale = true; }
   /** `imp`: the pictures of all trees. The reflections of the car are made of them as well, so they are there already. `sun`: share of the sun at the corners of a card, where the graphics card can say that. */
   async load(imp: THREE.Texture, sun: ((p: N) => N) | null): Promise<void> {
-    const names = ['trees/bark.jpg', 'trees/fir_twig.webp', 'trees/spruce_twig.webp', 'trees/larch_twig.webp', 'props/fern.jpg', 'props/shrub.jpg'];
-    const [solids, less, fir, spruce, tall, larch, props, meta, impN, cards, cardsN, ...maps] = await Promise.all([stack(SOLID.map(([n]) => `props/${n}.jpg`), 1024, 'solids'), loadLevels(), loadGLB('trees/fir.glb'), loadGLB('trees/spruce.glb'), loadGLB('trees/tall.glb'), loadGLB('trees/larch.glb'), loadGLB('props/props.glb'), fetch(BASE + 'trees/imp.json').then(r => r.json()), tex('trees/imp_n.webp', false, false), tex('props/cards.webp', true, false), tex('props/cards_n.webp', false, false), ...names.map(n => tex(n, true))]);
-    const T: Record<string, THREE.Texture> = {}; names.forEach((n, i) => { T[n.replace(/.*\//, '').replace(/\..*/, '')] = maps[i] as THREE.Texture; });
+    const names = ['trees/bark.jpg', 'trees/fir_twig.webp', 'trees/spruce_twig.webp', 'trees/larch_twig.webp', 'props/fern.jpg', 'props/shrub.jpg', 'trees/bark_n.jpg'];
+    const [solids, less, fir, spruce, tall, larch, props, meta, impN, cards, cardsN, ...maps] = await Promise.all([stack(SOLID.map(([n]) => `props/${n}.jpg`), 1024, 'solids'), loadLevels(), loadGLB('trees/fir.glb'), loadGLB('trees/spruce.glb'), loadGLB('trees/tall.glb'), loadGLB('trees/larch.glb'), loadGLB('props/props.glb'), fetch(BASE + 'trees/imp.json').then(r => r.json()), tex('trees/imp_n.webp', false, false), tex('props/cards.webp', true, false), tex('props/cards_n.webp', false, false), ...names.map(n => tex(n, !n.endsWith('_n.jpg')))]);
+    heights = TREE_KINDS.map(k => (meta as Record<string, ImpMeta>)[k]?.H ?? 15); const T: Record<string, THREE.Texture> = {}; names.forEach((n, i) => { T[n.replace(/.*\//, '').replace(/\..*/, '')] = maps[i] as THREE.Texture; });
     // Bark is the same for all, needles come in three kinds
     const src = { fir, spruce, tall, larch }, geo = (kind: keyof typeof src, l: string, L: number, p: string): THREE.BufferGeometry => src[kind].get(`${kind}_${l}_L${L}_${p}`)!.geometry, twigs: { look: 'fir' | 'spruce' | 'larch'; list: THREE.BufferGeometry[]; names: string[] }[] = [{ look: 'fir', list: [], names: [] }, { look: 'spruce', list: [], names: [] }, { look: 'larch', list: [], names: [] }], woods: { list: THREE.BufferGeometry[]; names: string[] } = { list: [], names: [] };
     for (const kind of ['fir', 'spruce', 'tall', 'larch'] as const) for (const l of 'abc') { const t = kind === 'fir' ? 0 : kind === 'larch' ? 2 : 1; this.kinds[TREE_KINDS.indexOf(`${kind}_${l}`)] = { wood: [], leaves: t, leaf: [] }; for (const [set, p] of [[woods, 'wood'], [twigs[t], 'leaf']] as const) { set.list.push(geo(kind, l, 0, p), geo(kind, l, 1, p)); set.names.push(`${kind}_${l}`); } }
@@ -188,7 +205,7 @@ export class Vegetation {
   /** Every tree of a stage as a picture, and once more facing the sun for the far shadow map. In place of the stage before. */
   plant(): void {
     this.spots.clear(); this.down.clear(); this.stale = true; for (const m of [...this.far.children, ...(this.sunward ? [this.sunward] : [])] as THREE.Mesh[]) { m.removeFromParent(); m.geometry.dispose(); }
-    const all = W.scatter.trees, n = all.length / STRIDE, [farMat, sunMat] = this.farMats, R = rows(all), sh = new Fixed(cutCard(), sunMat, R.slice()); this.sunward = sh.mesh; this.treeRows = R; const P = W.scatter.plants; this.plantRows = rows(P);
+    const all = W.scatter.trees, n = all.length / STRIDE, [farMat, sunMat] = this.farMats, R = rows(all); toLight(R, W.scatter.sky); const sh = new Fixed(cutCard(), sunMat, R.slice()); this.sunward = sh.mesh; this.treeRows = R; const P = W.scatter.plants; this.plantRows = rows(P);
     { const C = this.cardRows = this.plantRows.slice(); for (let i = 0; i < P.length / STRIDE; i++) { const k = P[i * STRIDE + 5]; if (k >= 12) continue; const v = CARD_OF[k][i & 1]; C[i * ROW + 3] *= CARD_W[v] * (k === 3 ? 0.42 : k > 3 ? 0.95 : 0.9); C[i * ROW + 7] = v; }
       const S = W.scatter.plantStart, list: number[] = [], start = [0]; for (let q = 0; q < S.length - 1; q++) { for (let i = S[q]; i < S[q + 1]; i++) if (P[i * STRIDE + 5] >= 12) list.push(i); start.push(list.length); } this.big = Uint32Array.from(list); this.bigStart = Uint32Array.from(start);
       this.meadow?.dispose(); this.meadow = null; if (commandsAllowed()) { const own: number[] = []; for (let i = 0; i < P.length / STRIDE; i++) { const k = P[i * STRIDE + 5]; if (k < 12 && (i % 5 < 2 || k > 3)) for (let q = 0; q < ROW; q++) own.push(C[i * ROW + q]); } if (own.length) { this.meadow = new Cells(quad(2), this.cardMat, Float32Array.from(own), 0, 1, () => 1.2, 32, 136); this.meadow.mesh.renderOrder = 3; this.group.add(this.meadow.mesh); } } }

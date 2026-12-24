@@ -33,10 +33,11 @@ import type { Vehicle } from '../physics/vehicle.ts';
 import { Post } from './post.ts';
 import { glow, type Lamp, Roadside } from './roadside.ts';
 import { Governor, type Limits } from './governor.ts';
-import { hazeAmount, hazeColor, type RoughMaterial, setWorld, U } from './shared.ts';
-import { StageShadowNode } from './sky.ts';
+import { NOISE } from './carskin.ts';
+import { hazeAmount, hazeColor, type N, RoughMaterial, setWorld, U } from './shared.ts';
+import { StageShadowNode, Sun } from './sky.ts';
 import { Streaks } from './streaks.ts';
-import { cameraPosition, float, fog, normalize, positionWorld, texture } from './tsl.ts';
+import { cameraPosition, float, Fn, mix, normalize, output, positionWorld, texture, varying, vec4 } from './tsl.ts';
 import { Pebbles } from './pebbles.ts';
 import { Vegetation } from './vegetation.ts';
 
@@ -64,12 +65,12 @@ export class View {
   /** Graphics, light and the car: enough for the garage. `car` only lends its measurements. */
   async prepare(car: Vehicle, progress: Progress): Promise<void> {
     const R = this.renderer; await R.init(); allowCommands(this.backend === 'WebGPU'); giveSlowly(this.backend === 'WebGPU' ? R : null); await packOn(this.backend === 'WebGPU' ? R : null); if (this.backend === 'WebGPU') this.parcel = new Parcel((R.backend as unknown as { device: { queue: ConstructorParameters<typeof Parcel>[0] } }).device.queue, [(globalThis as unknown as Record<string, { prototype: { destroy(): void } }>).GPUTexture.prototype, (globalThis as unknown as Record<string, { prototype: { destroy(): void } }>).GPUBuffer.prototype]); progress('graphics', 0.4); const [sky, impTex] = await Promise.all([this.skyOf('forest'), tex('trees/imp.webp', true, false, 'small')]); this.sky = sky; this.world = blankWorld(); setWorld(this.world, sky); setNoise(noiseTexture()); this.car = new CarModel(); /* its skin reads the noise */
-    const S = this.scene; S.environment = sky.texture; S.environmentIntensity = 1; const dir = normalize(positionWorld.sub(cameraPosition)); this.heaven = new Dome(sky.texture); this.dome = this.heaven.mesh; S.add(this.dome); S.fogNode = fog(hazeColor(dir), hazeAmount(positionWorld)) as never;
+    const S = this.scene; S.environment = sky.texture; RoughMaterial.under(sky.texture); S.environmentIntensity = 1; this.heaven = new Dome(sky.texture); this.heaven.show(sky.texture, LANDS.forest); this.dome = this.heaven.mesh; S.add(this.dome); S.fogNode = Fn((b: N) => { const air = (): N => vec4(hazeColor(normalize(positionWorld.sub(cameraPosition))), hazeAmount(positionWorld)); /* across a twig, the card of a tree or a cell of the ground the air hardly changes: there its corners are enough */ const a = b.material.airy || b.material.leafy ? varying(air()) : air().toVar(); return vec4(mix(output.xyz, a.xyz, a.w), output.w); })() as never;
     // Sun: warm, softened by the mist
-    const e = (sky.haze.r + sky.haze.g + sky.haze.b) / 3, sun = this.sun = new THREE.DirectionalLight(sky.sunColor.clone(), e * LANDS.forest.sun); U.sunColor.value.copy(sky.sunColor).multiplyScalar(e * 1.35); sun.position.copy(sky.sun).multiplyScalar(100); sun.castShadow = true;
+    const e = (sky.haze.r + sky.haze.g + sky.haze.b) / 3, sun = this.sun = new Sun(sky.sunColor.clone(), e * LANDS.forest.sun); U.sunColor.value.copy(sky.sunColor).multiplyScalar(e * 1.35); sun.position.copy(sky.sun).multiplyScalar(100); sun.castShadow = true;
     this.shadows = new StageShadowNode(sun, U.sunDir.value, this.opt.shadow); (sun.shadow as unknown as { shadowNode: unknown }).shadowNode = this.shadows; S.add(sun, sun.target);
     this.impTex = impTex; surround(R, sky, impTex, LANDS.forest); await Promise.all([this.loadCar(car).then(() => progress('car', 1)), this.withGarage ? this.garage.load(R).then(() => progress('garage', 1)) : null]);
-    this.effects = new Effects(this.ground); this.flames = new Flames(this.ground, (x, y, z, vx, vy, vz, a) => this.effects.puff(x, y, z, vx, vy, vz, a)); this.crew.add(this.effects.group, this.flames.group); S.add(this.crew); this.streaks = new Streaks(); this.wear(); S.add(this.streaks.group, this.ghost.root); this.night = new Night(this.opt.shadow.near / 2); this.night.join(S); this.night.wear(this.car.shape.headlamps); this.mirror = new Mirror(R);
+    this.effects = new Effects(this.ground, this.backend === 'WebGPU' ? p => this.shadows.cornerLight(p) : null); this.flames = new Flames(this.ground, (x, y, z, vx, vy, vz, a) => this.effects.puff(x, y, z, vx, vy, vz, a)); this.crew.add(this.effects.group, this.flames.group); S.add(this.crew); this.streaks = new Streaks(); this.wear(); S.add(this.streaks.group, this.ghost.root); this.night = new Night(this.opt.shadow.near / 2); this.night.join(S); this.night.wear(this.car.shape.headlamps); this.mirror = new Mirror(R);
     this.post = new Post(R, S, this.camera, { taa: this.opt.taa, samples: this.opt.blur, scale: this.opt.scale, slim: this.backend === 'WebGPU' && R.hasFeature('rg11b10ufloat-renderable') && !new URLSearchParams(location.search).has('fat') }); progress('graphics', 1);
   }
   private heaven!: Dome; private skies = new Map<LandId | 'night', Promise<SkyInfo>>(); private land: LandId = 'forest'; private lit = 'forest day'; /** The car's lamps in the dark, street lamps and stars. */ night!: Night; private soil: LandId | '' = ''; private earth: GroundTextures | null = null; /** The mountains on the horizon, once they were needed. */ private range: THREE.Texture | null = null; private mountain: { hill: RoughMaterial; road: RoughMaterial } | null = null;
@@ -81,8 +82,8 @@ export class View {
   }
   /** Turn day into night or back, for the landscape that stands. */
   async daylight(dark: boolean): Promise<void> {
-    const id = this.land, L = LANDS[id], name = `${id} ${dark ? 'night' : 'day'}`; if (this.lit === name) return; const [day, black] = await Promise.all([this.skyOf(id), dark ? this.skyOf('night') : null]), sky = black ?? day; this.lit = name; this.sky = sky; setWorld(this.world, sky); this.scene.environment = sky.texture; this.heaven.show(sky.texture, dark ? { ...L, ...NIGHT } : L); surround(this.renderer, sky, this.impTex, dark ? { ...L, ...NIGHT } : L);
-    const e = (day.haze.r + day.haze.g + day.haze.b) / 3; this.sun.visible = !dark; this.sun.color.copy(day.sunColor); this.sun.intensity = e * L.sun; this.sun.position.copy(day.sun).multiplyScalar(100); U.sunColor.value.copy(day.sunColor).multiplyScalar(dark ? 0 : e * 1.35 * L.sun / LANDS.forest.sun); U.fogDensity.value = dark ? NIGHT.fog : L.fog; this.exposureBase = dark ? NIGHT.exposure : L.exposure; this.beamsBase = dark ? 0 : L.beams; U.frost.value.set(...L.frost); if (dark) { U.haze.value.setRGB(...NIGHT.air); U.glow.value.setRGB(0, 0, 0); } this.night.set(dark); glow.value = dark ? 1 : 0; this.cut();
+    const id = this.land, L = LANDS[id], name = `${id} ${dark ? 'night' : 'day'}`; if (this.lit === name) return; const [day, black] = await Promise.all([this.skyOf(id), dark ? this.skyOf('night') : null]), sky = black ?? day; this.lit = name; this.sky = sky; setWorld(this.world, sky); this.scene.environment = sky.texture; RoughMaterial.under(sky.texture); this.heaven.show(sky.texture, dark ? { ...L, ...NIGHT } : L); surround(this.renderer, sky, this.impTex, dark ? { ...L, ...NIGHT } : L);
+    const e = (day.haze.r + day.haze.g + day.haze.b) / 3; this.sun.visible = !dark; this.shadows.soften(L.soft); this.sun.color.copy(day.sunColor); this.sun.intensity = e * L.sun; this.sun.position.copy(day.sun).multiplyScalar(100); U.sunColor.value.copy(day.sunColor).multiplyScalar(dark ? 0 : e * 1.35 * L.sun / LANDS.forest.sun); U.fogDensity.value = dark ? NIGHT.fog : L.fog; this.exposureBase = dark ? NIGHT.exposure : L.exposure; this.beamsBase = dark ? 0 : L.beams; U.frost.value.set(...L.frost); if (dark) { U.haze.value.setRGB(...NIGHT.air); U.glow.value.setRGB(0, 0, 0); } this.night.set(dark); glow.value = dark ? 1 : 0; this.cut();
   }
   private beamsBase = LANDS.forest.beams;
   private impTex!: THREE.Texture; private wanted = '';
@@ -154,7 +155,7 @@ export class View {
   frame(sim: Sim, prev: PoseState, a: number, real: number, info: { distance: number; time: number; s: number }, pace = 1): void {
     const dt = real * pace; // everything that moves in the world. Eyes, cameras and smoothing stay on the player's clock
     const c = sim.car, P = this.pos.set(prev.px + (c.px - prev.px) * a, prev.py + (c.py - prev.py) * a, prev.pz + (c.pz - prev.pz) * a), Q = this.quat.set(prev.qx, prev.qy, prev.qz, prev.qw).slerp(new THREE.Quaternion(c.qx, c.qy, c.qz, c.qw), a);
-    U.time.value += dt; this.car.update(c, P, Q, c.wheels.map((w, i) => prev.comp[i] + (w.comp - prev.comp[i]) * a), c.wheels.map((w, i) => prev.spin[i] + (w.spin - prev.spin[i]) * a), dt, info);
+    U.time.value += dt; U.wake.value = Math.min(1.2, (c.speed / 40) ** 2); U.travel.value = (U.travel.value + c.speedForward * dt + 1 / NOISE) % (1 / NOISE); this.car.update(c, P, Q, c.wheels.map((w, i) => prev.comp[i] + (w.comp - prev.comp[i]) * a), c.wheels.map((w, i) => prev.spin[i] + (w.spin - prev.spin[i]) * a), dt, info);
     if (sim.lastImpact) this.cameras.bump(sim.lastImpact.speed * 0.2); this.cameras.update(c, P, Q, info.s, real); this.car.setView(this.cameras.cockpit); if (this.settling > 0) this.car.use(this.settling % 3); else this.car.detail(this.camera.position, this.sharp()); this.felled.update(dt, this.camera.position); this.flames.update(dt, this.car.body.matrixWorld, this.vel.set(c.vx, c.vy, c.vz)); const k = this.cameras.amount; this.post.rush.value = this.effects.amount = k; this.streaks.update(dt, this.camera, this.car.body.matrixWorld, c.speed, k, U.brake.value, this.cameras.mode === 'chase' && !this.cameras.shot);
     { const L = LANDS[this.land]; this.streaks.snow = L.flakes ? L.flakes * Math.max(0, Math.min(1, (P.y - U.snowline.value + 30) / 90)) : 0; }
     this.night.update(this.car.body.matrixWorld, U.lamps.value, this.cameras.cockpit);

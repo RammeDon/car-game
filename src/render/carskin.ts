@@ -4,8 +4,8 @@ import { BONE, MATERIALS, OWN } from './carparts.ts';
 import type { CarShape } from './carshape.ts';
 import { noiseAt } from './ground.ts';
 import { mirrorLight } from './mirror.ts';
-import { dither, type N, toView, U } from './shared.ts';
-import { abs, attribute, cameraPosition, float, Fn, frontFacing, int, luminance, max, mix, mrt, normalGeometry, normalize, normalLocal, normalWorld, pmremTexture, positionGeometry, sharedUniformGroup, positionWorld, smoothstep, step, texture, uniform, uniformArray, varying, vec2, vec3, vec4 } from './tsl.ts';
+import { dither, moved, type N, toView, U } from './shared.ts';
+import { abs, attribute, cameraPosition, float, Fn, frontFacing, int, luminance, max, mix, mrt, normalGeometry, normalize, normalLocal, normalWorld, clearcoatRoughness, pmremTexture, positionGeometry, roughness, sharedUniformGroup, positionWorld, smoothstep, step, texture, uniform, uniformArray, varying, vec2, vec3, vec4 } from './tsl.ts';
 
 /** One material: colour, roughness, metal; then lacquer, how much dirt sticks, gain of the surroundings, and what is special about it. */
 interface Look { c: [number, number, number]; r: number; m?: number; coat?: number; dirt?: number; gain?: number; /** 1 takes its colour from the livery with metal under lacquer, 2 from the livery without (helmets). */ livery?: number; /** 1 cloth and worn panels in the cabin, 2 smooth, 3 overalls, 4 gloves. */ cloth?: number; /** 1 tyre, 2 metal: the dust of wheels. */ dust?: number; /** See GLOW. */ glow?: number }
@@ -22,6 +22,7 @@ const LOOKS: Record<string, Look> = {
 };
 const ROOM = MATERIALS.length + OWN * 2, V4 = () => new THREE.Vector4(), M4 = () => new THREE.Matrix4();
 
+/** One tile of the noise is this share of a metre long: 55.6 m of trees, then the same again. */ export const NOISE = 0.018;
 /** What differs from car to car, as numbers and pictures. One set serves the car on the stage, another one could serve a second car. */
 export class CarValues {
   /** The table of materials only goes to the graphics card when another car brings another one, not with every picture. */ private readonly once: N = sharedUniformGroup('look'); readonly a = this.table(); readonly b = this.table(); readonly c = this.table(); private table(): N { return uniformArray(Array.from({ length: ROOM }, V4), 'vec4').setGroup(this.once); }
@@ -46,7 +47,7 @@ const info = (): N => attribute('info', 'vec4'), boneOf = (): N => int(info().z.
 const unfold = (): N => Fn(() => { const o = normalGeometry.xy.toVar(), n = vec3(o.x, o.y, float(1).sub(abs(o.x)).sub(abs(o.y))).toVar(), t = n.z.negate().clamp(0, 1).toVar(); return normalize(vec3(n.x.sub(n.x.greaterThanEqual(0).select(t, t.negate())), n.y.sub(n.y.greaterThanEqual(0).select(t, t.negate())), n.z)); })();
 const posed = (V: CarValues): N => Fn(() => { const b = boneOf().toVar(); normalLocal.assign(normalize(V.turns.element(b).mul(vec4(unfold(), 0)).xyz)); return V.bones.element(b).mul(vec4(raw(V), 1)).xyz; })();
 /** Motion of a point: that of the body and its own, so that wheels and hands are smoothed and blurred as they really move. */
-const motion = (V: CarValues): N => { const old = varying(U.carPrev.mul(vec4(V.before.element(boneOf()).mul(vec4(raw(V), 1)).xyz, 1)).xyz), a = U.viewProj.mul(vec4(positionWorld, 1)), b = U.prevViewProj.mul(vec4(old, 1)); return a.xy.div(a.w).sub(b.xy.div(b.w)); };
+const motion = (V: CarValues): N => moved(positionWorld, U.carPrev.mul(vec4(V.before.element(boneOf()).mul(vec4(raw(V), 1)).xyz, 1)).xyz);
 
 /**
  * Light from the surroundings, turned into the car's own frame. Diffuse light, metallic base and lacquer each ask for
@@ -56,7 +57,17 @@ export class Surroundings extends (THREE as unknown as { Node: new (type: string
   /** What cars mirror right now, and every lookup into it, to be pointed at another sky. */ static sky: THREE.Texture | null = null; static readonly looks = new Set<{ value: THREE.Texture }>();
   constructor(private gain: N) { super('vec3'); }
   /** A scene may bring its own surroundings: the car park does. The shader is built for each scene on its own. */
-  setup(b: { scene?: THREE.Scene; context: { getUV(n: unknown, b: unknown): N; getTextureLevel(n: unknown): N } }): N { const hall = b.scene?.userData.hall as { map: THREE.Texture; gain: N } | undefined, look = pmremTexture(hall?.map ?? Surroundings.sky, U.carInv.mul(vec4(b.context.getUV(this, b), 0)).xyz, b.context.getTextureLevel(this)), l = look.mul(this.gain); if (!hall) Surroundings.looks.add(look as unknown as { value: THREE.Texture }); return hall ? l.mul(hall.gain) : l.mul(U.canopy).add(vec3(0.036, 0.033, 0.029).mul(U.beam).mul(this.gain)); /* at night: what the lit road ahead throws back */ }
+  setup(b: { scene?: THREE.Scene; context: { getUV(n: unknown, b: unknown): N; getTextureLevel(n: unknown): N } }): N {
+    const hall = b.scene?.userData.hall as { map: THREE.Texture; gain: N } | undefined, level = b.context.getTextureLevel(this), d = U.carInv.mul(vec4(b.context.getUV(this, b), 0)).xyz.toVar(); if (hall) return pmremTexture(hall.map, d, level).mul(this.gain).mul(hall.gain);
+    let shade: N = float(1); if (level === roughness || level === clearcoatRoughness) { // what is mirrored, as opposed to soft light from all around
+      // The picture shows a dense forest. Where it opens the trees stand further off, and more sky shows in the doors. The lacquer also sees single tree tops stream past
+      const f = d.xz.length().max(1e-3).toVar(), rise = smoothstep(0, 0.12, d.y.div(f)).mul(U.canopy.sub(0.45).div(0.55)).mul(0.9).toVar(), L = U.carInv.mul(vec4(positionWorld, 1)).xyz; if (level === clearcoatRoughness) rise.addAssign(noiseAt(vec2(d.z.div(d.x.abs().max(0.15)).mul(9).add(U.travel).mul(NOISE), d.x.sign().mul(0.19))).x.sub(0.5).mul(0.8).mul(smoothstep(0.15, 0.4, d.x.abs().div(f))));
+      // Low down the sides mirror the ground beside the car, and right next to it that lies in the car's own shade
+      const out = L.x.abs().add(d.x.abs().div(d.y.negate().max(0.02)).mul(L.y.max(0))).sub(U.carHalf.x); shade = d.y.lessThan(0).select(mix(float(0.15), float(1), smoothstep(-0.1, 0.9, out)), float(1)); d.y.addAssign(rise.mul(f));
+    }
+    const look = pmremTexture(Surroundings.sky, d, level); Surroundings.looks.add(look as unknown as { value: THREE.Texture });
+    return look.mul(this.gain).mul(shade).mul(U.canopy).add(vec3(0.036, 0.033, 0.029).mul(U.beam).mul(this.gain)); /* at night: what the lit road ahead throws back */
+  }
 }
 
 /** The three materials all cars share. Built once; another car only brings other numbers. */
@@ -82,8 +93,8 @@ export class CarSkin {
     // Tyres pick up the road colour on the tread, wheels get dusty
     const dusty = U.dirt.mul(n2.x.mul(0.6).add(0.45)).min(0.85).mul(rim).toVar(), tread = smoothstep(0.70, 0.95, at.y).mul(0.55).add(0.28).mul(U.dirt.mul(0.8).add(0.35)).min(0.9).mul(n2.x.mul(0.6).add(0.55)).min(1).mul(tyre), base = mix(mix(mix(A.xyz, livery, print), inside, cabin), mud.mul(mix(float(1), float(0.85), tyre)), max(dusty, tread));
     const ml = mirrorLight(L), glass = is(C.w, GLOW.mirror).toVar(); m.colorNode = vec4(mix(base.mul(ml.on.mul(0.94).mul(glass).oneMinus()), mud, k), 1); m.roughnessNode = mix(mix(mix(mix(A.w, float(0.88), lid.mul(lt.w.oneMinus())) /* cloth, skin and paper of the crew share the helmets' picture */, float(0.30), metal.mul(paint)), float(0.9), dusty), float(0.93), k); m.metalnessNode = mix(B.x, metal.mul(0.78), paint).mul(k.oneMinus()); m.aoNode = mix(ao.mul(0.86).add(0.14), ao.mul(0.72).add(0.26), cabin).mul(U.ambient);
-    const flip = side === THREE.DoubleSide ? frontFacing.select(float(1), float(-1)) : float(1), n = varying(normalize(U.carNow.mul(vec4(Fn(() => V.turns.element(boneOf()).mul(vec4(unfold(), 0)).xyz)(), 0)).xyz)).mul(flip); m.normalNode = toView(normalize(normalize(n).add(vec3(wv.x.sub(0.5), wv.y.sub(0.5), wv.z.sub(0.5)).mul(mix(float(0.03), float(0.38), rough)).mul(cabin))));
-    m.clearcoatNormalNode = toView(normalize(n)); m.envNode = new Surroundings(B.w) as N; m.clearcoatNode = B.y.mul(k.oneMinus()).mul(mix(float(1), lt.w, lid)); m.clearcoatRoughnessNode = mix(float(0.035), float(0.5), dirt.add(amount.mul(0.12)).min(1));
+    const flip = side === THREE.DoubleSide ? frontFacing.select(float(1), float(-1)) : float(1), n = varying(normalize(U.carNow.mul(vec4(Fn(() => V.turns.element(boneOf()).mul(vec4(unfold(), 0)).xyz)(), 0)).xyz)).mul(flip); m.normalNode = toView(normalize(n).add(vec3(wv.x.sub(0.5), wv.y.sub(0.5), wv.z.sub(0.5)).mul(mix(float(0.03), float(0.38), rough)).mul(cabin)));
+    m.clearcoatNormalNode = toView(n); m.envNode = new Surroundings(B.w) as N; m.clearcoatNode = B.y.mul(k.oneMinus()).mul(mix(float(1), lt.w, lid)); m.clearcoatRoughnessNode = mix(float(0.035), float(0.5), dirt.add(amount.mul(0.12)).min(1));
     // What shines by itself. Metal that starts to glow: dark red first, then orange
     const ember = (h: N): N => mix(vec3(1, 0.018, 0.002), vec3(1, 0.20, 0.022), h.pow(1.4)).mul(h.pow(1.35)).mul(2.3), hub = P.yz.length(), ring = smoothstep(0.070, 0.112, hub).mul(float(1).sub(smoothstep(0.138, 0.158, hub)).mul(0.55).add(0.45)).mul(extra.mul(0.75).add(0.55)); /* hottest where the pads run, uneven, cool at the hub */
     const warm = mix4.y, hot = V.heat.element(int(4)), end = float(1).sub(smoothstep(0.02, 0.36, L.z.sub(V.spots.w).abs())), glowing = ember(warm.mul(ring.min(1.15)).mul(disc).add(hot.mul(end).mul(extra.mul(0.35).add(0.75)).mul(pipe)).clamp(0, 1).max(1e-4)).mul(disc.add(pipe.mul(0.8)));
@@ -91,7 +102,7 @@ export class CarSkin {
     (m as unknown as { mrtNode: N }).mrtNode = mrt({ velocity: vec4(motion(V), 0, 1) }); return m;
   }
   private clear(V: CarValues): THREE.Material {
-    const m = new THREE.MeshStandardNodeMaterial({ transparent: true, side: THREE.DoubleSide, depthWrite: false }), L = U.carInv.mul(vec4(positionWorld, 1)).xyz.toVar(), { A, B, C } = this.table(V), { amount, dirt, mud } = this.dirt(V, L), nv = varying(normalize(U.carNow.mul(vec4(Fn(() => V.turns.element(boneOf()).mul(vec4(unfold(), 0)).xyz)(), 0)).xyz)).mul(frontFacing.select(float(1), float(-1))); m.positionNode = posed(V); m.normalNode = toView(normalize(nv));
+    const m = new THREE.MeshStandardNodeMaterial({ transparent: true, side: THREE.DoubleSide, depthWrite: false }), L = U.carInv.mul(vec4(positionWorld, 1)).xyz.toVar(), { A, B, C } = this.table(V), { amount, dirt, mud } = this.dirt(V, L), nv = varying(normalize(U.carNow.mul(vec4(Fn(() => V.turns.element(boneOf()).mul(vec4(unfold(), 0)).xyz)(), 0)).xyz)).mul(frontFacing.select(float(1), float(-1))); m.positionNode = posed(V); m.normalNode = toView(nv);
     // Seen from inside the glass is nearly clear
     const f = float(1).sub(abs(normalize(nv).dot(normalize(cameraPosition.sub(positionWorld))))).max(0).pow(5).mul(0.96).add(0.04), k = dirt.mul(B.z).add(amount.mul(0.10)).min(0.8).toVar(), out = frontFacing.select(float(1), float(0.12)).toVar(), body = max(max(f.mul(out), B.x.mul(out.mul(0.75).add(0.25))), k.mul(0.75)).toVar();
     // Windscreen (its solidity is 0.10 and its tint darker than that of the lamps): two clean fans left by the wipers, fine arcs inside them, dust and dried drops everywhere else

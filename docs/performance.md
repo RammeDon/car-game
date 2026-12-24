@@ -50,3 +50,39 @@ Areas and points were set down before the work. They are a judgement, not a meas
 | G | Evenness: work that comes in lumps | 6 |
 
 Rules from the start: no visible loss, nothing in the physics may change (the tests for that compare to the last digit), and what brings no measurable gain is taken out again. What counts as no visible loss was only put into numbers on the way, after the first pictures had been compared: matched pictures at least 36 dB alike, brightness within one step of 255.
+
+## 4. What was done
+
+**A. Corners and triangles**
+- Distant trees lie in cells. Eight lists, one per direction, name only the cells in view, front to back, with one command per run of neighbours (`cells.ts`). Meadows beside the road the same way.
+- Every distant tree is cut out along its own outline, so the empty corners of its picture are no longer looked up. The outlines are measured from the pictures (`tools/assets/hulls.py`).
+- Simpler shapes for cars, trees and plants. They are only lists of triangles over the points that are there already, so they cost half a megabyte per car and nothing to switch (`tools/car/lod.ts`, `tools/assets/levels.ts`). Which one is shown follows from its size on the screen; a surface moves by less than a pixel.
+- Shadow maps get shapes of their own, and are drawn again after 9 m instead of 5. At night only trees the lamps can reach throw a shadow.
+- Pebbles: the processor names the cells in view, a quarter of them.
+
+**B. Pixels**
+- Matt things (needles, grass, earth, bark: most of the picture) have a light model of their own, without what only polished surfaces need. Light of the sky comes from nine numbers instead of two looks into a picture.
+- Shadow maps: one turn of the pattern for all samples, only the map that counts, none for what faces away from the sun. Trees beyond the fine map ask once per corner.
+- Relief beyond some 40 m (further through a long lens) fades into its own average instead of being looked up.
+- Motion, air, backlight and the soft light of the sky on leaves are worked out at the corners. The normal is no longer turned into the camera's space and back.
+
+**C. Post chain**
+- Own sum in the smoothing: the depths around a pixel are read once, and the speed of each pixel travels in the fourth channel, so the motion blur need not look it up for each of its samples.
+- Contact shade reads four values at once; sunbeams walk along the ray only where they can be seen; passes nobody needs are taken out, not turned to zero.
+
+**D. Memory and traffic**
+- Colour pictures are packed on the graphics card, by the graphics card (BC7, `press.ts`): a quarter of the memory, while the download stays webp.
+- Colours of the scene in 32 bits instead of 64, motion in 32 instead of 64, the sky in 32 instead of 128 bits per point, shadow maps in 16 bits.
+- Mirrors: only the part of their picture that the glasses can show.
+- What has been handed over is let go of. While driving, the car park exists only as its files.
+
+**E. Processor**
+- One buffer for camera, light and time, shared by all materials: 166 writes per picture became 81 (`onebuffer.ts`).
+- Instruments: text at 30 Hz, everything that never changes on a sheet of its own, glow painted once instead of blurred anew for each picture.
+- Lists of dust, leaves and sparks change in place, no rubbish. A resting menu draws 30 to 40 pictures a second.
+
+**F. Sound**
+- The engine sleeps when nobody can hear it. Crowds that are out of earshot, music at volume 0 and a hidden tab cost nothing. Sound cards above 48 kHz no longer double the work.
+
+**G. Evenness**
+- The pictures of the ground are unpacked and put together in a worker. Cars and paint come onto the card in slices. Packing gives way to pictures in between.
