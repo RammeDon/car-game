@@ -19,6 +19,9 @@ function puffTexture(): THREE.CanvasTexture {
   g.putImageData(im, 0, 0); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.NoColorSpace; t.flipY = false; return t;
 }
 
+/** Drops what is over from a list, in place. */
+function keep<T>(l: T[], f: (v: T) => boolean): void { let n = 0; for (let i = 0; i < l.length; i++) if (f(l[i])) l[n++] = l[i]; l.length = n; }
+
 export class Pool {
   readonly mesh: THREE.Mesh; readonly a: THREE.InstancedBufferAttribute; readonly b: THREE.InstancedBufferAttribute; readonly geo: THREE.InstancedBufferGeometry; n = 0;
   constructor(base: THREE.BufferGeometry, mat: THREE.Material, readonly cap: number) {
@@ -37,7 +40,7 @@ interface Stone { x: number; y: number; z: number; vx: number; vy: number; vz: n
 
 export class Effects {
   readonly group = new THREE.Group(); private puffs: P[] = []; private stones: Stone[] = []; private leaves: Leaf[] = []; private sparks: Spark[] = []; private fire: Pool; private leafAcc = 0; private litter: Pool; private readonly maxLeaves = 300; /** Speed effects, 0..1. */ amount = 0; private dust: Pool; private rocks: Pool; private acc = [0, 0, 0, 0]; private sacc = [0, 0, 0, 0]; private seed = 3;
-  /** Tyre marks: four ribbons one after the other in one mesh. */ private marks!: THREE.Mesh; private trail: { pos: Float32Array; col: Float32Array; from: number; head: number; last: THREE.Vector3 }[] = []; readonly maxPuffs = 640; private order: number[] = []; private away = new Float64Array(this.maxPuffs + 16); readonly SEG = 360;
+  /** Tyre marks: four ribbons one after the other in one mesh. */ private marks!: THREE.Mesh; private trail: { pos: Float32Array; col: Float32Array; from: number; head: number; last: THREE.Vector3 }[] = []; readonly maxPuffs = 640; private order = new Uint16Array(this.maxPuffs + 16); private away = new Uint16Array(this.maxPuffs + 16); private counts16 = new Uint16Array(514); readonly SEG = 360;
   /** Wind carries the dust sideways between the trees. */
   drift = new THREE.Vector3(0.55, 0, 0.35);
   constructor(private ground: (x: number, z: number) => number) {
@@ -133,14 +136,15 @@ export class Effects {
     for (const p of this.puffs) {
       p.age += dt; p.vx = D.x + (p.vx - D.x) * k; p.vz = D.z + (p.vz - D.z) * k; p.vy = 0.04 + (p.vy - 0.04) * sink; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.rot += p.vr * dt * Math.exp(-p.age);
     }
-    this.puffs = this.puffs.filter(p => p.age < p.life); const o = this.order; o.length = this.puffs.length; for (let i = 0; i < o.length; i++) { const p = this.puffs[i], x = p.x - cam.x, y = p.y - cam.y, z = p.z - cam.z; o[i] = i; far[i] = x * x + y * y + z * z; } o.sort((a, b) => far[b] - far[a]);
-    for (const i of o) { const p = this.puffs[i], t = p.age / p.life, s = p.s0 + (p.s1 - p.s0) * (1 - Math.exp(-p.age * 1.7)), al = p.a * Math.min(1, p.age * 9) * (1 - t) ** 2.1; this.dust.put(n++, p.x, p.y + s * 0.08, p.z, s, p.rot, al, p.f, p.wet); } this.dust.flush(n); n = 0;
+    keep(this.puffs, p => p.age < p.life); const m = this.puffs.length, o = this.order, C = this.counts16.fill(0); // from far to near, by counting how many lie in each of 512 rings of 25 cm
+    for (let i = 0; i < m; i++) { const p = this.puffs[i], x = p.x - cam.x, y = p.y - cam.y, z = p.z - cam.z, r = 511 - Math.min(511, Math.sqrt(x * x + y * y + z * z) * 4 | 0); far[i] = r; C[r + 1]++; } for (let r = 1; r < 513; r++) C[r] += C[r - 1]; for (let i = 0; i < m; i++) o[C[far[i]]++] = i;
+    for (let j = 0; j < m; j++) { const p = this.puffs[o[j]], t = p.age / p.life, s = p.s0 + (p.s1 - p.s0) * (1 - Math.exp(-p.age * 1.7)), al = p.a * Math.min(1, p.age * 9) * (1 - t) ** 2.1; this.dust.put(n++, p.x, p.y + s * 0.08, p.z, s, p.rot, al, p.f, p.wet); } this.dust.flush(n); n = 0;
     for (const q of this.stones) { q.age += dt; q.vy -= 9.81 * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt; q.r += q.vr * dt; if (q.vy < 0) { const h = this.ground(q.x, q.z) + q.s * 0.6; if (q.y < h) { q.y = h; q.vy *= -0.32; q.vx *= 0.55; q.vz *= 0.55; q.vr *= 0.5; } } }
-    this.stones = this.stones.filter(q => q.age < 2.2); for (const q of this.stones) this.rocks.put(n++, q.x, q.y, q.z, q.s, q.r, q.white ? 4.2 : 0.7 + (q.s * 731 % 0.6), 0, 0); this.rocks.flush(n); n = 0;
+    keep(this.stones, q => q.age < 2.2); for (const q of this.stones) this.rocks.put(n++, q.x, q.y, q.z, q.s, q.r, q.white ? 4.2 : 0.7 + (q.s * 731 % 0.6), 0, 0); this.rocks.flush(n); n = 0;
     // Flakes slow down quickly and then flutter to the ground
     for (const q of this.leaves) { q.age += dt; const h = Math.exp(-dt * 2.4); q.vx = D.x + (q.vx - D.x) * h; q.vz = D.z + (q.vz - D.z) * h; q.vy += (-9.81 - q.vy * 7) * dt; const fl = Math.min(1, q.age * 2) * 0.7; q.x += (q.vx + Math.sin(q.age * 9 + q.r) * fl) * dt; q.y += q.vy * dt; q.z += (q.vz + Math.cos(q.age * 8 + q.t * 9) * fl) * dt; q.r += q.vr * dt * Math.exp(-q.age * 0.6); const g = this.ground(q.x, q.z) + 0.012; if (q.y < g) { q.y = g; q.vx *= 0.8; q.vz *= 0.8; q.vy = 0; q.vr *= 0.7; } }
-    for (const q of this.sparks) { q.age += dt; const h = Math.exp(-dt * 1.4); q.vx *= h; q.vz *= h; q.vy -= 9.81 * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt; const g = this.ground(q.x, q.z) + 0.015; if (q.y < g) { q.y = g; q.vy *= -0.42; q.vx *= 0.75; q.vz *= 0.75; } } this.sparks = this.sparks.filter(q => q.age < q.life); let f = 0; for (const q of this.sparks) this.fire.put(f++, q.x, q.y, q.z, 1 - q.age / q.life, q.vx * 0.022, q.vy * 0.022, q.vz * 0.022, 0); this.fire.flush(f);
-    this.leaves = this.leaves.filter(q => q.age < q.life); for (const q of this.leaves) this.litter.put(n++, q.x, q.y, q.z, q.s * Math.min(1, (q.life - q.age) * 5), q.r, q.t, 0, 0); this.litter.flush(n);
+    for (const q of this.sparks) { q.age += dt; const h = Math.exp(-dt * 1.4); q.vx *= h; q.vz *= h; q.vy -= 9.81 * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt; const g = this.ground(q.x, q.z) + 0.015; if (q.y < g) { q.y = g; q.vy *= -0.42; q.vx *= 0.75; q.vz *= 0.75; } } keep(this.sparks, q => q.age < q.life); let f = 0; for (const q of this.sparks) this.fire.put(f++, q.x, q.y, q.z, 1 - q.age / q.life, q.vx * 0.022, q.vy * 0.022, q.vz * 0.022, 0); this.fire.flush(f);
+    keep(this.leaves, q => q.age < q.life); for (const q of this.leaves) this.litter.put(n++, q.x, q.y, q.z, q.s * Math.min(1, (q.life - q.age) * 5), q.r, q.t, 0, 0); this.litter.flush(n);
   }
   get counts(): { puffs: number; stones: number; leaves: number } { return { puffs: this.puffs.length, stones: this.stones.length, leaves: this.leaves.length }; }
 }

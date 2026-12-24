@@ -1,11 +1,11 @@
 import * as THREE from 'three/webgpu';
 import { CHUNK, CHUNKS, PLANT_KINDS, STRIDE, TREE_KINDS } from '../game/scatter.ts';
 import { WORLD } from '../game/layout.ts';
-import { BASE, loadGLB, loadLevels, tex } from './assets.ts';
+import { BASE, loadGLB, loadLevels, stack, tex } from './assets.ts';
 import { noiseAt } from './ground.ts';
 import { common, dither, heightAt, mapUV, type N, RoughMaterial, skyAt, toView, U, W } from './shared.ts';
 import { Cells } from './cells.ts';
-import { Flock, Herd } from './herd.ts';
+import { commandsAllowed, Flock, Herd } from './herd.ts';
 import { LAYER_FAR, LAYER_NEAR } from './sky.ts';
 import { attribute, cameraPosition, cos, cross, dFdx, dFdy, float, floor, Fn, fract, If, int, max, mix, normalize, normalGeometry, positionGeometry, sin, smoothstep, step, texture, uniformArray, uv, varying, vec2, vec3, vec4, vertexColor } from './tsl.ts';
 
@@ -116,9 +116,11 @@ function leafyMaterial(map: THREE.Texture, tint: N, flex: number): THREE.MeshSta
   const m = Object.assign(new RoughMaterial({ side: THREE.DoubleSide }), { leafy: true }), vc = vertexColor(), wp = varying(place(vc.y, 0)), c = texture(map, uv()).xyz.mul(tint).toVar(), d = varying(ia().xyz.sub(cameraPosition).length()); m.positionNode = place(vc.y, flex);
   m.colorNode = vec4(c, 1); m.maskNode = dither().greaterThan(smoothstep(23.5, 25.5, d)); m.normalNode = toView(normalize(worldNormal().add(vec3(0, 0.5, 0)))); m.roughnessNode = float(0.6); const open = skyAt(wp.xz).toVar(); m.aoNode = vc.x.mul(open).mul(U.ambient); m.emissiveNode = through(c, wp, 0.7, open).mul(vc.x); return m;
 }
-function solidMaterial(map: THREE.Texture, mossy: number): THREE.MeshStandardNodeMaterial {
-  const m = new RoughMaterial(), vc = vertexColor(), wp = varying(place(float(0), 0)), wn = worldNormal(); m.positionNode = place(float(0), 0);
-  const moss = smoothstep(0.45, 0.72, wn.y.mul(0.55).add(noiseAt(wp.xz.mul(0.55)).x.mul(0.6)).sub(0.12)).mul(mossy); const winter = U.frost.y.min(1); m.colorNode = vec4(mix(mix(texture(map, uv()).xyz, vec3(0.085, 0.10, 0.025).mul(noiseAt(wp.xz.mul(2.1)).y.add(0.5)), moss.mul(winter.oneMinus())), SNOW, snowOn(wn.y.sub(0.35), wp)), 1); m.normalNode = toView(normalize(wn)); m.roughnessNode = float(0.88); m.aoNode = vc.x.mul(skyAt(wp.xz)).mul(U.ambient); return m;
+/** Rocks, stumps, logs and branches, all with one material: which layer of the picture they show, and how much moss they carry. */
+const SOLID: [string, number][] = [['rock1', 0.85], ['rock2', 0.85], ['stump1', 0.55], ['stump2', 0.55], ['log1', 0.55], ['log2', 0.55], ['branch', 0.2]], solidOf = (k: string): number => SOLID.findIndex(([n]) => k.split('_')[0] === n);
+function solidMaterial(maps: THREE.DataArrayTexture): THREE.MeshStandardNodeMaterial {
+  const look = varying(uniformArray(PLANT_KINDS.map(k => new THREE.Vector2(Math.max(0, solidOf(k)), SOLID[solidOf(k)]?.[1] ?? 0)), 'vec2').element(int(ib().w.add(0.5)))), mossy = look.y, m = new RoughMaterial(), vc = vertexColor(), wp = varying(place(float(0), 0)), wn = worldNormal(); m.positionNode = place(float(0), 0);
+  const moss = smoothstep(0.45, 0.72, wn.y.mul(0.55).add(noiseAt(wp.xz.mul(0.55)).x.mul(0.6)).sub(0.12)).mul(mossy); const winter = U.frost.y.min(1); m.colorNode = vec4(mix(mix(texture(maps, uv()).depth(int(look.x.add(0.5))).xyz, vec3(0.085, 0.10, 0.025).mul(noiseAt(wp.xz.mul(2.1)).y.add(0.5)), moss.mul(winter.oneMinus())), SNOW, snowOn(wn.y.sub(0.35), wp)), 1); m.normalNode = toView(normalize(wn)); m.roughnessNode = float(0.88); m.aoNode = vc.x.mul(skyAt(wp.xz)).mul(U.ambient); return m;
 }
 
 function quad(crossed: number, w = 1): THREE.BufferGeometry {
@@ -139,7 +141,7 @@ const STEP = 1.5, TURN = Math.cos(3 / 57.3), WIDER = 1.17;
 
 export class Vegetation {
   readonly group = new THREE.Group(); stats = { trees: 0, plants: 0 };
-  private reach = 1; private found: { d: number; i: number }[] = []; private kinds: (Kind | undefined)[] = []; private wood!: Herd; private leaves: Herd[] = []; private woodShade!: Herd; private leafShade: Herd[] = []; private shade!: Herd; private cards!: Herd; /** Kinds of plants: their herd, their shape in it, and by how much further on the simpler shapes for 13 and for 20 metres are. */ private plants: { herd: Herd; shape: number; kinds: number }[] = []; private plantHerds: Herd[] = [];
+  private reach = 1; private found: { d: number; i: number }[] = []; private kinds: (Kind | undefined)[] = []; private wood!: Herd; private leaves: Herd[] = []; private woodShade!: Herd; private leafShade: Herd[] = []; private shade!: Herd; private cards!: Herd; /** With lists of commands all cards of a stage lie on the graphics card for good. */ private meadow: Cells | null = null; private cardMat!: THREE.Material; /** Rocks, stumps and logs by chunk: few, but seen from afar. */ private big = new Uint32Array(0); private bigStart = new Uint32Array(0); /** Kinds of plants: their herd, their shape in it, and by how much further on the simpler shapes for 13 and for 20 metres are. */ private plants: { herd: Herd; shape: number; kinds: number }[] = []; private plantHerds: Herd[] = [];
   private treeRows: Float32Array = new Float32Array(0); private plantRows: Float32Array = new Float32Array(0); private cardRows: Float32Array = new Float32Array(0);
   private frustum = new THREE.Frustum(); private box = new THREE.Box3(); private wide = new THREE.PerspectiveCamera(); private last = { x: 1e9, y: 0, z: 0, dir: new THREE.Vector3(), zoom: 0 }; /** Something has changed: pick everything again. */ private stale = true;
 
@@ -152,8 +154,8 @@ export class Vegetation {
   set warm(on: boolean) { Herd.warm = on; this.stale = true; }
   /** `imp`: the pictures of all trees. The reflections of the car are made of them as well, so they are there already. */
   async load(imp: THREE.Texture): Promise<void> {
-    const names = ['trees/bark.jpg', 'trees/fir_twig.webp', 'trees/spruce_twig.webp', 'trees/larch_twig.webp', 'props/fern.jpg', 'props/shrub.jpg', 'props/rock1.jpg', 'props/rock2.jpg', 'props/stump1.jpg', 'props/stump2.jpg', 'props/log1.jpg', 'props/log2.jpg', 'props/branch.jpg'];
-    const [less, fir, spruce, tall, larch, props, meta, impN, cards, cardsN, ...maps] = await Promise.all([loadLevels(), loadGLB('trees/fir.glb'), loadGLB('trees/spruce.glb'), loadGLB('trees/tall.glb'), loadGLB('trees/larch.glb'), loadGLB('props/props.glb'), fetch(BASE + 'trees/imp.json').then(r => r.json()), tex('trees/imp_n.webp', false, false), tex('props/cards.webp', true, false), tex('props/cards_n.webp', false, false), ...names.map(n => tex(n, true))]);
+    const names = ['trees/bark.jpg', 'trees/fir_twig.webp', 'trees/spruce_twig.webp', 'trees/larch_twig.webp', 'props/fern.jpg', 'props/shrub.jpg'];
+    const [solids, less, fir, spruce, tall, larch, props, meta, impN, cards, cardsN, ...maps] = await Promise.all([stack(SOLID.map(([n]) => `props/${n}.jpg`), 1024, 'solids'), loadLevels(), loadGLB('trees/fir.glb'), loadGLB('trees/spruce.glb'), loadGLB('trees/tall.glb'), loadGLB('trees/larch.glb'), loadGLB('props/props.glb'), fetch(BASE + 'trees/imp.json').then(r => r.json()), tex('trees/imp_n.webp', false, false), tex('props/cards.webp', true, false), tex('props/cards_n.webp', false, false), ...names.map(n => tex(n, true))]);
     const T: Record<string, THREE.Texture> = {}; names.forEach((n, i) => { T[n.replace(/.*\//, '').replace(/\..*/, '')] = maps[i] as THREE.Texture; });
     // Bark is the same for all, needles come in three kinds
     const src = { fir, spruce, tall, larch }, geo = (kind: keyof typeof src, l: string, L: number, p: string): THREE.BufferGeometry => src[kind].get(`${kind}_${l}_L${L}_${p}`)!.geometry, twigs: { look: 'fir' | 'spruce' | 'larch'; list: THREE.BufferGeometry[]; names: string[] }[] = [{ look: 'fir', list: [], names: [] }, { look: 'spruce', list: [], names: [] }, { look: 'larch', list: [], names: [] }], woods: { list: THREE.BufferGeometry[]; names: string[] } = { list: [], names: [] };
@@ -165,16 +167,18 @@ export class Vegetation {
     for (const t of twigs) { const f = flock(t, 'leaf'); this.leaves.push(new Herd(f, treeMaterials(t.look, T, true).leaf, cap(f, 160, 400, 600, 1)).addTo(this.group)); this.leafShade.push(shaded(new Herd(f, treeMaterials(t.look, T, false).leaf, cap(f, 1, 1, 1, 500)))); }
     leaning = true; const fm0 = treeMaterials('spruce', T, false); leaning = false; const abc = (p: string) => new Flock([...'abc'].map(l => geo('spruce', l, 1, p))); this.fallen = [new Herd(abc('wood'), fm0.wood, [90, 90, 90], true).addTo(this.group), new Herd(abc('leaf'), fm0.leaf, [90, 90, 90], true).addTo(this.group)];
     this.tall = TREE_KINDS.map(k => Math.max(meta[k]?.h ?? 20, meta[k]?.w ?? 20)); this.farMats = [impostorMaterial(imp, impN as THREE.Texture, meta, false), impostorMaterial(imp, impN as THREE.Texture, meta, true)]; this.group.add(this.far); this.shade = shaded(new Herd(new Flock([quad(1)]), this.farMats[1], [1600]));
-    const sort: [string, (k: string) => boolean, THREE.Material, number][] = [['grass', k => k.startsWith('grass'), grassMaterial(), 2600], ['fern', k => k.startsWith('fern'), leafyMaterial(T.fern, vec3(0.95, 1.0, 0.62), 0.10), 260], ['shrub', k => k.startsWith('shrub'), leafyMaterial(T.shrub, mix(vec3(1.55, 0.80, 0.34), vec3(0.95, 0.98, 0.55), smoothstep(0.25, 0.75, varying(ib().z))), 0.05), 160], ...['rock1', 'rock2', 'stump1', 'stump2', 'log1', 'log2', 'branch'].map(n => [n, (k: string) => k.split('_')[0] === n, solidMaterial(T[n], n.startsWith('rock') ? 0.85 : n === 'branch' ? 0.2 : 0.55), 160] as [string, (k: string) => boolean, THREE.Material, number])];
+    const sort: [string, (k: string) => boolean, THREE.Material, number][] = [['grass', k => k.startsWith('grass'), grassMaterial(), 2600], ['fern', k => k.startsWith('fern'), leafyMaterial(T.fern, vec3(0.95, 1.0, 0.62), 0.10), 260], ['shrub', k => k.startsWith('shrub'), leafyMaterial(T.shrub, mix(vec3(1.55, 0.80, 0.34), vec3(0.95, 0.98, 0.55), smoothstep(0.25, 0.75, varying(ib().z))), 0.05), 160], ['solid', k => solidOf(k) >= 0, solidMaterial(solids), 160]];
     for (const [name, has, material, most] of sort) { const mine = PLANT_KINDS.filter(has), h = new Herd(new Flock(mine.map(k => props.get(k)!.geometry), ['mid', 'far'].flatMap(level => mine.map((k, i) => ({ of: i, index: less(k, level) })))), material, [1, 2, 3].flatMap(() => mine.map(() => most))).addTo(this.group); mine.forEach((k, i) => { this.plants[PLANT_KINDS.indexOf(k)] = { herd: h, shape: i, kinds: mine.length }; }); this.plantHerds.push(h); if (!['grass', 'fern', 'shrub'].includes(name)) h.each(m => { m.castShadow = true; m.layers.enable(LAYER_NEAR); }); }
-    this.cards = new Herd(new Flock([quad(2)]), cardMaterial(cards as THREE.Texture, cardsN as THREE.Texture), [14000]).each(m => { m.renderOrder = 3; }).addTo(this.group);
+    this.cards = new Herd(new Flock([quad(2)]), this.cardMat = cardMaterial(cards as THREE.Texture, cardsN as THREE.Texture), [commandsAllowed() ? 1 : 14000]).each(m => { m.renderOrder = 3; }).addTo(this.group);
   }
   private farMats: THREE.Material[] = []; private sunward: THREE.Mesh | null = null;
   /** Every tree of a stage as a picture, and once more facing the sun for the far shadow map. In place of the stage before. */
   plant(): void {
     this.spots.clear(); this.down.clear(); this.stale = true; for (const m of [...this.far.children, ...(this.sunward ? [this.sunward] : [])] as THREE.Mesh[]) { m.removeFromParent(); m.geometry.dispose(); }
     const all = W.scatter.trees, n = all.length / STRIDE, [farMat, sunMat] = this.farMats, R = rows(all), sh = new Fixed(quad(1), sunMat, R.slice()); this.sunward = sh.mesh; this.treeRows = R; const P = W.scatter.plants; this.plantRows = rows(P);
-    { const C = this.cardRows = this.plantRows.slice(); for (let i = 0; i < P.length / STRIDE; i++) { const k = P[i * STRIDE + 5]; if (k >= 12) continue; const v = CARD_OF[k][i & 1]; C[i * ROW + 3] *= CARD_W[v] * (k === 3 ? 0.42 : k > 3 ? 0.95 : 0.9); C[i * ROW + 7] = v; } }
+    { const C = this.cardRows = this.plantRows.slice(); for (let i = 0; i < P.length / STRIDE; i++) { const k = P[i * STRIDE + 5]; if (k >= 12) continue; const v = CARD_OF[k][i & 1]; C[i * ROW + 3] *= CARD_W[v] * (k === 3 ? 0.42 : k > 3 ? 0.95 : 0.9); C[i * ROW + 7] = v; }
+      const S = W.scatter.plantStart, list: number[] = [], start = [0]; for (let q = 0; q < S.length - 1; q++) { for (let i = S[q]; i < S[q + 1]; i++) if (P[i * STRIDE + 5] >= 12) list.push(i); start.push(list.length); } this.big = Uint32Array.from(list); this.bigStart = Uint32Array.from(start);
+      this.meadow?.dispose(); this.meadow = null; if (commandsAllowed()) { const own: number[] = []; for (let i = 0; i < P.length / STRIDE; i++) { const k = P[i * STRIDE + 5]; if (k < 12 && (i % 5 < 2 || k > 3)) for (let q = 0; q < ROW; q++) own.push(C[i * ROW + q]); } if (own.length) { this.meadow = new Cells(quad(2), this.cardMat, Float32Array.from(own), 0, 1, () => 1.2, 32, 136); this.meadow.mesh.renderOrder = 3; this.group.add(this.meadow.mesh); } } }
     const remember = (c: Fixed | Cells, slot: number, i: number) => { const id = all[i * STRIDE + 7]; if (id) { let l = this.spots.get(id); if (!l) this.spots.set(id, l = { i, at: [] }); l.at.push([c, slot]); } }; for (let i = 0; i < n; i++) remember(sh, i, i);
     // Eight copies of the list, each sorted along one compass direction. Drawn front to back, hidden trees cost next to nothing; in storage order the screen was shaded up to 15 times over
     this.lists = Array.from({ length: 8 }, (_, k) => { const f = new Cells(quad(1), farMat, R, Math.sin(k * Math.PI / 4), Math.cos(k * Math.PI / 4), r => this.tall[R[r + 7]]); f.order.forEach((i, slot) => remember(f, slot, i)); f.mesh.renderOrder = 4; this.far.add(f.mesh); return f; }); sh.mesh.layers.set(LAYER_FAR); sh.mesh.castShadow = true; sh.mesh.receiveShadow = false; this.group.add(sh.mesh); this.face(0, 1);
@@ -193,12 +197,12 @@ export class Vegetation {
   /** Everything a mirror shows of the forest. */
   readonly far = new THREE.Group(); private keep = new THREE.Vector2();
   private lists: Cells[] = []; /** Height or width of a tree's picture at scale 1, by kind. */ private tall: number[] = [];
-  /** Commands of the list on show that draw nothing: not to be counted. */ get gaps(): number { return this.lists.find(l => l.mesh.visible)?.gaps ?? 0; }
+  /** Commands of the list on show that draw nothing: not to be counted. */ get gaps(): number { return (this.lists.find(l => l.mesh.visible)?.gaps ?? 0) + (this.meadow?.gaps ?? 0); }
   /** Use the list sorted for this viewing direction. `view`: of it only what is in view. */
   face(x: number, z: number, view?: THREE.Frustum): void { const k = Math.round(Math.atan2(x, z) / (Math.PI / 4)) & 7, L = this.lists[k]; if (view) L.look(view); this.lists.forEach((l, i) => { l.mesh.visible = i === k; }); }
   /** Pick what to draw. `shadowAt` refreshes the casters of the near shadow map. */
   update(cam: THREE.PerspectiveCamera, shadowAt: THREE.Vector3 | null, quality = 1, view?: THREE.Frustum, lamps?: { at: THREE.Vector3; ahead: THREE.Vector3 } | null): void {
-    const m = cam.matrixWorld.elements, e = cam.position, L = this.last, zoom = Math.max(1, Math.min(1.8, 0.55 / Math.tan(cam.fov * Math.PI / 360))) * this.reach, fx = -m[8], fy = -m[9], fz = -m[10]; this.face(fx, fz, view); fadeU.value.set(FADE.from * zoom, FADE.to * zoom);
+    const m = cam.matrixWorld.elements, e = cam.position, L = this.last, zoom = Math.max(1, Math.min(1.8, 0.55 / Math.tan(cam.fov * Math.PI / 360))) * this.reach, fx = -m[8], fy = -m[9], fz = -m[10]; this.face(fx, fz, view); if (view) this.meadow?.look(view, e); fadeU.value.set(FADE.from * zoom, FADE.to * zoom);
     if (this.stale || (e.x - L.x) ** 2 + (e.y - L.y) ** 2 + (e.z - L.z) ** 2 > STEP * STEP || L.dir.x * fx + L.dir.y * fy + L.dir.z * fz < TURN || Math.abs(zoom / L.zoom - 1) > 0.01) { L.x = e.x; L.y = e.y; L.z = e.z; L.dir.set(fx, fy, fz); L.zoom = zoom; this.stale = Herd.warm; this.pick(cam, zoom, quality); } if (shadowAt) this.casters(shadowAt, lamps ?? null);
   }
   /** Grass, ferns and shrubs by distance, so that near blades are drawn before those behind them. */ private bands: number[][] = [[], [], [], []];
@@ -210,10 +214,11 @@ export class Vegetation {
     this.chunks(e, end, true, q => { for (let i = treeStart[q]; i < treeStart[q + 1]; i++) { const o = i * STRIDE; if (!this.kinds[trees[o + 5]] || trees[o + 7] && down.has(trees[o + 7])) continue; const dx = trees[o] - e.x, dy = trees[o + 1] + 4 - e.y, dz = trees[o + 2] - e.z, d = dx * dx + dy * dy + dz * dz; if (d > end2 || !seen(trees[o], trees[o + 2], 4)) continue; const f = this.found[nt] ??= { d: 0, i: 0 }; f.d = d; f.i = i; nt++; } });
     const near = this.found.slice(0, nt).sort((a, b) => a.d - b.d), l2 = l0 * l0, l3 = (THIRD * zoom) ** 2; for (const { d, i } of near) { const k = this.kinds[trees[i * STRIDE + 5]]!, L = d < l2 ? 0 : d < l3 ? 1 : 2; this.wood.push(k.wood[L], i); this.leaves[k.leaves].push(k.leaf[L], i); }
     const pr = 28 + STEP, cr = 136, pr2 = pr * pr, cr2 = cr * cr, lo2 = (20 - STEP) ** 2, /* a long lens needs the full shapes further out */ sharp = 160 * zoom * zoom / this.reach ** 2;
-    this.chunks(e, cr, true, q => { for (let i = plantStart[q]; i < plantStart[q + 1]; i++) {
-      const o = i * STRIDE, k = plants[o + 5], dx = plants[o] - e.x, dz = plants[o + 2] - e.z, d = dx * dx + dz * dz; if (d > cr2 || !seen(plants[o], plants[o + 2], 1.6)) continue; const v = this.plants[k];
-      if (k < 12) { if (d < pr2) { this.bands[d < sharp / 4 ? 0 : d < sharp ? 1 : d < sharp * 2.5 ? 2 : 3].push(i); np++; } if (d > lo2 && (i % 5 < 2 || k > 3)) this.cards.push(0, i); } else if (d < 3600 || plants[o + 3] > 0.3) { v.herd.push(v.shape + v.kinds * (d < sharp ? 0 : d < sharp * 2.5 ? 1 : 2), i); np++; }
+    const cards = !this.meadow; this.chunks(e, cards ? cr : pr, true, q => { for (let i = plantStart[q]; i < plantStart[q + 1]; i++) {
+      const o = i * STRIDE, k = plants[o + 5]; if (k >= 12) continue; const dx = plants[o] - e.x, dz = plants[o + 2] - e.z, d = dx * dx + dz * dz; if (d > cr2 || !seen(plants[o], plants[o + 2], 1.6)) continue;
+      if (d < pr2) { this.bands[d < sharp / 4 ? 0 : d < sharp ? 1 : d < sharp * 2.5 ? 2 : 3].push(i); np++; } if (cards && d > lo2 && (i % 5 < 2 || k > 3)) this.cards.push(0, i);
     } });
+    const { big, bigStart } = this; this.chunks(e, cr, true, q => { for (let j = bigStart[q]; j < bigStart[q + 1]; j++) { const i = big[j], o = i * STRIDE, dx = plants[o] - e.x, dz = plants[o + 2] - e.z, d = dx * dx + dz * dz; if (d > cr2 || d >= 3600 && plants[o + 3] <= 0.3 || !seen(plants[o], plants[o + 2], 1.6)) continue; const v = this.plants[plants[o + 5]]; v.herd.push(v.shape + v.kinds * (d < sharp ? 0 : d < sharp * 2.5 ? 1 : 2), i); np++; } });
     this.bands.forEach((b, near) => { for (const i of b) { const v = this.plants[plants[i * STRIDE + 5]]; v.herd.push(v.shape + v.kinds * Math.max(0, near - 1), i); } b.length = 0; });
     this.wood.end(); for (const h of this.leaves) h.end(); for (const h of this.plantHerds) h.end(); this.cards.end(); const cost = this.wood.triangles + this.leaves.reduce((a, h) => a + h.triangles, 0);
     // Keep the near trees inside their triangle budget by drawing in the switch to pictures a little

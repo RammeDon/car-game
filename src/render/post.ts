@@ -10,7 +10,7 @@ export class Post {
   readonly pipeline: THREE.RenderPipeline; private scenePass: N; private compose: (shafts: N | null) => N; private depthTex: N; private shutter = uniform(0.34); /** Speed effects, 0..1. */ readonly rush = uniform(0); /** Share of each new frame in the smoothed picture. */ readonly blend = uniform(0.03); readonly exposure = uniform(1); /** Film grain, 0 none. */ readonly grain = uniform(0); /** How much fine detail is brought out, 0-1. */ readonly crisp = uniform(0.55); /** Motion blur, 1 = as a film camera. */ readonly smear = uniform(1); scale = 1;
   constructor(renderer: THREE.WebGPURenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, opt: { taa: boolean; samples: number; scale: number; /** The card can draw into packed colours. */ slim: boolean }) {
     // Colours in 32 bits instead of 64 where the card can draw into that: six bits per step are too few for a smooth sky, so a grain of half a step is laid over, which the smoothing takes out again
-    const slim = opt.slim && opt.taa, step = fract(fract(screenCoordinate.x.mul(0.06711056).add(screenCoordinate.y.mul(0.00583715))).mul(52.9829189).add(U.time.mul(23.7))).sub(0.5), sp = this.scenePass = pass(scene, camera, slim ? { samples: 0, type: THREE.UnsignedInt101111Type } : { samples: 0 }); if (slim) sp.renderTarget.texture.format = THREE.RGBFormat; // Motion follows each material's own blending, so see-through dust can leave the motion behind it untouched
+    const slim = opt.slim && opt.taa, step = fract(fract(screenCoordinate.x.mul(0.06711056).add(screenCoordinate.y.mul(0.00583715))).mul(52.9829189).add(U.time.mul(23.7))).sub(0.25) /* half way between cards that round and cards that cut off */, sp = this.scenePass = pass(scene, camera, slim ? { samples: 0, type: THREE.UnsignedInt101111Type } : { samples: 0 }); if (slim) sp.renderTarget.texture.format = THREE.RGBFormat; // Motion follows each material's own blending, so see-through dust can leave the motion behind it untouched
     const targets = mrt({ output: slim ? vec4(output.xyz.mul(vec3(1 / 85, 1 / 85, 1 / 43).mul(step).add(1)), output.w) : output, velocity: vec4(staticVelocity(), 0, 1) }); targets.setBlendMode('velocity', new (THREE as unknown as { BlendMode: new (b: number) => object }).BlendMode((THREE as unknown as { MaterialBlending: number }).MaterialBlending)); sp.setMRT(targets); this.setScale(opt.scale);
     const col = sp.getTextureNode('output'), depth = sp.getTextureNode('depth'), vel = sp.getTextureNode('velocity');
     // Motion has two numbers, not four: half the memory and half the traffic
@@ -27,7 +27,7 @@ export class Post {
     this.sharp = src; this.blurred = this.base = n > 0 ? rtt(blurred, null, null, { depthBuffer: false } as never) : src; this.depthTex = depth;
     this.compose = (shafts: N | null) => {
       const base = this.base;
-      const { haze, glow } = this.lights(shafts), dim = this.near ? this.shade() : null; return Fn(() => {
+      const { haze, glow } = this.lights(shafts), dim = this.near ? this.dim ??= this.shade() : null; return Fn(() => {
         const px = vec2(1).div(vec2(base.size())).toVar(), u = screenUV.sub(0.5).toVar(), r2 = dot(u, u).toVar(), ca = u.mul(r2).mul(this.rush.mul(FEEL.fringe).add(0.0030)), at = (x: number, y: number): N => base.sample(screenUV.add(px.mul(vec2(x, y)))).xyz;
         // Fine detail that smoothing has softened is brought out again, never beyond what lies around it. In a scale where highlights do not count more than shadows
         const flat = (q: N): N => q.div(luminance(q).add(0.6)), m = at(0, 0).toVar(), N0 = flat(at(0, -1)).toVar(), S0 = flat(at(0, 1)).toVar(), W0 = flat(at(-1, 0)).toVar(), E0 = flat(at(1, 0)).toVar(), M0 = flat(m).toVar(), lo = N0.min(S0).min(W0).min(E0).toVar(), hi = N0.max(S0).max(W0).max(E0).toVar(), lum4 = luminance(N0.add(S0).add(W0).add(E0)).mul(0.25), room = lo.min(M0).div(hi.max(M0).max(1e-3)).toVar(), edge = float(1).sub(luminance(hi.sub(lo)).div(luminance(hi).add(0.02))).clamp(0, 1), k = this.crisp.mul(0.9).mul(edge.mul(0.6).add(0.4)).mul(luminance(room).mul(0.6).add(0.4)), gain = luminance(M0).add(luminance(M0).sub(lum4).mul(k)).clamp(luminance(lo).min(luminance(M0)).mul(0.92), luminance(hi).max(luminance(M0)).mul(1.06)).div(luminance(M0).max(1e-3));
@@ -52,8 +52,9 @@ export class Post {
     this.pipeline = new THREE.RenderPipeline(renderer, shown as never); this.pipeline.outputColorTransform = false; this.debug = !!dbg && dbg !== 'shafts'; this.showShafts = dbg === 'shafts';
   }
   /** The smoothed picture before and after motion blur. */ private sharp!: N; private blurred!: N; private debug = false; private showShafts = false; private base!: N; private beam: N | null = null; private near = false; private webgl = false; /** How dark the light gets where things touch, 0-1. */ readonly contact = uniform(0.85);
-  /** Everything after the smoothing, put together anew: with or without sunbeams and contact shading. */
-  private wire(): void { if (this.debug) return; this.pipeline.outputNode = (this.showShafts && this.beam ? vec4(vec3(this.beam.mul(2)), 1) : this.compose(this.beam)) as never; this.pipeline.needsUpdate = true; }
+  /** The picture of contact shade, and small pictures the present chain is made of. */ private dim: N | null = null; private made: N[] = [];
+  /** Everything after the smoothing, put together anew: with or without sunbeams and contact shading. What the chain before was made of is given back. */
+  private wire(): void { if (this.debug) return; const old = this.made; this.made = []; queueMicrotask(() => { for (const n of old) n.dispose(); }); this.pipeline.outputNode = (this.showShafts && this.beam ? vec4(vec3(this.beam.mul(2)), 1) : this.compose(this.beam)) as never; this.pipeline.needsUpdate = true; }
   /** Without motion blur its pass is left out altogether. */
   streaks(on: boolean): void { const b = on ? this.blurred : this.sharp; if (b === this.base) return; this.base = b; this.wire(); }
   /** Contact shading on or off. */
@@ -82,7 +83,7 @@ export class Post {
     const bright = Fn(() => { const c = this.base.sample(screenUV).level(0).xyz.min(vec3(60)).toVar(); return vec4(c.mul(smoothstep(1.45, 2.3, luminance(c))), beam ?? float(0)); })(), half = rtt(bright, null, null, { resolutionScale: 0.5, depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter } as never) as N;
     // Four samples give a smooth bell over four by four points, so the coarse levels leave no blocks
     const bell = (level: number): N => { const size = vec2(half.size()).div(2 ** level).floor().max(1), p = screenUV.mul(size).sub(0.5), i = p.floor(), f = p.sub(i), f2 = f.mul(f), f3 = f2.mul(f), a = float(1).sub(f), b0 = a.mul(a).mul(a).div(6), b1 = f3.mul(3).sub(f2.mul(6)).add(4).div(6), b2 = f3.mul(-3).add(f2.mul(3)).add(f.mul(3)).add(1).div(6), b3 = f3.div(6), g0 = b0.add(b1), g1 = b2.add(b3), h0 = b1.div(g0).sub(1).add(i).add(0.5).div(size), h1 = b3.div(g1).add(1).add(i).add(0.5).div(size), t = (x: N, y: N): N => half.sample(vec2(x, y)).level(level).xyz; return t(h0.x, h0.y).mul(g0.x).add(t(h1.x, h0.y).mul(g1.x)).mul(g0.y).add(t(h0.x, h1.y).mul(g0.x).add(t(h1.x, h1.y).mul(g1.x)).mul(g1.y)); };
-    const sum = Fn(() => { const s = vec3(0).toVar(); for (const [l, w] of [[1, 0.42], [2, 0.42], [3, 0.42], [4, 0.44], [5, 0.44], [6, 0.40], [7, 0.36]]) s.addAssign(bell(l).mul(w * 0.16)); return vec4(s, 1); })(); return { haze: beam ? half : null, glow: rtt(sum, null, null, { resolutionScale: 0.25, depthBuffer: false } as never) };
+    const sum = Fn(() => { const s = vec3(0).toVar(); for (const [l, w] of [[1, 0.42], [2, 0.42], [3, 0.42], [4, 0.44], [5, 0.44], [6, 0.40], [7, 0.36]]) s.addAssign(bell(l).mul(w * 0.16)); return vec4(s, 1); })(); const glow = rtt(sum, null, null, { resolutionScale: 0.25, depthBuffer: false } as never) as N; this.made.push(half, glow); return { haze: beam ? half : null, glow };
   }
   /** Without sunbeams. */
   noShafts(): void { this.beam = null; this.wire(); }
@@ -92,10 +93,10 @@ export class Post {
     const beam = Fn(() => {
       const d = this.depthTex.sample(screenUV).level(0).x, q = U.invViewProj.mul(vec4(screenUV.x.mul(2).sub(1), screenUV.y.oneMinus().mul(2).sub(1), webgl ? d.mul(2).sub(1) : d, 1)), ray = q.xyz.div(q.w).sub(U.eye).toVar(), len = ray.length().toVar(), dir = normalize(ray).toVar(), far = len.min(reach).toVar(), sum = float(0).toVar();
       const jit = fract(dot(screenCoordinate.xy, vec2(0.75487766, 0.56984029)).add(U.time.mul(5.1))).toVar();
-      // Mist scatters mostly forwards, so beams glow when looking towards the sun. With the sun in the back they are far too faint to see, and nothing is added up
-      const g = 0.72, cs = dir.dot(U.sunDir), phase = float((1 - g * g) * 0.0796).div(cs.mul(-2 * g).add(1 + g * g).pow(1.5)).sub(0.011).max(0).mul(this.beamStrength).toVar();
-      If(phase.greaterThan(0), () => { Loop(steps, ({ i }: { i: N }) => { const t = float(i).add(jit).div(steps).toVar(), dist = far.mul(t.pow(1.35)), p = U.eye.add(dir.mul(dist)); sum.addAssign(shadows.airLight(p).mul(t.pow(0.35).mul(1.35)).mul(dist.mul(-0.020).exp())); }); });
-      return sum.div(steps).mul(far).mul(phase);
+      // Mist scatters mostly forwards, so beams glow when looking towards the sun. With the sun in the back they are far too faint to be told apart, and what they come to on average is enough
+      const g = 0.72, cs = dir.dot(U.sunDir), phase = float((1 - g * g) * 0.0796).div(cs.mul(-2 * g).add(1 + g * g).pow(1.5)).toVar(), seen = smoothstep(0.011, 0.020, phase).toVar(), strength = phase.mul(far).mul(this.beamStrength).toVar(), plain = float(0.42).div(far.mul(0.0145).add(1));
+      If(seen.greaterThan(0).and(strength.greaterThan(0)), () => { Loop(steps, ({ i }: { i: N }) => { const t = float(i).add(jit).div(steps).toVar(), dist = far.mul(t.pow(1.35)), p = U.eye.add(dir.mul(dist)); sum.addAssign(shadows.airLight(p).mul(t.pow(0.35).mul(1.35)).mul(dist.mul(-0.020).exp())); }); });
+      return mix(plain, sum.div(steps), seen).mul(strength);
     })();
     this.beam = beam; this.wire();
   }

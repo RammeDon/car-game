@@ -35,8 +35,8 @@ class Matt extends (THREE as unknown as { LightingModel: new () => { start(b: N)
   constructor(private shine: N) { super(); }
   override start(b: N): void {
     this.nv = normalView.dot(positionViewDirection).clamp().toVar(); this.f90 = float(this.shine).toVar(); this.f0 = this.f90.mul(0.04);
-    // Share of the sky's light that is mirrored, all directions together (Karis, "Physically based shading on mobile")
-    const a = roughness.oneMinus().toVar(), k = a.mul(a).min(this.nv.mul(-9.28).exp2()).mul(a).add(roughness.mul(-0.0275).add(0.0425)).toVar(); this.back = this.f0.mul(k.mul(-1.04).add(roughness.mul(-0.572).add(1.04))).add(this.f90.mul(k.mul(1.04).add(roughness.mul(0.022).sub(0.04)))).max(0).toVar(); super.start(b);
+    // Share of the sky's light that is mirrored, all directions together: two curves through the table of three.js, good to 0.01 for everything rougher than 0.3
+    const v = this.nv, r = roughness, straight = r.mul(1.039).add(v.mul(0.7832)).sub(r.mul(v).mul(1.5282)).add(v.mul(v).mul(0.1741)).sub(r.mul(r).mul(0.6492)).add(0.3993), grazing = r.mul(-6.5136).sub(v.mul(3.892)).add(r.mul(v).mul(0.7808)).sub(v.mul(v).mul(6.0354)).add(r.mul(r).mul(0.7072)).add(0.6855).exp2(); this.back = this.f0.mul(straight).add(this.f90.mul(grazing)).toVar(); super.start(b);
   }
   direct({ lightDirection: L, lightColor, reflectedLight }: N): void {
     const nl = normalView.dot(L).clamp().toVar(), e = nl.mul(lightColor).toVar(), H = normalize(L.add(positionViewDirection)).toVar(), nh = normalView.dot(H).clamp().toVar(), vh = positionViewDirection.dot(H).clamp().toVar(), fr = vh.mul(-5.55473).sub(6.98316).mul(vh).exp2().toVar(), F = this.f0.mul(fr.oneMinus()).add(this.f90.mul(fr)).toVar(), a = roughness.mul(roughness).toVar(), a2 = a.mul(a).toVar(), nv = this.nv;

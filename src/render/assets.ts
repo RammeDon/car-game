@@ -95,6 +95,11 @@ export async function loadGround(size: number, progress: Progress, layers: strin
   const a = mk(A, true, 'ground-a'); await packer?.(a); return { a, /* relief, roughness and shade have nothing to do with each other and would lose too much */ b: mk(B, false, 'ground-b') };
 }
 
+/** Several colour pictures as layers of one texture, all brought to the same size. */
+export async function stack(files: string[], size: number, name: string): Promise<THREE.DataArrayTexture> {
+  const all = new Uint8Array(size * size * 4 * files.length); await Promise.all(files.map(async (f, i) => { all.set(await pixels(f, size), i * size * size * 4); })); const t = new THREE.DataArrayTexture(all as never, size, size, files.length); t.name = name; t.format = THREE.RGBAFormat; t.type = THREE.UnsignedByteType; t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; once(t); await packer?.(t); return t;
+}
+
 /** Tiling noise: four independent octave mixes. */
 export function noiseTexture(size = 256): THREE.DataTexture {
   const d = new Uint8Array(size * size * 4); let seed = 7; const rnd = () => { seed = (Math.imul(seed, 1664525) + 1013904223) | 0; return ((seed >>> 8) & 0xffff) / 65535; };

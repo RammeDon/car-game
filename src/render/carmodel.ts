@@ -29,7 +29,7 @@ export class Bones {
 /** The player's car. There is one for the whole game; another model only brings other points, paint and numbers. */
 export class CarModel {
   readonly root = new THREE.Group(); readonly body = new THREE.Group(); private values = new CarValues(); private skin = new CarSkin(this.values); private bones = new Bones(this.values); private meshes: Record<'front' | 'both' | 'glass' | 'shadow', THREE.Mesh>;
-  private set: CarSet | null = null; private gauge = this.values.canvas.getContext('2d')!; private gaugeClock = 0; private steerShown = 0; private inside = false; private fresh = true; private none = new THREE.BufferGeometry(); private spare: THREE.Mesh;
+  private set: CarSet | null = null; private gauge = this.values.canvas.getContext('2d')!; private gaugeClock = 0; /** What the displays say. */ private shown = ''; private steerShown = 0; private inside = false; private fresh = true; private none = new THREE.BufferGeometry(); private spare: THREE.Mesh;
   constructor() {
     const mesh = (m: THREE.Material, name: string): THREE.Mesh => { const o = new THREE.Mesh(new THREE.BufferGeometry(), m); o.name = name; o.frustumCulled = false; o.receiveShadow = true; this.body.add(o); return o; }; this.root.add(this.body);
     this.meshes = { front: mesh(this.skin.front, 'car'), both: mesh(this.skin.both, 'car, both sides'), glass: mesh(this.skin.glass, 'glass'), shadow: mesh(this.skin.shadow, 'car shadow') }; this.spare = mesh(this.skin.front, 'next car'); this.spare.visible = false; this.meshes.glass.renderOrder = 5; this.meshes.front.renderOrder = this.meshes.both.renderOrder = -1; /* nearest to the camera, so it hides road and trees before they are shaded */ const s = this.meshes.shadow; s.castShadow = true; s.receiveShadow = false; s.layers.set(LAYER_CAR); this.root.visible = false;
@@ -62,7 +62,7 @@ export class CarModel {
     const rpm = car.engine.rpm, shake = Math.max(0, 1 - (rpm - 900) / 2600) * 0.0009; this.body.rotation.z = Math.sin(performance.now() * 0.001 * rpm / 60 * 6.283) * shake;
     for (let i = 0; i < 4; i++) { const c = car.corners[i], w = car.wheels[i]; B.wheel(i, c.x - o.x, c.y + comp[i] - o.y, c.z - o.z, w.steer, w.camber, spin[i]); }
     this.steerShown += (car.steerAngle * 6.4 - this.steerShown) * Math.min(1, dt * 30); this.steer(); this.root.updateMatrixWorld(true); U.carNow.value.copy(this.body.matrixWorld); inv.copy(this.body.matrixWorld).invert(); if (this.fresh) { this.fresh = false; B.keep(); }
-    U.brake.value = car.input.brake > 0.05 ? 1 : 0; this.gaugeClock -= dt; if (this.gaugeClock <= 0) { this.gaugeClock = this.inside ? 0.05 : 0.4; /* from outside the displays are a few pixels behind glass */ this.drawGauges(car, info); }
+    U.brake.value = car.input.brake > 0.05 ? 1 : 0; this.gaugeClock -= dt; if (this.gaugeClock <= 0) { this.gaugeClock = this.inside ? 0.06 : 2.5; /* from outside the displays are a few pixels behind glass */ this.drawGauges(car, info); }
   }
 
   private v = Array.from({ length: 6 }, V); private hub = V(); private qa = new THREE.Quaternion(); private qb = new THREE.Quaternion(); private m = M(); private s = V();
@@ -81,7 +81,7 @@ export class CarModel {
 
   /** Both displays on one picture: the main one above, the trip meter in the corner below. */
   private drawGauges(car: Vehicle, info: { distance: number; time: number }): void {
-    const g = this.gauge, r = car.engine.rpm, lim = car.engine.limiter, W = 512, H = 256; g.fillStyle = '#05070a'; g.fillRect(0, 0, W, H);
+    const g = this.gauge, r = car.engine.rpm, lim = car.engine.limiter, W = 512, H = 256, now = `${Math.round(r / (lim + 400) * 38)} ${r > lim - 400} ${car.gear} ${Math.round(Math.abs(car.speedForward) * 3.6)} ${Math.max(0, car.engine.boost).toFixed(1)} ${(info.distance / 1000).toFixed(2)} ${info.time.toFixed(1)}`; if (now === this.shown) return; this.shown = now; g.fillStyle = '#05070a'; g.fillRect(0, 0, W, H);
     for (let i = 0; i < 38; i++) { const v = i / 38 * (lim + 400), on = v < r; g.fillStyle = on ? (v > lim - 500 ? '#ff2a18' : v > lim - 1200 ? '#ffb31a' : '#e8f2ff') : '#1a222c'; g.fillRect(14 + i * 12.8, 14, 9.6, 34 + i * 0.7); }
     g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = r > lim - 400 ? '#ff5038' : '#ffffff'; g.font = '700 150px sans-serif'; g.fillText(car.gear > 0 ? String(car.gear) : car.gear < 0 ? 'R' : 'N', W / 2, 166);
     g.font = '600 64px sans-serif'; g.fillStyle = '#d6e2ee'; g.fillText(String(Math.round(Math.abs(car.speedForward) * 3.6)), 96, 150); g.font = '500 24px sans-serif'; g.fillStyle = '#7e90a2'; g.fillText('km/h', 96, 200); g.font = '600 48px sans-serif'; g.fillStyle = '#d6e2ee'; g.fillText(Math.max(0, car.engine.boost).toFixed(1), 416, 146); g.font = '500 24px sans-serif'; g.fillStyle = '#7e90a2'; g.fillText('bar', 416, 200);

@@ -16,8 +16,8 @@ export class Governor {
   /** Every refresh of the screen, whether it gets a picture or not. The usual gap between two of them is the beat of the screen. */
   tick(gap: number): void { if (gap < 0.002 || gap > 0.05) return; this.spans.push(gap); if (this.spans.length < 90) return; const s = this.spans.sort((a, b) => a - b), q = s[Math.floor(s.length * 0.2)]; this.refresh = Math.abs(q / this.refresh - 1) > 0.03 ? q : this.refresh * 0.9 + q * 0.1; this.spans = []; }
   /** Seconds between pictures that are aimed for. */ get aim(): number { return this.beat * this.refresh; }
-  /** Is it time for a new picture? By the clock, because work can swallow a refresh. */
-  due(since: number): boolean { return since > (this.beat - 0.4) * this.refresh; }
+  /** Is it time for a new picture? By the clock, because work can swallow a refresh. `calm`: in a menu, where a very fast screen gets every other picture only. */
+  due(since: number, calm = false): boolean { return since > (this.beat * (calm && this.refresh < 1 / 100 && this.beat === 1 ? 2 : 1) - 0.4) * this.refresh; }
   /** After every picture: seconds since the last one, and the working time of card and processor in seconds (card 0 if unknown). True when the resolution changed. */
   picture(gap: number, card: number, processor: number): boolean {
     const L = this.limits, low = L.beat; if (this.beat < low) { this.beat = low; this.wait = 0.5; } this.wait -= gap; if (this.rose >= 0) this.rose += gap; if (this.wait > 0 || gap > 0.25) { this.late = this.seen = 0; return false; }
