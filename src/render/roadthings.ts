@@ -9,7 +9,7 @@ import { attribute, cameraPosition, float, fract, max, mix, normalMap, positionL
 interface Part { geometry: THREE.BufferGeometry; material: string }
 interface Faces { signs: Record<string, { at: [number, number, number, number]; shape: string }>; prints: Record<string, [number, number, number, number]> }
 /** One copy of a thing: which entry it has in each batch, and the shapes to use close by and far away. */
-interface Copy { x: number; y: number; z: number; near2: number; far2: number; level: -1 | 0 | 1; at: { batch: THREE.BatchedMesh; id: number; near: number; far: number }[] }
+interface Copy { x: number; y: number; z: number; near2: number; far2: number; level: -1 | 0 | 1; at: { batch: THREE.BatchedMesh; id: number; near: number; far: number; on: boolean }[] }
 /** Metres up to which the full model is shown, and up to which any at all, for a thing one metre in size. */
 const NEAR = 26, FAR = 110;
 
@@ -59,15 +59,18 @@ export class RoadThings {
     for (const [mat, list] of by) {
       const shapes = new Map<THREE.BufferGeometry, number>(); let v = 0, n = 0; for (const e of list) for (const g of [e.near, e.far]) if (g && !shapes.has(g)) { shapes.set(g, -1); v += g.attributes.position.count; n += g.index!.count; }
       const b = new THREE.BatchedMesh(list.length, v, n, this.looks[mat] ?? this.looks.things); b.name = `road things: ${mat}`; b.sortObjects = false; b.receiveShadow = true; b.castShadow = mat !== 'glass' && mat !== 'sign'; b.layers.enable(LAYER_NEAR); b.frustumCulled = false; if (mat === 'glass') b.renderOrder = 4; for (const g of shapes.keys()) shapes.set(g, b.addGeometry(g));
-      for (const e of list) { const t = e.thing, id = b.addInstance(shapes.get(e.near)!); M.compose(V.set(t.x, t.y, t.z), Q.setFromEuler(E.set(t.pitch ?? 0, t.yaw, t.roll ?? 0, 'YXZ')), t.size ? S.set(...t.size) : S.set(1, 1, 1)); b.setMatrixAt(id, M); if (e.tint) b.setColorAt(id, C.setRGB(...(t.tint ?? [0.5, 0.5, 0.5]))); this.copies[e.copy].at.push({ batch: b, id, near: shapes.get(e.near)!, far: e.far ? shapes.get(e.far)! : -1 }); } this.batches.push(b); this.group.add(b);
+      for (const e of list) { const t = e.thing, id = b.addInstance(shapes.get(e.near)!); M.compose(V.set(t.x, t.y, t.z), Q.setFromEuler(E.set(t.pitch ?? 0, t.yaw, t.roll ?? 0, 'YXZ')), t.size ? S.set(...t.size) : S.set(1, 1, 1)); b.setMatrixAt(id, M); if (e.tint) b.setColorAt(id, C.setRGB(...(t.tint ?? [0.5, 0.5, 0.5]))); this.copies[e.copy].at.push({ batch: b, id, near: shapes.get(e.near)!, far: e.far ? shapes.get(e.far)! : -1, on: true }); } b.userData.shown = list.length; this.batches.push(b); this.group.add(b);
     }
     this.posts.length = 0; for (const t of things) if (/^(sign_post|board|billboard|pole|banner|flagpole|van|estate|hatch|suv|pickup|camper|gazebo)/.test(t.name)) this.posts.push({ x: t.x, z: t.z });
     for (const g of own.values()) g.dispose(); if (wires.length) { this.lines = new THREE.Mesh(strung(wires), this.wireMat!); this.lines.receiveShadow = false; this.group.add(this.lines); } this.eye.set(1e9, 0, 0);
   }
   /** Which copies are shown, and how detailed. Only worked out again after the camera has moved a few metres. */
   update(eye: THREE.Vector3): void {
-    if (this.eye.distanceToSquared(eye) < 9) return; this.eye.copy(eye); for (const c of this.copies) { const d = (c.x - eye.x) ** 2 + (c.y - eye.y) ** 2 + (c.z - eye.z) ** 2, l = d < c.near2 ? 0 : d < c.far2 ? 1 : -1; if (l === c.level) continue; for (const a of c.at) { const g = l === 0 ? a.near : a.far, on = l >= 0 && g >= 0; if (on) a.batch.setGeometryIdAt(a.id, g); a.batch.setVisibleAt(a.id, on); } c.level = l; }
+    if (this.eye.distanceToSquared(eye) < 9) return; this.eye.copy(eye); for (const c of this.copies) { const d = (c.x - eye.x) ** 2 + (c.y - eye.y) ** 2 + (c.z - eye.z) ** 2, l = d < c.near2 ? 0 : d < c.far2 ? 1 : -1; if (l === c.level) continue; for (const a of c.at) { const g = l === 0 ? a.near : a.far, on = l >= 0 && g >= 0; if (on) a.batch.setGeometryIdAt(a.id, g); a.batch.setVisibleAt(a.id, on); if (on !== a.on) { a.on = on; a.batch.userData.shown += on ? 1 : -1; } } c.level = l; } this.hide();
   }
+  private loading = false; /** While true everything is drawn, so that all drawing programs are ready before the first picture. */ set warm(on: boolean) { this.loading = on; this.hide(); }
+  /** A batch with nothing to show would cost a draw command all the same. */
+  private hide(): void { for (const b of this.batches) b.visible = this.loading || b.userData.shown > 0; }
   private clear(): void { for (const b of this.batches) { b.removeFromParent(); b.dispose(); } this.batches.length = 0; this.copies.length = 0; if (this.lines) { this.lines.removeFromParent(); this.lines.geometry.dispose(); this.lines = null; } }
 }
 /** The same four attributes for every part, as a batch needs them. */

@@ -28,7 +28,7 @@ From the player's first benchmark: the time per picture did not depend on the re
 | Light of the sky as a few numbers for matt surfaces | Lookups per pixel | Missing, done in this audit |
 | Freeing the copy in main memory after upload | Memory | Missing, done in this audit |
 | Compressed pictures on the card (BC7) | Memory, bandwidth | Left out, see below |
-| Depth first, then colour, for leaves | Work on hidden pixels | Tested, see below |
+| Depth first, then colour, for leaves | Work on hidden pixels | Not tested, left out, see below |
 | Upscaling over several pictures | Sharpness at lower cost | In use, setting in the menu |
 | Preparing all drawing programs before the first picture | Hitches | In use behind the loading screen |
 | Work spread over several pictures | Hitches | In use for car changes |
