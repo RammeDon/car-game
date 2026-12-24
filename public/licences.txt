@@ -448,6 +448,26 @@ CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
 https://freemusicarchive.org/music/Andre_Jetson/single/Andre_Jetson_-_String_Theory/
 Changes: re-encoded, volume adjusted, silence trimmed
 
+"Club Diver" by Kevin MacLeod
+CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
+https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1200020
+Changes: re-encoded, volume adjusted, silence trimmed, quiet start shortened, end shortened
+
+"Drown in noise" by Dancefloor is Lava
+CC0 1.0: https://creativecommons.org/publicdomain/zero/1.0/
+https://freemusicarchive.org/music/Dancefloor_is_Lava/La_Boum_2020/Dancefloor_is_Lava_-_La_Boum_2020_-_04_Drown_in_noise/
+Changes: re-encoded, volume adjusted, silence trimmed
+
+"system warning" by wekont
+CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
+https://freemusicarchive.org/music/wekont/single/system-warning/
+Changes: re-encoded, volume adjusted, silence trimmed, quiet start shortened, end shortened
+
+"Irukandji" by Woopekken on Babbochjas
+CC BY 3.0: https://creativecommons.org/licenses/by/3.0/
+https://archive.org/details/onmp180
+Changes: re-encoded, volume adjusted, silence trimmed, quiet start shortened, a middle part cut out
+
 "Storm Chase" by Grumplefunk
 CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
 https://freemusicarchive.org/music/grumplefunk/single/storm-chase/
@@ -463,25 +483,50 @@ CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
 https://freemusicarchive.org/music/grumplefunk/single/pressurized/
 Changes: re-encoded, volume adjusted, silence trimmed
 
-"Rumbling Roof" by Soft and Furious
+"Cyborg Ninja" by Kevin MacLeod
+CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
+https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1600008
+Changes: re-encoded, volume adjusted, silence trimmed
+
+"Blown Away" by Kevin MacLeod
+CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
+https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1200100
+Changes: re-encoded, volume adjusted, silence trimmed, end shortened
+
+"Kitty Flip" by Grumplefunk
+CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
+https://freemusicarchive.org/music/grumplefunk/single/kitty-flip/
+Changes: re-encoded, volume adjusted, silence trimmed, a middle part cut out
+
+"Branky Beat" by Grumplefunk
+CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
+https://freemusicarchive.org/music/grumplefunk/single/branky-beat/
+Changes: re-encoded, volume adjusted, silence trimmed, quiet start shortened, end shortened
+
+"Tinnitus Dance" by Dancefloor is Lava
 CC0 1.0: https://creativecommons.org/publicdomain/zero/1.0/
-https://freemusicarchive.org/music/Soft_and_Furious/Dancing_in_the_closet/Soft_and_Furious_-_Dancing_in_the_closet_-_01_Rumbling_Roof/
-Changes: re-encoded, volume adjusted, silence trimmed
+https://freemusicarchive.org/music/Dancefloor_is_Lava/La_Boum_2020/Dancefloor_is_Lava_-_La_Boum_2020_-_03_Tinnitus_Dance/
+Changes: re-encoded, volume adjusted, silence trimmed, a middle part cut out
 
-"Beachclub" by Michett
+"Heat Grind" by TeknoAXE
 CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
-https://freemusicarchive.org/music/Michett/single/Beachclub/
-Changes: re-encoded, volume adjusted, silence trimmed
+https://teknoaxe.com/Link_Code_3.php?q=1743
+Changes: re-encoded, volume adjusted, silence trimmed, quiet start shortened, end shortened
 
-"Another Step Back" by Of Far Different Nature
-CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
-https://archive.org/details/another-step-back
-Changes: re-encoded, volume adjusted, silence trimmed
+"Xteq Nasrex" by Sentna
+CC BY 3.0: https://creativecommons.org/licenses/by/3.0/
+https://archive.org/details/PSTRO2
+Changes: re-encoded, volume adjusted, silence trimmed, quiet start shortened, a middle part cut out, end shortened
 
-"Crypt" by Of Far Different Nature
+"Psychout" by Computer Music All-stars
 CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
-https://archive.org/details/another-step-back
-Changes: re-encoded, volume adjusted, silence trimmed
+https://freemusicarchive.org/music/Computer_Music_All-Stars/CPlaylistsRandom/Psychout/
+Changes: re-encoded, volume adjusted, silence trimmed, quiet start shortened, a middle part cut out
+
+"Triple 10 (Mr.Devo!'s hit it hard mix)" by Ekim
+CC BY 3.0: https://creativecommons.org/licenses/by/3.0/
+https://archive.org/details/onmp201
+Changes: re-encoded, volume adjusted, silence trimmed, a middle part cut out, end shortened
 
 "Night City" by JMHBM
 CC BY 4.0: https://creativecommons.org/licenses/by/4.0/

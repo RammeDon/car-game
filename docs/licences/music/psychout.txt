@@ -1,0 +1,23 @@
+Psychout by Computer Music All-stars
+
+Licence:       CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
+Page:          https://freemusicarchive.org/music/Computer_Music_All-Stars/CPlaylistsRandom/Psychout/
+File:          https://files.freemusicarchive.org/storage-freemusicarchive-org/music/Music_for_Video/Computer_Music_All-stars/CPlaylistsRandom/Computer_Music_All-stars_-_Psychout.mp3
+SHA-256:       7171d773d28323a8e18dca545e41a0b42d4814401d396f7c07edccecbde4d814
+Read on:       2026-12-24
+
+What the page says
+  "Psychout by Computer Music All-stars is licensed under a (https://creativecommons.org/licenses/by/4.0/) Attribution License ."
+  Released: Apr 11, 2018
+  AI generated?: No
+
+Copyright field inside the file: Attribution: http://creativecommons.org/licenses/by/4.0/
+Comment inside the file: URL: http://freemusicarchive.org/music/Computer_Music_All-Stars/CPlaylistsRandom/Psychout
+Comments: http://freemusicarchive.org/
+Curator: Music for Video
+Copyright: Attribution: http://creativecommons.org/licenses/by/4.0/
+
+Checked elsewhere on 2026-12-24
+  The artist page calls the group "literal pets who love to make music", so who made the song is not known. The file itself carries the same licence as the page. Nothing about this song was found outside the archive.
+
+Changes made for the game: re-encoded, volume adjusted, silence trimmed, quiet start shortened, a middle part cut out.

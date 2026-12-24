@@ -1,0 +1,21 @@
+Irukandji by Woopekken on Babbochjas
+
+Licence:       CC BY 3.0, https://creativecommons.org/licenses/by/3.0/
+Page:          https://archive.org/details/onmp180
+File:          https://archive.org/download/onmp180/05_Woopekken_on_Babbochjas_Irukandji.mp3
+SHA-256:       830b92383f2c88bd333b527eb3200ec90e989e4e4b6741abbd69f49752ab8cb3
+Read on:       2026-12-24
+
+What the page says
+  licenseurl: http://creativecommons.org/licenses/by/3.0/
+  Item: Woopekken on Babbochjas-Ban this (a retrospective) [onmp180]
+  Released: 2011-10-11
+  Put online: 2011-10-11 17:53:35
+  Description: This is a retrospective of Woopekken on Babbochjas releases on ON-Mix music. They are influenced by Speedy J, Joey Beltram, Dave Clarke,etc. Their music style is a mix of acid, techno, electro, old skool, standard are the heavy beats and deep basses. Great workout songs or play them on a romantic evening with the one you love. Woopekken on Babbochjas is: MasterBeet-saw Not Arzt-hammer Stooley Wooley-flute The album is produced by Mr.DeVo! Enjoy this fresh album.
+
+Copyright field inside the file: c2011
+
+Checked elsewhere on 2026-12-24
+  Put online by the net label itself (ON-Mix, Sneek, the Netherlands), which has a collection of its own on archive.org; the file names the label as publisher and says "c2011" with no terms beside it, which goes with a Creative Commons licence. Nothing is said about samples, for or against. Nothing about this song was found outside the archive.
+
+Changes made for the game: re-encoded, volume adjusted, silence trimmed, quiet start shortened, a middle part cut out.
