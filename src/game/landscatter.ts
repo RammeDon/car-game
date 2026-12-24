@@ -2,7 +2,7 @@ import type { Obstacle } from '../physics/sim.ts';
 import { solidEdges } from './edges.ts';
 import { baseHeight, rng, vnoise, WORLD } from './layout.ts';
 import { openSky, type Scatter, SMALL, SOLID, sortChunks, TREE_HEIGHT } from './scatter.ts';
-import { roadWorld } from './roadworld.ts';
+import { cleared, roadWorld } from './roadworld.ts';
 import { type RoadPoint, type Stage, WALL } from './stage.ts';
 
 const clamp = (v: number) => Math.max(0, Math.min(1, v));
@@ -59,5 +59,5 @@ export function landScatter(stage: Stage): Scatter {
       put(0.75, 2.1, 7, (x, z, y, _e, m) => { if (m > 0.05) plant(x, z, y - 0.10, R() < 0.5 ? 2 : 3, 0.7 + R() * 0.6); }); put(0.9, 7, 22, (x, z, y, _e, m) => { if (m > 0.15) plant(x, z, y - 0.10, 2, 0.7 + R() * 0.6); }); put(0.10, 2.6, 16, (x, z, y) => plant(x, z, y - 0.12, 8 + Math.floor(R() * 4), 0.45 + R() * 0.7)); put(0.045, WALL + 1.4, 18, (x, z, y) => plant(x, z, y - 0.08, 12 + Math.floor(R() * 13), 0.2 + R() * R() * 0.8)); put(0.015, 5, 16, (x, z, y) => plant(x, z, y - 0.05, 25 + Math.floor(R() * 4), 0.6 + R() * 0.5));
     }
   }
-  const sky = openSky(trees), t = sortChunks(trees), q = sortChunks(plants), out = { trees: t.data, treeStart: t.start, plants: q.data, plantStart: q.start, obstacles, sky }; obstacles.push(...roadWorld(stage, out).solid); return out;
+  cleared(stage, trees, plants, obstacles); const sky = openSky(trees), t = sortChunks(trees), q = sortChunks(plants), out = { trees: t.data, treeStart: t.start, plants: q.data, plantStart: q.start, obstacles, sky }; obstacles.push(...roadWorld(stage, out).solid); return out;
 }

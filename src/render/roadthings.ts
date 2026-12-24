@@ -12,6 +12,7 @@ interface Faces { signs: Record<string, { at: [number, number, number, number]; 
 interface Copy { x: number; y: number; z: number; /** How far it reaches. */ r: number; near2: number; far2: number; level: -1 | 0 | 1; at: { batch: THREE.BatchedMesh; id: number; near: number; far: number; on: boolean }[] }
 /** Metres up to which the full model is shown, and up to which any at all, for a thing one metre in size. */
 const NEAR = 26, FAR = 110;
+/** Lands with things of their own. */ const OWN = ['midvinter', 'hellas', 'touge'];
 
 /**
  * Everything that stands beside a closed public road: signs, barriers, parked cars, cottages, billboards. All copies of all things that share a
@@ -25,15 +26,19 @@ export class RoadThings {
   get ready(): boolean { return this.faces !== null; }
   async load(): Promise<void> {
     if (this.faces) return; const [glb, map, relief, signs, prints, faces] = await Promise.all([loadGLB('road/things.glb'), tex('road/things.webp', true), tex('road/things_n.webp', false), tex('road/signs.webp', true, false), tex('road/prints.webp', true, false), fetch(`${BASE}road/signs.json`).then(r => r.json() as Promise<Faces>)]);
-    for (const [n, m] of glb) { const k = n.split('__')[0], l = this.models.get(k) ?? []; l.push({ geometry: even(m.geometry), material: (m.material as THREE.Material).name }); this.models.set(k, l); }
-    this.dress(map, relief, signs, prints, faces); this.faces = faces;
+    this.take(glb); this.dress(map, relief, signs, prints, faces); this.faces = faces;
   }
+  /** Things that stand in one land only come in a file of their own, see tools/blender/road/places.py. They are painted with what is there already. */
+  private own = new Set<string>(); async settle(land: string): Promise<void> { if (this.own.has(land) || !OWN.includes(land)) return; this.own.add(land); await loadGLB(`road/${land}.glb`).then(g => this.take(g), (e: unknown) => { this.own.delete(land); console.warn('Nothing beside the road that only this land has', e); }); }
+  private take(glb: Awaited<ReturnType<typeof loadGLB>>): void { for (const [n, m] of glb) { const k = n.split('__')[0], l = this.models.get(k) ?? []; l.push({ geometry: even(m.geometry), material: (m.material as THREE.Material).name }); this.models.set(k, l); } }
   private dress(map: THREE.Texture, relief: THREE.Texture, signs: THREE.Texture, prints: THREE.Texture, faces: Faces): void {
     const vc = vertexColor(), P = positionWorld, sky = (): N => skyAt(P.xz).mul(U.ambient);
     const std = (color: N, rough: N, ao: N = vc.x, o: { side?: THREE.Side; metal?: number; /** Mirrors the sky. */ gloss?: boolean } = {}): THREE.MeshStandardNodeMaterial => { const m = o.gloss ? new THREE.MeshStandardNodeMaterial({ side: o.side ?? THREE.FrontSide }) : Object.assign(new RoughMaterial({ side: o.side ?? THREE.FrontSide }), { shine: 1 }); m.colorNode = vec4(color, 1); m.roughnessNode = typeof rough === 'number' ? float(rough) : rough; m.metalnessNode = float(o.metal ?? 0); m.aoNode = ao.mul(0.85).add(0.15).mul(sky()); return m; };
     const base = texture(map, uv()), nt = texture(relief, uv()), bump = (m: THREE.MeshStandardNodeMaterial): THREE.MeshStandardNodeMaterial => { const d = nt.xy.sub(0.5).mul(2); m.normalNode = normalMap(vec3(d, d.dot(d).oneMinus().max(0.05).sqrt()).mul(0.5).add(0.5)); return m; };
     // `tint` is multiplied by the colour of each copy, see BatchedMesh.setColorAt
     this.looks.things = bump(std(base.xyz, nt.z)); this.looks.tint = bump(std(base.xyz, nt.z, vc.x, { gloss: true })); this.looks.sign = std(texture(signs, uv()).xyz.mul(0.80), 0.42, vc.x); this.looks.print = std(texture(prints, uv()).xyz.mul(0.80), 0.62, vc.x, { side: THREE.DoubleSide });
+    // Snow on roofs, cars and logs: as white and as rough as the ground
+    this.looks.snow = std(vec3(0.76, 0.81, 0.89), 0.62);
     // The arches are lit from inside at night: the cloth glows in its own colour, the prints a little less
     { const lit = (m: THREE.MeshStandardNodeMaterial, c: N): THREE.Material => { m.emissiveNode = c.mul(glow); return m; }; this.looks.archtint = lit(bump(std(base.xyz, nt.z)), base.xyz.mul(varyingProperty('vec4', 'vBatchColor').xyz).mul(vec3(1, 0.90, 0.76)).mul(0.62)); this.looks.archprint = lit(std(texture(prints, uv()).xyz.mul(0.80), 0.62, vc.x, { side: THREE.DoubleSide }), texture(prints, uv()).xyz.mul(vec3(1, 0.90, 0.76)).mul(0.40)); }
     // Reflecting foil: in the beam of the car's lamps a sign shines back to where the light comes from

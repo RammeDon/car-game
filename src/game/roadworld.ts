@@ -1,9 +1,11 @@
 import type { Obstacle } from '../physics/sim.ts';
-import { Room } from './crowdspots.ts';
+import { piles, Room } from './crowdspots.ts';
 import { BAY, type Lane, onLane, YARD } from './lanes.ts';
 import { type LandName, rng } from './layout.ts';
+import { foldWalls, places } from './places.ts';
 import type { Scatter } from './scatter.ts';
 import type { Stage, Way } from './stage.ts';
+export { cleared } from './places.ts';
 
 /** One thing beside the road, by the name of its model in public/assets/road/things.glb. */
 export interface Thing { name: string; x: number; y: number; z: number; yaw: number; pitch?: number; roll?: number; size?: [number, number, number]; /** Colour of the painted parts, linear. */ tint?: [number, number, number]; /** Face of a sign or print of a board, by its name in signs.json, and the part of the picture's height that is used. */ face?: string; crop?: [number, number] }
@@ -17,6 +19,7 @@ const BOX: Record<string, [number, number, number, boolean]> = {
   estate_80s: [0.88, 0.75, 2.45, true], hatch_90s: [0.86, 0.75, 1.9, true], suv_10s: [0.95, 0.84, 2.28, true], pickup: [0.96, 0.88, 2.66, true], van: [1.03, 1.2, 2.7, true], van_closed: [1.03, 1.2, 2.7, true], camper: [1.12, 1.5, 3.0, true], ambulance: [1.03, 1.35, 2.8, true], trailer_open: [1.22, 0.5, 3.4, true], tractor: [0.95, 1.3, 1.8, true],
   cottage_a: [4.1, 3.0, 3.6, true], cottage_b: [4.7, 3.2, 3.9, true], shed: [2.0, 1.5, 1.6, true], woodstore: [1.9, 1.1, 0.7, true], bus_shelter: [1.65, 1.2, 0.95, true], kiosk: [2.1, 1.4, 1.4, true], barrier: [1.0, 0.5, 0.25, true], block_red: [0.6, 0.4, 0.25, true], block_white: [0.6, 0.4, 0.25, true], gate: [2.6, 0.5, 0.15, true],
   gazebo: [1.6, 1.3, 1.6, true], table: [0.9, 0.4, 0.4, false], mast: [0.9, 1.0, 1.5, true], tyre_stack: [0.3, 0.46, 0.3, true], bale: [0.65, 0.65, 0.65, true], crates: [0.8, 0.4, 0.5, false], pole_wood: [0.14, 4, 0.14, true], cabinet: [0.4, 0.6, 0.2, true], bin_glass: [0.8, 0.8, 0.8, true], billboard_wood: [2.2, 1.6, 0.5, true], billboard_steel: [3.1, 2.4, 0.5, true], letterbox_b: [0.8, 0.6, 0.2, false],
+  /* only in one land each, see places.ts */ barn: [5.8, 3.2, 3.8, true], chapel: [2.2, 2.0, 3.6, true], shrine_a: [0.42, 1.0, 0.42, true], shrine_b: [0.28, 1.0, 0.28, true], hives: [2.2, 0.4, 0.35, true], teahouse: [5.6, 2.0, 3.6, true], vending: [1.15, 0.95, 0.42, true], bench: [0.9, 0.3, 0.45, true], nobori: [0.4, 1.3, 0.25, false], hokora: [0.75, 1.1, 0.65, true], stonelamp: [0.34, 0.9, 0.34, true], stonestep: [0.85, 0.1, 0.3, false],
 };
 const PAINT: [number, number, number][] = [[0.42, 0.43, 0.44], [0.62, 0.62, 0.60], [0.030, 0.032, 0.036], [0.33, 0.030, 0.026], [0.045, 0.085, 0.19], [0.055, 0.115, 0.075], [0.40, 0.34, 0.24], [0.12, 0.13, 0.145], [0.30, 0.16, 0.05], [0.10, 0.20, 0.24]];
 const PLATE = { round: 'plate_round', triangle: 'plate_triangle', square: 'plate_square', wide: 'plate_wide', diamond: 'plate_square' } as const; export type Shape = keyof typeof PLATE;
@@ -60,6 +63,9 @@ const cache = new WeakMap<Stage, RoadWorld>();
 /** All that belongs to the public road and its closure: the same for both ways, worked out once per stage. */
 export function roadWorld(stage: Stage, scatter: Pick<Scatter, 'trees' | 'treeStart' | 'plants' | 'plantStart'>): RoadWorld {
   const known = cache.get(stage); if (known) return known; const S = new Site(stage, new Room(stage, scatter)), R = rng(stage.data.seed + 3301), D = stage.data, C = COUNTRY[stage.land], se = C.roomy, land = stage.land, pick = <T>(l: readonly T[]): T => l[Math.floor(R() * l.length)];
+  // What only this land has comes first: it needs the most room. Snow lies on a thing in the same pose; the gate of the shrine stops a car with its two posts
+  for (const t of places(stage).things) { if (t.wheels) S.park(t.name, t.x, t.z, t.yaw, t.tint); else S.add(t.name, t.x, t.z, t.yaw, { y: t.y, ...(t.tint ? { tint: t.tint } : {}) }); const last = S.things[S.things.length - 1]; if (t.over) S.things.push({ ...last, name: t.over }); if (t.name === 'torii') for (const u of [-1.4, 1.4]) { const q: Obstacle = { x: t.x + Math.cos(t.yaw) * u, y: t.y - 0.4, z: t.z - Math.sin(t.yaw) * u, r: 0.24, h: 3.4, kind: 'wall', box: { hx: 0.17, hy: 1.7, hz: 0.17, yaw: t.yaw } }; S.solid.push(q); S.taken.push(q); } }
+  { const w = foldWalls(stage); S.solid.push(...w); S.taken.push(...w); } if (land === 'midvinter') for (const p of piles(stage)) S.things.push({ name: `snow_pile_${p.n}`, x: p.x, y: p.y, z: p.z, yaw: p.yaw });
   const edge = (s: number, side: number, e: number) => stage.place(s, side * (stage.at(stage.w, s) / 2 + e)), open = (s: number, side: number): boolean => land === 'forest' || land === 'midvinter' || !S.room!.walled(s, side, 2) && stage.at(stage.banks[side > 0 ? 0 : 1], s) < 0.2 && !stage.alps!.edges.some(q => q.side === side && q.kind !== 'bank' && s > q.from - 3 && s < q.to + 3);
   /** A sign for those who drive along (`dir` 1) or against the stage: on their right-hand side. Looks up and down the road for a free spot. */
   const sign = (s0: number, dir: 1 | -1, faces: string[], back: string[] = []): boolean => { const side = -dir; for (let k = 0; k < 9; k++) { const s = s0 + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 5; if (s < 8 || s > stage.n - 8) continue; /* on the mountain between the tarmac and the wall */ for (const e of C.off) { const p = edge(s, side, e); if (Math.abs(p.y - stage.at(stage.py, s)) < 1.1 && S.free(p.x, p.z, se ? 0.35 : 0.2)) { S.post(p.x, p.z, p.yaw + (dir > 0 ? Math.PI : 0) + dir * 0.10, faces, back); return true; } } } return false; };
