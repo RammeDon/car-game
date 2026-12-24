@@ -11,9 +11,11 @@ export interface Wire { a: [number, number, number]; b: [number, number, number]
 export interface RoadWorld { things: Thing[]; wires: Wire[]; /** What stops a car. */ solid: Obstacle[]; /** Where nobody can stand. */ taken: Obstacle[] }
 
 /** Half sizes (across, up, along) of things nobody can walk through, and whether they stop a car. */
+/** These always come in the same paint, linear: a yellow ambulance, a cream camper. */
+const LIVERY: Record<string, [number, number, number]> = { ambulance: [0.69, 0.57, 0.012], camper: [0.69, 0.65, 0.54] };
 const BOX: Record<string, [number, number, number, boolean]> = {
-  estate_80s: [0.86, 0.72, 2.35, true], hatch_90s: [0.84, 0.70, 2.0, true], suv_10s: [0.92, 0.84, 2.3, true], pickup: [0.92, 0.88, 2.6, true], van: [1.0, 1.2, 2.7, true], van_closed: [1.0, 1.2, 2.7, true], camper: [1.12, 1.5, 3.0, true], ambulance: [1.02, 1.35, 2.9, true], trailer_open: [1.05, 0.4, 2.5, true], tractor: [0.95, 1.3, 1.8, true],
-  cottage_a: [4.4, 3.0, 3.6, true], cottage_b: [4.4, 3.0, 3.6, true], shed: [2.0, 1.4, 1.6, true], woodstore: [1.6, 1.0, 0.8, true], bus_shelter: [1.4, 1.2, 0.8, true], kiosk: [1.5, 1.3, 1.2, true], barrier: [1.0, 0.5, 0.25, true], block_red: [0.6, 0.4, 0.25, true], block_white: [0.6, 0.4, 0.25, true], gate: [2.6, 0.5, 0.15, true],
+  estate_80s: [0.88, 0.75, 2.45, true], hatch_90s: [0.86, 0.75, 1.9, true], suv_10s: [0.95, 0.84, 2.28, true], pickup: [0.96, 0.88, 2.66, true], van: [1.03, 1.2, 2.7, true], van_closed: [1.03, 1.2, 2.7, true], camper: [1.12, 1.5, 3.0, true], ambulance: [1.03, 1.35, 2.8, true], trailer_open: [1.22, 0.5, 3.4, true], tractor: [0.95, 1.3, 1.8, true],
+  cottage_a: [4.1, 3.0, 3.6, true], cottage_b: [4.7, 3.2, 3.9, true], shed: [2.0, 1.5, 1.6, true], woodstore: [1.9, 1.1, 0.7, true], bus_shelter: [1.65, 1.2, 0.95, true], kiosk: [2.1, 1.4, 1.4, true], barrier: [1.0, 0.5, 0.25, true], block_red: [0.6, 0.4, 0.25, true], block_white: [0.6, 0.4, 0.25, true], gate: [2.6, 0.5, 0.15, true],
   gazebo: [1.6, 1.3, 1.6, true], table: [0.9, 0.4, 0.4, false], mast: [0.9, 1.0, 1.5, true], bale: [0.65, 0.65, 0.65, true], crates: [0.8, 0.4, 0.5, false], pole_wood: [0.14, 4, 0.14, true], cabinet: [0.4, 0.6, 0.2, true], bin_glass: [0.8, 0.8, 0.8, true], billboard_wood: [2.2, 1.6, 0.5, true], billboard_steel: [3.1, 2.4, 0.5, true], letterbox_b: [0.8, 0.6, 0.2, false],
 };
 const PAINT: [number, number, number][] = [[0.42, 0.43, 0.44], [0.62, 0.62, 0.60], [0.030, 0.032, 0.036], [0.33, 0.030, 0.026], [0.045, 0.085, 0.19], [0.055, 0.115, 0.075], [0.40, 0.34, 0.24], [0.12, 0.13, 0.145], [0.30, 0.16, 0.05], [0.10, 0.20, 0.24]];
@@ -33,7 +35,7 @@ class Site {
   /** Does this thing fit here, along its whole length and with `air` around it? */
   fits(name: string, x: number, z: number, yaw: number, air = 0.25): boolean { const b = BOX[name], r = Math.min(b[0], b[2]) + air, long = Math.max(b[0], b[2]) + air - r, a = b[2] >= b[0] ? yaw : yaw + Math.PI / 2, n = Math.max(1, Math.ceil(long / 0.8)); for (let i = -n; i <= n; i++) { const u = long * i / n; if (!this.free(x + Math.sin(a) * u, z + Math.cos(a) * u, r)) return false; } return true; }
   add(name: string, x: number, z: number, yaw: number, o: Partial<Thing> = {}): Thing {
-    const t: Thing = { name, x, y: this.y(x, z), z, yaw, ...o }, b = BOX[name], k = o.size ?? [1, 1, 1]; this.things.push(t); if (b) { const q: Obstacle = { x, y: t.y - 0.3, z, r: Math.hypot(b[0] * k[0], b[2] * k[2]), h: b[1] * 2 * k[1] + 0.3, kind: 'wall', box: { hx: b[0] * k[0], hy: b[1] * k[1] + 0.15, hz: b[2] * k[2], yaw } }; this.taken.push(q); if (b[3]) this.solid.push(q); } return t;
+    const t: Thing = { name, x, y: this.y(x, z), z, yaw, ...o, ...(LIVERY[name] ? { tint: LIVERY[name] } : {}) }, b = BOX[name], k = o.size ?? [1, 1, 1]; this.things.push(t); if (b) { const q: Obstacle = { x, y: t.y - 0.3, z, r: Math.hypot(b[0] * k[0], b[2] * k[2]), h: b[1] * 2 * k[1] + 0.3, kind: 'wall', box: { hx: b[0] * k[0], hy: b[1] * k[1] + 0.15, hz: b[2] * k[2], yaw } }; this.taken.push(q); if (b[3]) this.solid.push(q); } return t;
   }
   /** A thing with wheels stands as the ground does. */
   park(name: string, x: number, z: number, yaw: number, tint?: [number, number, number]): void { const f = [Math.sin(yaw) * 1.4, Math.cos(yaw) * 1.4], l = [Math.cos(yaw) * 0.75, -Math.sin(yaw) * 0.75], pitch = -Math.atan2(this.y(x + f[0], z + f[1]) - this.y(x - f[0], z - f[1]), 2.8), roll = Math.atan2(this.y(x + l[0], z + l[1]) - this.y(x - l[0], z - l[1]), 1.5); this.add(name, x, z, yaw, { pitch, roll, tint }); }
