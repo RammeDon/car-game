@@ -20,7 +20,7 @@ const TRIALS: Trial[] = [{ name: 'as it is', on: () => undefined, off: () => und
 export class Bench {
   private ms: number[] = []; private gpu: number[] = []; private cpu: number[] = []; private scales: number[] = []; private draws: number[] = []; private tris: number[] = []; private marks: Record<string, number>[] = []; private passes: Record<string, number[]> = {}; private t = 0; private last = 0; private phase: 'drive' | 'lab' | 'done' = 'drive'; private count = 0;
   private lab: { place: string; trial: Trial; ms: number[] }[] = []; private job = -1; private wait = 0; private night = false; private seen: number[] = [];
-  constructor(private g: Game, private limit = 100, private trials = true) { g.hud.message('', ''); (window as unknown as { bench: Bench }).bench = this; g.view.clock.onSample = s => this.sample(s); }
+  constructor(private g: Game, private limit = 100, private trials = true) { g.hud.message('', ''); (window as unknown as { bench: Bench }).bench = this; g.view.clock.onSample = s => this.sample(s); g.view.clock.every = 1; }
   /** Every eighth picture is taken apart. */ get detail(): boolean { return this.phase === 'drive' && this.count % 8 === 0; }
   private sample(s: GpuSample): void {
     if (this.phase === 'lab') { if (this.wait <= 0 && this.lab[this.job]) this.lab[this.job].ms.push(s.ms); return; } if (this.phase !== 'drive' || this.t < 2.5) return; if (!s.passes) this.gpu.push(s.ms);
@@ -54,7 +54,7 @@ export class Bench {
       trials: this.lab.map(q => ({ place: q.place, what: q.trial.name, gpuMs: q.ms.length ? r2(at(sorted(q.ms), 0.5)) : null })), alongStage: this.marks };
   }
   private finish(): void {
-    this.phase = 'done'; this.g.view.clock.onSample = null; const r = this.report(), txt = JSON.stringify(r, null, 1); console.log(txt); (window as unknown as { benchReport: unknown }).benchReport = r; const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([txt], { type: 'application/json' })); a.download = 'benchmark.json'; a.click();
+    this.phase = 'done'; this.g.view.clock.onSample = null; this.g.view.clock.every = 3; const r = this.report(), txt = JSON.stringify(r, null, 1); console.log(txt); (window as unknown as { benchReport: unknown }).benchReport = r; const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([txt], { type: 'application/json' })); a.download = 'benchmark.json'; a.click();
     const g = r.graphicsCardMs as { middle: number } | string; this.g.hud.fps(''); this.g.hud.message(`${r.averageFps} fps`, `Graphics card ${typeof g === 'string' ? g : g.middle + ' ms per picture'}. Saved as benchmark.json, please send me that file`);
   }
 }

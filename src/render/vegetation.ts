@@ -92,8 +92,8 @@ function cutCard(): THREE.BufferGeometry { const g = treeCard(); g.setIndex([...
 /** Its triangles: outline, rectangle. Metres from which the rectangle does. */
 const CUT = 18, PLAIN = 6, PLAIN_FROM = 330;
 /** All distant trees as one draw call: camera-facing pictures taken from 8 sides, lit with their own normals. */
-function impostorMaterial(alb: THREE.Texture, nor: THREE.Texture, meta: Record<string, ImpMeta>, sun: ((p: N) => N) | null): THREE.MeshStandardNodeMaterial {
-  const forShadow = !sun, hull = uniformArray(TREE_KINDS.flatMap(k => meta[k].hull).flatMap(h => [new THREE.Vector4(h[0], h[1], h[2], h[6]), new THREE.Vector4(h[3], h[7], h[4], h[8]), new THREE.Vector4(h[5], h[9], 0, 0)]), 'vec4');
+function impostorMaterial(alb: THREE.Texture, nor: THREE.Texture, meta: Record<string, ImpMeta>, forShadow: boolean, sun: ((p: N) => N) | null = null): THREE.MeshStandardNodeMaterial {
+  const hull = uniformArray(TREE_KINDS.flatMap(k => meta[k].hull).flatMap(h => [new THREE.Vector4(h[0], h[1], h[2], h[6]), new THREE.Vector4(h[3], h[7], h[4], h[8]), new THREE.Vector4(h[5], h[9], 0, 0)]), 'vec4');
   const m = Object.assign(new RoughMaterial({ side: THREE.DoubleSide }), { leafy: true }), rows = TREE_KINDS.length, S = uniformArray(TREE_KINDS.map(k => new THREE.Vector3(meta[k].w, meta[k].h, meta[k].H)), 'vec3');
   const a = ia(), b = ib(), kind = b.w;
   const size = S.element(int(kind.add(0.5)));
@@ -105,8 +105,8 @@ function impostorMaterial(alb: THREE.Texture, nor: THREE.Texture, meta: Record<s
   const g: N = Fn(() => { const q = positionGeometry, i = int(kind.add(0.5)).mul(8).add(int(view.add(0.5))).mod(int(TREE_KINDS.length * 8)).mul(3).toVar(), A = hull.element(i).toVar(), B = hull.element(i.add(1)).toVar(), C = hull.element(i.add(2)), l = q.y, half = l.lessThan(0.5).select(A.zw, l.lessThan(1.5).select(B.xy, l.lessThan(2.5).select(B.zw, C.xy))), high = l.lessThan(0.5).select(float(0), l.lessThan(1.5).select(A.x, l.lessThan(2.5).select(A.y, float(1)))), wide = q.x.lessThan(0).select(half.x.negate(), half.y); return q.z.greaterThan(0.5).select(vec2(q.x.mul(0.5), l.div(3)), vec2(wide, high)); })().toVar();
   const pos = Fn(() => { const h = g.y.mul(size.y).sub(size.z.mul(0.02)), p = a.xyz.add(right.mul(g.x.mul(size.x)).add(vec3(0, 1, 0).mul(h)).mul(a.w)).toVar(); const keep = forShadow ? float(1) : step(fadeU.x.sub(3), d); return mix(a.xyz.sub(vec3(0, 50, 0)), p, keep); })();
   m.positionNode = pos; const u = varying(vec2(view.add(g.x.add(0.5).mul(0.996).add(0.002)).div(8), kind.add(g.y.oneMinus().mul(0.996).add(0.002)).div(rows))), c = texture(alb, u).bias(-0.35);
-  if (!sun) { m.colorNode = vec4(0, 0, 0, c.w); m.alphaTest = 0.4; return m; }
-  m.sunShare = varying(sun(pos)); // one answer per corner: tops in the sun, feet in the shade
+  if (forShadow) { m.colorNode = vec4(0, 0, 0, c.w); m.alphaTest = 0.4; return m; }
+  if (sun) m.sunShare = varying(sun(pos)); // one answer per corner: tops in the sun, feet in the shade
   const n = texture(nor, u).xyz.toVar(), nx = n.x.sub(0.5).mul(2), ny = n.y.sub(0.5).mul(2), nz = float(1).sub(nx.mul(nx)).sub(ny.mul(ny)).max(0.05).sqrt(), vr = varying(right), vf = varying(flat), wn = vr.mul(nx).add(vec3(0, ny, 0)).add(vf.mul(nz));
   const tint = varying(b.z), wp = varying(pos), open = skyOver(pos.xz, 1), bare = varying(step(11.5, kind)), col = c.xyz.mul(mix(mix(vec3(0.36, 0.45, 0.44), vec3(0.54, 0.55, 0.42), tint), BARE(tint), bare)).toVar(), vd = varying(d);
   // The cut-off varies with noise fixed to the tree, which breaks up solid outlines. Noise fixed to the screen would leave dots against the sky
@@ -165,8 +165,8 @@ export class Vegetation {
   regrow(): void { this.stale = true; for (const id of this.down) { const s = this.spots.get(id)!; for (const [c, i] of s.at) c.hide(i, W.scatter.trees[s.i * STRIDE + 3]); } this.down.clear(); }
   /** Pick everything afresh. */ again(): void { this.stale = true; }
   set warm(on: boolean) { Herd.warm = on; this.stale = true; }
-  /** `imp`: the pictures of all trees. The reflections of the car are made of them as well, so they are there already. */
-  async load(imp: THREE.Texture, sun: (p: N) => N): Promise<void> {
+  /** `imp`: the pictures of all trees. The reflections of the car are made of them as well, so they are there already. `sun`: share of the sun at the corners of a card, where the graphics card can say that. */
+  async load(imp: THREE.Texture, sun: ((p: N) => N) | null): Promise<void> {
     const names = ['trees/bark.jpg', 'trees/fir_twig.webp', 'trees/spruce_twig.webp', 'trees/larch_twig.webp', 'props/fern.jpg', 'props/shrub.jpg'];
     const [solids, less, fir, spruce, tall, larch, props, meta, impN, cards, cardsN, ...maps] = await Promise.all([stack(SOLID.map(([n]) => `props/${n}.jpg`), 1024, 'solids'), loadLevels(), loadGLB('trees/fir.glb'), loadGLB('trees/spruce.glb'), loadGLB('trees/tall.glb'), loadGLB('trees/larch.glb'), loadGLB('props/props.glb'), fetch(BASE + 'trees/imp.json').then(r => r.json()), tex('trees/imp_n.webp', false, false), tex('props/cards.webp', true, false), tex('props/cards_n.webp', false, false), ...names.map(n => tex(n, true))]);
     const T: Record<string, THREE.Texture> = {}; names.forEach((n, i) => { T[n.replace(/.*\//, '').replace(/\..*/, '')] = maps[i] as THREE.Texture; });
@@ -179,7 +179,7 @@ export class Vegetation {
     this.wood = new Herd(wf, treeMaterials('fir', T, true).wood, cap(wf, 160, 400, 600, 1)).addTo(this.group); this.woodShade = shaded(new Herd(wf, plain.wood, cap(wf, 1, 1, 1, 500)));
     for (const t of twigs) { const f = flock(t, 'leaf'); this.leaves.push(new Herd(f, treeMaterials(t.look, T, true).leaf, cap(f, 160, 400, 600, 1)).addTo(this.group)); this.leafShade.push(shaded(new Herd(f, treeMaterials(t.look, T, false).leaf, cap(f, 1, 1, 1, 500)))); }
     leaning = true; const fm0 = treeMaterials('spruce', T, false); leaning = false; const abc = (p: string) => new Flock([...'abc'].map(l => geo('spruce', l, 1, p))); this.fallen = [new Herd(abc('wood'), fm0.wood, [90, 90, 90], true).addTo(this.group), new Herd(abc('leaf'), fm0.leaf, [90, 90, 90], true).addTo(this.group)];
-    this.tall = TREE_KINDS.map(k => Math.max(meta[k]?.h ?? 20, meta[k]?.w ?? 20)); this.farMats = [impostorMaterial(imp, impN as THREE.Texture, meta, sun), impostorMaterial(imp, impN as THREE.Texture, meta, null)]; this.group.add(this.far); this.shade = shaded(new Herd(new Flock([cutCard()]), this.farMats[1], [1600]));
+    this.tall = TREE_KINDS.map(k => Math.max(meta[k]?.h ?? 20, meta[k]?.w ?? 20)); this.farMats = [impostorMaterial(imp, impN as THREE.Texture, meta, false, sun), impostorMaterial(imp, impN as THREE.Texture, meta, true)]; this.group.add(this.far); this.shade = shaded(new Herd(new Flock([cutCard()]), this.farMats[1], [1600]));
     const sort: [string, (k: string) => boolean, THREE.Material, number][] = [['grass', k => k.startsWith('grass'), grassMaterial(), 2600], ['fern', k => k.startsWith('fern'), leafyMaterial(T.fern, vec3(0.95, 1.0, 0.62), 0.10), 260], ['shrub', k => k.startsWith('shrub'), leafyMaterial(T.shrub, mix(vec3(1.55, 0.80, 0.34), vec3(0.95, 0.98, 0.55), smoothstep(0.25, 0.75, varying(ib().z))), 0.05), 160], ['solid', k => solidOf(k) >= 0, solidMaterial(solids), 160]];
     for (const [name, has, material, most] of sort) { const mine = PLANT_KINDS.filter(has), h = new Herd(new Flock(mine.map(k => props.get(k)!.geometry), ['mid', 'far'].flatMap(level => mine.map((k, i) => ({ of: i, index: less(k, level) })))), material, [1, 2, 3].flatMap(() => mine.map(() => most))).addTo(this.group); mine.forEach((k, i) => { this.plants[PLANT_KINDS.indexOf(k)] = { herd: h, shape: i, kinds: mine.length }; }); this.plantHerds.push(h); if (!['grass', 'fern', 'shrub'].includes(name)) h.each(m => { m.castShadow = true; m.layers.enable(LAYER_NEAR); }); }
     this.cards = new Herd(new Flock([quad(2)]), this.cardMat = cardMaterial(cards as THREE.Texture, cardsN as THREE.Texture), [commandsAllowed() ? 1 : 14000]).each(m => { m.renderOrder = 3; }).addTo(this.group);

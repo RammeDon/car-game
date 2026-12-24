@@ -51,7 +51,7 @@ export class StageShadowNode extends (THREE as unknown as { ShadowBaseNode: new 
     q.x = Math.round(q.x / tx) * tx; q.y = Math.round(q.y / tx) * tx; q.applyMatrix4(m); light.position.copy(q).addScaledVector(this.dir, back); light.target.position.copy(q); light.updateMatrixWorld(true); light.target.updateMatrixWorld(true);
   }
   /** Follow the car. Returns true when the near map was moved and its casters need refreshing. */
-  follow(car: THREE.Vector3, ahead: THREE.Vector3, step = 7): boolean {
+  follow(car: THREE.Vector3, ahead: THREE.Vector3, step = 9): boolean {
     this.place(0, car, 12); this.maps[0].light.shadow.needsUpdate = true; // once per picture: the mirrors make do with the one before
     const c = car.clone().addScaledVector(ahead, 14);
     if (c.distanceTo(this.last) < step) return false;

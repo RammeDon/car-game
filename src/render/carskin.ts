@@ -5,7 +5,7 @@ import type { CarShape } from './carshape.ts';
 import { noiseAt } from './ground.ts';
 import { mirrorLight } from './mirror.ts';
 import { dither, type N, toView, U } from './shared.ts';
-import { abs, attribute, cameraPosition, float, Fn, frontFacing, int, luminance, max, mix, mrt, normalGeometry, normalize, normalLocal, normalWorld, pmremTexture, positionGeometry, positionWorld, smoothstep, step, texture, uniform, uniformArray, varying, vec2, vec3, vec4 } from './tsl.ts';
+import { abs, attribute, cameraPosition, float, Fn, frontFacing, int, luminance, max, mix, mrt, normalGeometry, normalize, normalLocal, normalWorld, pmremTexture, positionGeometry, sharedUniformGroup, positionWorld, smoothstep, step, texture, uniform, uniformArray, varying, vec2, vec3, vec4 } from './tsl.ts';
 
 /** One material: colour, roughness, metal; then lacquer, how much dirt sticks, gain of the surroundings, and what is special about it. */
 interface Look { c: [number, number, number]; r: number; m?: number; coat?: number; dirt?: number; gain?: number; /** 1 takes its colour from the livery with metal under lacquer, 2 from the livery without (helmets). */ livery?: number; /** 1 cloth and worn panels in the cabin, 2 smooth, 3 overalls, 4 gloves. */ cloth?: number; /** 1 tyre, 2 metal: the dust of wheels. */ dust?: number; /** See GLOW. */ glow?: number }
@@ -24,7 +24,7 @@ const ROOM = MATERIALS.length + OWN * 2, V4 = () => new THREE.Vector4(), M4 = ()
 
 /** What differs from car to car, as numbers and pictures. One set serves the car on the stage, another one could serve a second car. */
 export class CarValues {
-  readonly a = uniformArray(Array.from({ length: ROOM }, V4), 'vec4'); readonly b = uniformArray(Array.from({ length: ROOM }, V4), 'vec4'); readonly c = uniformArray(Array.from({ length: ROOM }, V4), 'vec4');
+  /** The table of materials only goes to the graphics card when another car brings another one, not with every picture. */ private readonly once: N = sharedUniformGroup('look'); readonly a = this.table(); readonly b = this.table(); readonly c = this.table(); private table(): N { return uniformArray(Array.from({ length: ROOM }, V4), 'vec4').setGroup(this.once); }
   /** Where every moving thing is, in the space of the body: now, for normals, and in the last picture. */ readonly bones = uniformArray(Array.from({ length: BONE.count }, M4), 'mat4'); readonly turns = uniformArray(Array.from({ length: BONE.count }, M4), 'mat4'); readonly before = uniformArray(Array.from({ length: BONE.count }, M4), 'mat4');
   /** Heat of the four discs and the tailpipe, 0-1. */ readonly heat = uniformArray([0, 0, 0, 0, 0], 'float');
   readonly lo = uniform(new THREE.Vector3()); readonly size = uniform(new THREE.Vector3(1, 1, 1));
@@ -37,7 +37,7 @@ export class CarValues {
   wear(p: Pick<CarPack, 'lo' | 'hi' | 'own'>, s: CarShape, livery: THREE.Texture): void {
     const put = (i: number, L: Look) => { this.a.array[i].set(...L.c, L.r); this.b.array[i].set(L.m ?? 0, L.coat ?? 0, L.dirt ?? 1, L.gain ?? 1); this.c.array[i].set(L.livery ?? 0, L.cloth ?? 0, L.dust ?? 0, L.glow ?? 0); }; MATERIALS.forEach((n, i) => put(i, LOOKS[n]));
     p.own.slice(0, OWN).forEach((n, i) => { const q = s.materials[n], L: Look = { c: q.color, r: q.roughness, m: q.metalness, ...(LOOKS[n]?.cloth ? { cloth: LOOKS[n].cloth, gain: 1.6, dirt: 0 } : {}) }; put(MATERIALS.length + i * 2, L); put(MATERIALS.length + i * 2 + 1, { ...L, dirt: 0, dust: 2 }); });
-    this.lo.value.fromArray(p.lo); this.size.value.set(p.hi[0] - p.lo[0], p.hi[1] - p.lo[1], p.hi[2] - p.lo[2]); this.spots.value.set(s.arches.front, s.arches.rear, s.length / 2, s.tailpipes[0][2]); this.wiperA.value.set(...s.wipers[0]); this.wiperB.value.set(...s.wipers[1]); this.livery = livery; this.paint.value = livery;
+    this.lo.value.fromArray(p.lo); this.size.value.set(p.hi[0] - p.lo[0], p.hi[1] - p.lo[1], p.hi[2] - p.lo[2]); this.spots.value.set(s.arches.front, s.arches.rear, s.length / 2, s.tailpipes[0][2]); this.wiperA.value.set(...s.wipers[0]); this.wiperB.value.set(...s.wipers[1]); this.livery = livery; this.paint.value = livery; this.once.needsUpdate = true;
   }
 }
 

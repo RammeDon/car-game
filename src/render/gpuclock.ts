@@ -16,19 +16,20 @@ function addUp(timer: object | null): { ms(): number } | null {
  */
 export class GpuClock {
   /** Smoothed time per picture in ms, 0 while unknown. */ ms = 0; works = true; onSample: ((s: GpuSample) => void) | null = null;
+  /** Only every so many pictures are timed: asking costs a little too. */ every = 3; private turn = 0;
   private timer: THREE.GPUTimer; private open = false; private waiting = 0; private id = 0; private misses = 0; private detail: { passes: Record<string, number>; jobs: Promise<unknown>[] } | null = null; private hooked = false;
   constructor(private renderer: THREE.WebGPURenderer) { this.timer = new THREE.GPUTimer(renderer); }
   private get backend(): Backend { return this.renderer.backend as unknown as Backend; }
   private sum: { ms(): number } | null = null;
   /** Before the first and after the last drawing of a picture. `detail`: also every pass by itself, which costs a little. Only WebGPU can do that. */
   begin(detail = false): void {
-    if (!this.works || this.open || this.waiting > 6) return; if (detail && this.backend.isWebGPUBackend) { this.hook(); this.detail = { passes: {}, jobs: [] }; } this.timer.begin(); this.sum = this.backend.isWebGPUBackend ? addUp((this.timer as unknown as { _measurement: object | null })._measurement) : null; this.open = true;
+    if (!this.works || this.open || this.waiting > 6 || !detail && this.turn++ % this.every !== 0) return; if (detail && this.backend.isWebGPUBackend) { this.hook(); this.detail = { passes: {}, jobs: [] }; } this.timer.begin(); this.sum = this.backend.isWebGPUBackend ? addUp((this.timer as unknown as { _measurement: object | null })._measurement) : null; this.open = true;
   }
   end(): void {
     if (!this.open) return; this.open = false; const id = this.id++, d = this.detail, sum = this.sum; this.detail = null; this.waiting++;
     void Promise.all([this.timer.end(), ...(d?.jobs ?? [])]).then(([r]) => {
       const ms = r === null ? null : sum ? sum.ms() : (r as { delta: number }).delta ?? null; if (ms === null) { if (++this.misses > 20 && !this.ms) this.works = false; return; } if (ms <= 0 || ms > 1000) return;
-      this.misses = 0; this.ms = this.ms ? this.ms + (ms - this.ms) * 0.08 : ms; this.onSample?.({ id, ms, passes: d?.passes ?? null });
+      this.misses = 0; this.ms = this.ms ? this.ms + (ms - this.ms) * (1 - 0.92 ** this.every) : ms; this.onSample?.({ id, ms, passes: d?.passes ?? null });
     }).catch(() => { this.misses++; }).finally(() => { this.waiting--; });
   }
   /** Forget what was before a pause or a change of scene. */ clear(): void { this.ms = 0; }

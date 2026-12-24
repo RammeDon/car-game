@@ -1,13 +1,14 @@
 import * as THREE from 'three/webgpu';
 import { cameraPosition, cameraViewMatrix, diffuseColor, diffuseContribution, Fn, floor, float, fract, If, ivec2, mat4, metalness, mix, mrt, normalize, normalView, normalWorld, positionViewDirection, positionWorld, renderGroup, roughness, screenCoordinate, smoothstep, texture, textureLoad, uniform, specularColor, specularColorBlended, specularF90, vec2, vec3, vec4 } from './tsl.ts';
 import { WORLD } from '../game/layout.ts';
+import { sharedByAll } from './onebuffer.ts';
 import { MAP_N, type SkyInfo, type World } from './assets.ts';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 export type N = any;
 
 /** A value that is the same for everything in a picture. It is sent once per pass; without a group of its own every single object would get a copy of it. */
-export const common = (v: unknown): N => uniform(v).setGroup(renderGroup);
+export const common = (v: unknown): N => sharedByAll(uniform(v).setGroup(renderGroup));
 /** What all materials share. */
 export const U = {
   time: common(0), wind: common(new THREE.Vector2(0.8, 0.6)),
