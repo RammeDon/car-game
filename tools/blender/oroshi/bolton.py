@@ -40,6 +40,17 @@ def legs(reach=.46, top=(-.018, -.190, .480), colour='red'):
     """Damper, spring and arms. Origin at the wheel centre, inboard is -y."""
     s = reach / .46; add('damper', cat(tube([(-.004, -.108, .020), (-.010, -.130, .160)], .030, 16), tube([(-.010, -.130, .160), (-.011, -.133, .180)], .034, 16), tube([(-.010, -.130, .160), top], .0115, 12), tube([(-.036, -.150, .060), (-.040, -.155, .150)], .012, 10)), 'steel'); add('spring', coil((-.011, -.133, .150), top, .054), colour)
     add('arms', cat(tube([(0, -.075, -.095), (.045, -.40 * s, -.055)], .0165, 10), tube([(.012, -.090, -.095), (-.235, -.38 * s, -.055)], .0145, 10), tube([(0, -.075, 0), (0, -.44 * s, .015)], .0135, 12), tube([(-.105, -.085, .012), (-.112, -.42 * s, .022)], .0095, 8), lathe([(0, -.112), (.034, -.118), (.041, -.155), (.033, -.195), (.016, -.215)], 18), box(-.03, -.40 * s, -.055, .30, .05, .035, .010)), 'black_plastic')
+def words(R, half, text='HJULSPOR', cap=.0205, r0=.1960):
+    """Name of the tyre maker on the outer wall, twice around: flat letters just above the rubber."""
+    k = half; m = (r0 + .042 + R - .0475) / 2; L = relief(lettering(text, cap, 'saira-condensed-latin-800-normal.woff', 0, .10, 2), .0004); L = Soup(*[a[(L.N[..., 2] > .9).all(1)] for a in (L.P, L.N, L.U)]); out = []
+    for a0 in (0, math.pi): t = a0 + L.P[..., 0] / m; r = m + L.P[..., 1]; y = np.interp(r, [r0 + .0185, r0 + .042, R - .0475, R - .0455], [k * .977, k * .996, k * .990, k * 1.005]) + .0006; out.append(fix(Soup(np.stack([-np.sin(t) * r, y, np.cos(t) * r], -1), np.tile([0, 1., 0], (len(L), 3, 1)), L.U * 0)))
+    return cat(*out)
+def cups(S, C, top):
+    """Upper mounts of the struts, fixed to the body: a dark cup under the wing that the spring runs into, so nothing comes out through the skin at full bump."""
+    out = []; r = .068
+    for x, tr in ((S.WB, S.TF), (-S.WB, S.TR)):
+        x += top[0]; y = tr / 2 + top[1]; z0 = S.RW + top[2] - .050; z1 = max(z0 + .06, min(C.top(x, y)[0][2] - .014, z0 + .26)); g = lathe([(r - .006, z0 + .12), (r - .006, z0), (r, z0), (r + .004, z0 + .02), (r + .012, z1)], 28).rot('x', 90); out.append(g.move(x, y, 0))
+    add('struts', cat(*out).both(), 'black_plastic')
 
 PIN = cat(lathe([(.0, .0060), (.0100, .0055), (.0125, .0030), (.0125, .0010), (.0125, .0010), (.0230, .0022), (.0245, 0)], 22), box(0, .0095, 0, .0300, .0035, .0050, .0015, 1), tube([(.013, .0085, 0), (.019, .0045, .004), (.021, .0035, .012)], .0012, 5)).rot('x', 90)
 def sit(part, hit, s=1, lift=0.): p, n = hit; m = np.array([1, s, 1.]); return tilt(part, n * m).move(*((p + n * lift) * m))      # put a part made along +z on the skin

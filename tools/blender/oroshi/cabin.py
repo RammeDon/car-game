@@ -7,24 +7,25 @@ CI.add = add
 
 class Cabin:
     def __init__(s, S, panes, wheel, dy=.37, dx=0., dz=0.):
-        """panes: outlines of all windows. wheel: x, height, tilt of the steering wheel. dx, dz: how far the seats stand from where number 17 has them."""
-        s.S, s.K, s.panes, s.wheel, s.dy, s.dx, s.dz = S, S.SKIN, panes, wheel, dy, dx, dz; CI.DY = dy; s.C = caster(S); s.fold = lambda x: float(np.interp(-x, -S.FOOT[:, 0], S.FOOT[:, 2]))
+        """panes: outlines of all windows, each with the width of its black border: the lining covers that border from inside. wheel: x, height, tilt of the steering wheel. dx, dz: how far the seats stand from where number 17 has them."""
+        s.S, s.K, s.panes, s.over, s.wheel, s.dy, s.dx, s.dz = S, S.SKIN, [f for f, _ in panes], [w for _, w in panes], wheel, dy, dx, dz; CI.DY = dy; s.C = caster(S); s.fold = lambda x: float(np.interp(-x, -S.FOOT[:, 0], S.FOOT[:, 2]))
     def Q(s, u, v, d): p, n = s.K(np.atleast_1d(np.asarray(u, float)), np.atleast_1d(np.asarray(v, float))); return p - n * d     # point d inside the skin
     def side(s, x, z, d): p, n = s.C.side(x, z); return p - n * d
     def roof(s, x, y, d): p, _ = s.C.top(x, y); return np.array([p[0], y, p[2] - d])
 
     def lining(s, cards, foot=.915, v=16.7, depth=.017, end=None):
         """Headlining and pillars. cards: outlines of the door skins in the side view."""
-        q = s.K.sheet(.030); up, low = q.split(lambda p, u: v - u[:, 1]); up, _ = up.split(lambda p, u: foot - p[:, 2]); f_ = lambda f: (lambda p, u: f(p, u) + .006)
+        q = s.K.sheet(.030); up, low = q.split(lambda p, u: v - u[:, 1]); up, _ = up.split(lambda p, u: foot - p[:, 2]); f_ = lambda f, w: (lambda p, u: f(p, u) + w)
         if end is not None: up, _ = up.split(lambda p, u: end - p[:, 0])     # nothing behind the bulkhead
-        for f in s.panes: _, up = up.split(f_(f))
-        up = fewer(up, 7, .0008, 3); e = on_line(up.edges(), lambda p, u: np.minimum.reduce([np.abs(f(p, u) + .006) for f in s.panes]), .012); add('lining', cat(up.offset(-depth).flip(), wall((e[0] - e[1] * .006, e[1], e[2]), along=depth - .006)).both(), 'lining'); s.low = low; out = []
+        for f, w in zip(s.panes, s.over): _, up = up.split(f_(f, w))
+        up = fewer(up, 7, .0008, 3); e = on_line(up.edges(), lambda p, u: np.minimum.reduce([np.abs(f(p, u) + w) for f, w in zip(s.panes, s.over)]), .012); add('lining', cat(up.offset(-depth).flip(), wall((e[0] - e[1] * .006, e[1], e[2]), along=depth - .006)).both(), 'lining'); s.low = low; out = []
         for poly in cards:
             d, _ = low.split(lambda p, u: s.S.when(p[:, 1] > .42, np.maximum(poly_sdf(p[:, [0, 2]], poly, .02), u[:, 1] - 13))); d = fewer(d, 7, .0008, 3); c = d.offset(-.048).flip(); m = np.array(poly); mid = m.mean(0); inner_ = mid + (m - mid) * .84; P = c.P.reshape(-1, 3).copy(); P[:, 1] -= .012 * smooth(.012, 0, np.abs(poly_sdf(P[:, [0, 2]], inner_, .05))); out.append(Soup(P, c.N, c.U))
         s.cards = out
     def shelf(s, x0, x1, u0, n=36, m=22, drop=.150):
         """Flocked ledge under all the windows, from the doors round to the tail; it hides the back of the outer skin."""
         F, S = s.fold, s.S; G = [np.array([s.side(x, F(x) + .030, .0175), s.side(x, F(x) + .010, .026), s.roof(x, abs(s.side(x, F(x) - .02, .03)[1]) - .016, .033), s.side(x, F(x) - .055, .040), s.side(x, F(x) - .105, .050), s.side(x, F(x) - drop, .056)]) for x in np.linspace(x0, x1, n)]
+        for g in G: g[1:, 1] = np.minimum(g[1:, 1], np.minimum.accumulate(g[:, 1])[:-1] - .002)     # never undercut, seen from above
         for u in (np.linspace(u0, s.K.K - 1, m) if m else []): G.append(np.array([s.Q(u, v, d)[0] for v, d in ((17.05, .0175), (16.6, .026), (14.6, .036), (12, .042), (10.4, .050), (9.2, .056))]))
         G = np.array(G); g = grid(G) if not m else None
         if m: G[-1, :, 1] = 0; g = grid(G)
