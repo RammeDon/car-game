@@ -262,11 +262,11 @@ def build(name):
     return out
 ORDER = ('things', 'tint', 'glass', 'window', 'lamp', 'print', 'flag', 'screen')
 def write(things, path):
-    """GLB with one node per mesh: position, normal, texture coordinates and vertex colour (red: the seen part of the sky)."""
-    js = dict(asset=dict(version='2.0', generator='tools/blender/road'), scene=0, scenes=[dict(nodes=[])], nodes=[], meshes=[], materials=[], accessors=[], bufferViews=[], buffers=[{}]); blob = bytearray(); mats = {}
-    def push(a, target, ctype, kind, norm=False, box=False):
+    """GLB with one node per mesh: position, normal (bytes), texture coordinates and vertex colour (red: the seen part of the sky)."""
+    js = dict(asset=dict(version='2.0', generator='tools/blender/road'), extensionsUsed=['KHR_mesh_quantization'], extensionsRequired=['KHR_mesh_quantization'], scene=0, scenes=[dict(nodes=[])], nodes=[], meshes=[], materials=[], accessors=[], bufferViews=[], buffers=[{}]); blob = bytearray(); mats = {}
+    def push(a, target, ctype, kind, norm=False, box=False, stride=0):
         while len(blob) % 4: blob.append(0)
-        js['bufferViews'].append(dict(buffer=0, byteOffset=len(blob), byteLength=a.nbytes, target=target)); blob.extend(a.tobytes()); q = dict(bufferView=len(js['bufferViews']) - 1, componentType=ctype, count=len(a), type=kind)
+        js['bufferViews'].append(dict(buffer=0, byteOffset=len(blob), byteLength=a.nbytes, target=target, **(dict(byteStride=stride) if stride else {}))); blob.extend(a.tobytes()); q = dict(bufferView=len(js['bufferViews']) - 1, componentType=ctype, count=len(a), type=kind)
         if norm: q['normalized'] = True
         if box: q['min'], q['max'] = a.min(0).tolist(), a.max(0).tolist()
         js['accessors'].append(q); return len(js['accessors']) - 1
@@ -274,7 +274,7 @@ def write(things, path):
         for i, m in enumerate(sorted(t.meshes, key=ORDER.index)):
             V, N, T, F, K = t.meshes[m]
             if m not in mats: mats[m] = len(js['materials']); js['materials'].append(dict(name=m, pbrMetallicRoughness=dict(baseColorFactor=[.8, .8, .8, 1], metallicFactor=0, roughnessFactor=.8)))
-            c = np.uint8(np.clip(np.c_[K, np.ones(len(K))], 0, 1) * 255 + .5); at = dict(POSITION=push(V.astype('<f4'), 34962, 5126, 'VEC3', box=True), NORMAL=push(N.astype('<f4'), 34962, 5126, 'VEC3'), TEXCOORD_0=push(T.astype('<f4'), 34962, 5126, 'VEC2'), COLOR_0=push(c, 34962, 5121, 'VEC4', True)); idx = push(F.astype('<u2' if len(V) < 65535 else '<u4').reshape(-1, 1), 34963, 5123 if len(V) < 65535 else 5125, 'SCALAR')
+            c = np.uint8(np.clip(np.c_[K, np.ones(len(K))], 0, 1) * 255 + .5); at = dict(POSITION=push(V.astype('<f4'), 34962, 5126, 'VEC3', box=True), NORMAL=push(np.c_[np.round(np.clip(N, -1, 1) * 127), np.zeros(len(N))].astype('i1'), 34962, 5120, 'VEC3', True, stride=4), TEXCOORD_0=push(T.astype('<f4'), 34962, 5126, 'VEC2'), COLOR_0=push(c, 34962, 5121, 'VEC4', True)); idx = push(F.astype('<u2' if len(V) < 65535 else '<u4').reshape(-1, 1), 34963, 5123 if len(V) < 65535 else 5125, 'SCALAR')
             name = t.name if i == 0 else f'{t.name}__{m}'; js['meshes'].append(dict(name=name, primitives=[dict(attributes=at, indices=idx, material=mats[m])])); js['nodes'].append(dict(name=name, mesh=len(js['meshes']) - 1)); js['scenes'][0]['nodes'].append(len(js['nodes']) - 1)
     while len(blob) % 4: blob.append(0)
     js['buffers'][0]['byteLength'] = len(blob); j = json.dumps(js, separators=(',', ':')).encode(); j += b' ' * (-len(j) % 4); open(path, 'wb').write(struct.pack('<4sII', b'glTF', 2, 28 + len(j) + len(blob)) + struct.pack('<I4s', len(j), b'JSON') + j + struct.pack('<I4s', len(blob), b'BIN\0') + blob); return sum(len(t.meshes[m][0]) for t in things for m in t.meshes)
