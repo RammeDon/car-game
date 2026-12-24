@@ -101,7 +101,7 @@ export const loadGLB = async (url: string): Promise<Map<string, THREE.Mesh>> => 
   const g = await new GLTFLoader().loadAsync(BASE + url), m = new Map<string, THREE.Mesh>(); g.scene.traverse(o => { if ((o as THREE.Mesh).isMesh) m.set(o.name, o as THREE.Mesh); }); return m;
 };
 
-export interface SkyInfo { texture: THREE.DataTexture; sun: THREE.Vector3; sunColor: THREE.Color; haze: THREE.Color; glow: THREE.Color; zenith: THREE.Color }
+export interface SkyInfo { texture: THREE.DataTexture; sun: THREE.Vector3; sunColor: THREE.Color; haze: THREE.Color; glow: THREE.Color; zenith: THREE.Color; /** Light on a matt surface, see `skyLight`. */ matt: THREE.Vector3[] }
 /** Loads the sky, measures the sun and haze, and swaps the mirrored lower half for ground light. */
 export async function loadSky(land: Pick<Land, 'sky' | 'gain' | 'sunColor'>): Promise<SkyInfo> {
   const t = await new HDRLoader().setDataType(THREE.FloatType).loadAsync(BASE + land.sky) as THREE.DataTexture, d = t.image.data as Float32Array, w = t.image.width, h = t.image.height, ch = d.length / (w * h); if (land.gain !== 1) for (let i = 0; i < d.length; i++) if (ch < 4 || i % 4 < 3) d[i] *= land.gain;
@@ -112,6 +112,9 @@ export async function loadSky(land: Pick<Land, 'sky' | 'gain' | 'sunColor'>): Pr
   const C = (a: number[], n: number) => new THREE.Color(a[0] / n, a[1] / n, a[2] / n), H = C(haze, nh);
   // Tame the sun disc (the directional light supplies it) and fill the ground half with dim bounced light
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = (y * w + x) * ch; if (y < h * 0.5) { const m = Math.max(d[i], d[i + 1], d[i + 2]), lim = 14; if (m > lim) for (let k = 0; k < 3; k++) d[i + k] *= lim / m; } else { const f = Math.min(1, (y / h - 0.5) / 0.06), g = [0.20 * H.r, 0.19 * H.g, 0.13 * H.b], src = (Math.floor(h * 0.5) - 1) * w + x; for (let k = 0; k < 3; k++) d[i + k] = d[src * ch + k] * (1 - f) + g[k] * f; } }
+  // The finished sky gathered into nine colours: every part counts by its size, then each of the nine is weakened as a matt surface blurs it (pi, 2/3 pi, 1/4 pi)
+  const matt = Array.from({ length: 9 }, () => new THREE.Vector3()), step = 8; let full = 0; for (let y = step >> 1; y < h; y += step) for (let x = step >> 1; x < w; x += step) { const q = dir(x, y), k = Math.sqrt(Math.max(0, 1 - q.y * q.y)), i = (y * w + x) * ch; full += k; [0.282095, 0.488603 * q.y, 0.488603 * q.z, 0.488603 * q.x, 1.092548 * q.x * q.y, 1.092548 * q.y * q.z, 0.315392 * (3 * q.z * q.z - 1), 1.092548 * q.x * q.z, 0.546274 * (q.x * q.x - q.y * q.y)].forEach((Y, l) => { matt[l].x += d[i] * k * Y; matt[l].y += d[i + 1] * k * Y; matt[l].z += d[i + 2] * k * Y; }); }
+  [0.282095 * Math.PI, ...Array(3).fill(0.488603 * Math.PI * 2 / 3), ...[1.092548, 1.092548, 0.315392, 1.092548, 0.546274].map(v => v * Math.PI / 4)].forEach((v, l) => matt[l].multiplyScalar(v * 4 * Math.PI / full));
   t.mapping = THREE.EquirectangularReflectionMapping; t.colorSpace = THREE.LinearSRGBColorSpace; t.onUpdate = () => { t.userData.sent = true; }; t.needsUpdate = true; t.minFilter = t.magFilter = THREE.LinearFilter; t.generateMipmaps = false;
-  return { texture: t, sun, sunColor: new THREE.Color(...land.sunColor), haze: H, glow: C(glow, ng), zenith: C(zen, nz) };
+  return { texture: t, sun, sunColor: new THREE.Color(...land.sunColor), haze: H, glow: C(glow, ng), zenith: C(zen, nz), matt };
 }

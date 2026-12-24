@@ -59,7 +59,7 @@ function through(color: N, wp: N, amount: number): N {
 /** Bare larch twigs keep their own brown and yellow. */
 const BARE = (tint: N): N => mix(vec3(0.42, 0.42, 0.37), vec3(0.58, 0.54, 0.41), tint);
 function treeMaterials(kind: 'fir' | 'spruce' | 'larch', t: Record<string, THREE.Texture>, fade: boolean): { wood: THREE.Material; leaf: THREE.Material } {
-  const vc = vertexColor(), wood = new THREE.MeshStandardNodeMaterial(), leaf = new RoughMaterial({ side: THREE.DoubleSide }), dist = varying(ia().xyz.sub(cameraPosition).length());
+  const vc = vertexColor(), wood = new RoughMaterial(), leaf = new RoughMaterial({ side: THREE.DoubleSide }), dist = varying(ia().xyz.sub(cameraPosition).length());
   const cut = fade ? dither().greaterThan(smoothstep(fadeU.x, fadeU.y, dist)) : float(1).greaterThan(0.5);
   wood.positionNode = place(vc.y.mul(0.5), 0.20); const bark = texture(t.bark, uv()), wp = varying(place(vc.y.mul(0.5), 0));
   // Moss creeps up the shady side

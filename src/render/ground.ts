@@ -89,7 +89,7 @@ export class Terrain {
 /** The road itself, with coordinates along and across, so wheel lines, loose ridges and puddles stay sharp. */
 export class Road {
   readonly group = new THREE.Group(); private strip: Pieces | null = null;
-  readonly material = new RoughMaterial();
+  readonly material = Object.assign(new RoughMaterial(), { glossy: true });
   constructor() {
     const m = this.material, r = varying(attribute('road', 'vec4')), p = positionWorld.xz, s = r.x, x = r.y, w = r.w, e = r.z.abs().sub(w).toVar();
     const sf = texture(W.surfTex, mapUV(p)).toVar(), nMap = mapNormal(p).toVar(), n1 = noiseAt(vec2(s.mul(0.013), x.mul(0.55))), n2 = noiseAt(vec2(s.mul(0.045), x.mul(1.9))), n3 = noiseAt(p.mul(0.09)), n4 = noiseAt(p.mul(0.011));
