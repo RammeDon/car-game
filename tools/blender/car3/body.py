@@ -3,7 +3,7 @@ import shape as S
 from kit import *
 from exhaust import System
 from shape import ARCH, FACE, WB, way, back, sill, when
-A = Atlas(2.030, 1.400, .912, front=.690, rear=1.050, sqf=.80, sqr=.62)
+A = Atlas(2.030, 1.400, .912, front=.690, rear=1.050, sqf=.80, sqr=.58)
 A.place('plateL', .8560, .012, lambda x, y, z: (-1.40 - x, 1.46 - z)); A.place('plateR', .8560, .100, lambda x, y, z: (x + 2.08, 1.46 - z)); A.place('blade', .8560, .190, lambda x, y, z: (-1.46 - x, .50 - y))
 BASE, SIGNAL, DARK, TITAN = patch(.9945, .490), patch(.9945, .470), patch(.9945, .450), patch(.9945, .430)     # flat patches of the atlas
 # One pipe high in the dark tail panel; the engine sits right in front of it
@@ -88,7 +88,7 @@ def build():
     f = lambda y: 1 - .12 * (y / .44) ** 2; sl = []; zz = np.linspace(1.248, 1.036, 9); yy = np.linspace(0, .418, 9)
     for k, z in enumerate(zz):
         xs = np.array([C.back(max(v, .004), z)[0][0] for v in yy]); wd = .108; P = np.array([[(x + .016 + d, v, z - .0010 + dz) for v, x in zip(yy, xs)] for d, dz in ((0, -.001), (.012, .004), (wd * .5, .009), (wd, .010))]); sl.append(shell(P, .0030))
-    add('slats', cat(*sl).both(), 'black_gloss'); post = lambda y: tube(np.array([C.back(y, z)[0] + [.030, 0, -.012] for z in np.linspace(1.250, 1.030, 9)]), .0085, 8); add('slat_posts', cat(post(.21), post(.40)).both(), 'cage'); engine(); dark += [box(-1.30, 0, .985, 1.02, .90, .012), box(-.830, 0, 1.120, .012, .90, .30)]
+    add('slats', cat(*sl).both(), 'black_gloss'); post = lambda y: tube(np.array([C.back(y, z)[0] + [.030, 0, -.012] for z in np.linspace(1.250, 1.030, 9)]), .0085, 8); add('slat_posts', cat(post(.21), post(.40)).both(), 'cage'); engine(); dark += [box(-1.30, 0, .985, 1.02, .90, .012), box(-.826, 0, 1.112, .012, .80, .28)]
     # ---- Lamps ----
     ho, ch, bl, am = slim_lamp(H['slim']); h2, c2, b2 = deep_lamp(H['deep']); add('head_lens', cat(fine(H['slim'], 2.5), fine(H['deep'], 2.5)).offset(-.0012).both(), 'lens'); add('head_house', cat(*ho, *h2).both(), 'lamp_black'); add('head_reflector', cat(*ch, *c2).both(), 'chrome'); add('head_bulb', cat(bl, *b2).both(), 'emit_head'); add('head_indicator', cat(*am).both(), 'lens_orange')
     ho, ch, tl, br, am, rv = tail_lamp(H['tail']); a = fine(H['tail'], 2.5).offset(-.0012); clear, red = a.split(lambda p, u: back(u) - .3915); add('tail_lens', red.both(), 'lens_red'); add('tail_clear', clear.both(), 'lens'); add('tail_house', cat(*ho).both(), 'lamp_black'); add('tail_reflector', cat(*ch, *rv).both(), 'chrome'); add('tail_light', tl.both(), 'emit_tail'); add('brake_light', br.both(), 'emit_brake'); add('tail_amber', cat(*am).both(), 'lens_orange')
