@@ -52,7 +52,7 @@ describe('order', () => {
 describe('scenes', () => {
   it('M4 home, drive, pause and finish each have their songs, level and tone', async () => {
     const { m, out, wall } = await make(); m.enter('home'); await wait(3); const h = m.song!.id; expect(out()[h]).toBeCloseTo(FULL, 2); expect(wall()).toBeGreaterThan(19000);
-    m.enter('drive'); await wait(6); const d = m.song!.id; expect(m.song!.use).toBe('drive'); expect(Object.keys(out())).toEqual([d]); expect(20 * Math.log10(out()[d] / FULL)).toBeCloseTo(DRIVE_DB + 2, 1);
+    m.enter('drive'); await wait(6); const d = m.song!.id; expect(m.song!.use).toBe('drive'); expect(Object.keys(out())).toEqual([d]); expect(20 * Math.log10(out()[d] / FULL)).toBeCloseTo(DRIVE_DB + 2.1, 1);
     m.enter('pause'); await wait(1); expect(m.song!.id).toBe(d); expect(wall()).toBeLessThan(PAUSE_HZ * 1.05); expect(20 * Math.log10(out()[d] / FULL)).toBeCloseTo(PAUSE_DB, 1); expect(m.playing).toBe(true);
     m.enter('drive'); await wait(4); expect(Object.keys(out())).toEqual([d]); expect(wall()).toBeGreaterThan(19000); m.enter('finish'); await wait(4); const f = m.song!.id; expect(FINISH.map(s => s.id)).toContain(f); expect(Object.keys(out())).toEqual([f]); expect(out()[f]).toBeCloseTo(FULL, 2); m.enter('home'); await wait(4); expect(Object.keys(out())).toEqual([h]); m.enter('off'); await wait(3); expect(out()).toEqual({}); expect(m.song).toBe(null); expect(m.playing).toBe(false);
   });
@@ -105,8 +105,8 @@ describe('style', () => {
   it('M31 a song picked by hand plays whatever the style, also into the next scene, until it is over', async () => { const { m, out } = await make(); m.style = 'hiphop'; m.enter('home'); await wait(3); m.play('pressurized'); await wait(3); expect(Object.keys(out())).toEqual(['pressurized']); m.inDrive = true; m.enable('rogue', false); await wait(3); expect(m.song!.id).toBe('pressurized'); const at = m.position; m.enter('drive'); await wait(3); expect(m.song!.id).toBe('pressurized'); expect(m.position).toBeGreaterThan(at + 2); m.next(); await wait(3); expect(m.song!.style).toBe('hiphop'); m.play('pressurized'); await wait(3); m.style = 'mix'; m.style = 'hiphop'; await wait(3); expect(m.song!.style).toBe('hiphop'); });
 });
 describe('volume while driving', () => {
-  it('M36 has its own figure, from nothing over the old level to 8 dB more, and touches nothing but the drive', async () => {
-    for (const [v, db] of [[1, 0], [DRIVE_STANDARD, 2], [2, 8]] as const) {
+  it('M36 has its own figure, from nothing over the old level to 8.4 dB more, and touches nothing but the drive', async () => {
+    for (const [v, db] of [[1, 0], [DRIVE_STANDARD, 2.1], [2, 8.4]] as const) {
       const { m, out } = await make(); expect(m.drive).toBe(DRIVE_STANDARD); m.drive = v; m.enter('home'); await wait(3); expect(out()[m.song!.id]).toBeCloseTo(FULL, 2); m.enter('drive'); await wait(4); expect(20 * Math.log10(out()[m.song!.id] / FULL)).toBeCloseTo(DRIVE_DB + db, 1);
       m.enter('pause'); await wait(3); expect(20 * Math.log10(out()[m.song!.id] / FULL)).toBeCloseTo(PAUSE_DB, 1); m.enter('drive'); await wait(3); m.enter('finish'); await wait(2); expect(out()[m.song!.id]).toBeCloseTo(FULL, 2);
     }

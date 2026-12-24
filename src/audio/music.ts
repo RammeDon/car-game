@@ -13,8 +13,8 @@ export const PRELOAD = 20, RESTART = 4, TAIL = 20;
 export const DRIVE_DB = -6, PAUSE_DB = -14, /** Behind the pause screen it sounds as if from next door. */ PAUSE_HZ = 480;
 /** `Music.drive`: how loud the music is while driving. Standard and most. */
 export const DRIVE = 1.25, DRIVE_MOST = 2;
-/** From `Music.drive` to a gain: 1 is DRIVE_DB, above it 8 dB more for every whole step, so 1.25 is 2 dB louder and 2 is 8 dB. Below 1 it falls to silence, squared like the volume. */
-export const driveGain = (v: number): number => 10 ** (DRIVE_DB / 20) * (v < 1 ? v * v : 10 ** (8 * (v - 1) / 20));
+/** From `Music.drive` to a gain: 1 is DRIVE_DB, above it 8.4 dB more for every whole step, so 1.25 is 2.1 dB louder and 2 is 8.4 dB. Below 1 it falls to silence, squared like the volume. */
+export const driveGain = (v: number): number => 10 ** (DRIVE_DB / 20) * (v < 1 ? v * v : 10 ** (8.4 * (v - 1) / 20));
 
 export type Scene = 'home' | 'drive' | 'pause' | 'finish' | 'off';
 export type Use = 'home' | 'drive' | 'finish'; export type Style = 'techno' | 'hiphop'; /** What the player wants to hear. */ export type Taste = Style | 'mix'; const TASTES: readonly unknown[] = ['techno', 'hiphop', 'mix'];
