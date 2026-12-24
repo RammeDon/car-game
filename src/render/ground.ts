@@ -3,7 +3,7 @@ import { STRIDE } from '../game/scatter.ts';
 import type { GroundTextures, StripData } from './assets.ts';
 import { Flock, Herd, Pieces } from './herd.ts';
 import { carShade, heightAt, mapNormal, mapUV, type N, RoughMaterial, skyAt, toView, U, W } from './shared.ts';
-import { attribute, cameraPosition, dFdx, dFdy, dot, float, floor, Fn, fract, max, mix, normalize, positionGeometry, positionWorld, reflect, smoothstep, texture, varying, vec2, vec3, vec4 } from './tsl.ts';
+import { attribute, cameraPosition, dFdx, dFdy, dot, float, floor, Fn, fract, If, max, mix, normalize, positionGeometry, positionWorld, reflect, smoothstep, texture, varying, vec2, vec3, vec4 } from './tsl.ts';
 void STRIDE; void reflect;
 
 let G!: GroundTextures, noise!: THREE.Texture;
@@ -12,14 +12,17 @@ export function setNoise(n: THREE.Texture): void { noise = n; }
 export const noiseAt = (p: N): N => texture(noise, p);
 
 export interface Layer { a: N; b: N }
-/** One ground layer. `free` breaks up the tiling by blending two random offsets. */
-export function layer(i: number, p: N, scale: number, free: boolean): Layer {
-  const q = p.mul(1 / scale).toVar();
-  if (!free) return { a: texture(G.a, q).depth(i), b: texture(G.b, q).depth(i) };
-  const k = noiseAt(p.mul(0.021 + i * 0.0017)).x.mul(9).toVar(), f = fract(k), ia = floor(k), off = (n: N) => vec2(n.mul(3.17).sin(), n.mul(7.31).sin()).mul(0.5).add(n.mul(0.37));
-  const dx = dFdx(q).toVar(), dy = dFdy(q).toVar(), oa = q.add(off(ia)).toVar(), ob = q.add(off(ia.add(1))).toVar(), t = smoothstep(0.25, 0.75, f).toVar();
-  const s = (tx: THREE.Texture, u: N) => texture(tx, u).depth(i).grad(dx, dy);
-  return { a: mix(s(G.a, oa), s(G.a, ob), t).toVar(), b: mix(s(G.b, oa), s(G.b, ob), t).toVar() };
+/** Below this weight a layer cannot be seen. */
+const SEEN = 0.004;
+/**
+ * One ground layer. `free` breaks up the tiling by blending two random offsets. `when` is its weight: where that is nothing, nothing is read. Each of
+ * these reads is an expensive one (large pictures seen at a flat angle), and most places show one layer of six.
+ */
+export function layer(i: number, p: N, scale: number, free: boolean, when?: N): Layer {
+  const q = p.mul(1 / scale).toVar(), dx = dFdx(q).toVar(), dy = dFdy(q).toVar(), w = when ?? float(1), s = (tx: THREE.Texture, u: N) => texture(tx, u).depth(i).grad(dx, dy), plain = (): N => vec4(0.5, 0.5, 0.6, 1);
+  if (!free) { const one = (tx: THREE.Texture): N => Fn(() => { const r = plain().toVar(); If(w.greaterThan(SEEN), () => { r.assign(s(tx, q)); }); return r; })().toVar(); return { a: one(G.a), b: one(G.b) }; }
+  const k = noiseAt(p.mul(0.021 + i * 0.0017)).x.mul(9).toVar(), f = fract(k), ia = floor(k), off = (n: N) => vec2(n.mul(3.17).sin(), n.mul(7.31).sin()).mul(0.5).add(n.mul(0.37)), oa = q.add(off(ia)).toVar(), ob = q.add(off(ia.add(1))).toVar(), t = smoothstep(0.25, 0.75, f).toVar();
+  const two = (tx: THREE.Texture): N => Fn(() => { const r = plain().toVar(); If(w.greaterThan(SEEN), () => { r.assign(vec4(0)); If(t.lessThan(0.99), () => { r.addAssign(s(tx, oa).mul(t.oneMinus())); }); If(t.greaterThan(0.01), () => { r.addAssign(s(tx, ob).mul(t)); }); r.divAssign(t.lessThan(0.99).select(t.oneMinus(), float(0)).add(t.greaterThan(0.01).select(t, float(0)))); }); return r; })().toVar(); return { a: two(G.a), b: two(G.b) };
 }
 export const lum = (c: N): N => dot(c, vec3(0.299, 0.587, 0.114));
 /** Weight layers by their height so stones stick out of dirt instead of cross-fading. */
@@ -35,10 +38,11 @@ export function finish(m: RoughMaterial, s: Surface, p: N, extraAO: N, shine: N 
 export const nrm = (base: N, d: N, k: N): N => normalize(vec3(base.x.add(d.x.sub(0.5).mul(2).mul(k)), base.y, base.z.sub(d.y.sub(0.5).mul(2).mul(k))));
 
 /** Verge, ditch and forest floor. Shared by the terrain and the edge of the road strip. */
-function wild(p: N, nMap: N, grassW: N, extra?: { stones: N; lane?: N }): { a: N; b: N; rough: N } {
-  const st = layer(2, p, 2.7, false), gr = layer(4, p, 3.1, true), fo = layer(5, p, 3.4, true), big = noiseAt(p.mul(0.0061)), mid = noiseAt(p.mul(0.037));
+function wild(p: N, nMap: N, grassW: N, extra?: { stones: N; lane?: N; /** Share of this ground in the picture, 1 if not given. */ share?: N }): { a: N; b: N; rough: N } {
+  const big = noiseAt(p.mul(0.0061)), mid = noiseAt(p.mul(0.037)), share = extra?.share ?? float(1);
   const steep = smoothstep(0.90, 0.72, nMap.y).toVar(), sw = max(steep.mul(0.95), extra ? extra.stones : float(0)).mul(mid.y.add(0.55).min(1)).toVar();
   const gw = grassW.mul(mid.x.mul(1.3).add(0.35)).clamp(0, 1).mul(sw.oneMinus()).toVar(), fw = gw.oneMinus().mul(sw.oneMinus()).toVar();
+  const st = layer(2, p, 2.7, false, sw.mul(share)), gr = layer(4, p, 3.1, true, gw.mul(share)), fo = layer(5, p, 3.4, true, fw.mul(share));
   const ws = hblend(sw, st.a.w), wg = hblend(gw, gr.a.w), wf = hblend(fw, fo.a.w), t = ws.add(wg).add(wf).max(1e-3);
   // Late-summer palette: tired green and straw, brown needles and moss
   const cs = mix(st.a.xyz.mul(vec3(1.0, 0.94, 0.86)).mul(1.15), /* a side road: driven gravel, greyer and lighter */ mix(st.a.xyz, lum(st.a.xyz).mul(vec3(1.0, 0.98, 0.93)), 0.6).mul(1.42), extra?.lane ?? float(0)), cg = mix(gr.a.xyz.mul(vec3(0.54, 0.60, 0.40)), lum(gr.a.xyz).mul(vec3(0.70, 0.62, 0.44)), big.y.mul(0.8)).mul(0.85), cf = mix(fo.a.xyz.mul(vec3(0.55, 0.52, 0.38)), lum(fo.a.xyz).mul(vec3(0.42, 0.52, 0.18)), smoothstep(0.45, 0.8, big.x.add(mid.z.mul(0.3)).sub(0.15))).mul(0.80);
@@ -94,10 +98,11 @@ export class Road {
     // Wheel lines swept clean by traffic, streaky along the road
     const lines = g(0.80, 0.50).add(g(-0.80, 0.50)).add(g(0, 1.55).mul(0.32)).clamp(0, 1).mul(n2.y.mul(0.50).add(0.80)).clamp(0, 1).toVar();
     const edge = smoothstep(-0.35, 0.55, e.add(n3.x.sub(0.5).mul(1.5)).add(n2.w.sub(0.5).mul(0.5))).toVar(), mud = sf.z.mul(edge.oneMinus()).toVar();
-    const pk = layer(0, p, 2.3, true), lo = layer(1, p, 2.0, true), sn = layer(2, p, 1.7, false), mu = layer(3, p, 2.6, false), vl = sf.x.mul(smoothstep(0.1, 0.7, e)).toVar(), vg = wild(p, nMap, sf.w, { stones: max(verge(sf.y), vl), lane: vl });
+    const vl = sf.x.mul(smoothstep(0.1, 0.7, e)).toVar(), vg = wild(p, nMap, sf.w, { stones: max(verge(sf.y), vl), lane: vl, share: edge });
     const berm = smoothstep(0.62, 0.18, e.abs()).add(smoothstep(0.34, 0.10, x.add(wob).abs()).mul(0.6)).mul(n2.x.add(0.35)).clamp(0, 1).toVar();
     const mudW = smoothstep(0.30, 0.75, mud.add(n3.y.sub(0.5).mul(0.5))).toVar(), road = edge.oneMinus().toVar();
-    const wp = hblend(lines.mul(mudW.oneMinus()).mul(road), pk.a.w, 0.5), wl = hblend(lines.oneMinus().mul(berm.mul(0.75).oneMinus()).mul(mudW.oneMinus()).mul(road), lo.a.w, 0.6), wn = hblend(berm.mul(lines.oneMinus()).mul(mudW.oneMinus()).mul(road), sn.a.w, 0.7), wm = hblend(mudW.mul(road), mu.a.w, 0.4), wv = hblend(edge, vg.b.w, 0.3), t = wp.add(wl).add(wn).add(wm).add(wv).max(1e-3);
+    const kp = lines.mul(mudW.oneMinus()).mul(road).toVar(), kl = lines.oneMinus().mul(berm.mul(0.75).oneMinus()).mul(mudW.oneMinus()).mul(road).toVar(), kn = berm.mul(lines.oneMinus()).mul(mudW.oneMinus()).mul(road).toVar(), km = mudW.mul(road).toVar(), pk = layer(0, p, 2.3, true, kp), lo = layer(1, p, 2.0, true, kl), sn = layer(2, p, 1.7, false, kn), mu = layer(3, p, 2.6, false, max(km, mud.sub(0.2)));
+    const wp = hblend(kp, pk.a.w, 0.5), wl = hblend(kl, lo.a.w, 0.6), wn = hblend(kn, sn.a.w, 0.7), wm = hblend(km, mu.a.w, 0.4), wv = hblend(edge, vg.b.w, 0.3), t = wp.add(wl).add(wn).add(wm).add(wv).max(1e-3);
     const grey = (c: N, k: number, tint: N) => mix(c, lum(c).mul(tint), k);
     const cp = grey(pk.a.xyz, 0.80, vec3(1.0, 1.0, 0.98)).mul(1.52), cl = grey(lo.a.xyz, 0.55, vec3(1.02, 0.99, 0.94)).mul(0.86), cn = grey(sn.a.xyz, 0.70, vec3(1.02, 1.0, 0.94)).mul(1.35), cm = mu.a.xyz.mul(vec3(0.80, 0.70, 0.58)).mul(0.85);
     const damp = smoothstep(0.38, 0.78, n4.x.add(n1.z.mul(0.25))).mul(0.40).mul(road).toVar();
