@@ -17,7 +17,7 @@ def build():
     EX.around(h['val'].move(.040).both()); dark += [q.both() for q in liners(S, 0, .49, .046) + liners(S, 1, .49, .046)]
     dark += [h['lip'].offset(-.002).both(), h['gill'].offset(-.022).both(), h['mouth'].move(-.190).both(), shaft(W.hole['mouth'], S.f_mouth, (-.190, 0, 0)).both(), h['duct'].move(-.060, -.014).both(), h['val'].move(.040).both(), h['val'].move(.044).flip().both(), h['ventr'].move(.045, -.020).both(), slats(h['ventr'], 3, .012).both()]
     # The large outlet of the bonnet: hot air from the radiator goes up here and presses the nose down
-    y1 = lambda x: np.interp(x, [1.360, 1.700], [.281, .246]); add('louvres', louvres(S, lambda x: .034, y1, 1.698, 1.362, 7, .036, .011).both(), 'black_gloss'); dark += [shaft(W.hole['outlet'], S.f_outlet, (0, 0, -.085)).both(), h['outlet'].move(0, 0, -.092).both()]
+    y1 = lambda x: np.interp(x, [1.360, 1.700], [.281, .246]); add('louvres', louvres(S, lambda x: .034, y1, 1.698, 1.362, 7, .036, .011).both(), 'black_gloss'); dark += [shaft(W.hole['outlet'], S.f_outlet, (0, 0, -.096)).both(), h['outlet'].move(0, 0, -.092).both()]
     gl = [] # blades in the slots behind the wheel
     for z in np.linspace(.525, .695, 6): q, _ = h['gill'].split(lambda p, u: np.abs(p[:, 2] - z) - .0042); q = q.offset(-.006); gl += [q, wall(q.edges(), along=.014)] if len(q) else []
     add('gill_vanes', cat(*gl).both(), 'black_gloss')
