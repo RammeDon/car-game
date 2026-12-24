@@ -12,10 +12,17 @@ export const MAP_N = 4096;
 export interface StripData { pos: Float32Array; nor: Float32Array; road: Float32Array; nA: number; nS: number }
 export interface World {
   stage: StageData;
-  height: Float32Array; heightTex: THREE.DataTexture; normalTex: THREE.DataTexture; surfTex: THREE.DataTexture; skyTex: THREE.DataTexture;
+  heightTex: THREE.DataTexture; normalTex: THREE.DataTexture; surfTex: THREE.DataTexture; skyTex: THREE.DataTexture;
   scatter: Scatter; strip: StripData;
 }
 export type Progress = (part: string, done: number) => void;
+
+/** Once a big picture is on the graphics card its copy in main memory goes. All of them together would be some 400 MB that nobody reads again. */
+export function once<T extends THREE.Texture>(t: T): T { t.onUpdate = () => { (t.image as { data: unknown }).data = null; }; return t; }
+/** The sky's numbers are needed until the cars' reflections are made from them. */
+export function release(sky: SkyInfo): void { const t = sky.texture; if (t.userData.sent) (t.image as { data: unknown }).data = null; else once(t); }
+/** The copy to write new contents into: the one that is still there, or a new one. */
+const room = <A extends ArrayBufferView>(t: THREE.Texture, make: () => A): A => { const im = t.image as { data: A | null }; return im.data ??= make(); };
 
 function dataTexture(data: ArrayBufferView, w: number, h: number, format: THREE.PixelFormat, type: THREE.TextureDataType, mips: boolean, name: string): THREE.DataTexture {
   const t = new THREE.DataTexture(data as never, w, h, format, type); t.name = name; t.colorSpace = THREE.NoColorSpace;
@@ -24,17 +31,17 @@ function dataTexture(data: ArrayBufferView, w: number, h: number, format: THREE.
 
 /** Maps of the right size with nothing in them yet. Every stage is written into the same ones, so the materials that use them never change. */
 export function blankWorld(): World {
-  const N = MAP_N, height = new Float32Array(N * N), half = WORLD / 2;
+  const N = MAP_N, half = WORLD / 2;
   return {
-    stage: null as never, scatter: null as never, strip: null as never, height,
-    heightTex: dataTexture(height, N, N, THREE.RedFormat, THREE.FloatType, false, 'height'), normalTex: dataTexture(new Uint8Array(N * N * 4), N, N, THREE.RGBAFormat, THREE.UnsignedByteType, true, 'normal'),
-    surfTex: dataTexture(new Uint8Array(N * N * 4), N, N, THREE.RGBAFormat, THREE.UnsignedByteType, true, 'surface'), skyTex: dataTexture(new Uint8Array(half * half), half, half, THREE.RedFormat, THREE.UnsignedByteType, true, 'sky'),
+    stage: null as never, scatter: null as never, strip: null as never,
+    heightTex: once(dataTexture(new Float32Array(N * N), N, N, THREE.RedFormat, THREE.FloatType, false, 'height')), normalTex: once(dataTexture(new Uint8Array(N * N * 4), N, N, THREE.RGBAFormat, THREE.UnsignedByteType, true, 'normal')),
+    surfTex: once(dataTexture(new Uint8Array(N * N * 4), N, N, THREE.RGBAFormat, THREE.UnsignedByteType, true, 'surface')), skyTex: once(dataTexture(new Uint8Array(half * half), half, half, THREE.RedFormat, THREE.UnsignedByteType, true, 'sky')),
   };
 }
 /** Builds a stage in parallel workers and writes it into `world`. Calling `stop` gives up half-way, for when the player picks another one. */
 export async function loadWorld(world: World, progress: Progress, file = 'stage.json', stop?: AbortSignal): Promise<World> {
   const stage = await (await fetch(BASE + 'stage/' + file, { signal: stop })).json() as StageData;
-  const N = MAP_N, height = world.height, surf = world.surfTex.image.data as Uint8Array, nor = world.normalTex.image.data as Uint8Array;
+  const N = MAP_N, height = room(world.heightTex, () => new Float32Array(N * N)), surf = room(world.surfTex, () => new Uint8Array(N * N * 4)), nor = room(world.normalTex, () => new Uint8Array(N * N * 4));
   let scatter!: Scatter, strip!: StripData;
   const strips = 8, jobs: object[] = [{ job: 'scatter' }, { job: 'strip' }]; for (let i = 0; i < strips; i++) jobs.push({ job: 'raster', r0: i * N / strips, r1: (i + 1) * N / strips });
   const total = jobs.length; let done = 0; const workers = Math.max(2, Math.min(6, (navigator.hardwareConcurrency || 4) - 1));
@@ -49,7 +56,7 @@ export async function loadWorld(world: World, progress: Progress, file = 'stage.
     };
     next();
   })));
-  (world.skyTex.image.data as Uint8Array).set(scatter.sky); world.stage = stage; world.scatter = scatter; world.strip = strip; for (const t of [world.heightTex, world.normalTex, world.surfTex, world.skyTex]) t.needsUpdate = true; return world;
+  room(world.skyTex, () => new Uint8Array(WORLD * WORLD / 4)).set(scatter.sky); world.stage = stage; world.scatter = scatter; world.strip = strip; for (const t of [world.heightTex, world.normalTex, world.surfTex, world.skyTex]) t.needsUpdate = true; return world;
 }
 
 const imageLoader = new THREE.ImageBitmapLoader(); imageLoader.setOptions({ imageOrientation: 'none', premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
@@ -65,14 +72,14 @@ export interface GroundTextures { a: THREE.DataArrayTexture; b: THREE.DataArrayT
 /** Layer arrays. a = colour + height, b = normal.xy + roughness + occlusion. */
 /** `into`: write another landscape into the textures that are already there. */
 export async function loadGround(size: number, progress: Progress, layers: string[], into?: GroundTextures): Promise<GroundTextures> {
-  const n = layers.length, A = into ? into.a.image.data as unknown as Uint8Array : new Uint8Array(size * size * 4 * n), B = into ? into.b.image.data as unknown as Uint8Array : new Uint8Array(size * size * 4 * n); let done = 0;
+  const n = layers.length, blank = () => new Uint8Array(size * size * 4 * n), A = into ? room(into.a, blank) : blank(), B = into ? room(into.b, blank) : blank(); let done = 0;
   await Promise.all(layers.map(async (k, l) => {
     const [c, m, h] = await Promise.all([pixels(`ground/${k}.webp`, size), pixels(`ground/${k}_n.webp`, size), pixels(`ground/${k}_h.webp`, size)]), o = l * size * size * 4;
     for (let i = 0; i < c.length; i += 4) { A[o + i] = c[i]; A[o + i + 1] = c[i + 1]; A[o + i + 2] = c[i + 2]; A[o + i + 3] = h[i]; B[o + i] = m[i]; B[o + i + 1] = m[i + 1]; B[o + i + 2] = m[i + 2]; B[o + i + 3] = h[i + 1]; }
     progress('ground', ++done / n);
   }));
   if (into) { into.a.needsUpdate = into.b.needsUpdate = true; return into; }
-  const mk = (d: Uint8Array, srgb: boolean, name: string) => { const t = new THREE.DataArrayTexture(d as never, size, size, n); t.name = name; t.format = THREE.RGBAFormat; t.type = THREE.UnsignedByteType; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; return t; };
+  const mk = (d: Uint8Array, srgb: boolean, name: string) => { const t = new THREE.DataArrayTexture(d as never, size, size, n); t.name = name; t.format = THREE.RGBAFormat; t.type = THREE.UnsignedByteType; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; return once(t); };
   return { a: mk(A, true, 'ground-a'), b: mk(B, false, 'ground-b') };
 }
 
@@ -105,6 +112,6 @@ export async function loadSky(land: Pick<Land, 'sky' | 'gain' | 'sunColor'>): Pr
   const C = (a: number[], n: number) => new THREE.Color(a[0] / n, a[1] / n, a[2] / n), H = C(haze, nh);
   // Tame the sun disc (the directional light supplies it) and fill the ground half with dim bounced light
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = (y * w + x) * ch; if (y < h * 0.5) { const m = Math.max(d[i], d[i + 1], d[i + 2]), lim = 14; if (m > lim) for (let k = 0; k < 3; k++) d[i + k] *= lim / m; } else { const f = Math.min(1, (y / h - 0.5) / 0.06), g = [0.20 * H.r, 0.19 * H.g, 0.13 * H.b], src = (Math.floor(h * 0.5) - 1) * w + x; for (let k = 0; k < 3; k++) d[i + k] = d[src * ch + k] * (1 - f) + g[k] * f; } }
-  t.mapping = THREE.EquirectangularReflectionMapping; t.colorSpace = THREE.LinearSRGBColorSpace; t.needsUpdate = true; t.minFilter = t.magFilter = THREE.LinearFilter; t.generateMipmaps = false;
+  t.mapping = THREE.EquirectangularReflectionMapping; t.colorSpace = THREE.LinearSRGBColorSpace; t.onUpdate = () => { t.userData.sent = true; }; t.needsUpdate = true; t.minFilter = t.magFilter = THREE.LinearFilter; t.generateMipmaps = false;
   return { texture: t, sun, sunColor: new THREE.Color(...land.sunColor), haze: H, glow: C(glow, ng), zenith: C(zen, nz) };
 }
