@@ -12,11 +12,11 @@ There is no graphics card on the machine this was made on. Sizes, counts and pro
 |---|---|---|
 | Data held in main memory during a stage, forest / mountain | 624 / 705 MB | under 250 MB |
 | Memory asked of the graphics card, forest / mountain | 1464 / 1707 MB | under 1500 MB |
-| First visit until the car park | 89 MB | not more |
+| Download on a first visit, before any stage | 89 MB | not more |
 | Draw commands per picture | 123 to 144 | fewer |
-| Script time per picture (this machine, best) | 3.5 ms | under 3 ms |
+| Script time per picture (this machine) | 3.5 ms | under 3 ms |
 
-From the player's first benchmark: the time per picture did not depend on the resolution or on the number of trees. The processor was the limit, not the card. That is why the steps before this audit went into fewer draw commands, cheaper physics (2.5 to 1.3 ms) and fewer uploads.
+From the player's first benchmark: the time per picture hardly depended on the resolution, and leaving out all trees and plants saved only about 1 of 8 ms. The processor was the limit, not the card. That is why the steps before this audit went into fewer draw commands, cheaper physics (2.5 to 1.3 ms) and fewer uploads.
 
 ## 2. How studios do it
 
@@ -58,3 +58,39 @@ Every step had to answer three questions before it was let in.
 - **Does the picture stay the same or get better?** Steps 1 to 7 have to give the same picture, which is checked against the state before. Steps 8 and 9 change it on purpose and were judged side by side.
 
 Step 6 was the one with a real trap: values written to the card count at once, while commands only count when they are sent. The collecting therefore notes what was written and sends early when a value is about to be overwritten. With that condition the plan was approved.
+
+## 5. Result
+
+| | Before | After | Goal |
+|---|---|---|---|
+| Data held in main memory during a stage, forest / mountain | 624 / 705 MB | 187 / 267 MB | reached in the forest, 17 MB over on the mountain |
+| Memory asked of the graphics card, forest / mountain | 1464 / 1707 MB | 1368 / 1610 MB | reached in the forest only |
+| Download on a first visit, before any stage | 89 MB | 80 MB | reached |
+| Download until the first stage (forest) | 125 MB | 102 MB | |
+| Sendings to the card per picture, chase camera | 10 | 2 | |
+| Draw commands per picture | 123 to 144 | about the same | **not reached** |
+| Script time per picture (this machine) | 3.5 ms | 3.5 to 3.9 ms, within the noise | **not reached** |
+
+What the picture did, checked on matched pictures:
+
+- Steps 1 to 5: brightness within 0.3 of 255, largest shift of a corner 1 mm.
+- Step 6: equal to the last bit, over several pictures, by night and from the cockpit (`tests/visual/parcels.ts`). The first version was not: while a stage loads, three.js throws textures away that a waiting pass still draws with, and the browser then refuses everything sent with it. A first comparison had missed that because nothing was being collected in it. Now everything waiting is sent before anything is thrown away.
+- Step 7: brings one to three groups per picture, less than hoped, because the arches at start and finish can be seen from a kilometre away.
+- Steps 8 and 9: branches near the camera are green instead of black, snow on trees is blue in the shade. The innermost branches of a tree right at the camera are still very dark.
+
+Also found and mended on the way: finish cameras could look through a parked van, bonnet cameras of two cars looked at their own lamp boxes, and the build scripts of three cars no longer ran.
+
+**Not known:** how many milliseconds this saves on a real card. There is none here. The benchmark (`?bench`) on the same computer as before gives the answer.
+
+## 6. Left out, and why
+
+| Idea | Why not |
+|---|---|
+| Compressed pictures on the card (BC7) | Would save several hundred MB on the card, but makes downloads larger or needs a converter of several MB, and shows blocks in smooth paint. Worth another look if weak cards have trouble |
+| Depth first, then colour, for leaves | Draws every leaf twice to save work on hidden pixels. Only a real card can tell whether that pays, and in the player's benchmark all trees and plants together cost only about 1 ms. Not tested |
+| Recorded command lists (render bundles) | What is visible changes all the time while driving, so they would be recorded anew in most pictures |
+| One shared table for camera and light values | three.js writes them about a hundred times per picture, once per combination of materials. Changing that means changing the inside of the library for an estimated 0.3 ms |
+| One material for all seven solid plants | About 0.15 ms, and every plant would pay for the most expensive one |
+| The machine code of the physics as a file of its own | It travels as text inside the script, twice (game and test track). Half a megabyte and a few hundredths of a second at the start |
+| Sky in half precision | 17 MB, with a risk of steps in the evening sky |
+| Fewer trees, shorter view, lower resolution as standard | Costs quality. All three can be set on the graphics page |

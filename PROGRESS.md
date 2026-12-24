@@ -272,3 +272,18 @@ The player liked the engine, the gravel and the handling. To fix: bangs like a b
   picture. The files shrank from 9.6 to 2 MB, are unpacked beside the game, and the cars next to the chosen one are fetched ahead. Draw calls in the car park: 46 instead of 218.
 - **Lost dirt:** after the change the cars were spotless. They had been made before the noise picture that shapes the dirt. Only the comparison with the old pictures showed it.
 - **The car under trees** now really gets darker. The value that should do it had no effect in three.js, found by the audit.
+- **Car change, second try:** it still took seconds on the player's computer. The cause was not the car but the queue: everything a new car needs went to the card in one lump. Now it is handed
+  over in portions between pictures, small lists first, and the neon signs of all makers are ready from the start. A loading sign shows when something is still on its way.
+- **Vibration** follows the revs now: almost nothing when rolling, strong in the top tenth, hardest on landings, and growing with the angle of a slide.
+- **Music:** thirteen hard techno songs came in, the slow driving songs went out. One was dropped again because its origin could not be proved. A slider makes the music louder while driving only.
+- **Roadside:** closed junctions with marshals, barriers and side roads, signs, billboards of the makers, parked cars, tents, arches over start and finish with a clock that counts down. Spectators
+  stand where people would stand: outside of corners, behind tapes, at junctions. They turn their heads after the car, cheer, film and step back. Everybody can be switched off.
+- **Groups:** the first balance had group S only 1 % ahead of X, because the simulated driver did not use its grip. Now the four cars of each group are within 1.0, 0.7 and 0.5 % over all eight
+  ways, with about 3.5 % between the groups. 96 drives, everybody home.
+- **Nine new cars** from four makers, each built by script like the first three. What went wrong most often: roofs that folded over at the pillars, tyres through the wings at full bump, lamp boxes
+  in the driver's view, crews that all wore the blue of number 17 because shared colours won over a car's own.
+- **Audit** of the whole game: [docs/audit.md](docs/audit.md), with what was measured, what studios do, plan, review, results and what was left out. Main memory on a stage 624 to 187 MB.
+- **A check that proved nothing:** sending all passes of a picture together gave equal pictures at the first try, because in those pictures nothing had been collected yet. The direct
+  comparison then showed 14 to 32 % wrong values. Reason and cure are in the audit; the comparison is now a script.
+- **Balance runs with the wrong pace** looked like two cars that could not stay on the road. The pace had been typed as 1 instead of 0.93.
+- **Not measured:** the game on a real graphics card since the changes. That needs a new benchmark from the player's computer.

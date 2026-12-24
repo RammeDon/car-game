@@ -97,11 +97,18 @@ The options have a setting for the speed effects (strong, normal, off). Their st
     npx tsx tests/visual/carchange.ts                                   how long a car change takes and how long the picture stands still
     npx tsx tests/visual/finale.ts                                      pictures of the slow motion after the finish
     npx tsx tests/visual/tour.ts                                        twelve pictures along the stage
+    npx tsx tests/visual/weight.ts "stage=givre&car=car41"               how much is downloaded and how much memory a stage takes
+    npx tsx tests/visual/hitches.ts "stage=forest&car=car12"             script time of every picture along a stage, and the slowest ones
+    npx tsx tests/visual/parcels.ts                                     is the picture the same when all its passes are sent together. After every update of three.js
 
 ## Building the parts again
 
     npx tsx tools/assets/fetch.ts                                       source models and materials (CC0) into .cache
-    python tools/blender/car_export.py                                  number 17; the others: tools/blender/car30/export.py, car6/export.py
+    python tools/blender/car_export.py                                  number 17; the others: tools/blender/<car>/export.py, their pictures: livery.py beside it
+    npx tsx tools/car/pack.ts car12                                     packs a car for the game, then `npx tsx tools/car/bodies.ts` for its shape in the physics
+    npx tsx tools/car/facts.ts                                          the figures on the car screen, measured in the simulation
+    npx tsx tools/stage/balance.ts                                      every car on every stage, both ways: how even the groups are
+    npx tsx tools/assets/squeeze.ts <file.glb>                          packs trees, props and roadside models for the download, once after building them
     python tools/assets/alps.py                                         mountain textures, then tools/blender/alps.py, then `alps.py pack`
     python tools/assets/peaks.py                                        the mountains on the horizon
     python tools/blender/carpark.py bake model                          the car park, then its light: see the head of that file
@@ -114,8 +121,8 @@ The options have a setting for the speed effects (strong, normal, off). Their st
 
 ## Putting it online
 
-`npm run build` writes the whole game into `dist`, about 250 MB. A first visit loads about 90 MB: 45 MB until the car park stands, the rest while the player looks around. Songs follow
-one at a time, about 4 MB each, the mountains (30 to 40 MB) and the other cars (10 MB each) when they are chosen. The browser keeps them for the next visit. It is a static site, any host will do. 100 GB of traffic a month are about 800 first visits.
+`npm run build` writes the whole game into `dist`, about 260 MB. A first visit loads about 80 MB: the car park first, the materials of the forest while the player looks around. The first stage adds about 20 MB. Songs follow
+one at a time, about 4 MB each, the mountains (about 60 MB) and the other cars (2.5 MB each) when they are chosen. The browser keeps them for the next visit. It is a static site, any host will do. 100 GB of traffic a month are about 900 first visits.
 
 - **Cloudflare Pages:** `npx wrangler pages deploy dist`. Free plan: no file above 25 MB, which holds here.
 - **Vercel:** connect the repository, build command `npm run build`, output `dist`. An upload by command line stops at 100 MB on the free plan, and that plan is
