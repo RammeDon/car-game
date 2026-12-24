@@ -43,14 +43,29 @@ def swell(P):
     e = .075 + (x + 2.16) * .70; on = smooth(-1.66, -1.78, x) * (z > .99); Q[..., 2] += on * (.009 * smooth(e + .012, e - .012, ay) + .016 * np.clip(1 - a / np.maximum(e, .02), 0, 1))
     d = np.stack([x + 1.45, .8 * y], -1); d /= np.linalg.norm(d, axis=-1, keepdims=True) + 1e-9; k = .012 * smooth(-1.62, -1.80, x) * smooth(.648, .662, z) * smooth(.80, .69, z); Q[..., :2] -= d * k[..., None]
     return Q
-SKIN = Skin(CTRL, swell, ())
+def creases():
+    """Lines where the skin turns sharply. The mesh gets edges exactly there, else the light shows steps."""
+    out = []; away = lambda q: 2 * np.maximum(0, q)     # bends a line out of the way where the crease has ended
+    for i in (0, 1):
+        out += [lambda p, u, i=i, d=d: blister(i, p[:, 0], p[:, 2])[3] - d for d in (-.007, .0, .007)]
+        def g(p, u, d, i=i): q = SKIN.spline(u[:, 0], u[:, 1]); pl, k, dx, t = blister(i, q[:, 0], q[:, 2]); return pl - q[:, 1] - d * k
+        out += [lambda p, u, g=g, d=d: g(p, u, d) for d in (-1, 0, 1)]
+    X = lambda p: p[:, 0]; Z = lambda p: p[:, 2]; Y = lambda p: np.abs(p[:, 1])
+    out += [lambda p, u, d=d: Z(p) - sill(X(p)) - d + away(np.abs(X(p)) - .86) for d in (-.018, 0, .018)]
+    out += [lambda p, u, d=d: Z(p) - crease(X(p)) + d + away(X(p) - 1.66) + away(-1.96 - X(p)) for d in (-.006, .005, .016)]
+    out += [lambda p, u, d=d: Z(p) - .455 + .075 * X(p) + d + away(X(p) - .84) + away(-.92 - X(p)) for d in (-.005, .0045, .014)]
+    out += [lambda p, u, d=d: u[:, 1] - d for d in (15, 15.5, 16, 16.5, 17)]     # foot of the glass
+    out += [lambda p, u, d=d: Y(p) - ridge(X(p)) - d + 2 * away(.92 - X(p)) + away(X(p) - 2.15) for d in (-.014, 0, .014)]
+    out += [lambda p, u, d=d: Y(p) - .075 - (X(p) + 2.16) * .70 - d + 2 * away(X(p) + 1.67) for d in (-.012, 0, .012)]
+    return out + [lambda p, u, d=d: Z(p) - d + away(X(p) + 1.64) for d in (.648, .655, .662)]
+SKIN = Skin(CTRL, swell, creases())
 
 # ---- Outlines ----
 from carlib import poly_sdf
 xz, yz, xy = (lambda p: p[:, [0, 2]]), (lambda p: np.c_[np.abs(p[:, 1]), p[:, 2]]), (lambda p: np.c_[p[:, 0], np.abs(p[:, 1])]); big = 9.; when = lambda c, d: np.where(c, d, big); lz = lambda p, u: np.c_[way(u), p[:, 2]]; bz = lambda p, u: np.c_[back(u), p[:, 2]]
 SLIM = [(.350, .644), (.68, .660), (.98, .707), (1.215, .771), (1.200, .776), (.98, .748), (.68, .699), (.350, .678)]; SLOT = [(.085, .622), (.325, .641), (.325, .663), (.085, .640)]
-BAND = [(-.40, .572), (.09, .572), (.33, .586), (.625, .618), (.655, .566), (.590, .480), (.425, .462), (.350, .250), (-.40, .250)]; DUCT = [(.52, .262), (.76, .285), (.80, .405), (.70, .432), (.555, .400)]
-f_slim = lambda p, u: when(p[:, 0] > 1.3, poly_sdf(lz(p, u), SLIM, .006)); f_slot = lambda p, u: when(p[:, 0] > 1.8, poly_sdf(lz(p, u), SLOT, .006)); f_band = lambda p, u: when(p[:, 0] > 1.7, poly_sdf(lz(p, u), BAND, .012)); f_duct = lambda p, u: when(p[:, 0] > 1.6, poly_sdf(lz(p, u), DUCT, .018))
+BAND = [(-.40, .570), (.09, .570), (.33, .584), (.630, .616), (.662, .566), (.596, .474), (.420, .456), (.348, .250), (-.40, .250)]; DEEP = [(.398, .488), (.388, .575), (.612, .600), (.638, .566), (.582, .488)]; MOUTH = [(-.40, .558), (.09, .558), (.362, .574), (.376, .480), (.334, .262), (-.40, .262)]; DUCT = [(.52, .262), (.76, .285), (.80, .405), (.70, .432), (.555, .400)]
+f_slim = lambda p, u: when(p[:, 0] > 1.3, poly_sdf(lz(p, u), SLIM, .006)); f_slot = lambda p, u: when(p[:, 0] > 1.8, poly_sdf(lz(p, u), SLOT, .006)); f_band = lambda p, u: when(p[:, 0] > 1.7, poly_sdf(lz(p, u), BAND, .012)); f_deep = lambda p, u: when(p[:, 0] > 1.7, poly_sdf(lz(p, u), DEEP, .012)); f_mouth = lambda p, u: when(p[:, 0] > 1.7, poly_sdf(lz(p, u), MOUTH, .012)); f_duct = lambda p, u: when(p[:, 0] > 1.6, poly_sdf(lz(p, u), DUCT, .018))
 OUTLET = [(1.640, .040), (1.640, .200), (1.300, .330), (1.300, .040)]; f_outlet = lambda p, u: when((p[:, 2] > .65) & (p[:, 0] > 1), poly_sdf(xy(p), OUTLET, .012))
 def f_gill(p, u):
     d = np.full(len(p), big)
@@ -58,16 +73,19 @@ def f_gill(p, u):
     return when((p[:, 1] > .5) & (p[:, 0] > .5), d)
 GF = [(.515, .920), (-.335, .943), (-.350, 1.298), (-.085, 1.298), (.035, 1.240), (.230, 1.118), (.410, .996)]; GR = [(-.375, .944), (-1.275, 1.012), (-1.190, 1.064), (-1.010, 1.212), (-.885, 1.276), (-.390, 1.298)]
 f_gF = lambda p, u: when(p[:, 1] > .42, poly_sdf(xz(p), GF, .016)); f_gR = lambda p, u: when(p[:, 1] > .42, poly_sdf(xz(p), GR, .014))
-WIND = [(-.9, .948), (.665, .912), (.630, .990), (.560, 1.185), (.485, 1.328), (.30, 1.347), (-.9, 1.355)]; f_wind = lambda p, u: when(p[:, 0] > 0, poly_sdf(yz(p), WIND, .02))
-REARW = [(-.9, 1.062), (.565, 1.052), (.520, 1.165), (.430, 1.297), (-.9, 1.303)]; f_rear = lambda p, u: when(p[:, 0] < -1.08, poly_sdf(yz(p), REARW, .03))
+WIND = [(-.9, .948), (.665, .912), (.630, .990), (.560, 1.185), (.485, 1.328), (.30, 1.347), (-.9, 1.355)]; f_wind = lambda p, u: when((p[:, 0] > 0) & (u[:, 1] > 16.2), poly_sdf(yz(p), WIND, .02))
+REARW = [(-.9, 1.062), (.565, 1.052), (.520, 1.165), (.430, 1.297), (-.9, 1.303)]; f_rear = lambda p, u: when((p[:, 0] < -1.08) & (u[:, 1] > 16.2), poly_sdf(yz(p), REARW, .03))
 TAIL = [(.330, .885), (.70, .876), (1.02, .918), (1.23, .950), (1.02, .956), (.70, .962), (.355, .950)]; f_tail = lambda p, u: when(p[:, 0] < -1.5, poly_sdf(bz(p, u), TAIL, .005))
 VAL = [(-.4, .10), (.640, .10), (.620, .335), (.530, .402), (-.4, .414)]; f_val = lambda p, u: when(p[:, 0] < -1.7, poly_sdf(bz(p, u), VAL, .02)); PLATE = [(-.4, .690), (.272, .690), (.300, .825), (-.4, .825)]; f_plate = lambda p, u: when(p[:, 0] < -1.7, poly_sdf(bz(p, u), PLATE, .012)); VENTR = [(.84, .47), (.99, .47), (1.03, .60), (.86, .575)]; f_ventr = lambda p, u: when(p[:, 0] < -1.6, poly_sdf(bz(p, u), VENTR, .015))
-DOOR = [(.655, .372), (.683, .640), (.660, .845), (.590, .918), (.468, .980), (.225, 1.152), (.045, 1.266), (-.075, 1.320), (-.352, 1.320), (-.352, .372)]; DOORR = [(-.358, .372), (-.358, 1.320), (-.905, 1.300), (-1.025, 1.238), (-1.135, 1.110), (-1.120, .900), (-.985, .750), (-.885, .560), (-.870, .372)]
+DOOR = [(.655, .354), (.683, .640), (.660, .845), (.590, .918), (.468, .980), (.225, 1.152), (.045, 1.266), (-.075, 1.320), (-.352, 1.320), (-.352, .376)]; DOORR = [(-.358, .376), (-.358, 1.320), (-.905, 1.300), (-1.025, 1.238), (-1.135, 1.110), (-1.120, .900), (-.985, .750), (-.885, .560), (-.870, .390)]
 f_door = lambda p, u: when(p[:, 1] > .42, poly_sdf(xz(p), DOOR, .03)); f_doorr = lambda p, u: when(p[:, 1] > .42, poly_sdf(xz(p), DOORR, .03))
 f_bonnet = lambda p, u: when((p[:, 0] > .55) & (p[:, 2] > .62), np.maximum(np.maximum((10.05 - u[:, 1]) * .042, np.abs(p[:, 1]) - np.interp(p[:, 0], [.8, 1.3, 1.7, 1.95], [.690, .718, .700, .62])), (u[:, 1] - 14.4) * .10))
 def f_arch(i): cx, cz, R = ARCH[i]; return lambda p, u: np.where((p[:, 1] > .42) & (p[:, 2] < .82), np.hypot(p[:, 0] - cx, p[:, 2] - cz) - R, big)
 f_bumpF = lambda p, u: np.where((p[:, 0] > 1.3) & (p[:, 2] < .80), np.maximum(1.615 + .55 * (p[:, 2] - .60) - p[:, 0], u[:, 1] - 8.0), big); f_bumpR = lambda p, u: np.where((p[:, 0] < -1.4) & (p[:, 2] < .74), p[:, 2] - .655 - .03 * smooth(-1.9, -1.5, p[:, 0]), big)
 f_boot = lambda p, u: when((p[:, 0] < -1.4) & (p[:, 2] > .6), np.maximum(np.maximum(.672 - p[:, 2], (u[:, 1] - 14.6) * .10), np.where(p[:, 0] < -2.02, back(u) - np.interp(p[:, 2], [.66, .87, .90, .97, 1.0], [.60, .60, .60, .66, .67]), np.abs(p[:, 1]) - .665)))
+f_skirt = lambda p, u: when((np.abs(p[:, 0]) < .95) & (p[:, 1] > .5), np.maximum(p[:, 2] - sill(p[:, 0]) - .020, np.maximum(p[:, 0] - .842, -.862 - p[:, 0])))
+f_cowl = lambda p, u: when((u[:, 1] > 13.5) & (u[:, 1] < 18), np.maximum(np.maximum(u[:, 1] - 16.6, 14.5 - u[:, 1]) * .05, (u[:, 0] - 7.3) * .09))
+f_fuel = lambda p, u: when(p[:, 1] < -.5, poly_sdf(xz(p), [(-1.705, .800), (-1.572, .806), (-1.588, .918), (-1.721, .912)], .022))
 line = lambda f, w=.0026: (lambda p, u: np.abs(f(p, u)) - w)
 PAINTED = {'a0': (f_arch(0), None), 'a1': (f_arch(1), None), 'band': (f_band, 'black_gloss'), 'duct': (f_duct, 'black_plastic'), 'slot': (f_slot, 'black_plastic'), 'slim': (f_slim, 'glassy'), 'outlet': (f_outlet, 'black_plastic'), 'gill': (f_gill, 'black_plastic'), 'gf': (f_gF, 'glassy'), 'gr': (f_gR, 'glassy'), 'wind': (f_wind, 'glassy'), 'rear': (f_rear, 'glassy'), 'tail': (f_tail, 'emit_brake'), 'val': (f_val, 'black_plastic'), 'plate': (f_plate, 'white'), 'ventr': (f_ventr, 'black_plastic'),
     'l1': (line(f_door), 'black_plastic'), 'l2': (line(f_doorr), 'black_plastic'), 'l3': (line(f_bonnet), 'black_plastic'), 'l4': (line(f_bumpF), 'black_plastic'), 'l5': (line(f_bumpR), 'black_plastic'), 'l6': (line(f_boot), 'black_plastic')}

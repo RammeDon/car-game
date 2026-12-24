@@ -67,7 +67,7 @@ def raised(a, f, sink, high):
     """A strip of a surface as a solid bar of its own: cut out with f, sunk by `sink`, standing on walls of height `high`."""
     q, _ = a.split(f); 
     if not len(q): return None
-    q = q.offset(-sink); return cat(q, wall(q.edges(), along=high))
+    q = fewer(q, 6, .0003, 2.5).offset(-sink); return cat(q, wall(q.edges(), along=high))
 
 # ---- Small shapes ----
 def ring(items, n, axis='y', first=0): return cat(*[items.rot(axis, first + 360 * k / n) for k in range(n)])
@@ -152,3 +152,54 @@ def badge(width=.078):
     from shapely.geometry import MultiPoint
     e = emblem(width * .86, .008); hull = np.array(MultiPoint(np.vstack([o for o, _ in e])).convex_hull.buffer(width * .055, 3).simplify(width * .002).exterior.coords)[:-1]; from shapely.geometry import Polygon; inn = np.array(Polygon(hull).buffer(-width * .022, 3).simplify(width * .002).exterior.coords)[:-1]
     return cat(relief([(hull, [inn])], .0034, .0008), relief(e, .0032, .0004)), relief([(inn, [])], .0020, .0001)
+
+# ---- From cut panels to finished bodywork ----
+class Shop:
+    """Cuts the skin of one car into panels and folds every edge in. `S` is the shape module of the car: SKIN and the outlines f_*."""
+    def __init__(s, S, step=.0105, fine=()):
+        s.S, s.K = S, S.SKIN; s.body = s.K.sheet(step); s.hole, s.part, s.pane, s.ribbons = {}, {}, {}, []
+        for f in fine: # shorter triangles along small openings keep their corners round
+            for d in (-.0045, .0045): a, b = s.body.split(lambda p, u: f(p, u) - d); s.body = a + b
+    def cut(s, name, f, keep=True): a, s.body = s.body.split(f); s.hole[name] = a if keep else None; return a
+    def take(s, name, f, gap=GAP): s.part[name], s.body = take(s.body, f, gap)
+    def out_of_all(s, name, f, skip=()):
+        """Cut a hole that runs across several panels."""
+        got = []
+        for k in s.part:
+            if k not in skip: a, s.part[k] = s.part[k].split(f); got.append(a)
+        a, s.body = s.body.split(f); s.pane[name] = cat(*got, a); return s.pane[name]
+    def finish(s, opens, arches, fuel=None, angle=4.5, dev=.0007, hem=.19, quiet=()):
+        """opens: list of (outline, how its edge is folded in, as arguments of wall). Returns paint, dark edges, ribbons under the gaps, all for the whole car."""
+        thin = lambda q: s.K.fewer(q, angle, dev, 1.7); right = s.body.mirror(); jobs = [(k, q) for k, q in s.part.items()] + [('left', s.body)]
+        if fuel: flap, right = take(right, fuel); jobs.append(('flap', flap))
+        jobs.append(('right', right)); paint, gloss, ribs = [], [], []; s.panels = {}
+        for nm, q in jobs:
+            one = nm in ('right', 'flap'); q = thin(q.mirror() if one else q); rim = Rim(q); walls, black = [], []
+            for f, kw in opens: e = rim.on(f); black.append(wall(e, **kw)) if len(e[0]) else None
+            for f in arches: e = rim.on(f); walls.append(turned(e, .011, .0040)) if len(e[0]) else None
+            e = rim.e; e = tuple(x[e[0][..., 2].min(1) > hem] for x in e)   # the lower hem of the car stays open
+            if len(e[0]): walls.append(turned(e)); s.ribbons.append(backing(e)) if nm not in ('left', 'right') and nm not in quiet else None
+            w = cat(q, *walls); k = cat(*black) if black else None; both = (lambda x: x.mirror()) if one else (lambda x: x) if nm == 'left' else (lambda x: x.both()); paint.append(both(w)); s.panels[nm] = q; gloss.append(both(k)) if k is not None else None
+        rb = s.under(cat(*s.ribbons)).both() if s.ribbons else None; return cat(*paint), (cat(*gloss) if gloss else None), rb
+    def under(s, q):
+        """Only those faces of the dark ribbons that really lie under the skin; at tight folds a ribbon could come out again."""
+        from mathutils import Vector
+        t = s.caster().t; ok = np.array([(lambda h, p: (np.array(p) - np.array(h[0])) @ np.array(h[1]) < -.003)(t.find_nearest(Vector(p)), p) for p in q.P.reshape(-1, 3)]).reshape(-1, 3).all(1); return Soup(q.P[ok], q.N[ok], q.U[ok])
+    _c = None
+    def caster(s): s._c = s._c or caster(s.S); return s._c
+    def glass(s, name, f, border, sink=.0028, thin=3.):
+        """A pane with a black printed border. Returns (pane, border)."""
+        c, b = s.pane[name].split(lambda p, u: f(p, u) + border); F = lambda q, d: s.K.fewer(q, thin, d, 1.2); c = F(c, .0003); return c.offset(-sink), cat(F(b, .0003).offset(-.0018), wall(on_line(c.edges(), lambda p, u: f(p, u) + border), along=.004))
+_CASTERS = {}
+def caster(S):
+    """Finder of points on the uncut skin of a car, one for all its scripts."""
+    from skin import Caster
+    if S.__name__ not in _CASTERS: _CASTERS[S.__name__] = Caster(S.SKIN.sheet(.020))
+    return _CASTERS[S.__name__]
+def liners(arches, face, y0=.46, over=.056, open_=(-24, 204)):
+    """Dark inside of the wheel arches: a drum with a lip that lies behind the skin, closed towards the car."""
+    out = []; m = 57
+    for cx, cz, R in arches:
+        th = np.radians(np.linspace(*open_, m)); Ri = R + over; e = np.stack([cx + np.cos(th) * Ri, cz + np.sin(th) * Ri], 1); yo = face - .012; yy = [yo, .62, y0]; out.append(fix(grid(np.stack([np.stack([e[:, 0], np.full(m, y), e[:, 1]], 1) for y in yy], 1), np.stack([-np.cos(th), 0 * th, -np.sin(th)], 1)[:, None].repeat(3, 1))))
+        for y, r0, r1, sg in ((yo, R + .003, Ri, -1.), (y0, 0, Ri, 1.)): out.append(fix(grid(np.stack([np.stack([cx + np.cos(th) * q, np.full(m, y), cz + np.sin(th) * q], 1) for q in (r0, r1)], 1), np.tile([0, sg, 0], (m, 2, 1)))))
+    return out

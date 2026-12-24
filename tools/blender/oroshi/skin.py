@@ -13,7 +13,7 @@ def _thin(P, N, F, bd, line, cosA, cosB, dev, longest, seed, first):
     np.random.seed(seed); n, m = len(P), len(F); head = np.full(n, -1); nxt = np.full(3 * m, -1); alive = np.ones(m, np.bool_); drift = np.zeros(n)
     for f in range(m):
         for k in range(3): c = 3 * f + k; v = F[f, k]; nxt[c] = head[v]; head[v] = c
-    nb, cn, fs = np.empty(96, np.int64), np.empty(96, np.int64), np.empty(96, np.int64); lim = first
+    off = 0.; nb, cn, fs = np.empty(96, np.int64), np.empty(96, np.int64), np.empty(96, np.int64); lim = first
     for it in range(60):
         done = 0; order = np.random.permutation(n)
         for v in order:
@@ -47,6 +47,9 @@ def _thin(P, N, F, bd, line, cosA, cosB, dev, longest, seed, first):
                 if cnt != 2: continue
             else:
                 if any_one(cn, nn): continue
+            worst, slim = 1., 1.
+            for i in range(nf): i0, i1, i2 = F[fs[i], 0], F[fs[i], 1], F[fs[i], 2]; gx, gy, gz, A0, l0 = normal(P, i0, i1, i2); worst = min(worst, gx * N[i0, 0] + gy * N[i0, 1] + gz * N[i0, 2], gx * N[i1, 0] + gy * N[i1, 1] + gz * N[i1, 2], gx * N[i2, 0] + gy * N[i2, 1] + gz * N[i2, 2]); slim = min(slim, A0 / (l0 * l0 + 1e-15))
+            least = max(.2, min(cosA, worst - (2e-3 if onl else 1e-4)))
             # try the neighbours, nearest first
             used = 0
             while used < min(nn, 7):
@@ -82,10 +85,10 @@ def _thin(P, N, F, bd, line, cosA, cosB, dev, longest, seed, first):
                 for i in range(nf):
                     f = fs[i]; i0, i1, i2 = F[f, 0], F[f, 1], F[f, 2]
                     if i0 == w or i1 == w or i2 == w: continue
-                    gx, gy, gz, A0, l0 = normal(P, i0, i1, i2); d0 = min(gx * N[i0, 0] + gy * N[i0, 1] + gz * N[i0, 2], gx * N[i1, 0] + gy * N[i1, 1] + gz * N[i1, 2], gx * N[i2, 0] + gy * N[i2, 1] + gz * N[i2, 2])
                     j0 = w if i0 == v else i0; j1 = w if i1 == v else i1; j2 = w if i2 == v else i2; hx, hy, hz, A1, l1 = normal(P, j0, j1, j2)
                     d1 = min(hx * N[j0, 0] + hy * N[j0, 1] + hz * N[j0, 2], hx * N[j1, 0] + hy * N[j1, 1] + hz * N[j1, 2], hx * N[j2, 0] + hy * N[j2, 1] + hz * N[j2, 2])
-                    if l1 > longest or d1 < (min(cosA, d0 - 1e-4) if l1 < .014 else cosA) or d1 < .2 or A1 / (l1 * l1 + 1e-15) < min(.10, A0 / (l0 * l0 + 1e-15)): good = False; break
+                    lean = min(.42, .0018 / (A1 / (l1 + 1e-9) + 1e-9)); lean = max(1 - cosA, .5 * lean * lean)   # narrow faces along a crease may lean further: what counts is the distance
+                    if l1 > longest or d1 < min(least, 1 - lean) or A1 / (l1 * l1 + 1e-15) < min(.05, slim * .9): good = False; break
                     # where the old point comes to lie on the new faces
                     if not inside:
                         ax, ay, az = P[j1, 0] - P[j0, 0], P[j1, 1] - P[j0, 1], P[j1, 2] - P[j0, 2]; bx, by, bz = P[j2, 0] - P[j0, 0], P[j2, 1] - P[j0, 1], P[j2, 2] - P[j0, 2]; cx, cy, cz = P[v, 0] - P[j0, 0], P[v, 1] - P[j0, 1], P[v, 2] - P[j0, 2]
@@ -99,7 +102,7 @@ def _thin(P, N, F, bd, line, cosA, cosB, dev, longest, seed, first):
                     if F[f, 0] == w or F[f, 1] == w or F[f, 2] == w: alive[f] = False; continue
                     for k in range(3):
                         if F[f, k] == v: F[f, k] = w; c = 3 * f + k; nxt[c] = head[w]; head[w] = c
-                head[v] = -1; drift[w] = max(drift[w], drift[v] + .00008) if (onb or onl) else drift[w]; done += 1; break
+                head[v] = -1; drift[w] = max(drift[w], drift[v] + off + 1e-6) if (onb or onl) else drift[w]; done += 1; break
         if lim >= longest and done < max(3, n * .0004): break
         lim = min(longest, lim * 1.3)
     return F, alive
