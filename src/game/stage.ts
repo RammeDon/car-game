@@ -84,7 +84,7 @@ export class Stage implements Ground, Way {
     if (this.land === 'touge') for (const k of [0, 1] as const) this.gutter[k] = Uint8Array.from({ length: n }, (_, i) => A!.edges.some(e => (e.side > 0 ? 0 : 1) === k && e.kind === 'rail' && i >= e.from && i <= e.to) ? 0 : 1);
     if (A) for (const k of [0, 1]) { const b = new Float64Array(n); for (const e of A.edges) if (e.kind === 'bank' && (e.side > 0 ? 0 : 1) === k) for (let i = Math.max(0, Math.round(e.from)); i <= Math.min(n - 1, e.to); i++) b[i] = this.touch.bank[0] + this.touch.bank[1] * vnoise(i / 17, k * 5 + 0.5, 35); this.banks[k as 0 | 1] = this.smooth(b, 3); }
     // Driven line: cut towards the inside of corners, smoothly
-    const raw = new Float64Array(n); for (let i = 0; i < n; i++) raw[i] = Math.max(-1, Math.min(1, this.kv[i] * 48)) * (this.w[i] / 2 - 1.75);
+    const raw = new Float64Array(n); for (let i = 0; i < n; i++) raw[i] = Math.max(-1, Math.min(1, this.kv[i] * 48)) * (this.w[i] / 2 - (this.land === 'touge' ? 2.25 : 1.75)); /* rails stand close on the pass, nobody cuts across the white line there */
     this.line = Float32Array.from(this.smooth(raw, 16)); this.bank = Float32Array.from(this.smooth(this.kv.map(k => Math.max(-0.055, Math.min(0.055, k * 1.7))), 10));
     if (!A) { this.lanes = findLanes(this, (x, z) => this.shape(x, z)); this.side = new LaneMap(this.lanes); }
   }
@@ -149,7 +149,7 @@ export class Stage implements Ground, Way {
     const F = this.here(this.span[side]), A = this.here(this.rise[side]), reach = e - WALL, t = sstep(0.4 * F, F, reach), own = 1 - sstep(0.5, 8, reach), nat = baseHeight(x, z), ys = t < 1 ? yr + (this.aroundAt(x, z) - yr) * (1 - own) : nat, diff = nat - ys;
     let slope = diff > 0 ? soft(diff, reach * 0.62) : -soft(-diff, reach * 0.55); slope += (diff - slope) * t; const fade = 1 - sstep(0.35 * F, F, reach);
     // Rock stands up at more than 60 degrees and is broken into ledges; a drop falls away at 43
-    const cut = A > 0 ? soft(A * (1 + 0.30 * vnoise(x / 6, z / 6, 37)), reach * 2.0) + Math.min(1, A / 3) * sstep(0.2, 1.4, reach) * (0.40 * vnoise(x / 2.3, z / 2.3, 38) + 0.18 * vnoise(x / 0.9, z / 0.9, 39)) : -soft(-A, reach * 0.93);
+    const cut = A > 0 ? soft(A * (1 + 0.30 * vnoise(x / 6, z / 6, 37)), reach * (this.land === 'touge' ? 1.6 : 2.0)) + Math.min(1, A / 3) * sstep(0.2, 1.4, reach) * (0.40 * vnoise(x / 2.3, z / 2.3, 38) + 0.18 * vnoise(x / 0.9, z / 0.9, 39)) : -soft(-A, reach * 0.93);
     return ys + (h - yr) * own + slope + cut * fade + sstep(0.4, 3, reach) * (0.10 * vnoise(x / 2.1, z / 2.1, 25) + 0.05 * vnoise(x / 0.9, z / 0.9, 26)) * (0.3 + 0.7 * Math.min(1, F / 20));
   }
   /** Which patch of ice lies at a metre of the road, -1 for none. */ private lumpAt = new Int16Array(0);

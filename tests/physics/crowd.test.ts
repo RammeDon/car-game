@@ -9,7 +9,7 @@ import { type RoadPoint, Stage } from '../../src/game/stage.ts';
 
 const load = (f: string) => { const stage = new Stage(JSON.parse(readFileSync(`public/assets/stage/${f}.json`, 'utf8'))), scatter = buildScatter(stage); return { f, stage, scatter, many: crowdSpots(stage, scatter, 'many') }; };
 
-for (const f of ['stage', 'fast', 'givre', 'neiges']) describe(`spectators on ${f}`, () => {
+for (const f of ['stage', 'fast', 'givre', 'neiges', 'kazemori', 'xerolithia', 'midvinter']) describe(`spectators on ${f}`, () => {
   let stage: Stage, scatter: Scatter, many: CrowdSpots, S: Seat[]; const p: RoadPoint = { s: 0, d: 0, i: 0, dist: 0 }; beforeAll(() => { ({ stage, scatter, many } = load(f)); S = many.seats; }); // one after the other: the hills belong to the stage made last
   it('come in the numbers that were asked for, and a small crowd is a part of the large one', () => {
     const few = crowdSpots(stage, scatter, 'few'), at = new Set(S.map(q => `${q.x},${q.z}`)); expect(S.length).toBeGreaterThan(280); expect(S.length).toBeLessThanOrEqual(TOTAL.many); expect(few.seats.length).toBe(TOTAL.few); expect(few.seats.every(q => at.has(`${q.x},${q.z}`))).toBe(true); expect(crowdSpots(stage, scatter, 'off').seats.length).toBe(0);

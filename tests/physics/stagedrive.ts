@@ -9,7 +9,7 @@ import { Stage } from '../../src/game/stage.ts';
 import { DT, Sim } from '../../src/physics/sim.ts';
 import { CAR_PHYSICS } from '../../src/physics/vehicle.ts';
 
-export type StageName = 'stage' | 'fast' | 'givre' | 'neiges';
+export type StageName = 'stage' | 'fast' | 'givre' | 'neiges' | 'kazemori' | 'xerolithia' | 'midvinter';
 export const loadStage = (name: StageName = (process.env.STAGE as StageName) || 'stage') => new Stage(JSON.parse(readFileSync(`public/assets/stage/${name}.json`, 'utf8')));
 
 export async function drive(kind: 'ideal' | 'keyboard' | 'pad' | 'skilled', pace: number, limit = 420, trace = false, tune: Partial<Control['tune']> = {}, lead?: number, aids?: Partial<Aids>) {
