@@ -12,7 +12,7 @@ const four = (gears: number[], final: number, clutchMax: number, front: Drivetra
  * until then a box with rounded ends and a cabin stands in for them.
  */
 function body(id: string, l: number, w: number, h: number, wb: number, front: number, cab: [number, number]): BodyShape {
-  const real = (bodies as Record<string, BodyShape>)[id]; if (real) return real;
+  const real = (bodies as unknown as Record<string, BodyShape>)[id]; if (real) return real;
   const x = w / 2, f = wb / 2 + front, r = f - l, both = (p: Points): Points => p.flatMap(([a, b, c]) => [[a, b, c], [-a, b, c]] as Points), [c0, c1] = cab, m = (c0 + c1) / 2;
   return {
     touch: [...both([[x * 0.81, 0.225, f - 0.36], [x * 0.81, 0.225, wb * 0.29], [x * 0.81, 0.225, -wb * 0.29], [x * 0.79, 0.24, r + 0.42], [x * 0.56, 0.28, f], [x * 0.92, 0.40, f - 0.18], [x * 0.60, 0.32, r], [x * 0.92, 0.42, r + 0.14], [x * 0.99, 0.55, wb * 0.27], [x * 0.99, 0.55, -wb * 0.27], [x * 0.80, 0.73, f - 0.20], [x * 0.82, 0.93, r + 0.14], [x * 0.64, h - 0.07, c0 - 0.30], [x * 0.63, h - 0.02, m], [x * 0.62, h - 0.06, c1 + 0.25]]), [0, 0.215, wb * 0.45], [0, 0.22, 0], [0, 0.23, -wb * 0.5]],
@@ -43,12 +43,12 @@ const NAGI: CarPhysics = {
   id: 'car33', body: body('car33', 4.33, 1.84, 1.28, 2.60, 0.86, [0.75, -1.45]),
   engine: {
     rpm: [0, 1000, 2000, 3000, 4000, 5000, 6000, 7000, 7500, 8000, 8500, 9000, 9500], torque: [0, 74, 108, 140, 166, 192, 220, 236, 237, 232, 221, 200, 164], press: null, inertia: 0.092, limiter: 9000, idle: 1500, friction: [12, 0.0040], brake: 70, fill: 0.016, peak: 262, crackle: 0.65,
-    shift: { up: [5600, 3050], brake: [8600, 7500], roll: [7400, 3500, 2750], hold: 1.3 }, launch: 4000, clutch: [2200, 3300, 3000, 2300],
+    shift: { up: [5600, 3050], brake: [8600, 7500], roll: [7400, 3500, 2750], hold: 1.3 }, launch: 3400, clutch: [2200, 3300, 3000, 2300],
   },
   drive: two([3.35, 2.46, 1.92, 1.55, 1.29, 1.09], 4.95, 520, { preload: 110, power: 0.38, coast: 0.12 }, true, { wheelInertia: 1.05, gearboxInertia: 0.008 }),
   vehicle: chassis({
-    mass: 1130, inertia: [1400, 1420, 400], cgHeight: 0.44, wheelbase: 2.60, frontWeight: 0.63, trackF: 1.60, trackR: 1.57, maxSteer: 0.62, steerRate: 3.2, ackermann: 0.40,
-    brakeTorque: 3500, brakeBias: 0.735, handbrakeTorque: 2500, arbF: 6_500, arbR: 21_500, rearGrip: 0.89, frontShare: 1, springs: [0.92, 0.80], dampers: [0.91, 0.81], tyreRadius: 0.312, unsprung: 33, antiRoll: 20_000, dragArea: 0.70, liftF: 0.10, liftR: 0.16,
+    mass: 1130, inertia: [1400, 1420, 400], cgHeight: 0.44, wheelbase: 2.60, frontWeight: 0.63, trackF: 1.60, trackR: 1.57, maxSteer: 0.62, steerRate: 3.2, ackermann: 0.40, grip: 1.02,
+    brakeTorque: 3500, brakeBias: 0.735, handbrakeTorque: 2500, arbF: 6_500, arbR: 19_500, rearGrip: 0.915, frontShare: 1, springs: [0.92, 0.80], dampers: [0.91, 0.81], tyreRadius: 0.312, unsprung: 33, antiRoll: 20_000, dragArea: 0.70, liftF: 0.10, liftR: 0.16,
   }),
 };
 
@@ -62,8 +62,8 @@ const FANG: CarPhysics = {
   },
   drive: two([3.15, 2.24, 1.72, 1.39, 1.15, 0.97], 4.30, 780, { preload: 110, power: 0.40, coast: 0.36 }, false, { wheelInertia: 1.2 }),
   vehicle: chassis({
-    mass: 1230, inertia: [1540, 1660, 420], cgHeight: 0.425, wheelbase: 2.36, frontWeight: 0.405, trackF: 1.51, trackR: 1.56, maxSteer: 0.68, steerRate: 3.2,
-    brakeTorque: 4100, brakeBias: 0.575, handbrakeTorque: 2500, arbF: 15_500, arbR: 4_500, rearGrip: 1.17, frontShare: 0, springs: [0.82, 1.02], dampers: [0.84, 1.02], tyreRadius: 0.322, unsprung: 35, antiRoll: 21_000, dragArea: 0.72, liftF: 0.13, liftR: 0.10,
+    mass: 1230, inertia: [1540, 1660, 420], cgHeight: 0.425, wheelbase: 2.36, frontWeight: 0.405, trackF: 1.51, trackR: 1.56, maxSteer: 0.68, steerRate: 3.2, grip: 1.025,
+    brakeTorque: 4100, brakeBias: 0.575, handbrakeTorque: 2500, arbF: 15_500, arbR: 4_500, rearGrip: 1.21, frontShare: 0, springs: [0.82, 1.02], dampers: [0.84, 1.02], tyreRadius: 0.322, unsprung: 35, antiRoll: 21_000, dragArea: 0.72, liftF: 0.13, liftR: 0.10,
   }),
 };
 /** Number 8. A small engine under huge pressure where the back seat used to be. Nothing, nothing, then all of it at once. */
@@ -76,7 +76,7 @@ const RAGOT: CarPhysics = {
   },
   drive: two([3.35, 2.40, 1.85, 1.49, 1.23, 1.04], 4.35, 760, { preload: 90, power: 0.40, coast: 0.30 }, false, { gearboxInertia: 0.009 }),
   vehicle: chassis({
-    mass: 1010, inertia: [1120, 1130, 340], cgHeight: 0.44, wheelbase: 2.43, frontWeight: 0.425, trackF: 1.38, trackR: 1.50, maxSteer: 0.70, steerRate: 3.4,
+    mass: 1010, inertia: [1120, 1130, 340], cgHeight: 0.44, wheelbase: 2.43, frontWeight: 0.425, trackF: 1.38, trackR: 1.50, maxSteer: 0.70, steerRate: 3.4, grip: 1.015,
     brakeTorque: 3300, brakeBias: 0.595, handbrakeTorque: 2200, arbF: 12_500, arbR: 4_500, rearGrip: 1.17, frontShare: 0, springs: [0.74, 0.86], dampers: [0.76, 0.86], tyreRadius: 0.308, unsprung: 31, antiRoll: 18_000, dragArea: 0.71, liftF: 0.13, liftR: 0.20,
   }),
 };
@@ -106,7 +106,7 @@ const REV: CarPhysics = {
   },
   drive: four([3.05, 2.18, 1.69, 1.37, 1.14, 0.97], 4.75, 900, { preload: 60, power: 0.22, coast: 0.10 }, { preload: 90, power: 0.42, coast: 0.30 }),
   vehicle: chassis({
-    mass: 1180, inertia: [1360, 1420, 400], cgHeight: 0.425, wheelbase: 2.53, frontWeight: 0.485, trackF: 1.54, trackR: 1.54, maxSteer: 0.64, steerRate: 3.2, grip: 1.03,
+    mass: 1180, inertia: [1360, 1420, 400], cgHeight: 0.425, wheelbase: 2.53, frontWeight: 0.485, trackF: 1.54, trackR: 1.54, maxSteer: 0.64, steerRate: 3.2, grip: 1.055,
     brakeTorque: 4050, brakeBias: 0.625, handbrakeTorque: 2500, arbF: 11_000, arbR: 9_500, rearGrip: 1.11, frontShare: 0.40, springs: [0.86, 0.94], dampers: [0.88, 0.94], tyreRadius: 0.320, unsprung: 35, antiRoll: 21_000, dragArea: 0.80, liftF: 0.08, liftR: 0.05, centreLock: { power: 0.34, coast: 0.10, brake: 0.05 },
   }),
 };
@@ -120,7 +120,7 @@ const HEULER: CarPhysics = {
   },
   drive: four([3.05, 2.17, 1.67, 1.34, 1.11, 0.94], 4.70, 980, { preload: 60, power: 0.20, coast: 0.10 }, { preload: 100, power: 0.44, coast: 0.30 }),
   vehicle: chassis({
-    mass: 1230, inertia: [1520, 1500, 410], cgHeight: 0.44, wheelbase: 2.24, frontWeight: 0.575, trackF: 1.52, trackR: 1.50, maxSteer: 0.66, steerRate: 3.2, grip: 1.03,
+    mass: 1230, inertia: [1520, 1500, 410], cgHeight: 0.44, wheelbase: 2.24, frontWeight: 0.575, trackF: 1.52, trackR: 1.50, maxSteer: 0.66, steerRate: 3.2, grip: 1.055,
     brakeTorque: 4200, brakeBias: 0.68, handbrakeTorque: 2700, arbF: 7_000, arbR: 16_500, rearGrip: 1.10, frontShare: 0.45, springs: [1.0, 0.86], dampers: [1.0, 0.88], tyreRadius: 0.322, unsprung: 36, antiRoll: 22_000, dragArea: 0.86, liftF: 0.04, liftR: 0.00, centreLock: { power: 0.42, coast: 0.10, brake: 0.05 },
   }),
 };
@@ -134,7 +134,7 @@ const SOLITAIRE: CarPhysics = {
   },
   drive: four([3.10, 2.22, 1.72, 1.39, 1.15, 0.97], 4.70, 870, { preload: 50, power: 0.20, coast: 0.08 }, { preload: 80, power: 0.40, coast: 0.28 }),
   vehicle: chassis({
-    mass: 1070, inertia: [1200, 1210, 365], cgHeight: 0.435, wheelbase: 2.54, frontWeight: 0.455, trackF: 1.48, trackR: 1.48, maxSteer: 0.64, steerRate: 3.4, grip: 1.03,
+    mass: 1070, inertia: [1200, 1210, 365], cgHeight: 0.435, wheelbase: 2.54, frontWeight: 0.455, trackF: 1.48, trackR: 1.48, maxSteer: 0.64, steerRate: 3.4, grip: 1.055,
     brakeTorque: 3700, brakeBias: 0.605, handbrakeTorque: 2300, arbF: 10_500, arbR: 8_500, rearGrip: 1.12, frontShare: 0.34, springs: [0.80, 0.90], dampers: [0.82, 0.91], tyreRadius: 0.318, unsprung: 33, antiRoll: 19_000, dragArea: 0.82, liftF: 0.06, liftR: 0.02, centreLock: { power: 0.30, coast: 0.08, brake: 0.04 },
   }),
 };
@@ -148,7 +148,7 @@ const KOGARASHI: CarPhysics = {
   },
   drive: four([3.05, 2.20, 1.72, 1.40, 1.17, 1.00], 4.95, 880, { preload: 50, power: 0.20, coast: 0.08 }, { preload: 90, power: 0.42, coast: 0.30 }),
   vehicle: chassis({
-    mass: 1060, inertia: [1180, 1160, 360], cgHeight: 0.43, wheelbase: 2.44, frontWeight: 0.455, trackF: 1.50, trackR: 1.52, maxSteer: 0.66, steerRate: 3.4, grip: 1.03,
+    mass: 1060, inertia: [1180, 1160, 360], cgHeight: 0.43, wheelbase: 2.44, frontWeight: 0.455, trackF: 1.50, trackR: 1.52, maxSteer: 0.66, steerRate: 3.4, grip: 1.05,
     brakeTorque: 3700, brakeBias: 0.60, handbrakeTorque: 2300, arbF: 11_500, arbR: 8_000, rearGrip: 1.14, frontShare: 0.32, springs: [0.80, 0.91], dampers: [0.82, 0.92], tyreRadius: 0.320, unsprung: 33, antiRoll: 19_000, dragArea: 0.84, liftF: 0.06, liftR: 0.00, centreLock: { power: 0.30, coast: 0.10, brake: 0.05 },
   }),
 };

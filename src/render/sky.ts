@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { Fn, float, fract, min, mix, positionWorld, screenCoordinate, shadow, smoothstep, step, texture, vec2, vec4 } from './tsl.ts';
+import { Fn, If, float, fract, min, mix, positionWorld, screenCoordinate, shadow, smoothstep, step, texture, vec2, vec4 } from './tsl.ts';
 import { common, type N, U } from './shared.ts';
 
 class LwLight extends THREE.Object3D { target = new THREE.Object3D(); shadow!: THREE.DirectionalLightShadow; castShadow = true; }
@@ -38,7 +38,6 @@ export class StageShadowNode extends (THREE as unknown as { ShadowBaseNode: new 
       this.maps.push({ light: l, node: null, half }); return l;
     };
     mk(3.6, sizes.car, LAYER_CAR, -0.0016, 0.034, 24, 1.6); mk(this.nearHalf, sizes.near, LAYER_NEAR, -0.0011, 0.05, 260, 4.5); mk(1000, sizes.far, LAYER_FAR, -0.0010, 0.25, 2600, 1.2);
-    this.maps[0].light.shadow.autoUpdate = true;
   }
   /** Other sizes for the maps, drawn afresh with the next picture. */
   resize(sizes: { car: number; near: number; far: number }): void { [sizes.car, sizes.near, sizes.far].forEach((n, i) => { const s = this.maps[i].light.shadow; if (s.mapSize.x === n) return; s.mapSize.set(n, n); softness(s).value = s.radius / n; s.needsUpdate = true; }); this.renew(); }
@@ -52,7 +51,7 @@ export class StageShadowNode extends (THREE as unknown as { ShadowBaseNode: new 
   }
   /** Follow the car. Returns true when the near map was moved and its casters need refreshing. */
   follow(car: THREE.Vector3, ahead: THREE.Vector3): boolean {
-    this.place(0, car, 12);
+    this.place(0, car, 12); this.maps[0].light.shadow.needsUpdate = true; // once per picture: the mirrors make do with the one before
     const c = car.clone().addScaledVector(ahead, 14);
     if (c.distanceTo(this.last) < 7) return false;
     this.last.copy(c); this.centre.value.copy(c); this.place(1, c, 130); this.maps[1].light.shadow.needsUpdate = true; return true;
@@ -67,8 +66,9 @@ export class StageShadowNode extends (THREE as unknown as { ShadowBaseNode: new 
     const [car, near, far] = this.maps.map(m => m.node);
     return Fn((b: N) => {
       this.setupShadowPosition(b);
-      const d = positionWorld.sub(this.centre).length(), t = smoothstep(this.nearHalf * 0.70, this.nearHalf * 0.92, d);
-      return min(car, mix(near, far, t));
+      // Only the map that counts at this place is read, both only in the narrow ring where one passes into the other
+      const t = smoothstep(this.nearHalf * 0.70, this.nearHalf * 0.92, positionWorld.sub(this.centre).length()).toVar(), lit = float(1).toVar();
+      If(t.lessThan(1), () => { lit.assign(near); }); If(t.greaterThan(0), () => { lit.assign(mix(lit, far, t)); }); return min(car, lit);
     })();
   }
   updateBefore(): void {

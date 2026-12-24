@@ -44,10 +44,15 @@ export const SPOTS: Record<string, Spot> = {
   mountain: { s: 2600, cam: 'free', kmh: 70, run: 1.0, dirt: 0.2, eye: [5.5, 2.2, 8], at: [0, 0.6, 0], fov: 46, note: 'The car with the valley behind it' },
   junction: { s: 197, cam: 'free', kmh: 0, dirt: 0.2, eye: [-0.6, 2.0, -3.2], at: [8.0, 0.6, 12], fov: 62, note: 'A side road, blocked for the rally' },
   junctionTop: { s: 196, cam: 'free', kmh: 0, dirt: 0.2, eye: [-7, 17, -9], at: [13, 0, 16], fov: 62, note: 'The same from above' },
+  gate: { s: -1, cam: 'chase', kmh: 0, dirt: 0.12, note: 'At the start line, under the arch in a moment' },
+  gateSide: { s: -1, cam: 'free', kmh: 0, dirt: 0.12, eye: [-3.4, 1.9, -8.5], at: [1.2, 1.7, 6], fov: 62, note: 'Clock, arch, flags and tent' },
+  goal: { s: -2, cam: 'chase', kmh: 0, dirt: 0.12, note: 'Before the finish' },
+  goalNear: { s: -3, cam: 'free', kmh: 0, dirt: 0.12, eye: [-2.4, 2.2, -4], at: [1.4, 1.4, 14], fov: 62, note: 'What waits behind the finish' },
   forest: { s: 3900, cam: 'chase', kmh: 90, run: 1.2, dirt: 0.5, note: 'Dense forest' },
 };
 const args = process.argv.slice(2), opt = (k: string, d: string) => { const i = args.indexOf(k); return i < 0 ? d : args.splice(i, 2)[1]; }, flag = (k: string) => { const i = args.indexOf(k); if (i >= 0) args.splice(i, 1); return i >= 0; };
-const gpu = flag('--gpu'), taa = flag('--taa'), move = flag('--move') || taa, frames = Number(opt('--frames', taa ? '10' : '2')), out = opt('--out', '.shots'), [w, h] = opt('--size', '960x540').split('x').map(Number), url = opt('--url', 'http://localhost:4173/'), extra = opt('--extra', ''), names = args.length ? args : Object.keys(SPOTS), t0 = Date.now(), sec = () => ((Date.now() - t0) / 1000).toFixed(1) + 's';
+const gpu = flag('--gpu'), taa = flag('--taa'), move = flag('--move') || taa, frames = Number(opt('--frames', taa ? '10' : '2')), out = opt('--out', '.shots'), [w, h] = opt('--size', '960x540').split('x').map(Number), url = opt('--url', 'http://localhost:4173/'), extra = opt('--extra', ''), own = opt('--spot', ''), names = args.length ? args : Object.keys(SPOTS), t0 = Date.now(), sec = () => ((Date.now() - t0) / 1000).toFixed(1) + 's';
+if (own) { Object.assign(SPOTS, JSON.parse(own)); if (!args.length) names.splice(0, names.length, ...Object.keys(JSON.parse(own))); }
 mkdirSync(out, { recursive: true });
 const browser = await chromium.launch({ args: gpu ? ['--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader', '--enable-features=Vulkan', '--ignore-gpu-blocklist'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const page = await browser.newPage({ viewport: { width: w, height: h } }); const bad: string[] = [], seen = new Set<string>();
@@ -58,7 +63,7 @@ try {
   await page.waitForFunction('window.ready||window.failed', null, { timeout: 100_000 }); const failed = await page.evaluate('window.failed'); if (failed) throw new Error(failed as string); console.log('loaded', sec());
   for (const n of names) {
     const r = await page.evaluate(async ([spot, frames, off, moving]: [Spot, number, boolean, boolean]) => {
-      const g = (window as any).game, st = g.stage, car = g.sim.car, v = g.view, W2 = window as any; let s = spot.s;
+      const g = (window as any).game, st = g.stage, car = g.sim.car, v = g.view, W2 = window as any; let s = spot.s; { const D = g.way.data; if (s === -1) s = D.startS; if (s === -2) s = D.finishS - 26; if (s === -3) s = D.finishS - 6; }
       if (!s) { let b = 0; for (let i = 200; i < st.n - 300; i++) if (st.mud[i] > b) { b = st.mud[i]; s = i - 26; } }
       document.querySelector<HTMLElement>('.ui')!.hidden = true; document.querySelector<HTMLElement>('.hud')!.hidden = true; v.effects.clear(); g.place(s, (spot.kmh ?? 0) / 3.6, spot.side ? st.at(st.w, s) / 2 + spot.side : 0); g.state = spot.side ? 'wild' : spot.kmh ? 'demo' : 'ready'; const { U, THREE: T } = g.debug; v.dynamic = false; U.dirt.value = spot.dirt ?? 0.2;
       for (let i = 0; i < Math.round((spot.run ?? 0.6) * 120); i++) g.step(); if (spot.dirt !== undefined) U.dirt.value = spot.dirt; if (spot.heat) v.car.setHeat([1, 1, 0.8, 0.8].map(k => k * spot.heat!), spot.heat); for (let i = 0; i < (spot.run ?? 0) * 60; i++) v.effects.update(1 / 60, v.camera.position);

@@ -32,7 +32,7 @@ function cliff(ctx: BaseAudioContext): AudioBuffer {
  * context, so the tests can render the same mix to a file.
  */
 export class Mixer {
-  readonly out: GainNode; private engine: GainNode; /** The gearbox sits in the car: clear for the driver, faint from outside. */ private box: GainNode; private bangs: GainNode; private hits: GainNode; private filters: BiquadFilterNode[] = []; private clips = new Map<string, AudioBuffer>(); private picker: Picker | null = null; private node: AudioWorkletNode | null = null; private wasInside = -1; private crowd = new Crowd(24); private wood: GainNode; /** Where the music joins in: behind the curve that rounds off shots and crashes, so neither roughens the other. */ readonly side: GainNode; private sum: GainNode; private wool: BiquadFilterNode; private pace = 1;
+  readonly out: GainNode; private engine: GainNode; /** The gearbox sits in the car: clear for the driver, faint from outside. */ private box: GainNode; private bangs: GainNode; private hits: GainNode; private filters: BiquadFilterNode[] = []; private clips = new Map<string, AudioBuffer>(); private picker: Picker | null = null; private node: AudioWorkletNode | null = null; private wasInside = -1; private crowd = new Crowd(24); private wood: GainNode; /** Where the music joins in: behind the curve that rounds off shots and crashes, so neither roughens the other. */ readonly side: GainNode; private sum: GainNode; private wool: BiquadFilterNode; private pace = 1; private last: AudioWorkletNode | null = null; private yields = 0;
   constructor(readonly ctx: BaseAudioContext) {
     const g = (v: number) => { const n = ctx.createGain(); n.gain.value = v; return n; }, f = (type: BiquadFilterType, freq: number, gain = 0) => { const n = ctx.createBiquadFilter(); n.type = type; n.frequency.value = freq; n.gain.value = gain; n.Q.value = 0.6; this.filters.push(n); return n; };
     // The curve covers -3 to 3, so the signal is scaled to fit it
@@ -43,7 +43,7 @@ export class Mixer {
   }
   async load(files: Clips | null): Promise<void> {
     const c = this.ctx as BaseAudioContext & { audioWorklet: AudioWorklet }; await c.audioWorklet.addModule(url); this.node = new AudioWorkletNode(c, 'car-synth', { numberOfInputs: 0, outputChannelCount: [2] }); this.node.connect(this.engine);
-    const last = new AudioWorkletNode(c, 'master', { numberOfInputs: 1, outputChannelCount: [2] }); this.sum.connect(last); last.connect(c.destination); this.sum.disconnect(c.destination);
+    const last = this.last = new AudioWorkletNode(c, 'master', { numberOfInputs: 2, outputChannelCount: [2] }); this.wool.connect(last, 0, 0); this.side.connect(last, 0, 1); last.connect(c.destination); this.sum.disconnect(c.destination); // instead of the plain sum
     if (!files) return; // the engine still runs
     this.picker = new Picker(files.bank); await Promise.all([...files.data].map(async ([k, v]) => { this.clips.set(k, await c.decodeAudioData(v.slice(0))); }));
   }
@@ -68,7 +68,7 @@ export class Mixer {
   }
   private car = 'car17';
   frame(state: Record<string, unknown> & { volume: number }, synth: unknown[], clips: ClipEvent[], inside: boolean, car = 'car17'): void {
-    this.node?.port.postMessage({ s: state, e: synth, ...(car !== this.car && this.node ? { car: this.car = car } : {}) }); this.seat(inside); const t = this.ctx.currentTime, vol = state.volume; this.bangs.gain.setTargetAtTime(vol * (inside ? 1.0 : 1.12), t, 0.01); this.hits.gain.setTargetAtTime(vol * 1.15, t, 0.01); this.box.gain.setTargetAtTime(vol * (inside ? 0.62 : 0.30), t, 0.01); if (!this.picker || vol <= 0) return;
+    this.node?.port.postMessage({ s: state, e: synth, ...(car !== this.car && this.node ? { car: this.car = car } : {}) }); const y = Math.round(Math.min(1, Math.abs(Number(state.speed) || 0) / 10) * 10) / 10; if (y !== this.yields) this.last?.port.postMessage(this.yields = y); this.seat(inside); const t = this.ctx.currentTime, vol = state.volume; this.bangs.gain.setTargetAtTime(vol * (inside ? 1.0 : 1.12), t, 0.01); this.hits.gain.setTargetAtTime(vol * 1.15, t, 0.01); this.box.gain.setTargetAtTime(vol * (inside ? 0.62 : 0.30), t, 0.01); if (!this.picker || vol <= 0) return;
     for (const e of clips) {
       const at = t + 0.004 + e.at, bang = e.type === 'bang'; if (e.type === 'shift') { for (const v of this.picker.shift(e.up, e.gap, car).voices) this.play(v, this.box, at); continue; } const r = bang ? this.picker.bang(e.amount) : this.picker.hit(e.kind, e.speed, e.side, e); for (const v of r.voices) this.play(v, bang ? this.bangs : this.hits, at);
       // The engine steps back for a moment, as an ear or a microphone does after a shot

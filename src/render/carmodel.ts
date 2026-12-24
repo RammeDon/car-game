@@ -30,19 +30,19 @@ export class CarModel {
   private set: CarSet | null = null; private gauge = this.values.canvas.getContext('2d')!; private gaugeClock = 0; private steerShown = 0; private inside = false; private fresh = true; private none = new THREE.BufferGeometry(); private spare: THREE.Mesh;
   constructor() {
     const mesh = (m: THREE.Material, name: string): THREE.Mesh => { const o = new THREE.Mesh(new THREE.BufferGeometry(), m); o.name = name; o.frustumCulled = false; o.receiveShadow = true; this.body.add(o); return o; }; this.root.add(this.body);
-    this.meshes = { front: mesh(this.skin.front, 'car'), both: mesh(this.skin.both, 'car, both sides'), glass: mesh(this.skin.glass, 'glass'), shadow: mesh(this.skin.shadow, 'car shadow') }; this.spare = mesh(this.skin.front, 'next car'); this.spare.visible = false; this.meshes.glass.renderOrder = 5; const s = this.meshes.shadow; s.castShadow = true; s.receiveShadow = false; s.layers.set(LAYER_CAR); this.root.visible = false;
+    this.meshes = { front: mesh(this.skin.front, 'car'), both: mesh(this.skin.both, 'car, both sides'), glass: mesh(this.skin.glass, 'glass'), shadow: mesh(this.skin.shadow, 'car shadow') }; this.spare = mesh(this.skin.front, 'next car'); this.spare.visible = false; this.meshes.glass.renderOrder = 5; this.meshes.front.renderOrder = this.meshes.both.renderOrder = -1; /* nearest to the camera, so it hides road and trees before they are shaded */ const s = this.meshes.shadow; s.castShadow = true; s.receiveShadow = false; s.layers.set(LAYER_CAR); this.root.visible = false;
   }
   get shape(): CarShape { return this.set!.shape; } get id(): string { return this.set?.id ?? ''; }
   /** Centres of the rear lamps, in the space of `body`. */ get tailLamps(): THREE.Vector3[] { return this.set!.pack.lamps.map(l => new THREE.Vector3(...l)); }
   /** Brings the points of the next car onto the graphics card, one part per picture, while the present one is still shown. */
-  async ready(s: CarSet, next: () => Promise<void>): Promise<void> { const o = this.spare; for (const k of ['front', 'both', 'glass', 'shadow'] as const) { s[k].setDrawRange(0, 0); o.geometry = s[k]; o.visible = true; await next(); await next(); s[k].setDrawRange(0, Infinity); } o.visible = false; o.geometry = this.none; }
+  async ready(s: CarSet, next: () => Promise<void>): Promise<void> { const o = this.spare; for (const k of ['glass', 'both', 'front', 'shadow'] as const) { /* the smallest list first: with it come the points, which all of them share */ s[k].setDrawRange(0, 0); o.geometry = s[k]; o.visible = true; await next(); await next(); s[k].setDrawRange(0, Infinity); } o.visible = false; o.geometry = this.none; }
   /** Another model from now on. The one before goes back to the store by its owner. */
   put(s: CarSet, p: VehicleParams): void {
     this.set = s; for (const k of ['front', 'both', 'glass', 'shadow'] as const) this.meshes[k].geometry = s[k]; this.values.wear(s.pack, s.shape, s.livery); this.fresh = true; this.root.visible = true; this.fit(p); this.bones.hide(BONE.body, false); this.bones.hide(BONE.head, this.inside);
   }
   /** Car origin: on the ground, midway between the axles. The physics origin is the centre of gravity. A setup may lift or lower the body. */
   fit(p: VehicleParams): void { this.body.position.set(0, (p.ride ?? 0) - p.cgHeight, p.wheelbase * (1 - p.frontWeight) - p.wheelbase / 2); }
-  setView(inside: boolean): void { if (inside !== this.inside) { this.inside = inside; this.bones.hide(BONE.head, inside); } }
+  setView(inside: boolean): void { if (inside !== this.inside) { this.inside = inside; this.bones.hide(BONE.head, inside); this.gaugeClock = 0; } }
   /** How brightly the four discs and the tailpipe glow, 0-1. */
   setHeat(disc: number[], pipe: number): void { const h = this.values.heat.array as number[]; for (let i = 0; i < 4; i++) h[i] = disc[i]; h[4] = pipe; }
 
@@ -53,7 +53,7 @@ export class CarModel {
     const rpm = car.engine.rpm, shake = Math.max(0, 1 - (rpm - 900) / 2600) * 0.0009; this.body.rotation.z = Math.sin(performance.now() * 0.001 * rpm / 60 * 6.283) * shake;
     for (let i = 0; i < 4; i++) { const c = car.corners[i], w = car.wheels[i]; B.wheel(i, c.x - o.x, c.y + comp[i] - o.y, c.z - o.z, w.steer, w.camber, spin[i]); }
     this.steerShown += (car.steerAngle * 6.4 - this.steerShown) * Math.min(1, dt * 30); this.steer(); this.root.updateMatrixWorld(true); U.carNow.value.copy(this.body.matrixWorld); inv.copy(this.body.matrixWorld).invert(); if (this.fresh) { this.fresh = false; B.keep(); }
-    U.brake.value = car.input.brake > 0.05 ? 1 : 0; this.gaugeClock -= dt; if (this.gaugeClock <= 0) { this.gaugeClock = 0.05; this.drawGauges(car, info); }
+    U.brake.value = car.input.brake > 0.05 ? 1 : 0; this.gaugeClock -= dt; if (this.gaugeClock <= 0) { this.gaugeClock = this.inside ? 0.05 : 0.4; /* from outside the displays are a few pixels behind glass */ this.drawGauges(car, info); }
   }
 
   private v = Array.from({ length: 6 }, V); private hub = V(); private qa = new THREE.Quaternion(); private qb = new THREE.Quaternion(); private m = M(); private s = V();

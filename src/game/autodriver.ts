@@ -14,7 +14,7 @@ export class AutoDriver {
 
   private trim = 0; constructor(private stage: Way, private car: Vehicle, public pace = 1) {
     const n = stage.n, v = this.target = new Float32Array(n);
-    const aLat = 7.6 * pace, aBrake = 6.2 * pace, aAcc = 6.5, winter = stage.grip ? smoothed(stage.grip()) : null; // on the mountain: grip along the line against dry tarmac
+    const hold = car.p.grip ?? 1, /* softer, wider tyres: later on the brakes, faster round the bend */ aLat = 7.6 * pace * hold, aBrake = 6.2 * pace * hold, aAcc = 6.5, winter = stage.grip ? smoothed(stage.grip()) : null; // on the mountain: grip along the line against dry tarmac
     for (let i = 0; i < n; i++) {
       let k = 0; for (let j = -3; j <= 3; j++) k = Math.max(k, Math.abs(stage.kv[Math.max(0, Math.min(n - 1, i + j))]));
       // Line cutting opens the corner a little
@@ -23,7 +23,7 @@ export class AutoDriver {
       const a = Math.max(8, Math.min(n - 9, i)), kv = (stage.py[a + 8] - 2 * stage.py[a] + stage.py[a - 8]) / 64;
       let mud = 0; for (let j = -4; j <= 12; j += 4) mud = Math.max(mud, stage.mud[Math.max(0, Math.min(n - 1, i + j))]); const grip = winter ? aLat * 1.12 * winter[i] : aLat * (1 - 0.45 * Math.min(1, mud * 1.15));
       const jump = stage.data.origin ? stage.data.notes.find(q => (q.extra === 'big' || q.extra === 'jump') && i > q.s - 70 && i < q.s + 145) : undefined; // on the fast stage jumps are taken flat out
-      let vm = Math.min(56 * pace, Math.sqrt(grip / Math.max(k + (jump ? 0 : Math.max(0, -kv) * 0.35), 1e-4)));
+      let vm = Math.min(56 * pace * hold ** 2, Math.sqrt(grip / Math.max(k + (jump ? 0 : Math.max(0, -kv) * 0.35), 1e-4)));
       if (jump) vm = Math.min(vm, (jump.extra === 'big' ? 46 : 43) * Math.min(1.06, 0.5 + pace * 0.55)); else if (kv < 0) vm = Math.min(vm, Math.sqrt(9.81 * 1.5 / -kv));
       v[i] = vm;
     }

@@ -10,7 +10,7 @@ from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 from scipy.ndimage import gaussian_filter
 
 TOP = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))); OUT = sys.argv[1] if len(sys.argv) > 1 else f'{TOP}/public/assets/road'
-F = {k: f'{TOP}/.cache/fonts/{v}.ttf' for k, v in dict(road='barlow-semi-condensed-500', roadb='barlow-semi-condensed-700', cond='barlow-condensed-600', heavy='barlow-condensed-800', wide='saira-condensed-latin-800-normal').items()}
+F = {k: f'{TOP}/.cache/fonts/{v}.ttf' for k, v in dict(road='barlow-semi-condensed-500', roadb='barlow-semi-condensed-700', cond='barlow-condensed-600', heavy='barlow-condensed-800', wide='saira-condensed-latin-800-normal', tusk='exo-2-latin-900-italic').items()}
 K = 4  # drawn four times as large and shrunk
 YEL, RED, BLU, BLK, WHI, GRN = (246, 196, 18), (188, 24, 26), (14, 74, 148), (18, 19, 21), (238, 239, 236), (14, 104, 62)
 rng = np.random.default_rng(7)
@@ -164,7 +164,52 @@ def _(f): f.disc(512, 400, 150, (252, 214, 120)); f.poly([(0, 512), (0, 400), (1
 def _(f): f.rect(0, 0, 26, 512, (220, 42, 34)); f.text(84, 190, 'GRUS SERIEN', 'wide', 170, WHI, 'lm', 860); f.text(88, 318, 'Fyra sträckor. Två riktningar. Ingen reträtt.', 'cond', 58, (180, 186, 194), 'lm', 860); f.text(88, 430, 'SKOGSLANDET   LÅNGÅSEN   COL DU GIVRE   ROUTE DES NEIGES', 'cond', 42, (220, 42, 34), 'lm', 880)
 @board('cote', (238, 236, 228), (214, 210, 198))
 def _(f): f.poly([(560, 512), (700, 260), (760, 320), (872, 120), (1024, 372), (1024, 512)], (40, 62, 96)); f.poly([(872, 120), (828, 198), (862, 190), (884, 214), (918, 196)], WHI); f.text(56, 150, 'COURSE DE CÔTE', 'heavy', 118, (24, 42, 74), 'lm', 760); f.text(58, 268, 'Col du Givre · Route des Neiges', 'cond', 58, (180, 30, 30), 'lm', 620); f.text(58, 430, 'GRUS SERIEN', 'wide', 64, (24, 42, 74), 'lm')
-prints = Image.new('RGB', (W, W)); pw = {}
-for i, (n, im) in enumerate(PRINTS.items()): x, y = i % 2 * 1024, i // 2 * 512; prints.paste(aged(im, 0.7, 0.5), (x, y)); pw[n] = [x / W, y / W, 0.5, 0.25]
+# ---- The four car makers, see tools/brands ----
+EMBLEMS = json.load(open(f'{TOP}/tools/brands/emblems.json'))
+def emblem(f, name, x, y, r, c):
+    m = Image.new('L', f.im.size, 0); d = ImageDraw.Draw(m); q = lambda l: [((x + a * r) * K, (y - b * r) * K) for a, b in l]
+    for g in EMBLEMS[name]:
+        d.polygon(q(g['out']), fill=255)
+        for h in g['holes']: d.polygon(q(h), fill=0)
+    f.im.paste(c, (0, 0), m)
+def lean(f, x, y, t, font, size, c, k):
+    """Letters leaning forward."""
+    m = Image.new('L', f.im.size, 0); ImageDraw.Draw(m).text((x * K, y * K), t, font=ImageFont.truetype(F[font], int(size * K)), fill=255, anchor='lm'); m = m.transform(m.size, Image.AFFINE, (1, k, -k * y * K, 0, 1, 0), Image.BICUBIC); f.im.paste(c, (0, 0), m)
+@board('skarv', (10, 40, 60), (18, 74, 96), 0.3)
+def _(f): emblem(f, 'skarv', 214, 226, 168, (246, 202, 60)); f.text(436, 190, 'SKARV', 'wide', 210, WHI, 'lm', 540); f.text(440, 316, 'Startar ändå.', 'cond', 84, (246, 202, 60), 'lm'); f.rect(0, 440, 1024, 447, (196, 236, 255)); f.text(440, 482, 'Hamnvik sedan 1934', 'cond', 38, (160, 196, 210), 'lm')
+@board('isegrim', (20, 21, 24), (50, 53, 58), 0.9)
+def _(f): f.poly([(0, 0), (430, 0), (300, 512), (0, 512)], (12, 13, 15)); emblem(f, 'isegrim', 186, 250, 176, (222, 227, 232)); f.text(436, 196, 'ISEGRIM', 'heavy', 226, WHI, 'lm', 550); f.text(440, 326, 'Im Rudel. Allein vorn.', 'cond', 74, (226, 48, 60), 'lm'); f.text(440, 452, 'Wolfsgrund, Werk seit 1949', 'cond', 38, (150, 156, 164), 'lm')
+@board('causse', (226, 92, 24), (190, 62, 12), 0.2)
+def _(f): f.poly([(0, 400), (1024, 340), (1024, 512), (0, 512)], (32, 22, 18)); emblem(f, 'causse', 232, 236, 196, (30, 20, 16)); f.text(470, 170, 'CAUSSE', 'tusk', 170, (246, 240, 228), 'lm', 520); f.text(480, 284, 'Petit. Pas gentil.', 'cond', 84, (32, 22, 18), 'lm'); f.text(480, 444, 'Peyrelade, depuis 1956', 'cond', 44, (226, 160, 120), 'lm')
+@board('oroshi', (240, 240, 238), (208, 212, 214), 0.6)
+def _(f): f.poly([(0, 0), (380, 0), (250, 512), (0, 512)], (196, 22, 30)); emblem(f, 'oroshi', 166, 250, 140, WHI); lean(f, 410, 190, 'OROSHI', 'cond', 226, (24, 26, 30), .14); f.text(412, 330, 'Kudari de katsu.', 'cond', 80, (196, 22, 30), 'lm'); f.text(412, 450, 'Kazemori, since 1962', 'cond', 40, (110, 116, 122), 'lm')
+# ---- What only start and finish have, in a row of its own below the boards: arch (5:1), its legs (2:5), flags (1:4), figures of the clock ----
+EXTRA = {}
+MAKERS = [('skarv', (246, 202, 60)), ('isegrim', (222, 227, 232)), ('causse', (236, 104, 34)), ('oroshi', (222, 40, 44))]
+def cloth(name, w, h, bg):
+    def deco(fn): f = Face(w, h, bg); fn(f); EXTRA[name] = f.done(); return fn
+    return deco
+def across(word, bg, fg):
+    def draw(f):
+        f.rect(0, 0, 1536, 307, bg); f.poly([(0, 0), (330, 0), (262, 307), (0, 307)], (17, 18, 21)); f.poly([(1536, 0), (1206, 0), (1274, 307), (1536, 307)], (17, 18, 21))
+        for (n, c), (x, y) in zip(MAKERS, ((82, 153), (208, 153), (1330, 153), (1456, 153))): emblem(f, n, x, y, 52, c)
+        f.text(768, 138, word, 'wide', 190, fg, fit=800); f.text(768, 250, 'GRUS SERIEN', 'cond', 40, fg)
+    return draw
+cloth('start', 1536, 307, (178, 26, 24))(across('START', (178, 26, 24), (244, 242, 236))); cloth('depart', 1536, 307, (178, 26, 24))(across('DÉPART', (178, 26, 24), (244, 242, 236))); cloth('finish', 1536, 307, (228, 228, 224))(across('MÅL', (228, 228, 224), (20, 21, 24))); cloth('arrivee', 1536, 307, (228, 228, 224))(across('ARRIVÉE', (228, 228, 224), (20, 21, 24)))
+@cloth('leg', 246, 614, (17, 18, 21))
+def _(f):
+    for i, (n, c) in enumerate(MAKERS): emblem(f, n, 123, 100 + i * 138, 54, c)
+def feather(bg, fg, word, sub):
+    """A beach flag is read from the foot upwards."""
+    def draw(f):
+        g = Face(560, 140, bg); g.text(290, 62, word, 'wide', 86, fg, fit=430); g.text(290, 114, sub, 'cond', 30, fg); f.im.paste(g.im.rotate(90, expand=True), (0, 0))
+    return draw
+cloth('feather_red', 140, 560, (178, 26, 24))(feather((178, 26, 24), (244, 242, 236), 'GRUS', 'RALLYSERIEN')); cloth('feather_dark', 140, 560, (22, 23, 27))(feather((22, 23, 27), (236, 170, 60), 'GRUS', 'FYRA STRÄCKOR'))
+@cloth('clock', 672, 64, (6, 6, 7))
+def _(f): [f.text(56 + i * 112, 33, t, 'heavy', 58, (255, 255, 255), fit=100) for i, t in enumerate(('0:00', '1', '2', '3', '4', '5'))]
+WHERE = {'start': (0, 0), 'finish': (0, 311), 'arrivee': (0, 622), 'leg': (1542, 0), 'feather_red': (1796, 0), 'feather_dark': (1796, 566), 'depart': (0, 933), 'clock': (0, 1244)}
+ROWS = (len(PRINTS) + 1) // 2; TALL = ROWS * 512 + 1312; prints = Image.new('RGB', (W, TALL)); pw = {}
+for i, (n, im) in enumerate(PRINTS.items()): x, y = i % 2 * 1024, i // 2 * 512; prints.paste(aged(im, 0.7, 0.5), (x, y)); pw[n] = [x / W, y / TALL, 0.5, 512 / TALL]
+for n, im in EXTRA.items(): x, y = WHERE[n]; y += ROWS * 512; prints.paste(im if n == 'clock' else aged(im, 0.35, 0.15), (x, y)); pw[n] = [x / W, y / TALL, im.width / W, im.height / TALL]
 os.makedirs(OUT, exist_ok=True); atlas.save(f'{OUT}/signs.webp', quality=88, method=6); prints.save(f'{OUT}/prints.webp', quality=86, method=6); json.dump(dict(signs=where, prints=pw), open(f'{OUT}/signs.json', 'w'), separators=(',', ':'), ensure_ascii=False)
 print(len(where), 'signs,', len(pw), 'prints;', *(f'{n} {os.path.getsize(f"{OUT}/{n}") / 1e3:.0f} kB' for n in ('signs.webp', 'prints.webp')))

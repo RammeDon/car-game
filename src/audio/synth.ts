@@ -45,7 +45,7 @@ export const HOWL_VOICE: Voice = { order: [0, 180, 360, 540], pipes: [0.60, 0.80
  * a piercing scream. (Its gears once whined three times as loud as in the other cars. Their pitch follows the road and not the engine, so it was
  * like a propeller beside the car.)
  */
-export const SCREAM_VOICE: Voice = { order: [0, 180, 360, 540], pipes: [0.40, 0.405, 0.398, 0.402], gain: [0.97, 1.0, 0.94, 0.99], dull: [8200, 8000, 8300, 7900], top: 9400, turbine: 0, open: 2.2, floor: 165, tail: [0.0052, 0.0023], rasp: [3900, 1.9], bark: [1650, 1500, 1.7], intake: { low: [300, 260], roar: [980, 1650], out: 2.0, in: 1.7, pulse: 1.7 }, body: [140, 290, 540, 1080, 2050], gears: 0.95, valves: 2.2, level: 0.73 };
+export const SCREAM_VOICE: Voice = { order: [0, 180, 360, 540], pipes: [0.40, 0.405, 0.398, 0.402], gain: [0.97, 1.0, 0.94, 0.99], dull: [8200, 8000, 8300, 7900], top: 9400, turbine: 0, open: 2.2, floor: 165, tail: [0.0052, 0.0023], rasp: [3900, 1.9], bark: [1650, 1500, 1.7], intake: { low: [300, 260], roar: [980, 1650], out: 2.0, in: 1.7, pulse: 1.7 }, body: [140, 290, 540, 1080, 2050], gears: 0.95, valves: 2.2, level: 0.70 };
 const four = [0, 180, 360, 540];
 /** Number 41: a big four behind a turbo, all pipes of one length. Slow, round pulses, more chest than voice. */
 const ANVIL_VOICE: Voice = { order: four, pipes: [0.62, 0.64, 0.63, 0.65], gain: [1.0, 0.93, 0.98, 0.90], dull: [1900, 1750, 1850, 1700], top: 6800, turbine: 0.72, open: 0.78, floor: 42, tail: [0.0142, 0.0061], rasp: [1250, 0.85], bark: [390, 170, 1.9], intake: { low: [105, 80], roar: [300, 320], out: 0.9, in: 1.0, pulse: 1.1 }, body: [62, 118, 205, 430, 860], gears: 0.9, valves: 0.9, level: 0.62 };
@@ -58,7 +58,7 @@ const RAGOT_VOICE: Voice = { order: four, pipes: [0.34, 0.62, 0.36, 0.60], gain:
 /** Number 12: an even four with a big quiet turbo. Smooth, tight, a rushing growl. */
 const NOWAKI_VOICE: Voice = { order: four, pipes: [0.50, 0.52, 0.51, 0.53], gain: [1.0, 0.97, 0.99, 0.96], dull: [2500, 2400, 2450, 2350], top: 7400, turbine: 1, open: 0.92, floor: 74, tail: [0.0079, 0.0031], rasp: [1500, 0.8], bark: [930, 200, 1.4], intake: { low: [135, 110], roar: [480, 430], out: 1.1, in: 1.2, pulse: 1.0 }, body: [80, 152, 262, 540, 1050], gears: 1.05, valves: 1.0, level: 0.69 };
 /** Number 2: hardly a silencer, the engine right behind the seats. A deep, torn roar. */
-const REV_VOICE: Voice = { order: four, pipes: [0.44, 0.80, 0.46, 0.82], gain: [1.0, 0.62, 0.92, 0.56], dull: [3000, 1700, 2900, 1600], top: 7800, turbine: 0.42, open: 0.95, floor: 46, tail: [0.0122, 0.0052], rasp: [1300, 2.1], bark: [430, 190, 2.0], intake: { low: [125, 115], roar: [380, 520], out: 1.7, in: 2.4, pulse: 1.5 }, body: [74, 146, 250, 505, 990], gears: 1.25, valves: 1.3, level: 0.54 };
+const REV_VOICE: Voice = { order: four, pipes: [0.44, 0.80, 0.46, 0.82], gain: [1.0, 0.62, 0.92, 0.56], dull: [3000, 1700, 2900, 1600], top: 7800, turbine: 0.42, open: 0.95, floor: 46, tail: [0.0122, 0.0052], rasp: [1300, 2.1], bark: [430, 190, 2.0], intake: { low: [125, 115], roar: [380, 520], out: 1.7, in: 2.4, pulse: 1.5 }, body: [74, 146, 250, 505, 990], gears: 1.1, valves: 1.3, level: 0.54 };
 /** Number 10: five cylinders through pipes that are anything but equal. The offbeat warble nobody forgets, half a V10. */
 const HEULER_VOICE: Voice = { order: [0, 144, 288, 432, 576], pipes: [0.50, 0.78, 0.46, 0.70, 0.60], gain: [1.0, 0.70, 0.96, 0.76, 0.88], dull: [4000, 2600, 4200, 2900, 3400], top: 7900, turbine: 0.38, open: 1.18, floor: 68, tail: [0.0108, 0.0045], rasp: [1900, 1.7], bark: [820, 330, 1.7], intake: { low: [130, 120], roar: [430, 560], out: 1.4, in: 1.5, pulse: 1.4 }, body: [78, 150, 285, 570, 1100], gears: 1.15, valves: 1.2, level: 0.605 };
 /** Number 21: short pipes straight up from behind the doors. High, dry, tearing, like cloth. */
@@ -93,6 +93,26 @@ export class Limiter {
     while (this.tail !== this.head && this.need[(this.tail + m - 1) % m] >= g) this.tail = (this.tail + m - 1) % m; this.need[this.tail] = g; this.at[this.tail] = t; this.tail = (this.tail + 1) % m; if (this.at[this.head] <= t - n) this.head = (this.head + 1) % m;
     const low = this.need[this.head]; this.slow = low < this.slow ? low : this.slow + (low - this.slow) * this.back; const i = this.i; this.sum += this.slow - this.box[i]; this.box[i] = this.slow; this.gain = Math.min(1, this.sum / n);
     L[k] = this.l[i] * this.gain; R[k] = this.r[i] * this.gain; this.l[i] = a; this.r[i] = b; this.i = i + 1 === n ? 0 : i + 1; if (i === 0) { let q = 0; for (const v of this.box) q += v; this.sum = q; } // no drift
+  }
+}
+
+/**
+ * The last stop before the speakers: the car and the music come in side by side and leave as one sound that never exceeds the ceiling. At usual levels it adds
+ * them up and nothing else. Music that has been turned up a lot gets room in two slow steps, or the limiter would dip the engine with every bass drum:
+ * the car steps back by as much as the music is above LOUD, 4 dB at most, and if single beats still go over the top, everything together is turned down a little.
+ */
+export class Master {
+  /** Gains right now, 1 = untouched. */ car = 1; all = 1; /** How much of its step back the car takes, 0-1: all of it at speed, none while it stands in the garage or at the start line, where it is what the player listens to. */ yields = 1; private limiter: Limiter; private power = 0; private tops = new Float32Array(4); private at = 0; private music: number; private down: number; private up: number;
+  /** Effective level of the music from which the car makes room, and the ceiling for everything. */ static readonly LOUD = 0.095; static readonly TOP = 0.96;
+  constructor(private sr: number, block = 128) { const near = (sec: number) => 1 - Math.exp(-block / (sr * sec)); this.limiter = new Limiter(sr, Master.TOP, 0.004, 0.4); this.music = near(1.2); this.down = near(0.4); this.up = near(3); }
+  /** What the limiter does right now, 1 = nothing. */ get lim(): number { return this.limiter.gain; }
+  /** One block. An input that is missing is silent, one with a single channel goes to both sides. */
+  mix(car: Float32Array[], music: Float32Array[], L: Float32Array, R: Float32Array): void {
+    const n = L.length, a = car[0], b = car[1] ?? a, c = music[0], d = music[1] ?? c, T = this.tops; let e = 0; if (c) for (let i = 0; i < n; i++) e += c[i] * c[i] + d[i] * d[i]; this.power += (e / (2 * n) - this.power) * this.music;
+    // A level that was reached in each of the last three half seconds: beats count, a single crash is left to the limiter
+    const beat = Math.min(T[1], T[2], T[3]), g0 = this.car, a0 = this.all, room = 1 - this.yields * (1 - Math.max(0.63, Math.min(1, Master.LOUD / Math.sqrt(this.power + 1e-9)))), low = beat > Master.TOP ? Master.TOP / beat : 1; this.car += (room - g0) * this.down; this.all += (low - a0) * (low < a0 ? this.down : this.up);
+    for (let i = 0; i < n; i++) { const t = i / n, g = g0 + (this.car - g0) * t, k = a0 + (this.all - a0) * t, l = (a ? a[i] * g : 0) + (c ? c[i] : 0), r = (b ? b[i] * g : 0) + (d ? d[i] : 0), pk = Math.max(Math.abs(l), Math.abs(r)); if (pk > T[0]) T[0] = pk; L[i] = l * k; R[i] = r * k; this.limiter.run(L, R, i); }
+    if ((this.at += n) >= this.sr / 2) { this.at = 0; T.copyWithin(1, 0); T[0] = 0; }
   }
 }
 

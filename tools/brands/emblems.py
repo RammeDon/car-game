@@ -1,6 +1,6 @@
 """The emblems of the four car makers as plain polygons: one source for the menu (SVG), the liveries (Pillow) and the badges on the cars (Blender).
 
-    python tools/brands/emblems.py [preview.png]      writes tools/brands/emblems.json and src/game/brandart.json
+    python tools/brands/emblems.py [preview.png]      writes tools/brands/emblems.json; tools/brands/words.py makes what the menu needs of it
 
 Every emblem lies in a box from -1 to 1, x to the right, y up. Own drawings.
 """
@@ -61,9 +61,9 @@ def oroshi():
 EMBLEMS = dict(skarv=skarv(), isegrim=isegrim(), causse=causse(), oroshi=oroshi())
 def rings(g):
     parts = sorted((g.geoms if isinstance(g, MultiPolygon) else [g]), key=lambda p: -p.area); return [dict(out=[[round(x, 4), round(y, 4)] for x, y in p.simplify(0.0012).exterior.coords[:-1]], holes=[[[round(x, 4), round(y, 4)] for x, y in h.coords[:-1]] for h in p.simplify(0.0012).interiors]) for p in parts if p.area > 2e-4]
-def path(g): return ''.join('M' + 'L'.join(f'{x * 100:.1f} {-y * 100:.1f}' for x, y in r) + 'Z' for p in rings(g) for r in [p['out'], *p['holes']])
+def path(rs): return ''.join('M' + 'L'.join(f'{x * 100:.1f} {-y * 100:.1f}' for x, y in r) + 'Z' for p in rs for r in [p['out'], *p['holes']])
 if __name__ == '__main__':
-    json.dump({k: rings(g) for k, g in EMBLEMS.items()}, open(f'{TOP}/tools/brands/emblems.json', 'w'), separators=(',', ':')); json.dump({k: path(g) for k, g in EMBLEMS.items()}, open(f'{TOP}/src/game/brandart.json', 'w'), separators=(',', ':'))
+    json.dump({k: rings(g) for k, g in EMBLEMS.items()}, open(f'{TOP}/tools/brands/emblems.json', 'w'), separators=(',', ':'))
     if len(sys.argv) > 1:
         from PIL import Image, ImageDraw
         S = 520; im = Image.new('RGB', (S * 4, S + 150), (12, 13, 15)); d = ImageDraw.Draw(im); col = dict(skarv=(242, 201, 60), isegrim=(206, 214, 222), causse=(232, 92, 40), oroshi=(226, 44, 52))

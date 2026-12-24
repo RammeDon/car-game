@@ -4,7 +4,7 @@ import { BASE, loadGLB, tex } from './assets.ts';
 import { glow } from './roadside.ts';
 import { type N, skyAt, U } from './shared.ts';
 import { LAYER_NEAR } from './sky.ts';
-import { attribute, cameraPosition, float, fract, max, mix, normalMap, positionLocal, positionWorld, sin, smoothstep, step, texture, uv, vec3, vec4, vertexColor } from './tsl.ts';
+import { attribute, cameraPosition, float, fract, max, mix, normalMap, positionLocal, positionWorld, sin, smoothstep, step, texture, uniform, uv, varyingProperty, vec2, vec3, vec4, vertexColor } from './tsl.ts';
 
 interface Part { geometry: THREE.BufferGeometry; material: string }
 interface Faces { signs: Record<string, { at: [number, number, number, number]; shape: string }>; prints: Record<string, [number, number, number, number]> }
@@ -21,27 +21,31 @@ export class RoadThings {
   readonly group = new THREE.Group(); private models = new Map<string, Part[]>(); private faces: Faces | null = null; private looks: Record<string, THREE.Material> = {}; private batches: THREE.BatchedMesh[] = []; private copies: Copy[] = []; private eye = new THREE.Vector3(1e9, 0, 0); private wireMat: THREE.Material | null = null; private lines: THREE.Mesh | null = null;
   constructor() { this.group.name = 'road things'; }
   /** Things that make a sound when one rushes past them. */ readonly posts: { x: number; z: number }[] = [];
+  /** What the clock at the start shows: seconds left, 0 for none. */ readonly clock = uniform(0);
   get ready(): boolean { return this.faces !== null; }
   async load(): Promise<void> {
     if (this.faces) return; const [glb, map, relief, signs, prints, faces] = await Promise.all([loadGLB('road/things.glb'), tex('road/things.webp', true), tex('road/things_n.webp', false), tex('road/signs.webp', true, false), tex('road/prints.webp', true, false), fetch(`${BASE}road/signs.json`).then(r => r.json() as Promise<Faces>)]);
     for (const [n, m] of glb) { const k = n.split('__')[0], l = this.models.get(k) ?? []; l.push({ geometry: even(m.geometry), material: (m.material as THREE.Material).name }); this.models.set(k, l); }
-    this.dress(map, relief, signs, prints); this.faces = faces;
+    this.dress(map, relief, signs, prints, faces); this.faces = faces;
   }
-  private dress(map: THREE.Texture, relief: THREE.Texture, signs: THREE.Texture, prints: THREE.Texture): void {
+  private dress(map: THREE.Texture, relief: THREE.Texture, signs: THREE.Texture, prints: THREE.Texture, faces: Faces): void {
     const vc = vertexColor(), P = positionWorld, sky = (): N => skyAt(P.xz).mul(U.ambient);
     const std = (color: N, rough: N, ao: N = vc.x, o: { side?: THREE.Side; metal?: number } = {}): THREE.MeshStandardNodeMaterial => { const m = new THREE.MeshStandardNodeMaterial({ side: o.side ?? THREE.FrontSide }); m.colorNode = vec4(color, 1); m.roughnessNode = typeof rough === 'number' ? float(rough) : rough; m.metalnessNode = float(o.metal ?? 0); m.aoNode = ao.mul(0.85).add(0.15).mul(sky()); return m; };
     const base = texture(map, uv()), nt = texture(relief, uv()), bump = (m: THREE.MeshStandardNodeMaterial): THREE.MeshStandardNodeMaterial => { const d = nt.xy.sub(0.5).mul(2); m.normalNode = normalMap(vec3(d, d.dot(d).oneMinus().max(0.05).sqrt()).mul(0.5).add(0.5)); return m; };
     // `tint` is multiplied by the colour of each copy, see BatchedMesh.setColorAt
     this.looks.things = bump(std(base.xyz, nt.z)); this.looks.tint = bump(std(base.xyz, nt.z)); this.looks.sign = std(texture(signs, uv()).xyz.mul(0.80), 0.42, vc.x); this.looks.print = std(texture(prints, uv()).xyz.mul(0.80), 0.62, vc.x, { side: THREE.DoubleSide });
+    // The arches are lit from inside at night: the cloth glows in its own colour, the prints a little less
+    { const lit = (m: THREE.MeshStandardNodeMaterial, c: N): THREE.Material => { m.emissiveNode = c.mul(glow); return m; }; this.looks.archtint = lit(bump(std(base.xyz, nt.z)), base.xyz.mul(varyingProperty('vec4', 'vBatchColor').xyz).mul(vec3(1, 0.90, 0.76)).mul(0.62)); this.looks.archprint = lit(std(texture(prints, uv()).xyz.mul(0.80), 0.62, vc.x, { side: THREE.DoubleSide }), texture(prints, uv()).xyz.mul(vec3(1, 0.90, 0.76)).mul(0.40)); }
     // Reflecting foil: in the beam of the car's lamps a sign shines back to where the light comes from
     const from = positionWorld.sub(cameraPosition).length(), foil = U.beam.mul(smoothstep(140, 20, from)).mul(0.55); (this.looks.sign as THREE.MeshStandardNodeMaterial).emissiveNode = texture(signs, uv()).xyz.mul(foil);
-    const glass = std(vec3(0.010, 0.012, 0.013), 0.06, vc.x, { side: THREE.DoubleSide }); glass.transparent = true; glass.depthWrite = false; glass.colorNode = vec4(vec3(0.010, 0.012, 0.013), 0.74); this.looks.glass = glass;
+    const glass = std(vec3(0.010, 0.012, 0.013), 0.06, vc.x, { side: THREE.DoubleSide }); glass.transparent = glass.forceSinglePass = true; glass.depthWrite = false; glass.colorNode = vec4(vec3(0.010, 0.012, 0.013), 0.74); this.looks.glass = glass;
     // Lamps carry their own colour. Amber ones blink, day and night, each at its own moment
     const amber = step(0.35, vc.x).mul(step(0.15, vc.y)).mul(step(vc.z, 0.2)), blink = step(0.62, fract(U.time.mul(0.9).add(P.x.mul(0.37)).add(P.z.mul(0.53)))), lamp = std(vc.xyz.mul(0.5), 0.3, float(1)); lamp.emissiveNode = vc.xyz.mul(mix(glow.mul(9).add(0.05), blink.mul(glow.mul(6).add(1.6)), amber)); this.looks.lamp = lamp;
-    const wx = fract(uv().x), pane = std(vec3(0.03, 0.033, 0.036), 0.12, vc.x); pane.emissiveNode = mix(vec3(1, 0.60, 0.26), vec3(1, 0.50, 0.19).mul(0.5), smoothstep(0.30, 0.36, wx.sub(0.5).abs())).mul(glow).mul(1.1); this.looks.window = pane;
+    const wx = fract(uv().x), pane = std(vec3(0.03, 0.033, 0.036), 0.12, vc.x); pane.emissiveNode = mix(vec3(1, 0.60, 0.26), vec3(1, 0.50, 0.19).mul(0.5), smoothstep(0.30, 0.36, wx.sub(0.5).abs())).mul(glow).mul(1.1).mul(step(0.42, fract(uv().x.floor().mul(0.618).add(0.21)))) /* not everybody is at home */; this.looks.window = pane;
     // Beach flags wave: more the farther from the pole and the higher up
-    const flag = std(base.xyz, 0.75, float(1), { side: THREE.DoubleSide }), far = uv().x, w = sin(U.time.mul(5.2).add(uv().y.mul(4)).add(far.mul(3.4)).add(positionLocal.x.mul(0.7))).mul(far).mul(0.085); flag.positionNode = positionLocal.add(vec3(w, w.mul(0.25), w.mul(0.8))); this.looks.flag = flag;
-    const screen = std(vec3(0.01), 0.25, float(1)); screen.emissiveNode = vec3(1, 0.16, 0.04).mul(texture(prints, uv().mul(0)).w.mul(0)).add(vec3(0.02)); this.looks.screen = screen;
+    const flag = std(texture(prints, uv()).xyz.mul(0.80), 0.75, float(1), { side: THREE.DoubleSide }), far = vc.x /* where on its own cloth, see `faced` */, w = sin(U.time.mul(5.2).add(vc.y.mul(4)).add(far.mul(3.4)).add(positionLocal.x.mul(0.7))).mul(far).mul(0.085); flag.positionNode = positionLocal.add(vec3(w, w.mul(0.25), w.mul(0.8))); this.looks.flag = flag;
+    // The clock at the start: counts down with the driver, else it shows zero
+    const c = faces.prints.clock, screen = std(vec3(0.008), 0.25, float(1)); screen.emissiveNode = vec3(1, 0.13, 0.03).mul(texture(prints, vec2(uv().x.add(this.clock).div(6).mul(c[2]).add(c[0]), uv().y.mul(c[3]).add(c[1]))).x).mul(3.2).add(vec3(0.012)); this.looks.screen = screen;
     // Wires never get thinner than about half a pixel, or they would flicker
     const m = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide }), off = attribute('off', 'vec3'), d = positionLocal.sub(cameraPosition).length(); m.colorNode = vec4(vec3(0.022), 1); m.roughnessNode = float(0.7); m.positionNode = positionLocal.add(off.mul(max(float(0.010), d.mul(0.00042)))); this.wireMat = m;
   }
@@ -49,9 +53,9 @@ export class RoadThings {
   build(things: Thing[], wires: Wire[]): void {
     this.clear(); if (!this.faces) return; const F = this.faces, by = new Map<string, { near: THREE.BufferGeometry; far: THREE.BufferGeometry | null; thing: Thing; tint: boolean; copy: number }[]>(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), S = new THREE.Vector3(), V = new THREE.Vector3(), C = new THREE.Color(), own = new Map<string, THREE.BufferGeometry>();
     // A face cuts its picture out of the sheet: a shape of its own for every sign, shared by all copies of it
-    const faced = (g: THREE.BufferGeometry, t: Thing, name: string): [THREE.BufferGeometry, string] => { const sg = F.signs[t.face ?? ''], r = sg ? sg.at : F.prints[t.face ?? ''] ?? F.prints.grus, key = `${name}|${t.face}|${t.crop}`; let q = own.get(key); if (!q) { q = g.clone(); const u = q.attributes.uv as THREE.BufferAttribute, [c0, c1] = t.crop ?? [0, 1], pad = 0.004; for (let i = 0; i < u.count; i++) u.setXY(i, r[0] + r[2] * (pad + u.getX(i) * (1 - 2 * pad)), r[1] + r[3] * (c0 + (c1 - c0) * (pad + u.getY(i) * (1 - 2 * pad)))); own.set(key, q); } return [q, sg ? 'sign' : 'print']; };
+    const faced = (g: THREE.BufferGeometry, t: Thing, name: string, mat: string): [THREE.BufferGeometry, string] => { const sg = F.signs[t.face ?? ''], r = sg ? sg.at : F.prints[t.face ?? ''] ?? F.prints.grus, key = `${name}|${t.face}|${t.crop}`; let q = own.get(key); if (!q) { q = g.clone(); const u = q.attributes.uv as THREE.BufferAttribute, [c0, c1] = t.crop ?? [0, 1], pad = 0.004; for (let i = 0; i < u.count; i++) u.setXY(i, r[0] + r[2] * (pad + u.getX(i) * (1 - 2 * pad)), r[1] + r[3] * (c0 + (c1 - c0) * (pad + u.getY(i) * (1 - 2 * pad)))); if (mat === 'flag') { const c = q.attributes.color as THREE.BufferAttribute, v = g.attributes.uv; for (let i = 0; i < c.count; i++) c.setXYZ(i, v.getX(i), v.getY(i), 1); } own.set(key, q); } return [q, mat === 'flag' ? mat : sg ? 'sign' : 'print']; };
     things.forEach(t => { const near = this.models.get(t.name), simple = this.models.get(`${t.name}_far`); if (!near) return; const k = this.copies.length, size = t.size ? Math.max(...t.size) : 1; let r = 0; for (const p of near) { p.geometry.boundingSphere ?? p.geometry.computeBoundingSphere(); r = Math.max(r, p.geometry.boundingSphere!.radius * size); } this.copies.push({ x: t.x, y: t.y, z: t.z, near2: (NEAR + r * 9) ** 2, far2: (FAR + r * 170) ** 2, level: 0, at: [] });
-      for (const p of near) { let g = p.geometry, mat = p.material, f = simple?.find(q => q.material === p.material)?.geometry ?? null; if (mat === 'print' || mat === 'sign') { [g, mat] = faced(g, t, `${t.name}.${near.indexOf(p)}`); f = g; } else if (!simple) f = g; let l = by.get(mat); if (!l) by.set(mat, l = []); l.push({ near: g, far: f, thing: t, tint: mat === 'tint', copy: k }); } });
+      for (const p of near) { let g = p.geometry, mat = p.material, f = simple?.find(q => q.material === p.material)?.geometry ?? null; if (mat === 'print' || mat === 'sign' || mat === 'flag') { [g, mat] = faced(g, t, `${t.name}.${near.indexOf(p)}`, mat); f = g; } else if (!simple) f = g; if (this.looks[`arch${mat}`] && t.name.startsWith('arch')) mat = `arch${mat}`; let l = by.get(mat); if (!l) by.set(mat, l = []); l.push({ near: g, far: f, thing: t, tint: mat.endsWith('tint'), copy: k }); } });
     for (const [mat, list] of by) {
       const shapes = new Map<THREE.BufferGeometry, number>(); let v = 0, n = 0; for (const e of list) for (const g of [e.near, e.far]) if (g && !shapes.has(g)) { shapes.set(g, -1); v += g.attributes.position.count; n += g.index!.count; }
       const b = new THREE.BatchedMesh(list.length, v, n, this.looks[mat] ?? this.looks.things); b.name = `road things: ${mat}`; b.sortObjects = false; b.receiveShadow = true; b.castShadow = mat !== 'glass' && mat !== 'sign'; b.layers.enable(LAYER_NEAR); b.frustumCulled = false; if (mat === 'glass') b.renderOrder = 4; for (const g of shapes.keys()) shapes.set(g, b.addGeometry(g));
