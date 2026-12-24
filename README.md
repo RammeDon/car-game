@@ -130,7 +130,7 @@ The options have a setting for the speed effects (strong, normal, off). Their st
     npx tsx tools/stage/balance.ts                                      every car on every stage, both ways: how even the groups are
     npx tsx tools/assets/squeeze.ts <file.glb>                          packs trees, props and roadside models for the download, once after building them
     python tools/assets/alps.py                                         mountain textures, then tools/blender/alps.py, then `alps.py pack`
-    python tools/assets/peaks.py                                        the mountains on the horizon
+    python tools/assets/peaks.py                                        the mountains on the horizon, or `touge` and `hellas` for those of the other lands
     python tools/blender/carpark.py bake model                          the car park, then its light: see the head of that file
     python tools/assets/garage.py                                       puts the light together for the game
     npx tsx tools/stage/fast.ts                                         the fast stage (the result is in public/assets/stage)

@@ -27,6 +27,6 @@ const known = new Map<SkyInfo, THREE.RenderTarget>();
 export function dropSky(sky: SkyInfo): void { known.get(sky)?.dispose(); known.delete(sky); }
 /** Another sky or landscape: all cars mirror it from now on. */
 export function surround(renderer: THREE.WebGPURenderer, sky: SkyInfo, imp: THREE.Texture, land: Land): void {
-  let made = known.get(sky); if (!made) { const m = reflectionMap(sky, imp, land); known.set(sky, made = (new THREE.PMREMGenerator(renderer as never) as unknown as { fromEquirectangular(t: THREE.Texture): THREE.RenderTarget }).fromEquirectangular(m)); m.dispose(); release(sky); } const map = made.texture;
+  let made = known.get(sky); if (!made) { const m = reflectionMap(sky, imp, land), tool = new THREE.PMREMGenerator(renderer as never) as unknown as { fromEquirectangular(t: THREE.Texture): THREE.RenderTarget; dispose(): void }; known.set(sky, made = tool.fromEquirectangular(m)); tool.dispose(); m.dispose(); (m.image as { data: unknown }).data = null; /* or three.js would keep 8 MB of it for every change of land */ release(sky); } const map = made.texture;
   if (Surroundings.sky === map) return; Surroundings.sky = map; for (const q of Surroundings.looks) q.value = map;
 }
