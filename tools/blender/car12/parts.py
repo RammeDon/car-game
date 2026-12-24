@@ -56,8 +56,8 @@ def trim():
     # Number plates, badges, name plates
     q = lambda x, sg, y, z, w, h, k, lean: Soup(*[getattr(fix(grid(np.array([[[x + lean, y - sg * w / 2, z - h / 2], [x - lean, y - sg * w / 2, z + h / 2]], [[x + lean, y + sg * w / 2, z - h / 2], [x - lean, y + sg * w / 2, z + h / 2]]]), np.tile([float(sg), 0, .12], (2, 2, 1)), np.array([[[0, 0], [0, 1]], [[1, 0], [1, 1]]], float))), a) for a in 'PNU']); pl = lambda s, k: Soup(s.P, s.N, np.stack([k[0] + s.U[..., 0] * k[2], k[1] + s.U[..., 1] * k[3]], -1)); xb = C.back(0, .757)[0][0]
     add('plates', cat(pl(q(xb + .008, -1, 0, .757, .46, .100, 0, -.004), PLATE_UV), pl(q(2.112, 1, 0, .290, .36, .056, 0, .0), PLATE_UV)), 'paint'); add('plate_back', cat(box(2.104, 0, .290, .010, .372, .064, .002), box(2.080, .12, .290, .05, .02, .02), box(2.080, -.12, .290, .05, .02, .02)), 'black_plastic')
-    m1, e1 = place_badge(C.front(0, .624), .080, lift=.0006); m2, e2 = place_badge(C.back(0, .920), .080, lift=.0006); zt = .918; add('emblem_metal', cat(m1, m2, place_text(C.back(.205, zt), 'OROSHI', .026), place_text((C.back(.205, zt)[0] * [1, -1, 1], C.back(.205, zt)[1] * [1, -1, 1]), 'NOWAKI', .026)), 'chrome'); add('emblem_enamel', cat(e1, e2), 'black_gloss')
-PLATE_UV = (.9250, .030, .070, .0100)
+    m1, e1 = place_badge(C.front(0, .624), .080, lift=.0006); m2, e2 = place_badge(C.back(0, .920), .080, lift=.0006); zt = .918; add('emblem_metal', cat(m1, m2, place_text(C.back, .195, zt, 'OROSHI', .027), place_text(C.back, -.200, zt, 'NOWAKI', .027)), 'chrome'); add('emblem_enamel', cat(e1, e2), 'black_gloss')
+PLATE_UV = (.9205, .2985, .0670, .0100)
 
 def under():
     guard = extrude([(2.055, .212), (1.920, .178), (1.10, .166), (1.10, .178), (1.910, .192), (2.050, .226)], -.44, .44, .002); add('guard', cat(guard, *[box(1.50, y, .1620, .76, .020, .008, .003) for y in (-.28, -.09, .09, .28)]), 'alu')

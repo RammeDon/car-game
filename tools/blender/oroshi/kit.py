@@ -173,14 +173,18 @@ class Shop:
         thin = lambda q: s.K.fewer(q, angle, dev, 1.7); right = s.body.mirror(); jobs = [(k, q) for k, q in s.part.items()] + [('left', s.body)]
         if fuel: flap, right = take(right, fuel); jobs.append(('flap', flap))
         jobs.append(('right', right)); paint, gloss, ribs = [], [], []; s.panels = {}
+        s.marks = {}
         for nm, q in jobs:
-            one = nm in ('right', 'flap'); q = thin(q.mirror() if one else q); rim = Rim(q); walls, black = [], []
+            one = nm in ('right', 'flap'); q = thin(q.mirror() if one else q); ln = s.K.line_of(q.U.reshape(-1, 2)); m = ln != -1; s.marks.update({tuple(p): int(l) for p, l in zip(np.round(q.P.reshape(-1, 3)[m] / 1e-5).astype(int).tolist(), ln[m])}); rim = Rim(q); walls, black = [], []
             for f, kw in opens: e = rim.on(f); black.append(wall(e, **kw)) if len(e[0]) else None
             for f in arches: e = rim.on(f); walls.append(turned(e, .011, .0040)) if len(e[0]) else None
             e = rim.e; e = tuple(x[e[0][..., 2].min(1) > hem] for x in e)   # the lower hem of the car stays open
             if len(e[0]): walls.append(turned(e)); s.ribbons.append(backing(e)) if nm not in ('left', 'right') and nm not in quiet else None
             w = cat(q, *walls); k = cat(*black) if black else None; both = (lambda x: x.mirror()) if one else (lambda x: x) if nm == 'left' else (lambda x: x.both()); paint.append(both(w)); s.panels[nm] = q; gloss.append(both(k)) if k is not None else None
         rb = s.under(cat(*s.ribbons)).both() if s.ribbons else None; return cat(*paint), (cat(*gloss) if gloss else None), rb
+    def line_at(s, P):
+        """Which crease a point lies on, by its place: for the last thinning, when the coordinates of the sheet are gone."""
+        return np.array([s.marks.get(tuple(p), -1) for p in np.round(np.c_[P[:, 0], np.abs(P[:, 1]), P[:, 2]] / 1e-5).astype(int).tolist()])
     def under(s, q):
         """Only those faces of the dark ribbons that really lie under the skin; at tight folds a ribbon could come out again."""
         from mathutils import Vector

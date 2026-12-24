@@ -69,6 +69,8 @@ def spot(x, y, z, r, n=36):
 def place_badge(hit, width, s=1, lift=.0, up=(0, 0, 1)):
     """The brand badge on a point of the skin, upright as seen from outside. hit: point and normal. Returns metal, enamel."""
     p, n = hit; n = np.asarray(n, float) / np.linalg.norm(n); u = np.array(up, float); u -= n * (u @ n); u /= np.linalg.norm(u); r = np.cross(u, n); return tuple(frame(q, p + n * lift, r, u, n) for q in badge(width))
-def place_text(hit, text, height, lift=0., up=(0, 0, 1), h=.0028, on=None):
-    """Raised lettering. on(q): brings flat points to the skin when it is bent."""
-    p, n = hit; n = np.asarray(n, float) / np.linalg.norm(n); u = np.array(up, float); u -= n * (u @ n); u /= np.linalg.norm(u); r = np.cross(u, n); return frame(relief(lettering(text, height, track=.045), h, .0004, -.004), p + n * lift, r, u, n)
+def place_text(cast, a, z, text, height, h=.0028, s=1, track=.045):
+    """Raised lettering that follows the skin. cast(y, z): point and normal of the skin, for nose or tail; a, z: middle of the word; s = -1: the other half of the car."""
+    q = relief(lettering(text, height, track=track), h, .0004, -.003); P = q.P.reshape(-1, 3); p0, n0 = cast(max(abs(a), .004), z); back = p0[0] < 0; r = -1 if back else 1; out = []
+    for x, y, c in P: Y = a + r * x; p, n = cast(max(abs(Y), .004), z + y); n = n * [1, np.sign(Y) or 1, 1]; out.append([p[0] + n[0] * c, Y + n[1] * c, z + y + n[2] * c])
+    n = n0 * [1, np.sign(a) or 1, 1]; u = np.array([0, 0, 1.]); u -= n * (u @ n); u /= np.linalg.norm(u); R = np.stack([np.cross(u, n), u, n], 1); return fix(Soup(np.array(out).reshape(-1, 3, 3), q.N @ R.T, q.U))

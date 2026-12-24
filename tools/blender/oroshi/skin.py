@@ -115,13 +115,13 @@ def any_one(cn, nn):
 def normal(P, a, b, c):
     ux, uy, uz = P[b, 0] - P[a, 0], P[b, 1] - P[a, 1], P[b, 2] - P[a, 2]; vx, vy, vz = P[c, 0] - P[a, 0], P[c, 1] - P[a, 1], P[c, 2] - P[a, 2]; x, y, z = uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx; A = math.sqrt(x * x + y * y + z * z); wx, wy, wz = vx - ux, vy - uy, vz - uz; l = math.sqrt(max(ux * ux + uy * uy + uz * uz, vx * vx + vy * vy + vz * vz, wx * wx + wy * wy + wz * wz)); k = 1 / (A + 1e-15); return x * k, y * k, z * k, A, l
 
-def fewer(s, angle=4., dev=.0004, light=1.6, longest=.16, line_of=None, seams=False, uv=None):
+def fewer(s, angle=4., dev=.0004, light=1.6, longest=.16, line_of=None, seams=False, uv=None, line_at=None):
     """Same surface with far fewer triangles. angle: how far a face may lean from the true normals at its corners. dev: how far an outline may move. seams: jumps in uv are kept."""
     if uv is not None: s = Soup(s.P, s.N, uv(s.P.reshape(-1, 3), s.N.reshape(-1, 3), s.U.reshape(-1, 2)).reshape(-1, 3, 2)); seams = True
     if len(s) < 8: return s
     pk = np.round(s.P.reshape(-1, 3) / 2e-6).astype(np.int64); nk = np.round(s.N.reshape(-1, 3) * 40).astype(np.int64); key = np.c_[pk, np.round(s.U.reshape(-1, 2) * 1e5).astype(np.int64)] if seams else pk
     _, first, inv = np.unique(key, axis=0, return_index=True, return_inverse=True); P, N, U = s.P.reshape(-1, 3)[first].copy(), s.N.reshape(-1, 3)[first].copy(), s.U.reshape(-1, 2)[first]; F = inv.reshape(-1, 3); F = F[(F[:, 0] != F[:, 1]) & (F[:, 1] != F[:, 2]) & (F[:, 0] != F[:, 2])].copy(); n = len(P)
-    E, c = np.unique(np.sort(np.concatenate([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]]), 1), axis=0, return_counts=True); bd = np.zeros(n, bool); bd[E[c == 1].ravel()] = True; line = np.asarray(line_of(U), np.int64).copy() if line_of else np.full(n, -1); line[np.unique(E[c > 2].ravel())] = -2
+    E, c = np.unique(np.sort(np.concatenate([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]]), 1), axis=0, return_counts=True); bd = np.zeros(n, bool); bd[E[c == 1].ravel()] = True; line = np.asarray(line_of(U) if line_of else line_at(P), np.int64).copy() if line_of or line_at else np.full(n, -1); line[np.unique(E[c > 2].ravel())] = -2
     if seams: _, i, c = np.unique(pk[first], axis=0, return_inverse=True, return_counts=True); line[c[i.ravel()] > 1] = -2
     F, alive = _thin(P, N, F.astype(np.int64), bd, line, math.cos(math.radians(angle)), math.cos(math.radians(light)), dev, longest, 1, .006); F = F[alive]; return fix(Soup(P[F], N[F], U[F]))
 

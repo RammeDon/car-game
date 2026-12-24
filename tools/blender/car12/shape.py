@@ -89,3 +89,7 @@ f_fuel = lambda p, u: when(p[:, 1] < -.5, poly_sdf(xz(p), [(-1.705, .800), (-1.5
 line = lambda f, w=.0026: (lambda p, u: np.abs(f(p, u)) - w)
 PAINTED = {'a0': (f_arch(0), None), 'a1': (f_arch(1), None), 'band': (f_band, 'black_gloss'), 'duct': (f_duct, 'black_plastic'), 'slot': (f_slot, 'black_plastic'), 'slim': (f_slim, 'glassy'), 'outlet': (f_outlet, 'black_plastic'), 'gill': (f_gill, 'black_plastic'), 'gf': (f_gF, 'glassy'), 'gr': (f_gR, 'glassy'), 'wind': (f_wind, 'glassy'), 'rear': (f_rear, 'glassy'), 'tail': (f_tail, 'emit_brake'), 'val': (f_val, 'black_plastic'), 'plate': (f_plate, 'white'), 'ventr': (f_ventr, 'black_plastic'),
     'l1': (line(f_door), 'black_plastic'), 'l2': (line(f_doorr), 'black_plastic'), 'l3': (line(f_bonnet), 'black_plastic'), 'l4': (line(f_bumpF), 'black_plastic'), 'l5': (line(f_bumpR), 'black_plastic'), 'l6': (line(f_boot), 'black_plastic')}
+# ---- For livery and crew: free places of the atlas in pixels, colours of this car ----
+ATLAS = {'L': (20, 10, 1080, 380), 'R': (2672, 1090, 1080, 380), 'tagL': (3300, 12, 440, 90), 'tagR': (3300, 108, 440, 90), 'page': (3780, 2620, 250, 170)}
+MATERIALS = {'rim_titan': {'color': [.235, .240, .250], 'roughness': .34, 'metalness': .85}, 'suit': {'color': [.52, .52, .50], 'roughness': .94, 'metalness': 0}}
+STEERING = {'at': [.37, .880, .340], 'tilt': .38}

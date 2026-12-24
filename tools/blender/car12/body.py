@@ -67,13 +67,12 @@ def build():
     cowl = W.out_of_all('cowl', S.f_cowl, ('bonnet',)); H = W.hole; PANES = {'wind': (S.f_wind, .024), 'rearw': (S.f_rear, .026), 'doorF': (S.f_gF, .013), 'doorR': (S.f_gR, .013)}
     for k, (f, _) in PANES.items(): W.out_of_all(k, f)
     opens = [(S.f_gill, dict(along=.018)), (S.f_slot, dict(vec=(-.040, 0, .004))), (S.f_slim, dict(along=.008)), (S.f_band, dict(vec=(-.014, 0, 0))), (S.f_duct, dict(vec=(-.060, -.014, 0))), (S.f_tail, dict(along=.008)), (S.f_plate, dict(vec=(.013, 0, 0))), (S.f_val, dict(vec=(.040, 0, 0))), (S.f_ventr, dict(vec=(.045, -.020, 0))), (S.f_lip, dict(along=.004)), (S.f_outlet, dict(vec=(0, 0, -.020))), (S.f_cowl, dict(along=.005))] + [(f, dict(along=.007)) for f, _ in PANES.values()]
-    paint, gloss, ribs = W.finish(opens, [S.f_arch(0), S.f_arch(1)], S.f_fuel); add('body', fewer(A.charted(paint), 4, .0003, 1.3, seams=True), 'paint'); frit, dark = [], []
+    paint, gloss, ribs = W.finish(opens, [S.f_arch(0), S.f_arch(1)], S.f_fuel); add('body', fewer(A.charted(paint), 4, .0003, 1.3, seams=True, line_at=W.line_at), 'paint'); frit, dark = [], []
     # ---- Glass ----
     for k, (f, wd) in PANES.items():
         c, b = W.glass(k, f, wd); frit.append(b.both())
         if k == 'wind': strip_ = lambda p, u: 1.312 - .012 * (p[:, 1] / .45) ** 2 - p[:, 2]; band, c = c.split(strip_); add('sunstrip', A.on(band.offset(.0006).both(), 'top'), 'paint'); add('sunstrip_in', band.offset(-.004).flip().both(), 'lining')
         add('glass_' + k, c.both(), 'glass_front' if k == 'wind' else 'glass')
-    post, W.body = W.part['doorF'].split(lambda p, u: big + 0 * p[:, 0]) if 0 else (None, W.body)
     dark.append(fine(cowl).offset(-.004).both()); dark.append(fine(H['lip']).offset(-.002).both())
     # ---- Behind the openings ----
     dark += [q.both() for q in liners(ARCH, FACE)]; h = {k: fine(v, 5) for k, v in H.items() if v is not None}; EX.around(h['val'].move(.040).both()); dark += [h['gill'].offset(-.018).both(), h['duct'].move(-.060, -.014).both(), h['val'].move(.040).both(), h['val'].move(.044).flip().both(), h['ventr'].move(.045, -.020).both(), h['plate'].move(.013).both(), h['slot'].move(-.040, 0, .004).both()]
