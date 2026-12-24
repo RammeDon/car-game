@@ -7,7 +7,7 @@ import shape as S
 from body import A, BASE, DARK, SIGNAL, TITAN as TITAN_UV
 from paint import *
 from parts import PLATE_UV
-GREY = (122, 127, 134); L = Livery(S, A, GREY); lay = L.lay
+GREY = (144, 149, 156); L = Livery(S, A, GREY); lay = L.lay
 CREW = dict(number='33', driver=dict(name='M. ASAGIRI', style='arrow', colors=(TITAN, BLACK, RED, WHITE), ink=WHITE, band=BLACK, bandink=WHITE, strip=RED, stripink=WHITE, skin=(210, 170, 140), iris=(42, 28, 20)), codriver=dict(name='Y. SHIRANUI', style='blade', colors=(BLACK, RED, TITAN, WHITE), ink=WHITE, band=RED, bandink=WHITE, skin=(202, 158, 126), iris=(46, 32, 22), down=1.))
 Z0 = S.LEVEL - .004     # upper edge of the line: it lies right under the pressed edge of the door
 #            z below, half thickness, from x, to x
@@ -37,10 +37,10 @@ for k in ('left', 'right'):
     r = k == 'right'; up = -1 if r else 1; X = lambda x: L.at(k, x, 0, 0)[0]; Z = lambda z: L.at(k, 0, 0, z)[1]; T = lambda x, z, *q, **o: L.text(X(x), Z(z), *q, **o)
     L.door(k, .470, -.050, .388, .684, '33'); T(-.360, .610, 'KORPILA', BB, 108, WHITE, shear=SLANT); T(-.350, .455, 'BOREAL OIL', BC, 56, WHITE)
     T(1.752, .562, 'ÅSKA', BC, 46, BLACK); T(.02, .283, 'GRUSKRAFT    VINTERSOL    HJULSPOR', SB, 34, PEARL, track=4, rot=-.9 * -up)
-    T(.020, .800, 'M. ASAGIRI   Y. SHIRANUI', SB, 34, WHITE, track=2); L.maker(X(.985), Z(.790), 'NAGI', 44, WHITE); L.signs(k, (.800, .640), ((.66, .262), (-.72, .270)))
+    T(.020, .800, 'M. ASAGIRI   Y. SHIRANUI', SB, 34, BLACK, track=2); L.maker(X(.985), Z(.790), 'NAGI', 44, BLACK); L.signs(k, (.800, .640), ((.66, .262), (-.72, .270)))
     T(-1.800, .655, 'GRUS', XB, 44, WHITE); T(-1.990, 1.205, '33', XB, 104, WHITE)
 xy = lambda x, y: L.at('top', x, y, 0); T = lambda x, y, *q, **o: L.text(*xy(x, y), *q, **o)
-T(-.830, 0, '33', XB, 300, WHITE, rot=-90, flip=True); T(1.130, 0, 'GRUS', XB, 78, WHITE, rot=90, flip=True, track=10)
+T(-.830, 0, '33', XB, 300, BLACK, rot=-90, flip=True); T(1.130, 0, 'GRUS', XB, 78, WHITE, rot=90, flip=True, track=10)
 x0, _ = xy(.270, 0); x1, _ = xy(.105, 0); L.rect(x0, xy(0, .58)[1], x1, xy(0, -.58)[1], BLACK); L.maker(*xy(.150, 0), 'OROSHI', 62, WHITE, rot=90, flip=True)
 for q in (1, -1): L.emblem(*xy(.148, .220 * q), 24, RED, rot=90, flip=True); T(.138, .345 * q, 'GRUS', XB, 34, WHITE, rot=90, flip=True)
 b = L.at('blade', -2.035, 0, 0); L.text(*b, 'VINTERSOL', BB, 138, BLACK, rot=-90, flip=True, track=22, shear=-SLANT)
