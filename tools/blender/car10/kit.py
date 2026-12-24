@@ -7,6 +7,7 @@ import numpy as np
 from scipy.interpolate import CubicSpline, LinearNDInterpolator, NearestNDInterpolator, RegularGridInterpolator
 import carlib
 from carlib import *
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'car30')); import isegrim as I
 
 def spl(*p):
     """Smooth curve through (x, value) points, straight on beyond the ends."""
@@ -158,6 +159,9 @@ def punch(soup, poly, proj=xz, where=None, vec=None, lip=.02):
     c = proj(a.P.mean(1)); inside = np.max([(c - u) @ n for u, n in ed], 0) < 0; hole, rest = Soup(a.P[inside], a.N[inside], a.U[inside]), Soup(a.P[~inside], a.N[~inside], a.U[~inside])
     if not len(hole): return hole, soup, hole
     return hole, far + rest, wall(hole.flip().edges(), vec=vec, along=-lip).flip() if vec is None else wall(tuple(w[:, ::-1] for w in hole.edges()), vec=vec)
+def pocket(poly, at, vec, up):
+    """Walls and floor of a small hole: outline in two coordinates, at(q) puts it on the surface, vec leads to the floor, up is the way the floor faces."""
+    P = at(np.asarray(poly, float)); Q = P + np.asarray(vec, float); m = P.mean(0); A, B, C, D = P, np.roll(P, -1, 0), np.roll(Q, -1, 0), Q; n = np.cross(B - A, D - A); n /= np.linalg.norm(n, axis=1, keepdims=True) + 1e-12; n *= np.sign(((m - A) * n).sum(1, keepdims=True)); W = Soup(np.concatenate([np.stack([A, B, C], 1), np.stack([A, C, D], 1)]), np.repeat(np.concatenate([n, n])[:, None], 3, 1), np.zeros((2 * len(P), 3, 2))); c = Q.mean(0); F = Soup(np.stack([np.tile(c, (len(P), 1)), D, C], 1), np.tile(np.asarray(up, float), (len(P), 3, 1)), np.zeros((len(P), 3, 2))); return fix(W + F)
 def outward(s, c, sg=1):
     """Turn a skin so that it faces away from the point c (or towards it with sg = -1)."""
     k = np.sign((s.N.mean(1) * (s.P.mean(1) - np.array(c, float))).sum(-1).mean()) * sg; return fix(Soup(s.P, s.N * k, s.U))
@@ -211,6 +215,11 @@ def slats(on, a0, a1, zs, deep=.024, thick=.0085, lean=.004, c0=-.004, step=.045
 def plate(a0, a1, b0, b1, c, na=24, nb=8, hole=None, nc=1):
     """Flat patch in (a, b, c) facing outwards, optionally with holes given by a distance function of (a, b)."""
     A, B = np.meshgrid(np.linspace(a0, a1, na), np.linspace(b0, b1, nb), indexing='ij'); s = fix(grid(np.stack([A, B, np.full(A.shape, c)], -1), np.tile([0, 0, float(nc)], (*A.shape, 1)))); return s if hole is None else s.split(lambda p, u: hole(p[:, :2]))[1]
+def framed(poly, a, b, r, c, n=48, m=3):
+    """Flat plate with the outline poly and one round hole at (a, b), as few triangles as possible."""
+    p = np.asarray(poly, float) - [a, b]; k = np.arctan2(p[:, 1], p[:, 0]); th = np.sort(np.r_[np.linspace(-math.pi, math.pi, n + 1)[:-1], k]); th = np.r_[th, th[0] + 2 * math.pi]; d = np.stack([np.cos(th), np.sin(th)], 1); q = np.roll(p, -1, 0) - p; t = np.full(len(th), 9.)
+    for u, v in zip(p, q): den = d[:, 0] * v[1] - d[:, 1] * v[0]; s_ = (u[0] * v[1] - u[1] * v[0]) / np.where(np.abs(den) < 1e-12, 1e-12, den); w = (u[0] * d[:, 1] - u[1] * d[:, 0]) / np.where(np.abs(den) < 1e-12, 1e-12, den); ok = (s_ > 0) & (w > -1e-9) & (w < 1 + 1e-9); t = np.where(ok, np.minimum(t, s_), t)
+    P = np.stack([np.c_[d * (r + (t - r) * f)[:, None] + [a, b], np.full(len(th), c)] for f in np.linspace(0, 1, m)], 1); return fix(grid(P, np.tile([0, 0, 1.], (len(th), m, 1))))
 def dish(a, b, ha, hb, depth, c, e=2.0, n=36, m=9, hole=.0):
     """Reflector, open outwards; e = 2 is round, larger is squarish."""
     th = np.linspace(0, 2 * math.pi, n + 1); r = np.linspace(hole, 1, m); k = 2 / e; X = np.sign(np.cos(th)) * np.abs(np.cos(th)) ** k; Y = np.sign(np.sin(th)) * np.abs(np.sin(th)) ** k; T, R = np.meshgrid(np.arange(n + 1), r, indexing='ij'); mix = R ** 2; cx = np.cos(th)[T] * (1 - mix) + X[T] * mix; cy = np.sin(th)[T] * (1 - mix) + Y[T] * mix
@@ -240,4 +249,94 @@ def turnto(s, n, up=(0, 0, 1)):
 def sheet_of(P, t):
     """Closed sheet of thickness t around a grid of points."""
     a = fix_up(grid(P)); return cat(a, a.offset(-t).flip(), wall(a.edges(), along=t))
-SCREW = lathe([(0, .0030), (.0030, .0030), (.0050, .0016), (.0056, 0)], 8).rot('x', 90); BOLT = lathe([(0, .0052), (.0046, .0052), (.0054, .0044), (.0054, .0010), (.0090, .0010), (.0096, 0)], 6).rot('x', 90)
+SCREW = lathe([(0, .0030), (.0030, .0030), (.0050, .0016), (.0056, 0)], 8).rot('x', 90); BOLT = lathe([(0, .0052), (.0046, .0052), (.0054, .0044), (.0054, .0010), (.0092, .0006)], 6).rot('x', 90)
+
+# ---- The round eye ----
+def flat(poly, c0, c1, bevel=0.):
+    """Plate in (a, b) from depth c0 to c1."""
+    s = extrude(poly, c0, c1, bevel); return fix(Soup(s.P[..., [0, 2, 1]], s.N[..., [0, 2, 1]], s.U))
+
+def eye(on, a, b, r, yaw, sink=.036):
+    """One round eye: a stepped black funnel leads down to the glass; a deep polished bowl with a shielded bulb behind it. All of it looks the way `yaw` says."""
+    c = on(np.array([[a, b, 0.]]))[0]; R = np.radians(yaw); d = np.array([math.cos(R), math.sin(R), 0]); s = np.array([-math.sin(R), math.cos(R), 0]); o = c - d * sink; rl = r - .0055; th = np.linspace(0, 2 * math.pi, 61); mouth = on(np.stack([a + np.cos(th) * r, b + np.sin(th) * r, 0 * th - .0135], 1)); at = lambda q, x: o + d * x + (np.cos(th)[:, None] * s + np.sin(th)[:, None] * np.array([0, 0, 1.])) * q
+    base = at(rl, .004); rows_ = [mouth]
+    for k in range(1, 5): f = k / 5; g = mouth * (1 - f) + base * f; m = g.mean(0); rows_ += [g, m + (g - m) * .975 - d * .001]     # little steps against stray light
+    rows_.append(base); G = np.stack(rows_, 1); out = []
+    for i in range(len(rows_) - 1): q = grid(G[:, i:i + 2]); mid = G[:, i:i + 2].mean((0, 1)); q = Soup(q.P, q.N * np.sign(((mid - q.P) * q.N).sum(-1).mean()), q.U); out.append(fix(q))
+    bezel = tube(on(np.stack([a + np.cos(th[:-1]) * (r + .0004), b + np.sin(th[:-1]) * (r + .0004), 0 * th[:-1] - .0118], 1)), .0026, 8, closed=True)
+    turn = lambda q: q.rot('z', yaw).move(*o); bowl = lathe([(r * .15, -.0610), (r * .28, -.0586), (r * .45, -.0510), (r * .62, -.0405), (r * .80, -.0240), (rl - .0045, -.001)], 40).flip().rot('z', -90); rim = lathe([(rl - .0050, -.002), (rl - .0045, .0045), (rl - .0015, .0062), (rl + .0008, .0040), (rl + .0008, -.002)], 48).rot('z', -90)
+    bulb = ball(-.034, 0, 0, .0190, 16, 10); hood = cat(lathe([(0, -.0130), (.0135, -.0142), (.0185, -.0200), (.0195, -.0300), (.0188, -.0300), (.0172, -.0205), (0, -.0150)], 22).rot('z', -90), lathe([(.012, -.0690), (.0225, -.0640), (.0235, -.0560), (.0180, -.0540)], 22).rot('z', -90), *[tube([(-.018, .0185 * math.cos(q), .0185 * math.sin(q)), (-.058, .0215 * math.cos(q), .0215 * math.sin(q))], .0016, 5) for q in (.5, 2.6, 4.71)])
+    q = fluted(-rl + .005, rl - .005, -rl + .005, rl - .005, 0, .0125, .20, 11); q = q.split(lambda p, u: np.hypot(p[:, 0], p[:, 1]) - rl + .0050)[0]; k = 1.5; P = np.stack([q.P[..., 2] + .0125 - k * (q.P[..., 0] ** 2 + q.P[..., 1] ** 2), q.P[..., 0], q.P[..., 1]], -1); w = smooth(rl * .30, rl * .42, np.hypot(q.P[..., 0], q.P[..., 1])); N = np.stack([q.N[..., 2], q.N[..., 0] * w + 2 * k * q.P[..., 0], q.N[..., 1] + 2 * k * q.P[..., 1]], -1); glass = fix(Soup(P, N / np.linalg.norm(N, axis=-1, keepdims=True), q.U))
+    return cat(*out), cat(turn(cat(bowl, rim, hood)), bezel), turn(bulb), turn(glass), o + d * .03
+
+
+# ---- Slots in the arches ----
+def louvres(A, soup, sg):
+    """Slots through the outer face of an arch beside the wheel, sg = -1 behind it, 1 in front of it. Gives the soup and what is dark in them."""
+    dark = []; O, G = A.path(400); k = (G[:, 0] - A.cx) * sg > .3; gx = lambda z: np.interp(z, *[q[np.argsort(G[k][:, 1])] for q in (G[k][:, 1], G[k][:, 0])]); k2 = (O[:, 0] - A.cx) * sg > .2; ox = lambda z: np.interp(z, *[q[np.argsort(O[k2][:, 1])] for q in (O[k2][:, 1], O[k2][:, 0])])
+    for z in np.arange(.286, .740, .0560):
+        z1 = z + .030; a0, a1, b0, b1 = ox(z) + sg * .019, ox(z1) + sg * .019, gx(z) - sg * .030, gx(z1) - sg * .030
+        if (b0 - a0) * sg < .034 or z1 > .745: continue
+        poly = rounded([(a0, z), (b0, z + .010), (b1, z1 + .010), (a1, z1)], .006, 3); _, soup, _ = punch(soup, poly, xz, lambda m: m[:, 1] > .84); dark.append(pocket(poly, lambda q: np.c_[q[:, 0], A.flank(q[:, 0], q[:, 1]), q[:, 1]], (sg * .004, -.022, .004), (0, 1, 0)))
+    return soup, dark
+
+# ---- Wheels, suspension, wings ----
+def band(c, w, t):
+    """Flat webbing along a curve: half width vector w, half thickness t."""
+    T = np.gradient(c, axis=0); n = np.cross(T, w); n /= np.linalg.norm(n, axis=1, keepdims=True); q = [c - w - n * t, c + w - n * t, c + w + n * t, c - w + n * t]; u = w / np.linalg.norm(w); N = [-n, 0 * n + u, n, 0 * n - u]; return cat(*[fix(grid(np.stack([q[i], q[(i + 1) % 4]], 1), np.stack([N[i], N[i]], 1))) for i in range(4)])
+def lamp(r, depth, seg=28): return lathe([(r * .16, -depth * .99), (r * .30, -depth * .95), (r * .62, -depth * .70), (r * .86, -depth * .35), (r, 0)], seg).flip().rot('z', -90)   # opens towards +x
+def tubering(r, y, t, n): a = np.linspace(0, 2 * math.pi, n + 1)[:-1]; return tube(np.stack([np.cos(a) * r, np.full(n, y), np.sin(a) * r], 1), t, 5, closed=True)
+def wall_letters(t, size, r0, y, start, walls):
+    """Raised letters on the tyre wall, bent round the axle. walls: radii and the height of the wall there."""
+    s, _ = I.letters(t, size, .0012, .0003, font='.cache/fonts/saira-condensed-latin-800-normal.ttf', track=60); r = r0 + s.P[..., 1]; a = start + s.P[..., 0] / r0; P = np.stack([np.cos(a) * r, np.interp(r, *walls) + y + s.P[..., 2], np.sin(a) * r], -1); N = np.stack([np.cos(a) * s.N[..., 1] - np.sin(a) * s.N[..., 0], s.N[..., 2], np.sin(a) * s.N[..., 1] + np.cos(a) * s.N[..., 0]], -1); return fix(Soup(P, N, s.U))
+def block(R, y, w, l, tw, r0, r1, skew=0.0, tilt=0.0):
+    """One tread block: foot at r0, face at r1, turned by the angle tw."""
+    a = l / R / 2; c = [(-a, y - w / 2 + skew), (a, y - w / 2 - skew), (a, y + w / 2 - skew), (-a, y + w / 2 + skew)]; q = lambda k: (c[k][1] - y) / w * 2
+    pt = lambda r, k, f=1.0: np.array([math.sin(c[k][0] * f + tw) * (r - tilt * max(0, q(k))), y + (c[k][1] - y) * f, math.cos(c[k][0] * f + tw) * (r - tilt * max(0, q(k)))]); T, B = [pt(r1, k, .93) for k in range(4)], [pt(r0, k) for k in range(4)]; tri = []
+    for g in ([T[0], T[1], T[2], T[3]], *[[B[k], B[(k + 1) % 4], T[(k + 1) % 4], T[k]] for k in range(4)]): tri += [[g[0], g[1], g[2]], [g[0], g[2], g[3]]]
+    P = np.array(tri); n = np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0]); n /= np.linalg.norm(n, axis=1, keepdims=True); mid = np.array([math.sin(tw), 0, math.cos(tw)]) * (r0 - .01) + [0, y, 0]; fl = ((P.mean(1) - mid) * n).sum(1) < 0; P[fl] = P[fl][:, ::-1]; n[fl] *= -1; return Soup(P, np.repeat(n[:, None], 3, 1), np.zeros((len(P), 3, 2)))
+def tyre(R, W, rib, tread, text):
+    """Gravel tyre of radius R and width W on a 16 inch rim. rib: radii of thin rings on the wall, tread(R): the blocks."""
+    k, q = (R - .203) / (.310 - .203), W / .215; prof = [(.2030, -.096), (.2100, -.1035), (.228, -.1075), (.252, -.1070), (.275, -.1035), (.290, -.0975), (.2985, -.0875), (.3000, -.070), (.3010, 0)]; prof = prof + [(r, -y) for r, y in prof[-2::-1]]; prof = np.array([(.203 + (r - .203) * k, y * q) for r, y in prof]); t = np.linspace(0, 1, len(prof)); prof = np.stack([np.interp(np.linspace(0, 1, 31), t, prof[:, j]) for j in (0, 1)], 1)
+    s = lathe(prof, 60); o = prof[prof[:, 1] > .08]; o = o[np.argsort(o[:, 0])]; walls = (o[:, 0], o[:, 1]); side = [tubering(r, float(np.interp(r, *walls)) * sg, .0013, 60) for r in rib for sg in (1, -1)]; mid = .203 + (.2395 - .203) * k; words = [wall_letters(t_, h_, mid, .0002, a, walls) for t_, h_, a in text]
+    add('tyre', cat(s, *side, *tread), 'rubber', lambda P, N, U: np.stack([np.arctan2(P[:, 2], P[:, 0]) / (2 * np.pi) + .5, np.clip((np.hypot(P[:, 0], P[:, 2]) - .19) / .13, 0, 1)], 1)); return words
+def spring(p0, p1, r=.054, turns=7, wire=.0060):
+    t = np.linspace(0, 1, 98); a = t * turns * 2 * math.pi; p0, p1 = np.array(p0, float), np.array(p1, float); ax = p1 - p0; e1 = np.cross(ax, [1, 0, 0]); e1 /= np.linalg.norm(e1); e2 = np.cross(ax, e1); e2 /= np.linalg.norm(e2); return tube(p0 + ax * t[:, None] + r * (np.cos(a)[:, None] * e1 + np.sin(a)[:, None] * e2), wire, 6)
+def suspension(colour='yellow'):
+    top_ = (-.018, -.205, .475); add('damper', cat(tube([(0, -.105, .01), (-.006, -.140, .17)], .029, 16), tube([(-.006, -.140, .17), top_], .013, 10), lathe([(0, .004), (.050, .004), (.058, 0), (.050, -.006), (0, -.006)], 20).rot('x', 90).rot('x', 12).move(-.0045, -.132, .135)), 'alu'); add('spring', spring((-.005, -.135, .142), top_), colour)
+    add('arms', cat(tube([(0, -.07, -.085), (.03, -.40, -.050)], .017, 8), tube([(.01, -.09, -.085), (-.26, -.38, -.050)], .015, 8), tube([(0, -.07, 0), (0, -.44, .018)], .015, 10), tube([(-.10, -.08, .02), (-.11, -.42, .03)], .010, 8), lathe([(.0, -.115), (.036, -.12), (.043, -.16), (.034, -.20), (.017, -.22)], 16)), 'black_plastic')
+def aerofoil(chord, thick, camber, n=18):
+    t = (1 - np.cos(np.linspace(0, math.pi, n))) / 2; yt = 5 * thick * (.2969 * np.sqrt(t) - .126 * t - .3516 * t ** 2 + .2843 * t ** 3 - .1036 * t ** 4); yc = -camber * 4 * t * (1 - t); return np.concatenate([np.stack([-t, yc + yt], 1), np.stack([-t, yc - yt], 1)[-2:0:-1]]) * chord
+def wing_plane(x, z, chord, thick, camber, deg, half):
+    """Aerofoil across the car; uv carries (across, along the chord) for the lettering, 9 on the lower side."""
+    a = aerofoil(chord, thick, camber); a = np.vstack([a, a[:1]]); d = np.gradient(a, axis=0); d[0] = d[-1] = a[1] - a[-2]; n = np.stack([d[:, 1], -d[:, 0]], 1); n /= np.linalg.norm(n, axis=1, keepdims=True); n *= np.sign((n * (a - a.mean(0))).sum(1).mean()); y = np.linspace(-half, half, 5)
+    P = np.stack([np.tile(a[:, 0], (5, 1)), np.repeat(y[:, None], len(a), 1), np.tile(a[:, 1], (5, 1))], -1); N = np.stack([np.tile(n[:, 0], (5, 1)), 0 * P[..., 1], np.tile(n[:, 1], (5, 1))], -1); s = fix(grid(P, N)); U = np.stack([s.P[..., 1], -s.P[..., 0] / chord], -1); up = s.N.mean(1)[:, 2] > 0; U[~up] = (9, 9); return Soup(s.P, s.N, U).rot('y', deg).move(x, 0, z)
+
+# ---- Panels in the cockpit ----
+class Face:
+    """A sloping panel facing the driver: foot and head in (x, z), points on it by y and height."""
+    def __init__(s, a, b): s.a, s.b = np.array(a, float), np.array(b, float); d = s.b - s.a; d /= np.linalg.norm(d); s.up = np.array([d[0], 0, d[1]]); s.n = np.array([-d[1], 0, d[0]]); s.deg = math.degrees(math.atan2(d[0], d[1]))
+    def __call__(s, y, z, out=0.): t = (z - s.a[1]) / (s.b[1] - s.a[1]); return np.array([s.a[0] + (s.b[0] - s.a[0]) * t, y, z]) + s.n * out
+    def put(s, soup, y, z, out=0.): """A part made along +z, x to the driver's right."""; M = np.stack([[0, -1., 0], s.up, s.n], 1); return fix(Soup(soup.P @ M.T + s(y, z, out), soup.N @ M.T, soup.U))
+def round_(prof, n=36): return lathe(prof, n).rot('x', 90)      # (radius, height) round the z axis
+
+# ---- Livery atlas: 820 pixels per metre on every side of the car; left, right, top one below the other, front and rear side by side ----
+PX = 1 / 4096; PM = 820; S0 = PM * PX; XM, ZM, YM, EM = 2.16, 1.385, .81, .935
+LAY = {'left': (12, 8), 'right': (12, 1000), 'top': (12, 1985), 'front': (12, 3325), 'rear': (1560, 3325)}; ZF, ZR = .80, 1.03
+def sgn_side_uv(P, N, U): q = P.reshape(-1, 3, 3).mean(1)[:, 1].repeat(3) >= 0; return np.stack([np.where(q, XM - P[:, 0], XM + P[:, 0]) * S0 + LAY['left'][0] * PX, 1 - ((ZM - P[:, 2]) * S0 + np.where(q, LAY['left'][1], LAY['right'][1]) * PX)], 1)
+def end_uv(P, N, U): f = P[:, 0] > 0; return np.stack([np.where(f, (P[:, 1] + EM) * S0 + LAY['front'][0] * PX, (EM - P[:, 1]) * S0 + LAY['rear'][0] * PX), 1 - (np.where(f, ZF - P[:, 2], ZR - P[:, 2]) * S0 + LAY['front'][1] * PX)], 1)
+def top_uv(P, N, U): return np.stack([(XM - P[:, 0]) * S0 + LAY['top'][0] * PX, 1 - ((YM - P[:, 1]) * S0 + LAY['top'][1] * PX)], 1)
+def pick(P, N, U, side, end): r = top_uv(P, N, U); a, b = sgn_side_uv(P, N, U), end_uv(P, N, U); r[side] = a[side]; r[end] = b[end]; return r
+def paint_uv(P, N, U):
+    """Left, right, top, front or rear of the atlas, by the direction every triangle faces."""
+    side, end = facing(N.reshape(-1, 3, 3).mean(1)); side, end = side.repeat(3), end.repeat(3); t = U[:, 0] > 90; side, end = np.where(t, U[:, 0] < 150, side), np.where(t, (U[:, 0] > 150) & (U[:, 0] < 250), end); return pick(P, N, U, side, end)
+def sheet_uv(s0, s1, w0):
+    """For the big skins: the borders between the sides of the atlas follow the ribs and rows of the sheet, so they are straight lines."""
+    def f(P, N, U):
+        m = U.reshape(-1, 3, 2).mean(1); t = m[:, 0] > 90; front = m[:, 0] < s0 if s0 else np.zeros(len(m), bool); rear = m[:, 0] > s1; tp = m[:, 1] > w0; side = np.where(t, m[:, 0] < 150, ~front & ~rear & ~tp); end = np.where(t, (m[:, 0] > 150) & (m[:, 0] < 250), (front | rear) & ~tp); return pick(P, N, U, side.repeat(3), end.repeat(3))
+    return f
+def round_uv(P, N, U):
+    """For bumpers and other things that go round the corner: never the top."""
+    a = np.abs(N.reshape(-1, 3, 3).mean(1)); c = np.abs(P.reshape(-1, 3, 3).mean(1)); end = np.where(a[:, 2] > .8, c[:, 0] - 1.10 > c[:, 1], a[:, 0] > a[:, 1]).repeat(3); return pick(P, N, U, ~end, end)
+PATCH = {'base': 60, 'accent': 180, 'dark': 300, 'light': 420}
+def patch_uv(name): y = PATCH[name]; return lambda P, N, U: np.tile([[3825 * PX, 1 - y * PX]], (len(P), 1))     # plain colours in the right-hand column
