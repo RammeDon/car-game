@@ -264,7 +264,26 @@ Two reviewers (other runs of the same AI) read the code without knowing what I t
 
 ### What came out
 
-MEASURED
+Time of a whole picture on the software card, 640 x 360, one after the other on a quiet machine, sum of two places (1480 m and 3860 m). Old stages twice, mean of both runs:
+
+| Stage | Before | Now | |
+|---|---|---|---|
+| Skogslandet | 7,440 | 7,690 | 3 % more. Two runs of the same version lie up to 5 % apart, so: the same |
+| Col du Givre | 3,920 | 3,980 | 2 % more, the same |
+| Kazemori Pass | | 6,580 | 12 % less than the old forest |
+| Xerolithia | | 4,020 | 46 % less |
+| Midvinter | | 3,440 | 54 % less |
+
+After this measurement Xerolithia got larger clouds of dust (as many, half as wide again) and larger pebbles, Midvinter a third of its tufts of grass. Neither was timed again.
+
+| | Skogslandet before | now | Kazemori | Xerolithia | Midvinter | Givre before |
+|---|---|---|---|---|---|---|
+| Triangles, million, two places | 1.91 / 1.92 | 1.91 / 1.92 | 1.94 / 1.65 | 1.22 / 1.41 | 0.98 / 0.70 | 0.91 / 1.88 |
+| Draw commands | 194 / 222 | 194 / 222 | 214 / 160 | 159 / 172 | 139 / 146 | 141 / 192 |
+| Memory asked of the graphics card | 828 MB | 831 MB | 891 MB | 902 MB | 824 MB | 944 MB |
+| Script time per picture, middle | 3.5 ms | 3.4 ms | 3.1 ms | 3.5 ms | 3.3 ms | |
+
+The two old landscapes look as they did: pictures of the same places are 61 to 82 dB alike.
 
 The memory that stayed behind with every change of landscape is the largest single gain of this round, and it is an old one: `tests/visual/tour-lands.ts` drives forest, mountain, forest, mountain, forest and counts.
 
@@ -275,4 +294,49 @@ The memory that stayed behind with every change of landscape is the largest sing
 | Third time in the forest | 446 MB | 172 MB |
 
 (Before with the mountain in between, now with the pass, because the old game has no pass.)
+
+### What it costs
+
+- **Download:** Japan and Greece bring about 40 MB of their own, the Swedish winter 13 MB and what it shares with the mountains. The whole game in `dist` has grown from 260 to 370 MB.
+- **Loading:** places for houses and shrines are searched for on the ground, 45 to 110 ms per stage.
+- **Main memory** grows by the numbers of each stage visited, about 7 MB, and stays there: they are not fetched twice.
+
+### Grade
+
+**Efficiency**
+
+| Area | Points | Given | What is missing |
+|---|---|---|---|
+| Cost of a picture against the forest | 25 | 25 | |
+| Old stages not heavier | 15 | 15 | |
+| Memory of the graphics card | 15 | 14.5 | Pictures of walls and rock stay once the mountain has been driven |
+| Main memory | 15 | 15 | |
+| Processor | 10 | 9.5 | |
+| Download | 15 | 12.5 | 40 MB for a new land |
+| Evenness | 5 | 4.5 | |
+| **Sum** | **100** | **96** | |
+
+**The three roads and the three cars**, against the standard of the game itself, not against photographs:
+
+| Area | Points | Given | What is missing |
+|---|---|---|---|
+| Roads to drive: layout, surface, rhythm | 25 | 24 | Only the simulated driver has driven them |
+| Likeness to the places | 25 | 23.5 | Old cedar woods in Japan; bedrock in the Greek road |
+| Picture beside the old stages | 20 | 19 | Broad crowns at middle distance are flatter than the firs |
+| Cars: look, sound, character | 15 | 14.5 | All four wheels are equally wide |
+| No faults, tests | 15 | 14 | Not seen on a real graphics card |
+| **Sum** | **100** | **95** | |
+
+This is the judgement of the one who did the work. A stricter one came from other runs of the same AI, which saw only pictures and photographs and knew nothing of each other. Theirs is a scale on which the old stages do not
+reach 95 either:
+
+| Round | Kazemori | Xerolithia | Midvinter | Old forest | Old mountain |
+|---|---|---|---|---|---|
+| 1 | 53 | 45 | 56 | | |
+| 2 | 58 | 55 | 56 | 68 | |
+| 3 | 60 | 57 | 55 | 66 | 61 |
+| 4 | 66 | 61 | 65 | 66 | 55 |
+| 5 | 70 | 66 | 69 | 70 | 58 |
+
+What the fifth found missing (dust, loose stones, tufts like litter) was mended afterwards and not graded again.
 
