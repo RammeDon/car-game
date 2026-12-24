@@ -1,5 +1,6 @@
 """Draws the livery atlas: RGB colour, alpha = paint (255) or vinyl (64). Own design, invented sponsors."""
-import os, sys, math, numpy as np
+import os, sys, math, numpy as np; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import crew, crewstyle
 from PIL import Image, ImageDraw, ImageFont
 F = '.cache/fonts/'; W = 4096; M = 850; SS = 1
 BLUE, DEEP, CYAN, YEL, WHITE, RED, BLACK = (11, 38, 106), (5, 20, 72), (38, 132, 226), (232, 226, 30), (236, 238, 240), (206, 26, 28), (14, 14, 16)
@@ -43,4 +44,4 @@ for g in (1, -1):
 d.rectangle((rx(.92), fz(.47), rx(-.92), fz(.10)), fill=YEL); v.rectangle((rx(.92), fz(.47), rx(-.92), fz(.10)), fill=0); d.rectangle((rx(.92), fz(.495), rx(-.92), fz(.47)), fill=CYAN); text(rx(0), fz(.425), 'BOREAL OIL', XB, 50, DEEP, stretch=1.7); text(rx(0), fz(.865), 'KORPILA', SB, 46, WHITE, stretch=1.7)
 # Plates and spare patches
 px = lambda u: u * W; py = lambda t: (1 - t) * W; d.rectangle((px(.78), py(.056), px(.99), py(.030)), fill=WHITE); v.rectangle((px(.78), py(.056), px(.99), py(.030)), fill=0); text(px(.885), py(.043), 'SKG  017', SB, 100, BLACK, stretch=1.9)
-out = sys.argv[1]; vin2 = vin.point(lambda a: 64 + a * 191 // 255); r = im.copy(); r.putalpha(vin2); r.save(out, quality=94, method=4, exact=True); im.save('.cache/livery.png'); print('livery', os.path.getsize(out) // 1024, 'KB')
+out = sys.argv[1]; vin2 = vin.point(lambda a: 64 + a * 191 // 255); r = im.copy(); r.putalpha(vin2); crew.paint(r, crewstyle.ATLAS['17'], **crewstyle.CREW['17']); r.save(out, quality=94, method=4, exact=True); im.save('.cache/livery.png'); print('livery', os.path.getsize(out) // 1024, 'KB')

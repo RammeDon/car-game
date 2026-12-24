@@ -243,7 +243,7 @@ def things():
 
 CAR = {}
 def car_parts():
-    old = set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=ROOT + f'/public/assets/car/{WHICH}.glb'); new = [o for o in bpy.data.objects if o not in old]
+    old = set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=ROOT + f'/.cache/car/{WHICH}.glb'); new = [o for o in bpy.data.objects if o not in old]
     for o in new:
         if o.type == 'MESH': w = o.matrix_world.copy(); o.parent = None; o.matrix_world = w; CAR[o.name] = o
     for o in new:
