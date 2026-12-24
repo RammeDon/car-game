@@ -103,3 +103,5 @@ body.driving .song{bottom:auto;top:9.5rem}
 .wipe{position:fixed;inset:0;pointer-events:none;z-index:4;opacity:0;background:linear-gradient(90deg,transparent 49.3%,color-mix(in srgb,var(--neon) 35%,transparent) 49.6%,#fff 50%,color-mix(in srgb,var(--neon) 35%,transparent) 50.4%,transparent 50.7%)}.wipe.go{animation:wipe .30s cubic-bezier(.45,.05,.35,1)}@keyframes wipe{from{opacity:.9;transform:translateX(-52%)}80%{opacity:.7}to{opacity:0;transform:translateX(52%)}}
 @media(max-aspect-ratio:4/3){.split,.two,.load,.choose{grid-template-columns:minmax(0,1fr)}.spec,.songs,.plan{width:100%}.map{display:none}}
 @media(prefers-reduced-motion:reduce){.ui *,.ui *::before,.wipe,.song,.song *{animation-duration:.01s!important;animation-delay:0s!important;transition-duration:.01s!important}}
+
+.row.more u{color:var(--soft)}.row.more:hover u,.row.more.sel u{color:var(--ink)}.looks .say{min-height:5.4rem;margin-top:.2rem!important}.meter{color:var(--soft);font-size:1.45rem}.meter b{color:var(--ink);font-weight:500}

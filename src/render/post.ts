@@ -62,6 +62,8 @@ export class Post {
     const sum = Fn(() => { const s = vec3(0).toVar(); for (const [l, w] of [[1, 0.42], [2, 0.42], [3, 0.42], [4, 0.44], [5, 0.44], [6, 0.40], [7, 0.36]]) s.addAssign(bell(l).mul(w * 0.16)); return vec4(s, 1); })(); return { haze: beam ? half : null, glow: rtt(sum, null, null, { resolutionScale: 0.25, depthBuffer: false } as never) };
   }
   /** Sunbeams: walk along each view ray and add up the haze that direct sun reaches. */
+  /** Without sunbeams. */
+  noShafts(): void { if (!this.debug) { this.pipeline.outputNode = this.compose(null) as never; this.pipeline.needsUpdate = true; } }
   enableShafts(shadows: StageShadowNode, webgl: boolean): void {
     if (this.debug) return; const steps = 14, reach = 64;
     const beam = Fn(() => {

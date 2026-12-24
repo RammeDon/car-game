@@ -139,6 +139,7 @@ export class Vegetation {
   /** Take a broken tree out of all pictures. Returns its place in the tree list, or -1. */
   fell(id: number): number { const s = this.spots.get(id); if (!s || this.down.has(id)) return -1; this.down.add(id); this.stale = true; for (const [c, i] of s.at) c.hide(i, 0); return s.i; }
   regrow(): void { this.stale = true; for (const id of this.down) { const s = this.spots.get(id)!; for (const [c, i] of s.at) c.hide(i, W.scatter.trees[s.i * STRIDE + 3]); } this.down.clear(); }
+  /** Pick everything afresh. */ again(): void { this.stale = true; }
   set warm(on: boolean) { Herd.warm = on; this.stale = true; }
   async load(): Promise<void> {
     const names = ['trees/bark.jpg', 'trees/fir_twig.webp', 'trees/spruce_twig.webp', 'trees/larch_twig.webp', 'props/fern.jpg', 'props/shrub.jpg', 'props/rock1.jpg', 'props/rock2.jpg', 'props/stump1.jpg', 'props/stump2.jpg', 'props/log1.jpg', 'props/log2.jpg', 'props/branch.jpg'];
