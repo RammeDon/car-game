@@ -8,8 +8,8 @@ def fine_(S): return lambda q, a=4., d=.0004: S.SKIN.fewer(q, a, d, 1.6)
 def loop(w, h, k=.40, n=40): a = np.linspace(0, 2 * math.pi, n + 1); e = lambda v: np.sign(v) * np.abs(v) ** k; return np.stack([e(np.cos(a)) * w, e(np.sin(a)) * h], 1)     # box with round corners, half width and half height
 
 # ---- From the skin to the bodywork ----
-def shellwork(S, A, holes, takes, panes, band, step=.0112, fine=(), fuel=True, cowl_skip=('bonnet',), quiet=()):
-    """holes: (name, outline, how its edge is folded in); takes: (name, outline) of the panels; panes: name -> (outline, border); band(p, u): below 0 in the sun strip.
+def shellwork(S, A, holes, takes, panes, band, step=.0112, fine=(), fuel=True, cowl_skip=('bonnet',), quiet=(), angle=5., light=1.3):
+    """holes: (name, outline, how its edge is folded in); takes: (name, outline) of the panels; panes: name -> (outline, border); band(p, u): below 0 in the sun strip; angle, light: how much the skin may be thinned, see skin.fewer.
     Adds body, glass and sun strip. Returns the shop, the holes (thinned), dark parts and black borders."""
     W = Shop(S, step, fine=fine); f3 = fine_(S)
     for i in (0, 1): W.cut('arch', S.f_arch(i), False)
@@ -18,7 +18,7 @@ def shellwork(S, A, holes, takes, panes, band, step=.0112, fine=(), fuel=True, c
     cowl = W.out_of_all('cowl', S.f_cowl, cowl_skip)
     for k, (f, _) in panes.items(): W.out_of_all(k, f)
     opens = [(f, kw) for _, f, kw in holes if kw] + [(S.f_cowl, dict(along=.005))] + [(f, dict(along=.007)) for f, _ in panes.values()]
-    paint, gloss, ribs = W.finish(opens, [S.f_arch(0), S.f_arch(1)], S.f_fuel if fuel else None, quiet=quiet); add('body', fewer(A.charted(paint), 4, .0003, 1.3, seams=True, line_at=W.line_at), 'paint'); frit, dark = [gloss], [ribs, f3(cowl).offset(-.004).both()]
+    paint, gloss, ribs = W.finish(opens, [S.f_arch(0), S.f_arch(1)], S.f_fuel if fuel else None, angle=angle, dev=.00016 * angle, quiet=quiet); add('body', fewer(A.charted(paint), angle - 1, .0003, light, seams=True, line_at=W.line_at), 'paint'); frit, dark = [gloss], [ribs, f3(cowl).offset(-.004).both()]
     for k, (f, wd) in panes.items():
         c, b = W.glass(k, f, wd); frit.append(b.both())
         if k == 'wind': s, c = c.split(band); add('sunstrip', A.on(s.offset(.0006).both(), 'top'), 'paint'); add('sunstrip_in', s.offset(-.004).flip().both(), 'lining')
@@ -38,29 +38,30 @@ def square_lamp(x, y, z, w, h, turn=0., kind='main', k=.34):
     lit = lathe([(0, .0115), (r * .20, .0110), (r * .27, .0090)], 18).rot('z', -90).move(-.012, 0, 0) if kind == 'main' else bar(np.array([[-.010, -w * .62, 0], [-.010, w * .62, 0]]), .010, r * .20, .6, 12, up=(0, 0, 1)); g = np.array([row(q, q, .004 + .010 * (1 - q * q)) for q in (.97, .72, .40, .02)]); gl = grid(g); gl = fix(Soup(gl.P, gl.N * np.sign(gl.N[..., :1].mean()), gl.U))
     if kind != 'main': lit = cat(lit, *[box(-.006, s * w * .62, 0, .012, .010, r * .8, .003, 1) for s in (1, -1)])
     return go(case), go(cat(mir, shade)), go(lit), go(gl)
-def eyes(S, lamps, deep):
+def eyes(S, lamps, deep, k=.34):
     """lamps: (y, z, half width, half height, kind) in the recess `deep` behind the skin; each stands `out` in front of its floor. Returns case, mirror, light, glass and remembers where the light is."""
     C = caster(S); out = [[], [], [], []]
     for y, z, w, h, kind in lamps:
-        p, n = C.front(y, z); a = .85 * math.degrees(math.atan2(n[1], n[0])); x = p[0] - deep * .50; LAMPS.append((x + .03, y, z))
-        for o, q in zip(out, square_lamp(x, y, z, w, h, a, kind)): o.append(q)
+        p, n = C.front(y, z); a = .85 * math.degrees(math.atan2(n[1], n[0])); x = p[0] - deep * .64; LAMPS.append((x + .03, y, z))
+        for o, q in zip(out, square_lamp(x, y, z, w, h, a, kind, k)): o.append(q)
     return [cat(*o) for o in out]
 def tail_bars(S, a, bars, z, amber, clear, sink=.034, bz=None):
     """Three upright bars of light in a dark recess: every bar a red frame that glows with the lamps, in it the brighter core of the brake. The cores stand less than 5 cm apart, so that the game takes each side for one lamp. bars: (from, to) counted along the skin from the middle of the tail; z: lower and upper end; amber, clear: (from, to, low, high)."""
-    f = fine_(S); bz = bz or S.bz; b = halved(a, 1); s = lambda q0, q1, z0, z1, g=0.: (lambda p, u: poly_sdf(bz(p, u), [(q0 - g, z0 - g), (q1 + g, z0 - g), (q1 + g, z1 + g), (q0 - g, z1 + g)], .010 + max(g, 0))); at = lambda q0, q1, z0, z1, g, d, h: raised(b, s(q0, q1, z0, z1, g), d, h)
+    f = fine_(S); bz = bz or S.bz; b = halved(a, 2); s = lambda q0, q1, z0, z1, g=0.: (lambda p, u: poly_sdf(bz(p, u), [(q0 - g, z0 - g), (q1 + g, z0 - g), (q1 + g, z1 + g), (q0 - g, z1 + g)], .010 + max(g, 0))); at = lambda q0, q1, z0, z1, g, d, h: raised(b, s(q0, q1, z0, z1, g), d, h)
     cup, tl, br, am, cl, red = [], [], [], [], [], []
     for q0, q1 in bars: cup.append(at(q0, q1, *z, .0065, .0165, sink - .0165)); tl.append(at(q0, q1, *z, 0, .0125, .006)); br.append(at(q0, q1, *z, -.0100, .0075, .008)); red.append(b.split(s(q0, q1, *z, .0062))[0])
     for l, o in ((amber, am), (clear, cl)): cup.append(at(*l, .0055, .0165, sink - .0165)); o.append(at(*l, 0, .0105, .010))
     lens = cat(*[fewer(q, 4, .0003, 1.6) for q in red]).offset(-.0050); return dict(chrome=cat(*cup), tail=cat(*tl), brake=cat(*br), amber=cat(*am), clear=cat(*cl), lens=cat(lens, wall(lens.edges(), along=.012)))
 
 # ---- What breathes on the bonnet, or on the roof ----
-def scoop(C, x0, x1, y, w, h, rake=.5, n=(20, 25), lip=.007, deep=.16, square=6., flat=.12, dark=(.10, .008)):
-    """Air intake that opens forward at x0 and runs out into the skin at x1. y: its middle; w(t), h(t): half width and height, t from 0 at the mouth to 1 at the end. Returns the painted shell and its dark inside."""
+def scoop(C, x0, x1, y, w, h, rake=.5, n=(20, 25), lip=.007, deep=.16, square=6., flat=.12, side=False):
+    """Air intake that opens forward at x0 and runs out into the skin at x1. y: its middle; w(t), h(t): half width and height, t from 0 at the mouth to 1 at the end. side: on the left flank instead of on top, y is then its height above the road. Returns the painted shell and its dark inside."""
+    a, b = (2, 1) if side else (1, 2); cast = (lambda x, q: C.side(x, q)[0]) if side else (lambda x, q: C.top(x, q)[0] * [1, np.sign(q) or 1, 1]); out = np.eye(3)[b]     # a: axis across the scoop, b: axis it stands out along
     t = np.linspace(0, 1, n[0]) ** 1.25; v = np.linspace(-1, 1, n[1]); v = np.sign(v) * (1 - (1 - np.abs(v)) ** 1.6); T, V = np.meshgrid(t, v, indexing='ij'); W, H = w(T), h(T); Y = y + V * W; up = np.clip(1 - np.abs(V) ** square, 0, 1) ** .62 * H * (1 - flat * V ** 2); X = x0 + (x1 - x0) * T - rake * up * (1 - T) ** 3
-    B = np.array([[C.top(a, b)[0] * [1, np.sign(b) or 1, 1] for a, b in zip(r, s)] for r, s in zip(X, Y)]); P = B.copy(); P[..., 2] += up - .0012; g = grid(P); g = fix_up(g); f = P[0]; mid = np.array([0, y, B[0, :, 2].mean()]); k = (1 - lip / max(float(W[0, 0]), .01)); inn = f + [-.004, 0, -.0]; inn[:, 1] = y + (f[:, 1] - y) * k; inn[:, 2] = np.maximum(f[:, 2] - lip, B[0, :, 2] + .0015)
-    ring_ = fix(grid(np.stack([f, inn], 0), np.tile([1., 0, .15], (2, n[1], 1)))); q = [inn]
-    for i in range(1, 5): j = min(n[0] - 1, int(np.searchsorted(-X[:, n[1] // 2], -(X[0, n[1] // 2] - deep * i / 4)))); a = inn.copy(); a[:, 0] = X[j, n[1] // 2]; a[:, 2] = np.minimum(inn[:, 2] - .002 * i, np.maximum(P[j, :, 2] - .004, B[j, :, 2] + .001)); q.append(a)
-    r = grid(np.array(q)); back_ = q[-1]; fl = back_.copy(); fl[:, 2] = np.minimum(B[-1 if deep > abs(x1 - x0) else j, :, 2], back_[:, 2]) - .002; bk = fix(grid(np.stack([back_, fl], 0), np.tile([1., 0, 0], (2, n[1], 1)))); return cat(fewer(g, 4, .0004, 1.6), ring_), cat(r, r.flip(), bk)
+    B = np.array([[cast(p, q) for p, q in zip(r, s)] for r, s in zip(X, Y)]); P = B.copy(); P[..., b] += up - .0012; turn = lambda s: fix(Soup(s.P, s.N * np.sign(s.N[..., b:b + 1] + 1e-9), s.U)); g = turn(grid(P)); f = P[0]; k = (1 - lip / max(float(W[0, 0]), .01)); inn = f + [-.004, 0, -.0]; inn[:, a] = y + (f[:, a] - y) * k; inn[:, b] = np.maximum(f[:, b] - lip, B[0, :, b] + .0015)
+    ring_ = fix(grid(np.stack([f, inn], 0), np.tile([1., 0, 0] + .15 * out, (2, n[1], 1)))); q = [inn]
+    for i in range(1, 5): j = min(n[0] - 1, int(np.searchsorted(-X[:, n[1] // 2], -(X[0, n[1] // 2] - deep * i / 4)))); c = inn.copy(); c[:, 0] = X[j, n[1] // 2]; c[:, b] = np.minimum(inn[:, b] - .002 * i, np.maximum(P[j, :, b] - .004, B[j, :, b] + .001)); q.append(c)
+    r = grid(np.array(q)); end = q[-1]; fl = end.copy(); fl[:, b] = np.minimum(B[-1 if deep > abs(x1 - x0) else j, :, b], end[:, b]) - .002; bk = fix(grid(np.stack([end, fl], 0), np.tile([1., 0, 0], (2, n[1], 1)))); return cat(fewer(g, 4, .0004, 1.6), ring_), cat(r, r.flip(), bk)
 def bars_in(C, x, y, half, high, n, thick=.0035, deep=.022, lift=.004): return [box(x, y + v, float(C.top(x, max(abs(y + v), .004))[0][2]) + high / 2 + lift - .006, deep, thick, high, .0012, 1) for v in np.linspace(-half, half, n + 2)[1:-1]]     # small uprights in the mouth of a scoop
 def louvres(S, y0, y1, xa, xb, n, wide=.034, up=.0085):
     """Blades in an outlet of the bonnet. y0(x), y1(x): its edges."""

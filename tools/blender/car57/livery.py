@@ -12,12 +12,12 @@ NIGHT = (17, 17, 19); BONE = (228, 222, 206); L = Livery(S, A, NIGHT); lay = L.l
 CREW = dict(number='57', driver=dict(name='W. TOLLIVER', style='arrow', colors=(NIGHT, AMBER, BONE, AMBER), ink=BONE, band=AMBER, bandink=NIGHT, strip=NIGHT, stripink=AMBER, skin=(206, 156, 126), iris=(70, 84, 72)), codriver=dict(name='D. MABRY', style='bars', colors=(BONE, NIGHT, AMBER, AMBER), ink=NIGHT, chinink=NIGHT, band=AMBER, bandink=NIGHT, skin=(132, 88, 62), iris=(44, 28, 20), down=1.))
 def track(i, n=9):
     """One print of the snake: a long slanting stroke with a hook at its lower end. i counts from the front wheel to the tail."""
-    f = i / (n - 1); x = .880 - 3.02 * f; l = .30 + .34 * f; z0, z1 = .372 + .050 * f, .640 + .290 * f ** 1.2; w = .016 + .022 * f; t = np.linspace(0, 1, 9)
+    f = i / (n - 1); x = .880 - 3.02 * f; l = min(.30 + .34 * f, x + 2.27); z0, z1 = .372 + .050 * f, .640 + .290 * f ** 1.2; w = .016 + .022 * f; t = np.linspace(0, 1, 9)
     hook = [(x + .055 + .02 * f, z0 + .062), (x + .066 + .02 * f, z0 + .028), (x + .040, z0 + .004), (x, z0)]; run = [(x - l * a, z0 + (z1 - z0) * a ** 1.35) for a in t[1:]]; return hook + run, np.r_[.25 * w, .6 * w, .9 * w, w, w * (1 - t[1:] ** 2.2 * .96)]
 for k in ('left', 'right', 'top', 'front', 'rear'):
     area, (x, y, z) = L.region(k)
     if k in ('left', 'right'):
-        for i in range(9): p, w = track(i); lay(area, stroke(x, z, p, w), AMBER)
+        for i in range(8): p, w = track(i); lay(area, stroke(x, z, p, w), AMBER)
         lay(area, hi(z - (S.sill(x) + .010), np.abs(x) - .80), AMBER); lay(area, hi(z - .250, .86 - x), AMBER); lay(area, hi(slab(z, .262, .268), 1.70 - x), BONE)
     if k == 'top': # the raised middle of the bonnet, a thin line beside it, the rear end of the lid
         e = S.ridge(x); on = hi(.90 - x, .55 - z); lay(area, hi(y - e + .006, on), AMBER); lay(area, hi(slab(y - e, .006, .014), on), BONE)
@@ -37,10 +37,10 @@ for q in (1, -1): L.emblem(*xy(.046, .330 * q), 27, BONE, rot=90, flip=True); T(
 b = L.at('blade', -2.215, 0, 0); L.text(*b, 'GRUS SERIEN', XB, 104, NIGHT, rot=-90, flip=True, track=3, stretch=.62)
 for q in (1, -1): L.text(*L.at('blade', -2.200, .555 * q, 0), 'BOREAL OIL', BB, 96, AMBER, rot=-90, flip=True, track=3, stretch=.72)
 fr = lambda y, z: L.at('front', 0, y, z); rr = lambda y, z: L.at('rear', 0, y, z); sq = lambda q: 1 / q
-L.text(*rr(-.470, .540), 'KORPILA', BB, 58, BONE, stretch=sq(A.sqr)); L.text(*rr(.470, .540), 'VINTERSOL', SB, 38, BONE, stretch=sq(A.sqr)); L.text(*rr(0, .455), 'BETHEL FORGE, OHIO', SB, 22, AMBER, stretch=sq(A.sqr), track=3); L.text(*rr(-.30, .706), 'HJULSPOR', SB, 26, BONE, stretch=sq(A.sqr), track=2); L.text(*rr(.30, .706), 'GRUSKRAFT', SB, 26, BONE, stretch=sq(A.sqr), track=2)
+L.text(*rr(-.470, .540), 'KORPILA', BB, 58, BONE, stretch=sq(A.sqr)); L.text(*rr(.470, .540), 'VINTERSOL', SB, 38, BONE, stretch=sq(A.sqr)); L.text(*rr(0, .446), 'BETHEL FORGE, OHIO', SB, 22, AMBER, stretch=sq(A.sqr), track=3); L.text(*rr(-.30, .706), 'HJULSPOR', SB, 26, BONE, stretch=sq(A.sqr), track=2); L.text(*rr(.30, .706), 'GRUSKRAFT', SB, 26, BONE, stretch=sq(A.sqr), track=2)
 for q in (1, -1): L.text(*fr(.350 * q, .434), 'KORPILA' if q > 0 else 'ÅSKA', SB, 30, BONE, stretch=sq(A.sqf), track=2)
 L.plates(PLATE_UV, 'BTF  057'); D = DIALS
-L.dial(D['oil'], 0, 100, 50, 10, 'OIL PSI', (0, 18), mark=BONE); L.dial(D['water'], 100, 260, 80, 20, 'WATER F', (225, 260), mark=BONE); L.dial(D['fuel'], 0, 4, 2, .5, 'FUEL', (0, .7), lambda v: {0: 'E', 2: '1/2', 4: 'F'}[int(v)], mark=BONE); L.dial(D['volt'], 8, 18, 5, 1, 'VOLTS', (15.5, 18), mark=BONE)
+L.dial(D['oil'], 0, 100, 50, 10, 'OIL', (0, 18), mark=BONE); L.dial(D['water'], 100, 260, 80, 20, 'H2O', (225, 260), mark=BONE); L.dial(D['fuel'], 0, 4, 2, .5, 'FUEL', (0, .7), lambda v: {0: 'E', 2: '1/2', 4: 'F'}[int(v)], mark=BONE); L.dial(D['volt'], 8, 18, 5, 1, 'VOLT', (15.5, 18), mark=BONE)
 for p, c in ((BASE, NIGHT), (SIGNAL, AMBER), (DARK, NIGHT), (THIRD, BONE)): u, v = p([0], 0, 0)[0]; L.flat((u, v), c)
 w_ = L.near_wheels; L.chips(57, [('front', 420, lambda x, y, z: .5 * (z < .50) + .2)] + [(k, 520, lambda x, y, z: .8 * w_(x, z) + .5 * (z < .32) + .25 * (x > 1.9)) for k in ('left', 'right')] + [('top', 170, lambda x, y, z: 1. * (x > 1.75))])
 L.finish(S.ATLAS, CREW)

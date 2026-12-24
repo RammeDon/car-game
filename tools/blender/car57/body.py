@@ -21,7 +21,7 @@ def build():
     for z in np.linspace(.480, .640, 5): q, _ = h['gill'].split(lambda p, u: np.abs(p[:, 2] - z) - .0042); q = q.offset(-.006); gl += [q, wall(q.edges(), along=.014)] if len(q) else []
     add('gill_vanes', cat(*gl).both(), 'black_gloss')
     # ---- Nose: one dark recess from wing to wing, two sealed lamps deep in each half ----
-    f = fine(h['band'], 4); nose = [q.both() for q in sunk(f, DEEP)]; case, mir, lit, gls = eyes(S, [(.440, .531, .090, .0400, 'main'), (.650, .549, .082, .0370, 'dip')], DEEP); am = raised(h['band'], lambda p, u: poly_sdf(S.lz(p, u), [(.876, .576), (.990, .622), (1.000, .598), (.886, .546)], .006), .018, .030)
+    f = fine(h['band'], 4); nose = [q.both() for q in sunk(f, DEEP)]; case, mir, lit, gls = eyes(S, [(.440, .531, .090, .0400, 'main'), (.650, .549, .082, .0370, 'dip')], DEEP); am = raised(h['band'], lambda p, u: poly_sdf(S.lz(p, u), [(.870, .574), (.985, .620), (1.000, .596), (.884, .544)], .002), .018, .030)
     add('head_house', cat(*nose, case.both()), 'lamp_black'); add('nose_bars', cat(*[blade(S, z, .075, .330, .040) for z in (.500, .531, .562)]).both(), 'black_gloss'); add('head_reflector', mir.both(), 'chrome'); add('head_bulb', lit.both(), 'emit_head'); add('head_lens', gls.both(), 'lens'); add('head_indicator', am.both(), 'lens_orange')
     add('mesh_low', mesh(((0, .268), (0, .394), (.505, .394), (.528, .362), (.455, .268)), lambda y: float(C.front(max(abs(y), .004), .33)[0][0]) - .062, .032), 'black_plastic'); a, b = radiator(2.180, .235, .420, .470, 7, 44); add('cooler', a, 'steel'); add('cooler_fins', b, 'lamp_black')
     # Round driving lamps in the outer ducts

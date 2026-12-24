@@ -148,7 +148,11 @@ def from_glb(f):
         for p in J['meshes'][q['mesh']]['primitives']: a = p['attributes']; i = get(p['indices']).ravel(); ax = lambda X: np.stack([X[:, 2], X[:, 0], X[:, 1]], 1)[i].reshape(-1, 3, 3).astype(float); uv = get(a['TEXCOORD_0'])[i].reshape(-1, 3, 2).astype(float) if 'TEXCOORD_0' in a else np.zeros((len(i) // 3, 3, 2)); uv[..., 1] = 1 - uv[..., 1]; out[q['name']] = (NS(P=ax(get(a['POSITION'])), N=ax(get(a['NORMAL'])), U=uv), J['materials'][p['material']]['name'])
     return out
 
+def seated(J):
+    """Views out of the driver's eyes, from the measurements of the car."""
+    y, z, x = J['eye']; return {'eye': ((x, y, z), (x + 1.6, y - .11, z - .25), 17), 'dial': ((x - .02, y, z - .06), (x + .66, y - .20, z - .27), 28), 'doorin': ((x, y, z), (x + .71, y + .43, z - .37), 24), 'head2': ((x, y, z), (x + .33, y - .27, z + .165), 24), 'wide': ((x - .50, 0, z + .04), (x + .70, 0, z - .28), 20), 'mirrorL': ((x, y, z), (x + .75, .93, z - .10), 45)}
+
 if __name__ == '__main__':
     import json; a = sys.argv[1:]; o = dict(x.split('=') for x in a if '=' in x); glb, livery, js, out, *views = [x for x in a if '=' not in x]
-    parts = from_glb(glb); [parts.pop(k) for h in ((o.get('hide', '') + (',' + HEAD if 'eyes' in o else '')).split(',')) for k in list(parts) if h and k.startswith(h)]
+    VIEWS.update(seated(json.load(open(js)))); parts = from_glb(glb); [parts.pop(k) for h in ((o.get('hide', '') + (',' + HEAD if 'eyes' in o else '')).split(',')) for k in list(parts) if h and k.startswith(h)]
     shots(parts, out, views, livery, json.load(open(js)), tuple(int(v) for v in o.get('size', '960x540').split('x')), cull='cull' in o, sheet=int(o.get('cols', 0)), mesh='mesh' in o, lock=float(o.get('lock', 0)), bump=float(o.get('bump', 0)))

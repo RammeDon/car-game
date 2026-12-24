@@ -32,7 +32,7 @@ class Atlas:
     def charted(s, q):
         """Lay a painted surface out on the atlas. It is cut exactly where the view changes, so graphics have clean edges."""
         out = []; W = lambda n, p: (np.abs(n[..., 1]) * 1.12 * ~((p[..., 0] > .95) & (np.abs(p[..., 1]) < .5) & (p[..., 2] > .55) & (n[..., 2] > .2)),     # the fold in the bonnet stays with the bonnet
-                                np.abs(n[..., 2]), np.abs(n[..., 0]) * 1.02 * (np.abs(p[..., 0]) > s.ends))
+                                np.abs(n[..., 2]), np.abs(n[..., 0]) * 1.02 * (np.abs(p[..., 0]) > s.ends) * (n[..., 0] * p[..., 0] > 0))     # the edge of an arch that looks the other way stays with the side
         def part(q, g): d = g(q.N, q.P); return Soup(q.P, q.N, np.stack([d, d * 0], -1)).split(lambda p, u: u[:, 0])
         side, rest = part(q, lambda n, p: np.maximum(W(n, p)[1], W(n, p)[2]) - W(n, p)[0]); top, end = part(rest, lambda n, p: W(n, p)[2] - W(n, p)[1])
         for t, a, b, ax in ((side, 'left', 'right', 1), (top, 'top', 'top', 2), (end, 'front', 'rear', 0)):
