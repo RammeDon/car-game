@@ -27,13 +27,15 @@ export class Bones {
 /** The player's car. There is one for the whole game; another model only brings other points, paint and numbers. */
 export class CarModel {
   readonly root = new THREE.Group(); readonly body = new THREE.Group(); private values = new CarValues(); private skin = new CarSkin(this.values); private bones = new Bones(this.values); private meshes: Record<'front' | 'both' | 'glass' | 'shadow', THREE.Mesh>;
-  private set: CarSet | null = null; private gauge = this.values.canvas.getContext('2d')!; private gaugeClock = 0; private steerShown = 0; private inside = false; private fresh = true;
+  private set: CarSet | null = null; private gauge = this.values.canvas.getContext('2d')!; private gaugeClock = 0; private steerShown = 0; private inside = false; private fresh = true; private none = new THREE.BufferGeometry(); private spare: THREE.Mesh;
   constructor() {
     const mesh = (m: THREE.Material, name: string): THREE.Mesh => { const o = new THREE.Mesh(new THREE.BufferGeometry(), m); o.name = name; o.frustumCulled = false; o.receiveShadow = true; this.body.add(o); return o; }; this.root.add(this.body);
-    this.meshes = { front: mesh(this.skin.front, 'car'), both: mesh(this.skin.both, 'car, both sides'), glass: mesh(this.skin.glass, 'glass'), shadow: mesh(this.skin.shadow, 'car shadow') }; this.meshes.glass.renderOrder = 5; const s = this.meshes.shadow; s.castShadow = true; s.receiveShadow = false; s.layers.set(LAYER_CAR); this.root.visible = false;
+    this.meshes = { front: mesh(this.skin.front, 'car'), both: mesh(this.skin.both, 'car, both sides'), glass: mesh(this.skin.glass, 'glass'), shadow: mesh(this.skin.shadow, 'car shadow') }; this.spare = mesh(this.skin.front, 'next car'); this.spare.visible = false; this.meshes.glass.renderOrder = 5; this.meshes.front.renderOrder = this.meshes.both.renderOrder = -1; /* nearest to the camera, so it hides road and trees before they are shaded */ const s = this.meshes.shadow; s.castShadow = true; s.receiveShadow = false; s.layers.set(LAYER_CAR); this.root.visible = false;
   }
   get shape(): CarShape { return this.set!.shape; } get id(): string { return this.set?.id ?? ''; }
   /** Centres of the rear lamps, in the space of `body`. */ get tailLamps(): THREE.Vector3[] { return this.set!.pack.lamps.map(l => new THREE.Vector3(...l)); }
+  /** Brings the points of the next car onto the graphics card, one part per picture, while the present one is still shown. */
+  async ready(s: CarSet, next: () => Promise<void>): Promise<void> { const o = this.spare; for (const k of ['front', 'both', 'glass', 'shadow'] as const) { s[k].setDrawRange(0, 0); o.geometry = s[k]; o.visible = true; await next(); await next(); s[k].setDrawRange(0, Infinity); } o.visible = false; o.geometry = this.none; }
   /** Another model from now on. The one before goes back to the store by its owner. */
   put(s: CarSet, p: VehicleParams): void {
     this.set = s; for (const k of ['front', 'both', 'glass', 'shadow'] as const) this.meshes[k].geometry = s[k]; this.values.wear(s.pack, s.shape, s.livery); this.fresh = true; this.root.visible = true; this.fit(p); this.bones.hide(BONE.body, false); this.bones.hide(BONE.head, this.inside);

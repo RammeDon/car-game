@@ -39,6 +39,8 @@ function raster(stage: Stage, r0: number, r1: number): void {
       }
       // Where the forest was felled, grass has taken over
       const open = 1 - sst(0.28, 0.72, forestDensity(x, z) + 0.16 * vnoise(x / 9, z / 9, 63)); grass = Math.max(grass, 0.10 + 0.74 * open);
+      // Side roads use the first channel, where the stage itself has its wheel lines: it lies under the road strip there
+      if (done && p.dist - stage.at(stage.w, p.s) / 2 > 0.15) { const g = stage.gravel(x, z); packed = g; grass *= 1 - 0.85 * g; }
       S[k] = packed * 255; S[k + 1] = road * 255; S[k + 2] = mud * 255; S[k + 3] = Math.min(1, grass) * 255;
     }
   }

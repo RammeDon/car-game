@@ -1,17 +1,19 @@
-"""Builds number 6, bakes ambient occlusion into vertex colours and writes public/assets/car/car6.glb and car6.json. Run from the root of
+"""Builds number 6, bakes ambient occlusion into vertex colours and writes .cache/car/car6.glb (then tools/car/pack.ts) and public/assets/car/car6.json. Run from the root of
 the repository: python tools/blender/car6/export.py . The livery is drawn by livery.py."""
-import json, os, struct, sys, time
+import json, os, sys, time
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [HERE, os.path.dirname(HERE)]
 import bpy, numpy as np
 bpy.ops.wm.read_factory_settings(use_empty=True); t = time.time()
 from carlib import OBJ
+from glb import slim
 import body, parts, interior
 import shape as S
+from crewstyle import SUIT
 parts.place = lambda: None; interior.preview = lambda: None
 body.build(); parts.build(); interior.build(); print('build %.0fs' % (time.time() - t))
-OUT = sys.argv[1] if len(sys.argv) > 1 else 'public/assets/car'
+OUT = sys.argv[1] if len(sys.argv) > 1 else 'public/assets/car'; RAW = sys.argv[1] if len(sys.argv) > 1 else '.cache/car'
 HUB = list(parts.HUB); LOOSE = ['steer_rim', 'steer_mark', 'steer_hub', 'steer_buttons', 'arm_upper', 'arm_fore', 'glove']
-CLEAR = [k for k in OBJ if k.startswith('glass') or 'lens' in k or k in ('pod_glass', 'tail_amber')]; sc = bpy.context.scene
+CLEAR = [k for k in OBJ if k.startswith(('glass', 'visor')) or 'lens' in k or k in ('pod_glass', 'tail_amber')]; sc = bpy.context.scene
 for o in OBJ.values(): o.data.validate()   # drops doubled triangles
 for k, o in OBJ.items(): a = o.data.color_attributes.new('Color', 'FLOAT_COLOR', 'POINT'); a.data.foreach_set('color', np.ones(len(o.data.vertices) * 4, 'f')); o.data.color_attributes.active_color = a
 sc.render.engine = 'CYCLES'; sc.cycles.samples = 32; sc.cycles.use_denoising = False; sc.render.threads_mode = 'FIXED'; sc.render.threads = 2; w = bpy.data.worlds.new('w'); sc.world = w; w.light_settings.distance = .9; sc.render.bake.target = 'VERTEX_COLORS'
@@ -26,17 +28,8 @@ def bake(names, hide):
 shell = [k for k in OBJ if k not in HUB + LOOSE + CLEAR]; bake(shell, set(HUB + LOOSE + CLEAR)); g.hide_render = True; bake([k for k in HUB if k != 'disc_holes'], set(OBJ) - set(HUB)); print('ao %.0fs' % (time.time() - t))
 for k, o in OBJ.items():
     c = np.empty(len(o.data.vertices) * 4, 'f'); o.data.color_attributes['Color'].data.foreach_get('color', c); c = c.reshape(-1, 4); ao = np.clip(c[:, :1], 0, 1) ** .9; ao = .12 + .88 * ao; o.data.color_attributes['Color'].data.foreach_set('color', np.concatenate([ao, ao, ao, np.ones_like(ao)], 1).astype('f').ravel()); o.hide_render = False
-bpy.data.objects.remove(g); bpy.ops.object.select_all(action='SELECT'); os.makedirs(OUT, exist_ok=True); f = OUT + '/car6.glb'
+body.EX.soot(OBJ); bpy.data.objects.remove(g); bpy.ops.object.select_all(action='SELECT'); os.makedirs(OUT, exist_ok=True); os.makedirs(RAW, exist_ok=True); f = RAW + '/car6.glb'
 bpy.ops.export_scene.gltf(filepath=f, use_selection=True, export_vertex_color='ACTIVE', export_image_format='NONE', export_materials='EXPORT', export_yup=True)
-def slim(f):
-    """Store the baked light with 8 instead of 16 bits per channel; that is all the car needs and saves a megabyte."""
-    d = open(f, 'rb').read(); n = struct.unpack('<I', d[12:16])[0]; j = json.loads(d[20:20 + n]); b = d[28 + n:]; col = {p['attributes']['COLOR_0'] for m in j['meshes'] for p in m['primitives']}; owner = {a['bufferView']: i for i, a in enumerate(j['accessors'])}; out = b''
-    for i, v in enumerate(j['bufferViews']):
-        q = b[v.get('byteOffset', 0):v.get('byteOffset', 0) + v['byteLength']]; a = owner[i]
-        if a in col and j['accessors'][a]['componentType'] == 5123: q = ((np.frombuffer(q, '<u2').astype('u4') + 128) // 257).astype('u1').tobytes(); j['accessors'][a]['componentType'] = 5121
-        out += b'\0' * (-len(out) % 4); v['byteOffset'], v['byteLength'] = len(out), len(q); out += q
-    out += b'\0' * (-len(out) % 4); j['buffers'][0]['byteLength'] = len(out); h = json.dumps(j, separators=(',', ':')).encode(); h += b' ' * (-len(h) % 4)
-    with open(f, 'wb') as g: g.write(struct.pack('<III', 0x46546C67, 2, 28 + len(h) + len(out)) + struct.pack('<II', len(h), 0x4E4F534A) + h + struct.pack('<II', len(out), 0x004E4942) + out)
 slim(f); print('EXPORT %.2f MB, %d triangles, %.0fs' % (os.path.getsize(f) / 1e6, sum(len(o.data.polygons) for o in OBJ.values()), time.time() - t))
 
 # ---- Measurements for the game: X left, Y up, Z forward ----
@@ -48,7 +41,7 @@ lower = pair([np.array(q, float) for q in [(1.72, .66, .20), (-1.60, .66, .24), 
 wz = [v.co for v in OBJ['glass_wind'].data.vertices]
 J = {'id': 'car6', 'wheelbase': round(2 * S.WB, 4), 'trackF': S.TF, 'trackR': S.TR, 'tyreRadius': S.RW, 'tyreWidth': .200, 'length': round(size(1), 3), 'width': round(size(0), 3), 'height': round(float(P[:, 2].max()), 3), 'heightWing': round(wing_top, 3),
      'steering': {'at': [interior.DY, interior.WHEEL[1], interior.WHEEL[0]], 'tilt': interior.WHEEL[2]}, 'shoulder': [.195, .945, -.285], 'eye': [interior.DY, 1.150, -.250], 'bonnetCam': [0, 1.055, 1.20],
-     'tailpipes': [[parts.TAILPIPE[1], parts.TAILPIPE[2], parts.TAILPIPE[0]]], 'headlamps': [game(np.array(body.HEADLAMPS[0]) * [1, s, 1] + [.060, 0, 0]) for s in (1, -1)], 'pods': [game(np.array(p) * [1, s, 1]) for p in parts.PODS for s in (1, -1)],
+     'tailpipes': body.EX.tailpipes(), 'headlamps': [game(np.array(body.HEADLAMPS[0]) * [1, s, 1] + [.060, 0, 0]) for s in (1, -1)], 'pods': [game(np.array(p) * [1, s, 1]) for p in parts.PODS for s in (1, -1)],
      'arches': {'front': S.WB, 'rear': -S.WB}, 'wipers': [r3(q) for q in parts.WIPERS], 'glass': {'wind': {'bottom': round(min(v.z for v in wz), 3), 'top': round(max(v.z for v in wz), 3)}},
-     'touch': touch, 'lower': lower, 'cabin': cabin, 'materials': {'rim_white': {'color': [.62, .62, .60], 'roughness': .38, 'metalness': 0}}}
+     'touch': touch, 'lower': lower, 'cabin': cabin, 'materials': {'rim_white': {'color': [.62, .62, .60], 'roughness': .38, 'metalness': 0}, 'suit': SUIT['6']}}
 with open(OUT + '/car6.json', 'w') as h: h.write('{\n' + ',\n'.join(f'  {json.dumps(k)}: {json.dumps(v)}' for k, v in J.items()) + '\n}\n')

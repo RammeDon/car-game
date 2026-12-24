@@ -1,4 +1,5 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
+import { FLEET } from './fleet.ts';
 import { Drivetrain, type DrivetrainParams, FRONT_DRIVE, RALLY_DRIVETRAIN, REAR_DRIVE } from './drivetrain.ts';
 import { BOXER, Engine, type EngineParams, HOWLER, revsFor, SCREAMER } from './engine.ts';
 import { type CornerParams, strutForce } from './suspension.ts';
@@ -32,7 +33,7 @@ export interface VehicleParams {
   springs: [number, number]; dampers: [number, number];
   tyreRadius: number; /** Weight of a wheel with everything that moves along with it, kg. */ unsprung: number;
   /** Grip of the rear tyres against the front, 1 = the same: wider footprint from less camber and toe-in. More keeps the car calm. */
-  rearGrip: number;
+  rearGrip: number; /** All four tyres against those of number 17: softer rubber, wider tread. 1 if missing. */ grip?: number;
   /** Share of the drive torque that goes to the front axle. */
   frontShare: number;
   dragArea: number; liftF: number; liftR: number;
@@ -109,7 +110,7 @@ export const CAR6: CarPhysics = {
     dragArea: 0.72, liftF: 0.14, liftR: 0.16, centreLock: { power: 0, coast: 0, brake: 0 },
   },
 };
-export const CAR_PHYSICS: Record<string, CarPhysics> = { car17: CAR17, car30: CAR30, car6: CAR6 };
+export const CAR_PHYSICS: Record<string, CarPhysics> = { car17: CAR17, car30: CAR30, car6: CAR6, ...FLEET };
 
 export class Vehicle {
   engine: Engine; drive: Drivetrain; tyre: TyreParams; private rearTyre: TyreParams; private hull: Points;
@@ -147,7 +148,7 @@ export class Vehicle {
   p: VehicleParams;
 
   constructor(public body: RAPIER.RigidBody | null, public ground: Ground, readonly spec: CarPhysics = CAR17) {
-    const p = this.p = { ...spec.vehicle, centreLock: { ...spec.vehicle.centreLock } }; this.engine = new Engine(spec.engine); this.drive = new Drivetrain({ ...spec.drive, frontShare: p.frontShare }); this.hull = spec.body.touch; this.tyre = { ...GRAVEL_TYRE, radius: p.tyreRadius }; this.rearTyre = { ...this.tyre, grip: p.rearGrip }; const ride = p.ride ?? 0;
+    const p = this.p = { ...spec.vehicle, centreLock: { ...spec.vehicle.centreLock } }; this.engine = new Engine(spec.engine); this.drive = new Drivetrain({ ...spec.drive, frontShare: p.frontShare }); this.hull = spec.body.touch; this.tyre = { ...GRAVEL_TYRE, radius: p.tyreRadius, ...(p.grip ? { grip: p.grip } : {}) }; this.rearTyre = { ...this.tyre, grip: p.rearGrip * (p.grip ?? 1) }; const ride = p.ride ?? 0;
     if (p.press || p.tilt) for (const [t, i] of [[this.tyre, 0], [this.rearTyre, 1]] as const) { const n = p.press?.[i] ?? 0, k = p.tilt?.[i] ?? 0; t.press = n; t.kz *= 1 + 0.018 * n; t.relaxLat *= 1 - 0.022 * n; t.relaxLong *= 1 - 0.015 * n; t.lat = 1 - 0.9 * k; t.long = 1 + 1.15 * k; } // a tilt below zero leans the wheel in
     const a = p.wheelbase * (1 - p.frontWeight), b = p.wheelbase * p.frontWeight;
     const unsprung = p.unsprung;

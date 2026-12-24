@@ -1,6 +1,10 @@
-import { parcels, unpack } from './carpack.ts';
+import { type CarPack, parcels, unpack } from './carpack.ts';
+import { decode, type Levels } from './paint.ts';
 
-/** Fetches (or takes from the browser's cache) and unpacks car files beside the game. */
-onmessage = async (e: MessageEvent<{ id: string; url: string }>): Promise<void> => {
-  const { id, url } = e.data; try { const r = await fetch(url); if (!r.ok) throw new Error(`${id}.car: ${r.status}`); const p = await unpack(id, await r.arrayBuffer()); (postMessage as (m: unknown, t: Transferable[]) => void)({ id, pack: p }, parcels(p)); } catch (x) { postMessage({ id, error: String((x as Error).message ?? x) }); }
+export interface Order { id: string; car: string; paint: string | null }
+export interface Parcel { id: string; pack?: CarPack; paint?: Levels | null; error?: string }
+const load = async (url: string): Promise<Response> => { const r = await fetch(url); if (!r.ok) throw new Error(`${url}: ${r.status}`); return r; };
+/** Fetches (or takes from the browser's cache), unpacks and decodes cars beside the game. */
+onmessage = async (e: MessageEvent<Order>): Promise<void> => {
+  const { id, car, paint } = e.data, send = postMessage as (m: Parcel, t?: Transferable[]) => void; try { const [pack, levels] = await Promise.all([load(car).then(r => r.arrayBuffer()).then(b => unpack(id, b)), paint ? load(paint).then(r => r.blob()).then(decode) : null]); send({ id, pack, paint: levels }, [...parcels(pack), ...(levels?.data.map(d => d.buffer as ArrayBuffer) ?? [])]); } catch (x) { send({ id, error: String((x as Error).message ?? x) }); }
 };

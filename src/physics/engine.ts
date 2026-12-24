@@ -11,6 +11,7 @@ export interface EngineParams {
   /** Automatic gearbox. `up`: change up at this speed, plus this much more at full throttle. `brake`, `roll`: change down if the lower gear stays below the first figure and the engine has fallen below the second (`roll`: plus the third at full throttle). */
   shift: { up: [number, number]; brake: [number, number]; roll: [number, number, number]; /** Seconds in which a shift is not taken back, unless the engine really asks for it. Without it the gearbox answers every blink of the throttle. */ hold?: number };
   /** Engine speed for the quickest start. Clutch: where it begins to bite, over how many rpm it closes, and the speeds at which it stays closed. */ launch: number; clutch: [number, number, number, number];
+  /** How sluggish the turbo of this engine is, number 17's = 1, and the pressure (bar absolute) a belt-driven compressor adds from idle on, which the turbo takes over later. */ lag?: number; blower?: number;
   /** Set in the workshop: how sluggish the turbo is, how the pedal opens (below 1: more at once), and engine braking. 1 or missing: from the factory. */ spool?: number; pedal?: number; braking?: number;
 }
 
@@ -86,7 +87,7 @@ export class Engine {
   private lastThrottle = 0; private vent = 0; private wasShift = false; private lastRpm = 0; private readonly lazy: number;
   private seed = 1234567;
 
-  constructor(readonly p: EngineParams = BOXER) { this.lazy = 1.55 * (p.spool ?? 1); this.braking = p.braking ?? 1; this.inertia = p.inertia; this.limiter = p.limiter; this.idle = p.idle; this.omega = p.idle * Math.PI / 30; this.turbocharged = p.press !== null; if (!p.press) this.turbo = this.spin = 0; }
+  constructor(readonly p: EngineParams = BOXER) { this.lazy = 1.55 * (p.lag ?? 1) * (p.spool ?? 1); this.braking = p.braking ?? 1; this.inertia = p.inertia; this.limiter = p.limiter; this.idle = p.idle; this.omega = p.idle * Math.PI / 30; this.turbocharged = p.press !== null; if (!p.press) this.turbo = this.spin = 0; }
   get rpm(): number { return this.omega * 30 / Math.PI; }
   get boost(): number { return this.charge - 1; }
 
@@ -123,7 +124,8 @@ export class Engine {
     const n = this.turbo;
     const pc = 1.15 * Math.max(flow, 0.14) * n * n + 0.30 * n * n * n + 0.012;
     this.turbo = Math.min(1.12, Math.sqrt(Math.max(0.0025, n * n + 2 * (pt - pc) * h / this.lazy)));
-    this.charge += (1 + 2.05 * this.turbo * this.turbo - this.charge) * Math.min(1, h / 0.035);
+    const belt = this.p.blower ? 1 + (this.p.blower - 1) * Math.min(1, Math.max(0, (rpm - 700) / 1900)) * (0.25 + 0.75 * Math.min(1, this.manifold)) : 1; // compressor on a belt: there at once, but no more with more revs
+    this.charge += (Math.max(belt, 1 + 2.05 * this.turbo * this.turbo) - this.charge) * Math.min(1, h / 0.035);
   }
 
   /** Advances turbo and manifold, returns the crank torque in Nm. */

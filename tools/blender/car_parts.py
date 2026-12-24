@@ -3,7 +3,7 @@ import numpy as np, math
 from scipy.interpolate import LinearNDInterpolator
 from carlib import *
 from car_shape import *
-from car_body import paint_uv, fs, rs
+from car_body import EX, notched, paint_uv, fs, rs
 flat_uv = lambda P, N, U: np.tile([[.985, .30]], (len(P), 1))   # plain body colour patch of the livery atlas
 _B = sheet(body_ctrl(), 6, 5, flare).P.reshape(-1, 3); _G = sheet(green_ctrl(), 6, 6).P.reshape(-1, 3)
 _t = _B[_B[:, 2] > .66]; _top = LinearNDInterpolator(_t[:, :2], _t[:, 2]); _s = _B[(_B[:, 1] > .60) & (_B[:, 2] < .97) & (np.abs(_B[:, 0]) < 2)]; _side = LinearNDInterpolator(_s[:, [0, 2]], _s[:, 1])
@@ -122,10 +122,12 @@ def trim():
     hook = tube([(2.12, .36, .225), (2.20, .36, .225), (2.255, .36, .225), (2.262, .36, .250), (2.24, .36, .268), (2.17, .36, .265), (2.12, .36, .262)], .008, 8); add('tow', cat(hook, hook.scale(-1, 1, 1).move(-.03, 0, .03)), 'red')
     q = lambda x, sg, y, z, w, h, v0: grid(np.array([[[x, y - sg * w / 2, z - h / 2], [x, y - sg * w / 2, z + h / 2]], [[x, y + sg * w / 2, z - h / 2], [x, y + sg * w / 2, z + h / 2]]]), np.tile([float(sg), 0, 0], (2, 2, 1)), np.array([[[.78, v0], [.78, v0 + .026]], [[.99, v0], [.99, v0 + .026]]]))
     add('plates', cat(fix(q(-2.178, -1, 0, .733, .46, .105, .030)), fix(q(2.2185, 1, 0, .530, .40, .052, .030))), 'paint')
-    ex = lathe([(.048, .16), (.048, .16), (.050, 0), (.053, -.004), (.056, 0), (.056, 0), (.056, .20)], 28).rot('z', 90).rot('z', 0); add('exhaust', cat(ex.rot('z', 180).move(-2.265, -.52, .275), tube([(-2.10, -.52, .275), (-1.9, -.50, .27), (-1.7, -.40, .26)], .035, 10)), 'steel'); add('exhaust_in', lathe([(0, .10), (.047, .10)], 24).rot('z', -90).move(-2.265 + .20, -.52, .275), 'black_plastic')
+    EX.build(add)
     # Underbody: guard, floor, rear diffuser and inner structure so nothing is hollow
     guard = extrude([(2.13, .215), (1.98, .175), (1.10, .165), (1.10, .178), (1.97, .190), (2.12, .232)], -.44, .44, .002); add('guard', guard, 'alu')
-    add('floor', cat(box(0, 0, .215, 1.75, 1.50, .05), box(1.27, 0, .36, .80, .74, .30), box(-1.27, 0, .38, .80, .78, .34), box(1.80, 0, .30, .50, 1.20, .16), box(-1.86, 0, .32, .52, 1.20, .18), box(-2.10, 0, .235, .22, 1.10, .05), *[extrude([(-1.95, .20), (-2.19, .215), (-2.19, .30), (-1.95, .28)], y - .004, y + .004, 0) for y in (-.34, -.12, .12, .34)]), 'black_plastic')
+    # Floor with a tunnel for the pipe, differential beside it, boot floor over the silencer
+    add('floor', cat(notched(-.875, .120, -.75, .75, .19, .24, -.100, .100, .300), box(.4975, 0, .215, .755, 1.50, .05), box(.126, 0, .270, .012, .24, .08), box(1.27, 0, .36, .80, .74, .30), box(-1.27, 0, .435, .80, .78, .23), box(-1.27, .070, .275, .34, .27, .13, .045), tube([(-1.27, .19, .285), (-1.27, .38, .300)], .045, 10), box(-.980, .225, .290, .06, .33, .07, .010), box(-.980, -.285, .290, .06, .21, .07, .010), box(-1.630, .120, .300, .06, .54, .05, .010),
+        box(1.80, 0, .30, .50, 1.20, .16), box(-1.84, 0, .418, .48, 1.20, .016), box(-1.86, .160, .325, .50, .88, .17, .040), box(-1.80, -.632, .330, .36, .012, .16), box(-2.10, .065, .235, .22, .97, .05), *[extrude([(-1.95, .20), (-2.19, .215), (-2.19, .30), (-1.95, .28)], y - .004, y + .004, 0) for y in (-.34, -.12, .12, .34)]), 'black_plastic')
 
 def build(): wheel(); suspension(); aero(); lamps(); trim(); place()
 

@@ -1,4 +1,5 @@
 import { addSurface, type Ground, type GroundSample, KIND, mixSurface, roadRoughness, setSurface, SURFACES } from '../physics/surface.ts';
+import { findLanes, type Lane, LaneMap, YARD } from './lanes.ts';
 import { type Alps, baseHeight, setTerrain, type StageData, vnoise, WORLD } from './layout.ts';
 
 /** What drivers, cameras, limits and signs need to know about a road: everything along the way it is driven, whichever way round. */
@@ -42,6 +43,7 @@ export class Stage implements Ground, Way {
   /** The winter mountain, null in the forests, with its values per metre: ice, snow, height of the banks, rock or drop and how far out they reach (left, right). */
   readonly alps: Alps | null; readonly ice: Float64Array; readonly snow: Float64Array; readonly banks: [Float64Array, Float64Array]; private rise: [Float64Array, Float64Array]; private span: [Float64Array, Float64Array];
 
+  /** Side roads, only in the forests. */ readonly lanes: Lane[] = []; private side: LaneMap | null = null;
   constructor(public data: StageData) {
     const A = this.alps = data.alps ?? null, none = new Float64Array(0); setTerrain(data.origin, A?.hills); const n = this.n = data.x.length;
     this.px = Float64Array.from(data.x); this.pz = Float64Array.from(data.z); this.py = Float64Array.from(data.y);
@@ -64,6 +66,7 @@ export class Stage implements Ground, Way {
     // Driven line: cut towards the inside of corners, smoothly
     const raw = new Float64Array(n); for (let i = 0; i < n; i++) raw[i] = Math.max(-1, Math.min(1, this.kv[i] * 48)) * (this.w[i] / 2 - 1.75);
     this.line = Float32Array.from(this.smooth(raw, 16)); this.bank = Float32Array.from(this.smooth(this.kv.map(k => Math.max(-0.055, Math.min(0.055, k * 1.7))), 10));
+    if (!A) { this.lanes = findLanes(this, (x, z) => this.shape(x, z)); this.side = new LaneMap(this.lanes); }
   }
   /** Grip along the driven line against dry tarmac, for the simulated drivers: the worse of the two wheel lines. */
   grip?(): Float32Array;
@@ -163,8 +166,18 @@ export class Stage implements Ground, Way {
     // By 34 m out the ground is purely natural, so two parts of the stage that pass each other (78 m apart at least) meet without a seam
     slope += (diff - slope) * t; h = ys + (h - yr) * own;
     const rough = sstep(0.4, 4, e) * (1 - sstep(50, 64, reach)) * (0.10 * vnoise(x / 2.1, z / 2.1, 25) + 0.05 * vnoise(x / 0.9, z / 0.9, 26));
-    return h + ditch + slope + rough;
+    return this.side ? this.branch(h + ditch + slope + rough, e, x, z) : h + ditch + slope + rough;
   }
+
+  /** The ground where a side road crosses it: level across, two shallow wheel lines, banks up or down to the forest. The stage itself is never touched. */
+  private branch(h: number, e: number, x: number, z: number): number {
+    const L = this.side!; if (e <= 0 || !L.find(x, z)) return h; const m = L.edge(x, z), away = L.lane!.home ? 0 : sstep(L.lane!.n - 9, L.lane!.n - 1, L.t), b = sstep(0, 1.1, e) * (1 - sstep(0.1, 3.2 + Math.min(4, Math.abs(h - L.height()) * 1.3), m)) * (1 - away); if (b <= 0) return h;
+    const rut = L.t > 4 ? Math.exp(-((Math.abs(L.d) - 0.74) ** 2) / 0.05) * 0.045 * sstep(4, 9, L.t) * (1 - sstep(-0.5, 0, m)) * (L.lane!.home ? 1 - sstep(L.lane!.n - YARD - 4, L.lane!.n - YARD, L.t) : 1) : 0, y = L.height() - rut + 0.02 * vnoise(x / 1.7, z / 1.7, 29); return h + (y - h) * b;
+  }
+  /** Gravel of a side road at a place, 0-1, with less in the grassy middle. */
+  gravel(x: number, z: number): number { const L = this.side; if (!L || !L.find(x, z)) return 0; const l = L.lane!, m = L.edge(x, z) + 0.45 * vnoise(x / 1.3, z / 1.3, 64) + 0.25 * vnoise(x / 0.6, z / 0.6, 65), fade = l.home ? 1 : 1 - sstep(l.n - 12, l.n - 2, L.t), yard = l.home && L.t > l.n - YARD ? sstep(l.n - YARD, l.n - 3, L.t) : 0, mid = sstep(6, 12, L.t) * Math.exp(-((L.d / 0.42) ** 2)) * (1 - yard); return (1 - sstep(-0.35, 0.25, m)) * fade * (1 - 0.72 * mid) * (1 - 0.35 * yard * (0.5 + 0.5 * vnoise(x / 3, z / 3, 66))); }
+  /** Metres from the edge of the nearest side road, negative on it, 99 where there is none. */
+  laneRoom(x: number, z: number): number { const L = this.side; return L && L.find(x, z) ? L.t > L.lane!.n && !L.lane!.home ? 9 : L.edge(x, z) : 99; }
 
   /** Height felt by the tyres: shape plus roughness that is too small to model as geometry. */
   height(x: number, z: number, pressed = false): number {
@@ -190,7 +203,7 @@ export class Stage implements Ground, Way {
       const t = 1 - this.packed(p);
       mixSurface(out, 0, 1, t);
       if (md > 0.02) { const m = SURFACES[2]; const u = Math.min(1, md); out.mu += (m.mu - out.mu) * u; out.plow += (m.plow - out.plow) * u; out.bite += (m.bite - out.bite) * u; out.roll += (m.roll - out.roll) * u; out.loose += (m.loose - out.loose) * u; out.latPeak += (m.latPeak - out.latPeak) * u; out.longPeak += (m.longPeak - out.longPeak) * u; if (u > 0.5) out.kind = 2; }
-    } else mixSurface(out, 3, 4, sstep(w + 2.5, w + 6, p.dist));
+    } else { const g = this.side ? this.gravel(x, z) : 0; if (g > 0.3) mixSurface(out, 0, 1, 0.6); else mixSurface(out, 3, 4, sstep(w + 2.5, w + 6, p.dist)); }
   }
   /** 1 on the swept wheel lines, 0 on loose stone. */
   packed(p: RoadPoint): number {

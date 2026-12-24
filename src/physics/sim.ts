@@ -27,6 +27,7 @@ const grazing = (v: number[], x: number, y: number, z: number): number => { cons
  * The physics world: one car and static obstacles. The ground is not in Rapier: wheels and bodywork both
  * test against the exact ground function, so nothing can hit a bump that is not there.
  */
+let started: Promise<void> | null = null;
 export class Sim {
   world: RAPIER.World;
   car: Vehicle;
@@ -48,7 +49,7 @@ export class Sim {
   }
 
   static async create(ground: Ground, opts: { obstacles?: Obstacle[]; car?: CarPhysics } = {}): Promise<Sim> {
-    await RAPIER.init();
+    await (started ??= RAPIER.init()); // once: it unpacks a megabyte of code each time
     return new Sim(ground, opts);
   }
 

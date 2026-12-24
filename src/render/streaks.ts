@@ -17,7 +17,7 @@ export class Streaks {
   constructor() {
     const n = LAMPS, g = new THREE.BufferGeometry(), pos = this.pos = new Float32Array(n * SEG * 6), at = new Float32Array(n * SEG * 4), idx: number[] = [];
     for (let l = 0; l < n; l++) for (let i = 0; i < SEG; i++) { const o = (l * SEG + i) * 2; at.set([i / (SEG - 1), -1, i / (SEG - 1), 1], o * 2); if (i < SEG - 1) idx.push(o, o + 2, o + 1, o + 1, o + 2, o + 3); }
-    g.setAttribute('position', new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage)); g.setAttribute('along', new THREE.BufferAttribute(at, 2)); g.setIndex(idx);
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('along', new THREE.BufferAttribute(at, 2)); g.setIndex(idx);
     const m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false }), a = varying(attribute('along', 'vec2')) as N, t = a.x, across = a.y.mul(a.y).oneMinus().max(0);
     // Bright at the lamp, thinning out backwards, a hotter thread in the middle. Gone before it reaches the lens
     const fall = t.mul(-3.4).exp().mul(smoothstep(1.0, 0.55, t)), thread = across.pow(9), near = smoothstep(0.7, 2.4, positionWorld.sub(cameraPosition).length()); m.colorNode = vec4(mix(vec3(1, 0.022, 0.010), vec3(1, 0.13, 0.055), thread.mul(this.hot)).mul(across.pow(3).mul(0.42).add(thread.mul(0.38))).mul(fall).mul(near).mul(this.power), 1); (m as unknown as { mrtNode: N }).mrtNode = noMotionMRT();
