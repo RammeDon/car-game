@@ -37,7 +37,7 @@ def wing_uv(P, N, U):
     ok = U[:, 0] < 5; w = patch_uv('yellow')(P, N, U); w[ok] = np.stack([(3598 - U[ok, 0] * 720) / 4096, 1 - (3498 + U[ok, 1] * 190) / 4096], 1); return w
 def spoiler():
     """A plank across the boot on four bolted feet, square end plates: no show, just enough."""
-    h = .640; x0, z0 = -2.150, 1.086; add('wing', wing_plane(x0, z0, .205, .085, .045, -9, h), 'paint', wing_uv); deck = lambda x, y=0: float(top(np.array(x), np.array(abs(y))))
+    h = .640; x0, z0 = -2.150, 1.086; add('wing', wing_plane(x0, z0, .205, .085, .045, 9, h), 'paint', wing_uv); deck = lambda x, y=0: float(top(np.array(x), np.array(abs(y))))
     P = rounded([(-2.105, .985), (-2.352, .972), (-2.385, 1.092), (-2.378, 1.158), (-2.135, 1.112)], [.008, .02, .02, .014, .02], 4); add('wing_ends', cat(*[slab(P, s * (h + .005), .009, .002) for s in (1, -1)]), 'paint', patch_uv('base'))
     st = rounded([(-2.165, .952), (-2.300, .944), (-2.312, 1.0935), (-2.252, 1.0835), (-2.205, 1.0750)], .006, 3); stay = [extrude(st, y - .0035, y + .0035, .001) for y in (-.38, -.13, .13, .38)]; feet = [box(-2.232, y + .016, deck(-2.232, y) + .003, .135, .036, .006, .0015) for y in (-.38, -.13, .13, .38)] + [box(-2.225, s * (h - .016), deck(-2.225, h) + .003, .200, .040, .006, .0015) for s in (1, -1)]; bolts = []
     for y in (-.38, -.13, .13, .38): bolts += [hexhead(.0060, .0045).rot('x', 90).move(x, y + .022, deck(x, y) + .006) for x in (-2.185, -2.280)]
@@ -48,7 +48,7 @@ def pods():
     """Four auxiliary lamps on a bolted channel over the nose. Their glass is stepped in rings like the lens of a lighthouse."""
     body, ref, gl, ch = [], [], [], []; r = .0860; px = lambda y: 2.060 - y * y * .20
     for y in (.165, .490):
-        x = px(y); z = float(top(1.95, y)) + .108; body.append(lathe([(0, .080), (.030, .079), (.056, .068), (.074, .046), (.0835, .018), (r, .0), (r + .003, -.002), (r + .003, -.013), (r - .004, -.0145)], 38).rot('z', 90).move(x, y, z)); ref.append(lamp(r - .005, .056, 36).move(x + .004, y, z)); ch.append(lathe([(r - .004, -.0145), (r - .002, -.0170), (r + .002, -.0160), (r + .003, -.013)], 38).rot('z', 90).move(x, y, z)); ref.append(lathe([(0, .030), (.0115, .029), (.0150, .022), (.0155, .010), (.0140, .010), (0, .027)], 16).rot('z', -90).move(x - .034, y, z))
+        x = px(y); z = float(top(1.95, y)) + .108; body.append(lathe([(0, .080), (.030, .079), (.056, .068), (.074, .046), (.0835, .018), (r, .0), (r + .003, -.002), (r + .003, -.013), (r - .004, -.0145)], 30).rot('z', 90).move(x, y, z)); ref.append(lamp(r - .005, .056, 36).move(x + .004, y, z)); ch.append(lathe([(r - .004, -.0145), (r - .002, -.0170), (r + .002, -.0160), (r + .003, -.013)], 30).rot('z', 90).move(x, y, z)); ref.append(lathe([(0, .030), (.0115, .029), (.0150, .022), (.0155, .010), (.0140, .010), (0, .027)], 16).rot('z', -90).move(x - .034, y, z))
         rr = []; m = 7
         for i in range(m): a, b = r * .955 * i / m, r * .955 * (i + 1) / m; rr.append((a, b))
         th = np.linspace(0, 2 * math.pi, 37); F = []
@@ -72,7 +72,7 @@ def trim():
     sail = [(ax_(.957) - .054, .959), (ax_(1.105) - .050, 1.105), (ax_(1.105) - .070, 1.105), (ax_(.957) - .200, .962)]; s = extrude(rounded(sail, .005, 3), 0, .007, .002); P = s.P.copy(); P[..., 1] += glassy(P[..., 0], P[..., 2]); add('mirror_arm', cat(Soup(P, s.N, s.U), tube([(.385, .735, 1.010), (.392, .790, 1.018), (.392, .840, 1.026)], [.020, .017, .019], 10)).both(), 'black_plastic')
     hd = []
     for x in (-.300, -1.090): y = float(sidey(x, .795)); hd += [box(x, y + .0015, .7950, .150, .005, .046, .0018), box(x + .006, y + .0095, .8020, .116, .014, .017, .003), lathe([(0, .006), (.0080, .0055), (.0090, 0)], 14).move(x - .082, y + .0005, .795)]
-    add('handles', cat(*hd).both(), 'black_plastic'); add('repeater', box(.850, float(sidey(.850, .650)) + .003, .650, .056, .009, .020, .003).both(), 'lens_orange')
+    add('handles', cat(*hd).both(), 'black_plastic'); add('repeater', box(.790, float(sidey(.790, .765)) + .003, .765, .056, .009, .020, .003).both(), 'lens_orange')
     # Wipers, bonnet and boot pins, aerials
     wp = []
     for y0, y1 in ((.10, .590), (-.53, -.02)): z0 = .955; x0 = float(windx(y0, .980)); p0 = np.array([x0 + .030, y0, z0]); yy = np.linspace(y0 + .03, y1, 9); zz = np.linspace(.998, 1.006, 9); bl = np.stack([windx(yy, zz) + .0085, yy, zz + .004], 1); m = bl[5]; wp += [tube(np.array([p0, (p0 + m) / 2 + [.010, 0, .012], m + [.006, 0, .005]]), [.0085, .0065, .0045], 8), tube(bl, .0042, 6), lathe([(0, .016), (.011, .015), (.013, 0)], 12).rot('x', 90).move(*p0 - [0, 0, .010])]

@@ -11,14 +11,14 @@ for right in (False, True):
     s.poly(q([UP[0], UP[1], LO[1], LO[0]]), SAND)
     # thin yellow line on top of the beam, a wider one of petrol between them
     s.poly(q([(2.06, .6475), (-2.40, .918), (-2.40, .930), (2.06, .6490)]), YELLOW)
-    for a, b in ((-1.900, -1.945), (-2.000, -2.070), (-2.125, -2.220), (-2.275, -2.45)): s.poly(q([(a, up(a) + .004), (b, up(b) + .004), (b, lo(b) - .004), (a, lo(a) - .004)]), PETROL, True)
+    for a, b in ((-1.900, -1.945), (-2.000, -2.070), (-2.125, -2.45)): s.poly(q([(a, up(a) + .004), (b, up(b) + .004), (b, lo(b) - .004), (a, lo(a) - .004)]), PETROL, True)
     # Beams of the bumpers sand all round, dam and sill dark
     s.poly(q([(2.30, .5205), (1.60, .5205), (1.60, .3640), (2.30, .3640)]), SAND, True); s.poly(q([(-1.55, .5785), (-2.48, .5785), (-2.48, .4200), (-1.55, .4200)]), SAND, True)
     s.poly(q([(.900, .3420), (-.905, .3420), (-.905, .19), (.900, .19)]), BLACK)
     s.plate((X(.590) + X(-.360)) / 2, Z(.628), 476, 318, '41', PETROL, YELLOW)
     s.text(X(-.660), Z(.640), 'KORPILA', SB, 66, PETROL, track=5); s.text(X(-.655), Z(.545), 'HJULSPOR', SB, 44, PETROL, track=5)
-    s.text(X(-.790), Z(.8950), 'N. SJÖDAHL / K. VESTERLUND', SB, 30, SAND, track=2); s.text(X(1.250), Z(.7830), 'BOREAL OIL', BC, 34, SAND, track=2)
-    s.bird(X(.765), Z(.6400), 104, PETROL); s.text(X(0), Z(.276), 'SKARV    GRUSKRAFT    VINTERSOL', SB, 58, SAND, track=16)
+    s.text(X(-.790), Z(.8950), 'N. SJÖDAHL / K. VESTERLUND', SB, 30, SAND, track=2); s.text(X(1.900), Z(.7120), 'BOREAL OIL', BC, 34, SAND, track=2)
+    s.bird(X(.765), Z(.6400), 104, PETROL); s.text(X(0), Z(.276), 'SKARV    GRUSKRAFT    VINTERSOL', SB, 54, SAND, track=11)
     s.text(X(-1.800), Z(.655), 'ÅSKA', XB, 38, PETROL)
 
 # Top: bonnet, roof, boot

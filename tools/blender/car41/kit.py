@@ -224,12 +224,13 @@ def flip_a(s): return Soup(s.P * [-1, 1, 1], s.N * [-1, 1, 1], s.U)      # for t
 def turned(s): return fix(s)
 
 class Atlas:
-    """Where every side of the car lies in the livery: 850 pixels per metre. x0 = nose, z0 = top of the side view, rows and columns in pixels."""
+    """Where every side of the car lies in the livery: 850 pixels per metre. x0 = nose, x1 = tail, z0 = top of the side view, rows and columns in pixels."""
     M = 850; W = 4096
-    def __init__(s, x0, z0, right, topy, topz, front, rear, endy, zf, zr, patches, half=.90):
+    def __init__(s, x0, z0, right, topy, topz, front, rear, endy, zf, zr, patches, half=.90, x1=None):
+        s.x1 = x1 or x0
         s.x0, s.z0, s.right, s.topy, s.topz, s.front, s.rear, s.endy, s.zf, s.zr, s.patches, s.half = x0, z0, right, topy, topz, front, rear, endy, zf, zr, patches, half; s.k = s.M / s.W
     # pixel positions, also used by the livery script
-    def side(s, x, z, right=False): return ((s.x0 + x if right else s.x0 - x) * s.M + 16, (s.z0 - z) * s.M + (s.right if right else 8))
+    def side(s, x, z, right=False): return ((s.x1 + x if right else s.x0 - x) * s.M + 16, (s.z0 - z) * s.M + (s.right if right else 8))
     def top(s, x, y): return (s.x0 - x) * s.M + 16, (s.topy - y) * s.M + s.topz
     def nose(s, y, z): return (y + s.half) * s.M + s.front, (s.zf - z) * s.M + s.endy
     def tail(s, y, z): return (s.half - y) * s.M + s.rear, (s.zr - z) * s.M + s.endy

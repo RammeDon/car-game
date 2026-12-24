@@ -62,12 +62,12 @@ def brow(A):
     """Eyebrow: rolled edge, a flat, a slope down to the flank, and a flange lying on it; the screws sit on the slope."""
     O, N = arch_path(A); c3 = lambda q, y: np.c_[q[:, 0], y, q[:, 1]]; at = lambda d: O + N * d; sy = lambda q: sidey(q[:, 0], np.clip(q[:, 1], .215, .86)); V = np.stack([c3(O, flank(*O.T) - A['lip']), c3(O, flank(*O.T)), c3(at(.020), flank(*at(.020).T) - .0005), c3(at(.044), sy(at(.044)) + .0060), c3(at(BROW), sy(at(BROW)) + .0045), c3(at(BROW + .0005), sy(at(BROW)) - .004)], 1)
     s = loft(V, np.tile([0, .0045, .006, .006, .0012, 0], (len(O), 1)), rows([1, 1, 2, 1, 1], [3, 3, 2, 2]), (0, 1, 0)); l = np.r_[0, np.cumsum(np.linalg.norm(np.diff(O, axis=0), axis=1))]; scr = []
-    for t in np.linspace(.045, l[-1] - .045, 13): i = np.array([np.interp(t, l, O[:, k]) for k in (0, 1)]); m = np.array([np.interp(t, l, N[:, k]) for k in (0, 1)]); q = i + m * .0515; scr.append(cat(lathe([(0, .0042), (.0052, .0040), (.0062, .0022), (.0062, 0)], 6), lathe([(.0095, 0), (.0060, .0012)], 10)).move(q[0], float(sidey(q[0], np.clip(q[1], .215, .86))) + .0052, q[1]))
+    for t in np.linspace(.045, l[-1] - .045, 13): i = np.array([np.interp(t, l, O[:, k]) for k in (0, 1)]); m = np.array([np.interp(t, l, N[:, k]) for k in (0, 1)]); q = i + m * .0515; scr.append(cat(lathe([(0, .0042), (.0056, .0036), (.0062, 0)], 6), lathe([(.0095, 0), (.0060, .0012)], 8)).move(q[0], float(sidey(q[0], np.clip(q[1], .215, .86))) + .0052, q[1]))
     return s, c3(O, flank(*O.T)), cat(*scr)
 
 def nose():
     """One dark band from corner to corner: thin bars, a lamp of two chambers at each end, and the line of light that runs through all of it."""
-    zs = [MID + k * .0222 for k in (-4, -3, -2, -1, 1, 2, 3, 4)]; add('nose_slats', slats(on_nose, 0, .508, zs, .024, .0058, .003, -.004, .05).both(), 'black_gloss')
+    zs = [MID + k * .0222 for k in (-4, -3, -2, -1, 1, 2, 3, 4)]; add('nose_slats', slats(on_nose, 0, .508, zs, .024, .0058, .003, -.004, .064).both(), 'black_gloss')
     core = cat(bend(plate(0, .520, B0 - .004, B1 + .004, -.034, 24, 2), on_nose), bend(plate(.752, .806, B0 - .004, B1 + .004, -.030, 8, 2), on_nose)); up = [boxb(on_nose, a, MID, -.024, .004, B1 - B0, .010) for a in (.0, .125, .250, .375)]; add('nose_core', cat(core, *up).both(), 'black_plastic'); add('nose_mesh', bend(honeyflat([(0, B0), (.508, B0), (.508, B1), (0, B1)], .0135, .0017), lambda q: on_nose(q + [0, 0, -.030])).both(), 'steel')
     # The line of light: a glass rod in a slim rail
     rod = slats(on_nose, 0, .7475, [MID], .0095, .0088, 0, .0010, .022); rail = cat(*[slats(on_nose, 0, .7475, [MID + s * .0074], .020, .0036, 0, -.0020, .05) for s in (1, -1)])
@@ -76,7 +76,7 @@ def nose():
     face = bend(plate(.510, .752, B0, B1, -.016, 64, 34, hole), on_nose); fr = [slats(on_nose, .510, .754, (B0 + .0022, B1 - .0022), .018, .0044, 0, -.0005, .04), boxb(on_nose, .5120, MID, -.010, .006, B1 - B0, .018, .0015), boxb(on_nose, .7510, MID, -.010, .0055, B1 - B0, .018, .0015)]
     ref = [bend(dish(a, b, ha, hh, .055, -.017, e=7, hole=.16), on_nose) for a, b, ha, hh in cells]; ring_ = [bend(rim(a, b, ha, hh, -.020, -.0135, e=7, t=.0024), on_nose) for a, b, ha, hh in cells]; bulb, hood = [], []
     for a, b, ha, hh in cells: c = on_nose(np.array([[a, b, -.056]]))[0]; d = on_nose(np.array([[a, b, 0.]]))[0] - c; d /= np.linalg.norm(d); yaw = math.degrees(math.atan2(d[1], d[0])); bulb.append(ball(0, 0, 0, .0165, 16, 10, 1.25, 1).move(*(c + d * .016))); hood.append(cat(lathe([(0, .0345), (.0105, .0335), (.0140, .028), (.0148, .020), (.0141, .020), (.0130, .027), (0, .0325)], 18).scale(1.5, 1, 1).rot('z', yaw - 90), *[box(0, .018, k * .016, .010, .034, .0016) .rot('z', yaw - 90) for k in (1, -1)]).move(*c))
-    add('head_reflector', cat(*ref, *ring_).both(), 'chrome'); add('head_bulb', cat(rod, *bulb).both(), 'emit_head'); add('head_hood', cat(*hood).both(), 'chrome'); add('head_house', cat(face, *fr, rail).both(), 'lamp_black'); add('head_lens', bend(fluted(.5150, .7485, B0 + .003, B1 - .003, -.0025, .0130, .20, 3), on_nose).both(), 'lens')
+    add('head_reflector', cat(*ref, *ring_).both(), 'chrome'); add('head_bulb', cat(rod, *bulb).both(), 'emit_head'); add('head_hood', cat(*hood).both(), 'chrome'); add('head_house', plain(cat(face, *fr, rail)).both(), 'lamp_black'); add('head_lens', bend(fluted(.5150, .7485, B0 + .003, B1 - .003, -.0025, .0130, .20, 3), on_nose).both(), 'lens')
     # Amber strip on the corner
     amber = bend(plate(.7550, .7955, B0 + .002, B1 - .002, -.002, 10, 24), on_nose); e = amber.edges(); add('head_indicator', cat(amber, wall(e, along=.014), *[boxb(on_nose, .7752, b, -.0008, .0395, .0016, .003) for b in np.linspace(B0 + .022, B1 - .022, 8)]).both(), 'lens_orange')
     # Badge in front of the bars, on the driver's side
@@ -94,7 +94,7 @@ def tail():
     add('tail_bulbs', cat(*[ball(0, 0, 0, .014).move(*on_tail(np.array([[m, sum(cells[k]) / 2, -.020]]))[0]) for k in ('rev', 'amb')]).both(), 'chrome')
     # Badge left, name right, both on the boot lid
     e, mt = badge(.074); go = lambda q: flip_a(q).move(.500, .826, .004); add('badge_tail', bend(go(e), on_tail), 'paint', patch_uv('base')); add('badge_tail_m', bend(go(mt), on_tail), 'chrome')
-    add('name_tail', cat(bend(flip_a(word('FYR', .036, -.001, .0035, .012, bevel=.0004)).move(-.495, .826, 0), on_tail), bend(flip_a(word('SKARV', .017, -.001, .0025, .008)).move(.500, .772, 0), on_tail)), 'chrome')
+    add('name_tail', cat(bend(flip_a(word('FYR', .044, -.001, .0038, .014, bevel=.0004)).move(-.495, .826, 0), on_tail), bend(flip_a(word('SKARV', .017, -.001, .0025, .008)).move(.500, .772, 0), on_tail)), 'chrome')
 
 def bumpers():
     """A box beam with a rubber strip and visible bolts on both ends; dam and valance below it."""
