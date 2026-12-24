@@ -111,6 +111,7 @@ The options have a setting for the speed effects (strong, normal, off). Their st
     npx tsx tests/visual/finale.ts                                      pictures of the slow motion after the finish
     npx tsx tests/visual/tour.ts                                        twelve pictures along the stage
     npx tsx tests/visual/weight.ts "stage=givre&car=car41"               how much is downloaded and how much memory a stage takes
+    npx tsx tests/visual/tour-lands.ts                                  through all landscapes in one session and back: errors, and memory that stays behind
     npx tsx tests/visual/hitches.ts "stage=forest&car=car12"             script time of every picture along a stage, and the slowest ones
     npx tsx tests/visual/passes.ts "stage=forest&car=car12" --at 1480    what every pass of a picture costs on the software card, and how many triangles and draw commands it takes
     npx tsx tests/visual/page.ts                                        what clock, dial and bars cost the page around the picture
@@ -144,8 +145,8 @@ The options have a setting for the speed effects (strong, normal, off). Their st
 
 ## Putting it online
 
-`npm run build` writes the whole game into `dist`, about 260 MB. A first visit loads about 80 MB: the car park first, the materials of the forest while the player looks around. The first stage adds about 20 MB. Songs follow
-one at a time, about 4 MB each, the mountains (about 60 MB) and the other cars (2.5 MB each) when they are chosen. The browser keeps them for the next visit. It is a static site, any host will do. 100 GB of traffic a month are about 900 first visits.
+`npm run build` writes the whole game into `dist`, about 370 MB. A first visit loads about 80 MB: the car park first, the materials of the forest while the player looks around. The first stage adds about 20 MB. Songs follow
+one at a time, about 4 MB each, the other landscapes (the mountains about 60 MB, Japan and Greece about 40 MB each, the Swedish winter about 15 MB, or 45 MB without the mountains before it) and the other cars (2.5 MB each) when they are chosen. The browser keeps them for the next visit. It is a static site, any host will do. 100 GB of traffic a month are about 900 first visits.
 
 - **Cloudflare Pages:** `npx wrangler pages deploy dist`. Free plan: no file above 25 MB, which holds here.
 - **Vercel:** connect the repository, build command `npm run build`, output `dist`. An upload by command line stops at 100 MB on the free plan, and that plan is

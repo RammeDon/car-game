@@ -40,6 +40,8 @@ const SECOND: Paint[] = [[0.032, 0.032, 0.035, 4], [0.055, 0.056, 0.062, 3], [0.
 const GLOVES: Paint[] = [[0.018, 0.018, 0.020, 6], [0.045, 0.045, 0.050, 3], [0.06, 0.04, 0.026, 2], [0.15, 0.02, 0.018, 0.8], [0.02, 0.04, 0.10, 1]];
 const HIVIS: [number, number, number] = [0.50, 0.125, 0.010], LIME: [number, number, number] = [0.36, 0.44, 0.025], RESCUE: [number, number, number] = [0.022, 0.055, 0.19];
 const pack = (r: number, g: number, b: number): number => { const c = (v: number) => Math.round(Math.sqrt(Math.max(0, Math.min(1, v))) * 255); return c(r) * 65536 + c(g) * 256 + c(b); };
+/** Which flags people bring. In Japan and Greece only those of the series: there is no picture of theirs. */
+const COLOURS: Record<Stage['land'], string> = { forest: 'se', midvinter: 'se', alps: 'fr', touge: 'grus', hellas: 'grus' };
 /** What is held during a movement. The name of a flag is completed with its colours. */
 const HELD: Partial<Record<Move, string>> = { film: 'phone', film2: 'phone2', text: 'text', photo: 'camera', flag: 'flag_', bell: 'bell', horn: 'horn', drink: 'cup', radio: 'radio', umbrella: 'umbrella', sit: 'chair' };
 
@@ -134,7 +136,7 @@ export class Crowd {
       let c = fans[0]; if (q.job === 'medic') c = crew.find(o => o.name === 'medic')!; else if (q.job === 'marshal') c = crew.filter(o => o.name !== 'medic')[Math.floor(R() * 3)]; else { let best = 1e9; for (let t = 0; t < 8; t++) { const o = fans[Math.floor(R() * fans.length)], v = (used.get(`${q.g} ${o.face}`) ?? 0) + (used.get(`k${q.knot} ${o.face}`) ?? 0) * 3 + R() * 0.3; if (v < best) { best = v; c = o; } } used.set(`${q.g} ${c.face}`, (used.get(`${q.g} ${c.face}`) ?? 0) + 1); used.set(`k${q.knot} ${c.face}`, 1); }
       this.who[i] = c.i; this.size[i * 2] = (c.sex ? 0.975 : 1.0) + (R() + R() - 1) * 0.055; this.size[i * 2 + 1] = 1 + (R() + R() - 0.8) * 0.085; const o = i * 4; this.paint[o] = own(JACKETS, q.g); this.paint[o + 1] = own(TROUSERS); this.paint[o + 2] = own(SECOND); this.paint[o + 3] = winter && R() < 0.72 ? own(GLOVES) : 0;
       if (c.name === 'marshal') { this.paint[o] = this.paint[o + 1] = pack(...HIVIS); this.paint[o + 2] = pack(...HIVIS); } else if (c.crew && c.name !== 'medic') { this.paint[o + 2] = pack(...(R() < 0.5 ? HIVIS : LIME)); this.paint[o] = pack(0.03, 0.035, 0.05); } else if (c.name === 'medic') this.paint[o] = this.paint[o + 1] = pack(...RESCUE);
-      this.flag[i] = R() < 0.28 ? 'grus' : winter ? 'fr' : 'se'; this.led[i] = R() < 0.42 ? 1 : 0; const role = L.role[i]; if (role === 'flare') this.fires[q.g].push(i);
+      this.flag[i] = R() < 0.28 ? 'grus' : COLOURS[stage.land]; this.led[i] = R() < 0.42 ? 1 : 0; const role = L.role[i]; if (role === 'flare') this.fires[q.g].push(i);
       if (role === 'sit') this.things.push({ x: q.x, y: q.y, z: q.z, yaw: q.yaw, id: this.thing('chair', c.sex), seat: i }); else if (q.job === 'fan' && q.room >= 1 && R() < 0.055) { const x = q.x + q.ax * 0.62, z = q.z + q.az * 0.62; this.things.push({ x, y: stage.shape(x, z), z, yaw: q.yaw + R() * 3, id: this.thing(R() < 0.45 ? 'coolbox' : 'bagdown', 0), seat: i }); }
     });
     S.forEach((q, i) => { let best = 0; for (const f of this.fires[q.g]) { const dx = S[f].x + Math.sin(S[f].yaw) * 0.4 - q.x, dz = S[f].z + Math.cos(S[f].yaw) * 0.4 - q.z, d = Math.hypot(dx, dz), v = Math.max(0, 1 - d / 9) / (0.55 + d * d * 0.22); this.glow[i] += v; if (v > best) { best = v; this.from[i] = Math.atan2(dx, dz); } } this.glow[i] = Math.min(1.5, this.glow[i]); });

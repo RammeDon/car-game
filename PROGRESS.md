@@ -309,3 +309,10 @@ The player liked the engine, the gravel and the handling. To fix: bangs like a b
 - **Harlan** of Bethel Forge, Ohio: a V6, a V8 with a cross-plane crank and one with a flat one, all driven at the rear. In the sound the two V8s differ only by which side fires when, and that is all it takes.
 - **After the ice had gone** the two front-drive cars were 2 % behind their group, because ice had been their strength. A little more grip brought them back; all fifteen are within 1 % again on all seven stages.
 - **Skies of lands one has left**, and shapes of trees, roads and walls of stages before, stayed in memory for good. Now they are let go of.
+- **Three rounds with a strict critic.** Another run of the same AI, which had not seen my opinion, graded pictures of the new roads against photographs. The first verdict was 45 to 56 of 100, and right: snowy Alps on the
+  horizon of Japan and Greece, ferns that turned black 25 m away, snow on the undersides of branches, Greek rock standing like planks, a winter without a shadow. Each of these had a cause of one or two lines, and none of
+  the cures costs anything to draw: horizons of their own, thinner birches, beds of stone that lie, a sun three times as strong under a flat sky, woods that close above the pass.
+- **Places** beside the new roads, found by a search over the ground: red homesteads in the snow, a chapel, shrines and a goat fold, a tea house with vending machines and a gate to a shrine in the forest.
+- **Pictures for judging** are better taken with WebGPU, although it is slow without a graphics card. The way through WebGL shows steps in the shade on the car that the other one does not have.
+- **Not measured:** the game on a real graphics card and with a real controller. The vibration was only checked as numbers.
+

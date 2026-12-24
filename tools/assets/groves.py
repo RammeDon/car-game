@@ -28,7 +28,7 @@ def twig_sheet(kind, base, vary, seed):
     for cell in range(4):
         C = Image.new('RGBA', (N, N), (*[int(v * .5) for v in base], 0)); d = ImageDraw.Draw(C); ox, oy = N / 2, N * .985
         stems = []; bend = r.uniform(-.25, .25); main = [(ox + bend * N * .5 * t ** 2, oy - t * N * .78) for t in np.linspace(0, 1, 24)]; stems.append((main, 13))
-        n_ = {'birch': 15, 'needles': 9, 'olive': 9}.get(kind, 13)
+        n_ = {'birch': 15, 'needles': 9, 'olive': 9}.get(kind, 10)
         for k in range(n_):
             t = .10 + .82 * k / (n_ - 1) + r.uniform(-.03, .03); i = min(22, int(t * 23)); p = main[i]; side = 1 if k % 2 else -1; a = side * r.uniform(.6, 1.15) + bend; L = N * (.40 - .27 * abs(t - .30)) * r.uniform(.72, 1.08)
             if kind == 'birch': pts = [(p[0] + math.sin(a) * L * q, p[1] - math.cos(a) * L * q * .55 + L * .75 * q ** 2.2) for q in np.linspace(0, 1, 14)]
@@ -61,7 +61,7 @@ def twig_sheet(kind, base, vary, seed):
                 line(pts, w, wood)
                 for i in range(2 if w < 12 else 5, len(pts)):
                     a0 = math.atan2(pts[i][0] - pts[i - 1][0], -(pts[i][1] - pts[i - 1][1]))
-                    for s in (-1, 1): r.random() < .93 and leaves.append((pts[i][0] + r.uniform(-8, 8), pts[i][1] + r.uniform(-8, 8), a0 + s * r.uniform(.35, 1.25), size * r.uniform(.68, 1.12)))
+                    for s in (-1, 1): r.random() < (.93 if kind == 'olive' else .72) and leaves.append((pts[i][0] + r.uniform(-8, 8), pts[i][1] + r.uniform(-8, 8), a0 + s * r.uniform(.35, 1.25), size * r.uniform(.68, 1.12)))
                 leaves.append((*pts[-1], a0, size))
             r.shuffle(leaves); n = len(leaves)
             for j, (x, y, a, L) in enumerate(leaves):
@@ -197,7 +197,7 @@ def bleed(a):
 B = lambda **k: dict(first=.20, crown=(.60, .42), wide=4.6, arms=17, subs=6, card=.60) | k
 GROVES = {
     # Oak and beech with maple between them, thick undergrowth. The conifers in their midst are the firs of the first forest
-    'touge': dict(twigs={'spruce': ('beech', (142, 172, 92), .07), 'larch': ('maple', (168, 188, 92), .08)}, bark=(150, 136, 118), trees={
+    'touge': dict(twigs={'spruce': ('beech', (142, 172, 92), .07), 'larch': ('maple', (150, 174, 88), .08)}, bark=(150, 136, 118), trees={
         'spruce': [B(first=.05, crown=(.50, .50), wide=3.5, thick=.011, arms=14, subs=5, card=.62, spread=(.55, 1.15), bush=True), B(first=.04, crown=(.48, .50), wide=3.7, thick=.010, arms=14, subs=5, card=.64, spread=(.35, 1.1), bush=True), B(first=.03, crown=(.50, .52), wide=2.7, thick=.010, arms=12, subs=4, card=.52, spread=(.4, 1.1), bush=True)],
         'pine': [B(first=.30, crown=(.64, .37), wide=5.0, open_=.32), B(first=.18, crown=(.58, .43), wide=4.6, open_=.32), B(first=.25, crown=(.61, .40), wide=4.9, open_=.32)],
         'tall': [B(first=.34, crown=(.66, .35), wide=4.4, lean=.05, open_=.30), B(first=.24, crown=(.60, .41), wide=4.7, lean=.03, open_=.30), B(first=.20, crown=(.58, .43), wide=3.9, open_=.30)],
