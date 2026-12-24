@@ -4,10 +4,9 @@ from body import *
 from data import DX, DZ, MAT
 import car_interior as C17
 import carlib, crew
+from atlas import DIALS, BOX
 DY = .37
 def moved(name, soup, mat, uv=None, **k): return add(name, soup.move(DX, 0, DZ), mat, uv, **k)
-DIALS = {'tach': (1452, 2425, 104), 'speed': (1452, 2650, 104), 'boost': (1452, 2860, 80), 'oil': (1452, 3040, 80), 'water': (3212, 2430, 80)}   # centre and radius in the livery, where the windows have no paint
-CREW = {'L': (20, 10, 1080, 380), 'R': (2740, 1050, 1080, 380), 'tagL': (3110, 3890, 440, 90), 'tagR': (3560, 3890, 440, 90), 'page': (3800, 3710, 250, 170)}
 
 def lining():
     """Inner skins of pillars, roof and doors from the same surfaces as the outside, painted like the shell."""
@@ -75,4 +74,4 @@ def cage():
 
 def build():
     lining(); dash(); steering(); cage(); C17.add = add; C17.arms(); sh, ins, rl = zip(*[C17.seat(s) for s in (1, -1)])
-    moved('seat_shell', cat(*sh), 'carbon'); moved('seat_pad', cat(*ins), 'seat_cloth'); moved('seat_rails', cat(*rl), 'alu'); crew.build(carlib.add, DY, (DX, 0, DZ), CREW, sh[0].move(DX, 0, DZ))
+    moved('seat_shell', cat(*sh), 'carbon'); moved('seat_pad', cat(*ins), 'seat_cloth'); moved('seat_rails', cat(*rl), 'alu'); crew.build(carlib.add, DY, (DX, 0, DZ), BOX, sh[0].move(DX, 0, DZ))

@@ -3,13 +3,13 @@ upright tail lamps, glass."""
 from shape import *
 from exhaust import System, notched
 from thin import lighter, plain
+from atlas import ATLAS
 
 # One pipe on the right under the rear beam
 EX = System(tips=[(-2.432, -.470, .322)], r=.047, slash=14, gap=.018, collar=.0, can=((-2.255, -.440, .335), (-1.900, -.405, .335), (.112, .070)),
             run=[(-1.800, -.300, .304), (-1.660, -.200, .274), (-1.450, -.166, .262), (-1.160, -.150, .262), (-.930, -.060, .262), (-.780, -.005, .262), (-.400, 0, .262), (.100, 0, .262)], flange_at=.40,
             hang=[((-2.200, -.355, .325), .428), ((-1.190, -.155, .292), .328)], shields=((.10, .30), (.44, .99)), ring=.060)
 
-ATLAS = Atlas(2.25, 1.41, 1041, .82, 2082, 16, 1560, 3484, .805, .960, {'base': (4022, 2140), 'sand': (4022, 2260), 'yellow': (4022, 2380), 'black': (4022, 2500), 'white': (4022, 2620), 'grey': (4022, 2740)})
 paint_uv, round_uv, top_uv, side_uv, patch_uv = ATLAS.paint_uv, ATLAS.round_uv, ATLAS.top_uv, ATLAS.side_uv, ATLAS.patch
 body_uv = ATLAS.sheet_uv(4.35, 18.35, 11.5)
 def green_uv(P, N, U): m = U.reshape(-1, 3, 2).mean(1); return ATLAS.pick(P, N, U, ((m[:, 0] > 3.8) & (m[:, 0] < 11.35) & (m[:, 1] < 2.95)).repeat(3), np.zeros(len(P), bool))
@@ -62,7 +62,7 @@ def brow(A):
     """Eyebrow: rolled edge, a flat, a slope down to the flank, and a flange lying on it; the screws sit on the slope."""
     O, N = arch_path(A); c3 = lambda q, y: np.c_[q[:, 0], y, q[:, 1]]; at = lambda d: O + N * d; sy = lambda q: sidey(q[:, 0], np.clip(q[:, 1], .215, .86)); V = np.stack([c3(O, flank(*O.T) - A['lip']), c3(O, flank(*O.T)), c3(at(.020), flank(*at(.020).T) - .0005), c3(at(.044), sy(at(.044)) + .0060), c3(at(BROW), sy(at(BROW)) + .0045), c3(at(BROW + .0005), sy(at(BROW)) - .004)], 1)
     s = loft(V, np.tile([0, .0045, .006, .006, .0012, 0], (len(O), 1)), rows([1, 1, 2, 1, 1], [3, 3, 2, 2]), (0, 1, 0)); l = np.r_[0, np.cumsum(np.linalg.norm(np.diff(O, axis=0), axis=1))]; scr = []
-    for t in np.linspace(.045, l[-1] - .045, 13): i = np.array([np.interp(t, l, O[:, k]) for k in (0, 1)]); m = np.array([np.interp(t, l, N[:, k]) for k in (0, 1)]); q = i + m * .0515; scr.append(cat(lathe([(0, .0042), (.0052, .0040), (.0062, .0022), (.0062, 0)], 6), lathe([(.0095, 0), (.0095, .0012), (.0060, .0012)], 12)).move(q[0], float(sidey(q[0], np.clip(q[1], .215, .86))) + .0052, q[1]))
+    for t in np.linspace(.045, l[-1] - .045, 13): i = np.array([np.interp(t, l, O[:, k]) for k in (0, 1)]); m = np.array([np.interp(t, l, N[:, k]) for k in (0, 1)]); q = i + m * .0515; scr.append(cat(lathe([(0, .0042), (.0052, .0040), (.0062, .0022), (.0062, 0)], 6), lathe([(.0095, 0), (.0060, .0012)], 10)).move(q[0], float(sidey(q[0], np.clip(q[1], .215, .86))) + .0052, q[1]))
     return s, c3(O, flank(*O.T)), cat(*scr)
 
 def nose():
@@ -110,7 +110,7 @@ def bumpers():
     for q, A in ((f, AF), (r, AR)): g = f_open(A); _, q, w = opening(q, g, vec=(0, -A['lip'], 0)); big_ = f_open(A, .060); _, q = q.split(lambda p, u: np.max([big_(p), p[:, 1] - (FLANK - .022), (.505 if A is AF else .560) - p[:, 2]], 0)); out += [q, w]
     # the valance ends at the wheel opening as well
     dark = [d.split(f_open(AR))[1] if (d.P[..., 0].min() < -1.2) else d.split(f_open(AF))[1] for d in dark]
-    add('bumpers', cat(*out).both(), 'paint', round_uv); strip, scr = [], []
+    add('bumpers', lighter(cat(*out).both(), round_uv, 3), 'paint'); strip, scr = [], []
     for on, z in ((on_bump, .4450), (on_bumpR, .5020)):
         strip += [slats(on, 0, 1.055, [z], .012, .0460, 0, .0070, .042), boxb(on, 1.0565, z, .0010, .003, .046, .012, .001)]
         for a in (.10, .36, .60, .90): p = on(np.array([[a, z, .0068]]))[0]; d = on(np.array([[a, z, .1]]))[0] - p; yaw = math.degrees(math.atan2(d[1], d[0])); scr.append(cat(hexhead(.0085, .0065), lathe([(.0135, 0), (.0135, .0016), (.008, .0016)], 14)).rot('z', yaw - 90).move(*p))
@@ -128,7 +128,7 @@ def bonnet():
     VENT = rounded([(1.230, -.375), (1.230, -.090), (1.640, -.090), (1.640, -.375)], .012); _, b, w = opening(b, lambda p, u: poly_sdf(xy(p), VENT), vec=(0, 0, -.030)); lou = []
     for x in np.linspace(1.256, 1.620, 11):
         y = np.linspace(-.3735, -.0915, 7); z = hz(np.full(7, x), y); pr = [(.012, -.0015), (-.002, .0030), (-.024, -.010), (-.024, -.0125), (-.003, -.0003), (.012, -.0045), (.012, -.0015)]; G = np.stack([np.stack([np.full(7, x + a), y, z + c], 1) for a, c in pr], 1); s = grid(G); lou.append(fix(Soup(s.P, s.N * np.sign(((s.N * (s.P - s.P.mean((0, 1)))).sum(-1)).mean()), s.U)))
-    zc = float(hz(1.435, -.23)); add('bonnet', cat(b, edge, w), 'paint', paint_uv); add('bonnet_slats', cat(*lou, *[box(1.435, y, zc - .012, .405, .004, .018) for y in (-.186, -.279)]), 'black_gloss'); add('vent_tray', box(1.435, -.2325, zc - .034, .425, .30, .004), 'black_plastic')
+    zc = float(hz(1.435, -.23)); add('bonnet', lighter(cat(b, edge, w), paint_uv, 3), 'paint'); add('bonnet_slats', cat(*lou, *[box(1.435, y, zc - .012, .405, .004, .018) for y in (-.186, -.279)]), 'black_gloss'); add('vent_tray', box(1.435, -.2325, zc - .034, .425, .30, .004), 'black_plastic')
 
 def sills():
     """Plain box between the wheels."""
@@ -174,5 +174,5 @@ def build():
     _, body = body.split(lambda p, u: f_bonnet(p, u) - GAP); paint.append(wall(inner(near(body.edges(), lambda p, u: f_bonnet(p, u) - GAP)), along=.016)); a, body, w = opening(body, f_cowl, vec=(0, 0, -.012)); dark += [w, a.move(0, 0, -.012)]
     bonnet()
     for f in (f_door, f_doorR, f_boot): a, body = panel(body, f); paint.append(a)
-    paint.append(body); whole = cat(*paint).both(); a, whole = panel(whole, f_fuel); add('body', whole + a, 'paint', body_uv); add('brows', cat(*side).both(), 'paint', side_uv)
+    paint.append(body); whole = cat(*paint).both(); a, whole = panel(whole, f_fuel); add('body', lighter(whole + a, body_uv, 3), 'paint'); add('brows', lighter(cat(*side).both(), side_uv, 3), 'paint')
     black = glasshouse(); add('surrounds', lighter(cat(*black, *gloss), None, 4, .0003, 1.2).both(), 'black_gloss'); add('dark', plain(EX.pierce(cat(*dark, *BACKING).both())), 'black_plastic'); return OBJ

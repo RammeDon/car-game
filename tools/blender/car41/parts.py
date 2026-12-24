@@ -39,7 +39,7 @@ def spoiler():
     """A plank across the boot on four bolted feet, square end plates: no show, just enough."""
     h = .640; x0, z0 = -2.150, 1.086; add('wing', wing_plane(x0, z0, .205, .085, .045, -9, h), 'paint', wing_uv); deck = lambda x, y=0: float(top(np.array(x), np.array(abs(y))))
     P = rounded([(-2.105, .985), (-2.352, .972), (-2.385, 1.092), (-2.378, 1.158), (-2.135, 1.112)], [.008, .02, .02, .014, .02], 4); add('wing_ends', cat(*[slab(P, s * (h + .005), .009, .002) for s in (1, -1)]), 'paint', patch_uv('base'))
-    st = rounded([(-2.165, .952), (-2.300, .944), (-2.312, 1.104), (-2.252, 1.092), (-2.205, 1.078)], .006, 3); stay = [extrude(st, y - .0035, y + .0035, .001) for y in (-.38, -.13, .13, .38)]; feet = [box(-2.232, y + .016, deck(-2.232, y) + .003, .135, .036, .006, .0015) for y in (-.38, -.13, .13, .38)] + [box(-2.225, s * (h - .016), deck(-2.225, h) + .003, .200, .040, .006, .0015) for s in (1, -1)]; bolts = []
+    st = rounded([(-2.165, .952), (-2.300, .944), (-2.312, 1.0935), (-2.252, 1.0835), (-2.205, 1.0750)], .006, 3); stay = [extrude(st, y - .0035, y + .0035, .001) for y in (-.38, -.13, .13, .38)]; feet = [box(-2.232, y + .016, deck(-2.232, y) + .003, .135, .036, .006, .0015) for y in (-.38, -.13, .13, .38)] + [box(-2.225, s * (h - .016), deck(-2.225, h) + .003, .200, .040, .006, .0015) for s in (1, -1)]; bolts = []
     for y in (-.38, -.13, .13, .38): bolts += [hexhead(.0060, .0045).rot('x', 90).move(x, y + .022, deck(x, y) + .006) for x in (-2.185, -2.280)]
     for s in (1, -1): bolts += [hexhead(.0062, .0050).scale(1, s, 1).move(x, s * (h + .0095), z) for x, z in ((-2.172, 1.0830), (-2.318, 1.1065), (-2.150, 1.005), (-2.310, 1.000))]
     add('wing_metal', cat(*stay, *feet, *bolts), 'alu')
