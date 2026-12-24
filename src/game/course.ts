@@ -17,7 +17,7 @@ export class Backward implements Way {
   }
   /** A corner is announced where it begins, and that is now its other end. */
   private note(q: Note): Note {
-    if (!q.dir) return { ...q, s: this.n - 1 - q.s }; const kv = this.stage.kv; let i = Math.min(this.n - 2, Math.round(q.s) + 4), top = 0; while (i < this.n - 2) { const k = kv[i] * q.dir; top = Math.max(top, k); if (top > 0.002 && k < Math.max(0.0008, top * 0.06)) break; i++; } return { ...q, s: this.n - 1 - i, dir: -q.dir as Note['dir'] };
+    if (!q.dir) return { ...q, s: this.n - 1 - q.s - (q.extra === 'ice' ? q.radius : 0) }; const kv = this.stage.kv; let i = Math.min(this.n - 2, Math.round(q.s) + 4), top = 0; while (i < this.n - 2) { const k = kv[i] * q.dir; top = Math.max(top, k); if (top > 0.002 && k < Math.max(0.0008, top * 0.06)) break; i++; } return { ...q, s: this.n - 1 - i, dir: -q.dir as Note['dir'] };
   }
   at(a: ArrayLike<number>, s: number): number { return this.stage.at(a, s); }
   project(x: number, z: number, out: RoadPoint): boolean { const ok = this.stage.project(x, z, out); if (ok) { out.s = this.n - 1 - out.s; out.i = this.n - 1 - out.i; out.d = -out.d; } return ok; }

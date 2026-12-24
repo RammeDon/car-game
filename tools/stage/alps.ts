@@ -6,18 +6,13 @@
 import { writeFileSync } from 'node:fs';
 import { type Alps, baseHeight, type Edge, type EdgeKind, type Note, rng, setTerrain, smooth, type StageData, vnoise, WORLD } from '../../src/game/layout.ts';
 import { type RoadPoint, Stage } from '../../src/game/stage.ts';
+import { icing } from './ice.ts';
 
-interface Plan { file: string; seed: number; legs: number; length: [number, number]; /** Metres between two parts of the road that are not neighbours. */ apart: number; /** How far a leg points up the mountain, radians. */ up: [number, number]; grade: (u: number) => number; ice: (s: number, u: number, R: () => number) => number; snow: (u: number) => number; snowline: number; treeline: number; village: [number, number]; origin: number }
-const lerp = (x: number, xs: number[], ys: number[]) => { if (x <= xs[0]) return ys[0]; for (let i = 1; i < xs.length; i++) if (x <= xs[i]) return ys[i - 1] + (ys[i] - ys[i - 1]) * (x - xs[i - 1]) / (xs[i] - xs[i - 1]); return ys[ys.length - 1]; };
+interface Plan { file: string; seed: number; legs: number; length: [number, number]; /** Metres between two parts of the road that are not neighbours. */ apart: number; /** How far a leg points up the mountain, radians. */ up: [number, number]; grade: (u: number) => number; snow: (u: number) => number; snowline: number; treeline: number; village: [number, number]; origin: number }
 const sst = (a: number, b: number, x: number) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-/** Col du Givre: pieces of 45 to 170 m that are dry, patchy or frozen over, in changing order. */
-const pieces: { to: number; ice: number }[] = [];
 const PLANS: Record<string, Plan> = {
-  givre: { file: 'givre.json', seed: 57990, legs: 7, length: [4950, 5350], apart: 60, up: [0.14, 0.34], grade: u => 0.070 + 0.012 * Math.sin(u * 17) + 0.010 * Math.sin(u * 41 + 1), snow: () => 0, snowline: 0.62, treeline: 0.86, village: [22, 300], origin: 5,
-    ice: (s, u, R) => { if (!pieces.length) { let at = 210, last = 0; pieces.push({ to: at, ice: 0 }); while (at < 6000) { const r = R(), kind = last === 0 ? (r < 0.62 ? 1 : 2) : last === 1 ? (r < 0.55 ? 0 : 2) : r < 0.62 ? 0 : 1; at += kind === 0 ? 70 + R() * 125 : kind === 1 ? 65 + R() * 110 : 45 + R() * 95; pieces.push({ to: at, ice: kind === 0 ? 0 : kind === 1 ? 0.28 + R() * 0.34 : 0.93 + R() * 0.07 }); last = kind; } } void u; return pieces.find(p => s < p.to)!.ice; } },
-  neiges: { file: 'neiges.json', seed: 69495, legs: 7, length: [4950, 5350], apart: 60, up: [0.12, 0.36], grade: u => 0.068 + 0.014 * Math.sin(u * 13 + 2) + 0.009 * Math.sin(u * 37), snowline: 0.46, treeline: 0.72, village: [22, 340], origin: 9, snow: u => sst(0.715, 0.775, u),
-    // A quarter dry, then more and more ice up to half and three quarters, then snow with polished wheel lines
-    ice: (s, u) => u < 0.25 ? 0 : u > 0.76 ? 0.12 : Math.max(0, Math.min(1, lerp(u, [0.25, 0.32, 0.45, 0.60, 0.72, 0.76], [0, 0.14, 0.34, 0.64, 0.97, 0.90]) + (u < 0.70 ? 0.20 * Math.sin(s / 38) * Math.sin(u * 9) : 0))) },
+  givre: { file: 'givre.json', seed: 57990, legs: 7, length: [4950, 5350], apart: 60, up: [0.14, 0.34], grade: u => 0.070 + 0.012 * Math.sin(u * 17) + 0.010 * Math.sin(u * 41 + 1), snow: () => 0, snowline: 0.62, treeline: 0.86, village: [22, 300], origin: 5 },
+  neiges: { file: 'neiges.json', seed: 69495, legs: 7, length: [4950, 5350], apart: 60, up: [0.12, 0.36], grade: u => 0.068 + 0.014 * Math.sin(u * 13 + 2) + 0.009 * Math.sin(u * 37), snowline: 0.46, treeline: 0.72, village: [22, 340], origin: 9, snow: u => sst(0.715, 0.775, u) },
 };
 const name = process.argv[2] ?? 'givre', P = PLANS[name], LIM = WORLD / 2 - 150, cell = 40, dim = Math.ceil(WORLD / cell);
 interface Path { x: number[]; z: number[]; h: number[]; k: number[]; bends: { s: number; k: number; angle: number }[] }
@@ -50,11 +45,10 @@ const hills: Alps['hills'] = { n: G, h: Array.from(H, v => +v.toFixed(2)), wild:
 // ---- Notes, width ----
 const notes: Note[] = Q.bends.map(b => { const r = 1 / Math.abs(b.k); return { s: b.s, dir: Math.sign(b.k) as 1 | -1, grade: r < 20 ? 0 : r < 38 ? 2 : r < 62 ? 3 : r < 100 ? 4 : r < 165 ? 5 : 6, angle: +(b.angle * 57.3).toFixed(1), radius: +r.toFixed(1) }; });
 const wide = smooth(Float64Array.from(Q.k, k => Math.max(0, Math.min(1, (Math.abs(k) - 0.012) / 0.055))), n, 12, 2), width = Array.from({ length: n }, (_, i) => 5.9 + 2.5 * wide[i] + 0.35 * vnoise(i / 60, 0.5, 11 + P.origin));
-// ---- Ice and snow, with soft joints ----
-const R = rng(P.origin * 1000 + 17), raw = new Float64Array(n); for (let i = 0; i < n; i++) raw[i] = P.ice(i, Math.max(0, Math.min(1.2, U(i))), R); const ice = Array.from(smooth(raw, n, 6, 2)), snow = Array.from({ length: n }, (_, i) => P.snow(U(i)));
-for (const q of notes) { let a = 0, m = 0; for (let i = q.s; i < Math.min(n, q.s + Math.max(26, q.angle / 57.3 * q.radius)); i++) { a += ice[i] * (1 - snow[i]); m++; } if (a / m > 0.25) q.ice = +(a / m).toFixed(2); }
+// ---- Snow, with a soft joint. The ice comes last, see ice.ts ----
+const snow = Array.from({ length: n }, (_, i) => P.snow(U(i)));
 const f = (a: ArrayLike<number>, d: number) => Array.from({ length: n }, (_, i) => +a[i].toFixed(d)), zero = () => Array<number>(n).fill(0);
-const alps: Alps = { hills, ice: f(ice, 3), snow: f(snow, 3), rise: [zero(), zero()], span: [Array(n).fill(30), Array(n).fill(30)], edges: [], lamps: [], houses: [], treeline: +(P.treeline * climb).toFixed(1), snowline: +(P.snowline * climb).toFixed(1) };
+const alps: Alps = { hills, ice: zero(), snow: f(snow, 3), rise: [zero(), zero()], span: [Array(n).fill(30), Array(n).fill(30)], edges: [], lamps: [], houses: [], treeline: +(P.treeline * climb).toFixed(1), snowline: +(P.snowline * climb).toFixed(1) };
 const data: StageData = { seed: 700000 + P.origin * 1000 + seed % 1000, length: n - 1, x: f(Q.x, 4), z: f(Q.z, 4), y: f(y, 4), heading: f(Q.h, 6), curv: f(Q.k, 7), width: f(width, 3), mud: zero(), notes, startS, finishS, alps };
 // ---- Beside the road: how much room there is, where the mountain goes up and where down ----
 {
@@ -81,6 +75,6 @@ const data: StageData = { seed: 700000 + P.origin * 1000 + seed % 1000, length: 
   const [v0, v1] = P.village; let k = 0; for (let s = v0 + 6; s < v1; s += 24 + E() * 5, k++) alps.lamps.push({ s: Math.round(s), side: k % 2 ? 1 : -1 }); for (const sd of [1, -1] as const) for (let s = v0 + 4 + E() * 12; s < v1; s += 15 + E() * 13) { const room = alps.span[sd > 0 ? 0 : 1][Math.round(s)]; if (room < 17 || Math.abs(curve[Math.round(s)]) > 1 / 40) continue; alps.houses.push({ s: Math.round(s), side: sd, e: +(6.6 + E() * 3).toFixed(1), kind: Math.floor(E() * 7) }); }
   for (const s of [startS + 14, finishS - 6, finishS + 16]) for (const sd of [1, -1] as const) if (s > v1 || s < v0) alps.lamps.push({ s, side: sd });
 }
-writeFileSync(`public/assets/stage/${P.file}`, JSON.stringify(data));
+icing(data, name); writeFileSync(`public/assets/stage/${P.file}`, JSON.stringify(data));
 const share = (g: (i: number) => boolean) => { let c = 0; for (let i = startS; i < finishS; i++) if (g(i)) c++; return (c / (finishS - startS) * 100).toFixed(0) + ' %'; }, kinds: Record<string, number> = {}; for (const e of alps.edges) kinds[e.kind] = (kinds[e.kind] ?? 0) + e.to - e.from;
-console.log(`${name}: seed ${seed}, ${n - 1} m, climb ${climb.toFixed(0)} m, ${notes.length} corners, ${notes.filter(q => q.grade === 0).length} hairpins; dry ${share(i => ice[i] < 0.05 && snow[i] < 0.5)}, patches ${share(i => ice[i] >= 0.05 && ice[i] < 0.85 && snow[i] < 0.5)}, ice ${share(i => ice[i] >= 0.85 && snow[i] < 0.5)}, snow ${share(i => snow[i] >= 0.5)}; edges ${JSON.stringify(kinds)}, ${alps.houses.length} houses, ${alps.lamps.length} lamps; ${((performance.now() - t0) / 1000).toFixed(0)} s, ${(JSON.stringify(data).length / 1024).toFixed(0)} kB`);
+console.log(`${name}: seed ${seed}, ${n - 1} m, climb ${climb.toFixed(0)} m, ${notes.length} corners, ${notes.filter(q => q.grade === 0).length} hairpins; snow ${share(i => snow[i] >= 0.5)}; edges ${JSON.stringify(kinds)}, ${alps.houses.length} houses, ${alps.lamps.length} lamps; ${((performance.now() - t0) / 1000).toFixed(0)} s, ${(JSON.stringify(data).length / 1024).toFixed(0)} kB`);

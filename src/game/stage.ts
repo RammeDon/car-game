@@ -25,7 +25,7 @@ const sstep = (a: number, b: number, x: number) => { const t = Math.max(0, Math.
 /** v as long as it is small, l at most. */ const soft = (v: number, l: number): number => { const q = v / (l + 1e-6); return q <= 0 ? 0 : l * (q / Math.cbrt(1 + q * q * q)); };
 /** A smooth dent of depth 1, `w` its width squared. */ const dent = (x: number, w: number): number => Math.exp(-(x * x) / w);
 const flatDent = (x: number): number => { const q = x * x; return Math.exp(-(q * q)); };
-/** Patches of ice or snow: share of the area -> threshold in the noise. Traffic keeps the wheel lines a little clearer as long as the ice is broken up. */
+/** Patches of snow: share of the area -> threshold in the noise. Traffic keeps the wheel lines a little clearer as long as the ice is broken up. */
 const patch = (x: number, z: number, share: number, seed: number, clear: number, track: number): number => share <= 0.004 ? 0 : share >= 0.996 ? 1 : sstep(-0.07, 0.07, vnoise(x / 6.2, z / 6.2, seed) * 0.66 + vnoise(x / 2.3, z / 2.3, seed + 1) * 0.40 - (0.5 - share) * 1.06 - clear * track * 4 * share * (1 - share));
 
 /**
@@ -68,6 +68,7 @@ export class Stage implements Ground, Way {
     }
     for (let k = 0; k < sum.length; k++) if (sum[k] > 0) this.around[k] /= sum[k];
     if (A) this.grip = () => this.winter(); this.ice = Float64Array.from(A?.ice ?? none); this.snow = Float64Array.from(A?.snow ?? none); this.rise = [Float64Array.from(A?.rise[0] ?? none), Float64Array.from(A?.rise[1] ?? none)]; this.span = [Float64Array.from(A?.span[0] ?? none), Float64Array.from(A?.span[1] ?? none)]; this.banks = [none, none];
+    if (A) { this.lumpAt = new Int16Array(n).fill(-1); (A.lumps ?? []).forEach(([s, , l], k) => this.lumpAt.fill(k, Math.max(0, Math.floor(s - l * 1.35)), Math.min(n, Math.ceil(s + l * 1.35) + 1))); }
     if (A) for (const k of [0, 1]) { const b = new Float64Array(n); for (const e of A.edges) if (e.kind === 'bank' && (e.side > 0 ? 0 : 1) === k) for (let i = Math.max(0, Math.round(e.from)); i <= Math.min(n - 1, e.to); i++) b[i] = 0.62 + 0.24 * vnoise(i / 17, k * 5 + 0.5, 35); this.banks[k as 0 | 1] = this.smooth(b, 3); }
     // Driven line: cut towards the inside of corners, smoothly
     const raw = new Float64Array(n); for (let i = 0; i < n; i++) raw[i] = Math.max(-1, Math.min(1, this.kv[i] * 48)) * (this.w[i] / 2 - 1.75);
@@ -134,10 +135,12 @@ export class Stage implements Ground, Way {
     const cut = A > 0 ? soft(A * (1 + 0.30 * vnoise(x / 6, z / 6, 37)), reach * 2.0) + Math.min(1, A / 3) * sstep(0.2, 1.4, reach) * (0.40 * vnoise(x / 2.3, z / 2.3, 38) + 0.18 * vnoise(x / 0.9, z / 0.9, 39)) : -soft(-A, reach * 0.93);
     return ys + (h - yr) * own + slope + cut * fade + sstep(0.4, 3, reach) * (0.10 * vnoise(x / 2.1, z / 2.1, 25) + 0.05 * vnoise(x / 0.9, z / 0.9, 26)) * (0.3 + 0.7 * Math.min(1, F / 20));
   }
+  /** Which patch of ice lies at a metre of the road, -1 for none. */ private lumpAt = new Int16Array(0);
   /** Ice and snow on the road at a place. What the tyres feel is what the picture shows, down to half a metre. */
   cover(p: RoadPoint, x: number, z: number, out: Cover): void {
-    const I = this.at(this.ice, p.s), N = this.at(this.snow, p.s), lane = Math.abs(p.d - this.at(this.line, p.s)), track = flatDent((lane - 0.8) / 0.45);
-    out.snow = patch(x, z, N, 73, 0.05, track); out.ice = patch(x, z, I, 71, 0.16, track);
+    const k = this.lumpAt[p.i]; if (k >= 0) { const [s, d, l, w] = this.alps!.lumps![k]; out.ice = 1 - sstep(0.80, 1.0, Math.hypot((p.s - s) / l, (p.d - d) / w) + 0.24 * vnoise(x / 1.5, z / 1.5, 71) + 0.10 * vnoise(x / 0.6, z / 0.6, 72)); } else out.ice = 0;
+    const N = this.at(this.snow, p.s); if (N <= 0.004) { out.snow = 0; return; } const lane = Math.abs(p.d - this.at(this.line, p.s)), track = flatDent((lane - 0.8) / 0.45);
+    out.snow = patch(x, z, N, 73, 0.05, track);
   }
   /** How white the ground beside the road is, 0-1: patches below the snow line, everything above it. */
   white(x: number, z: number, y: number): number { const A = this.alps!; return sstep(-0.10, 0.12, (y - A.snowline) / 90 + 0.75 * vnoise(x / 24, z / 24, 75) + 0.35 * vnoise(x / 5, z / 5, 76)); }

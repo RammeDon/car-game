@@ -38,8 +38,8 @@ export function furniture(stage: Stage, way: Way = stage, crowd: Gathering[] = [
   for (const n of way.data.notes) if (n.dir && n.grade <= 4) {
     const w = way.at(way.w, n.s) / 2; for (let k = 0; k < (n.grade <= 2 ? 4 : 2); k++) { const s = n.s + 12 + k * (n.grade <= 2 ? 5 : 11), p = way.place(s, -n.dir * (w + 2.1)), y0 = p.y; board(n.dir > 0 ? 1 : 0, 1.15, 0.48, M4(p.x, y0 + 0.98, p.z, p.yaw + Math.PI - n.dir * 0.35)); const c = Math.cos(p.yaw), sn = Math.sin(p.yaw); for (const o of [-0.42, 0.42]) post(p.x + c * o + sn * 0.05, y0, p.z - sn * o + c * 0.05, 1.3); }
   }
-  // Where the road is icy behind the corner sign: a warning, in time to brake
-  if (stage.alps) for (const n of way.data.notes) if (n.dir && (n.ice ?? 0) > 0.25) { const s = Math.max(12, n.s - 38), w = way.at(way.w, s) / 2, p = way.place(s, -(w + 0.95)), c = Math.cos(p.yaw), sn = Math.sin(p.yaw); board(11, 1.0, 0.5, M4(p.x, p.y + 1.45, p.z, p.yaw + Math.PI - 0.12)); post(p.x + sn * 0.05, p.y, p.z + c * 0.05, 1.8, [0.30, 0.31, 0.32], 0.026); }
+  // Before straights with ice on them, but not at every one: a warning in good time
+  let warned = -999; if (stage.alps) for (const n of way.data.notes) if (n.extra === 'ice' && n.s - warned > 260) { warned = n.s; const s = Math.max(12, n.s - 38), w = way.at(way.w, s) / 2, p = way.place(s, -(w + 0.95)), c = Math.cos(p.yaw), sn = Math.sin(p.yaw); board(11, 1.0, 0.5, M4(p.x, p.y + 1.45, p.z, p.yaw + Math.PI - 0.12)); post(p.x + sn * 0.05, p.y, p.z + c * 0.05, 1.8, [0.30, 0.31, 0.32], 0.026); }
   // Snow poles
   for (let s = 70; s < stage.n - 90; s += 46) { const side = (s / 46 | 0) % 2 ? 1 : -1, w = stage.at(stage.w, s) / 2, p = at(s + R() * 8, side * (w + 0.75 + R() * 0.25)); post(p.x, p.y, p.z, 1.25, [0.60, 0.26, 0.045], 0.018); paint(pole, white, M4(p.x, p.y + 1.02, p.z, 0, 0.0195, 0.14, 0.0195)); }
   // And one more between every two, on the other side: near things rushing past are what speed looks like. Own random numbers, so everything else stays put

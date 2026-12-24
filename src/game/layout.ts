@@ -1,7 +1,7 @@
 /** Stage centreline: built from pace-note style elements, then sampled every metre. */
 
-/** `extra`: crest, jump or big (a jump taken flat out). */
-export interface Note { s: number; dir: -1 | 0 | 1; grade: number; angle: number; radius: number; extra?: string; /** Share of ice in this corner, if any. */ ice?: number }
+/** `extra`: crest, jump, big (a jump taken flat out) or ice (patches on the straight ahead, `radius` metres of them). */
+export interface Note { s: number; dir: -1 | 0 | 1; grade: number; angle: number; radius: number; extra?: string }
 /** What stands at the edge of a mountain road. A bank is ploughed snow: soft. */
 export type EdgeKind = 'wall' | 'rail' | 'rock' | 'bank' | 'house';
 /** A piece of road edge, in metres along the stage. */
@@ -9,7 +9,7 @@ export interface Edge { from: number; to: number; side: 1 | -1; kind: EdgeKind }
 /** A winter mountain. Missing in the forests. */
 export interface Alps {
   /** Heights of the natural ground on a grid over the whole map, and how rugged it is there (0-1). */ hills: { n: number; h: number[]; wild: number[] };
-  /** Per metre: share of the road under ice and under snow. */ ice: number[]; snow: number[];
+  /** Per metre: share of the road under ice and under snow. */ ice: number[]; snow: number[]; /** Single patches of ice: metre along the road, metres left of its middle, half length and half width. */ lumps?: [number, number, number, number][];
   /** Per metre, left and right: metres the ground rises (rock) or falls (drop) right beside the road, and how far out that reaches. */ rise: [number[], number[]]; span: [number[], number[]];
   edges: Edge[]; /** Street lamps, and houses with their distance from the edge. */ lamps: { s: number; side: 1 | -1 }[]; houses: { s: number; side: 1 | -1; e: number; kind: number }[];
   /** Heights above which the trees end, and above which everything beside the road is white. */ treeline: number; snowline: number;
