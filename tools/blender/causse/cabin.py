@@ -1,7 +1,5 @@
-"""Inside of an Causse: lining, door skins, shelf under the windows, cage and floor follow the skin of the car; seats come from number 17, the people
+"""Inside of a Causse: lining, door skins, shelf under the windows, cage and floor follow the skin of the car; seats come from number 17, the people
 from crew.py. Every car draws its own dashboard and steering wheel."""
-import sys, types
-sys.modules.setdefault('car_brand', types.ModuleType('car_brand'))     # the badges of number 17 want the kit of its own maker; its seats do not need them
 import car_interior as CI
 import crew, crewstyle
 from bolton import *

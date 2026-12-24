@@ -1,9 +1,10 @@
 """The marks of the maker Skarv on number 17, the Kuling: badge on nose and tail, name plate, the thin line of light in the grille, the bird on wheel
 caps and steering wheel. Nothing here changes the shape of the car. The drawings come from car41/kit.py."""
-import os, sys; sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'car41'))
+import importlib.util, os
 import numpy as np
-import kit
-from kit import badge, bird, word, flip_a, fix
+# By its file, not by its name: every maker has a kit.py of its own, and the cars of the others load this module too, for the seats of number 17
+_spec = importlib.util.spec_from_file_location('skarv_kit', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'car41', 'kit.py')); kit = importlib.util.module_from_spec(_spec); _spec.loader.exec_module(kit)
+badge, bird, word, flip_a, fix = kit.badge, kit.bird, kit.word, kit.flip_a, kit.fix
 from carlib import *
 from car_shape import *
 from scipy.interpolate import LinearNDInterpolator
