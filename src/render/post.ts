@@ -35,11 +35,16 @@ export class Post {
     })();
     const base: N = n > 0 ? convertToTexture(blurred) : src; this.base = base; this.depthTex = depth;
     this.compose = (shafts: N | null) => {
-      const { haze, glow } = this.lights(shafts); return Fn(() => {
+      const { haze, glow } = this.lights(shafts), dim = this.near ? this.shade() : null; return Fn(() => {
         const px = vec2(1).div(vec2(base.size())).toVar(), u = screenUV.sub(0.5).toVar(), r2 = dot(u, u).toVar(), ca = u.mul(r2).mul(this.rush.mul(FEEL.fringe).add(0.0030)), at = (x: number, y: number): N => base.sample(screenUV.add(px.mul(vec2(x, y)))).xyz;
         // Fine detail that smoothing has softened is brought out again, never beyond what lies around it. In a scale where highlights do not count more than shadows
         const flat = (q: N): N => q.div(luminance(q).add(0.6)), m = at(0, 0).toVar(), N0 = flat(at(0, -1)).toVar(), S0 = flat(at(0, 1)).toVar(), W0 = flat(at(-1, 0)).toVar(), E0 = flat(at(1, 0)).toVar(), M0 = flat(m).toVar(), lo = N0.min(S0).min(W0).min(E0).toVar(), hi = N0.max(S0).max(W0).max(E0).toVar(), lum4 = luminance(N0.add(S0).add(W0).add(E0)).mul(0.25), room = lo.min(M0).div(hi.max(M0).max(1e-3)).toVar(), edge = float(1).sub(luminance(hi.sub(lo)).div(luminance(hi).add(0.02))).clamp(0, 1), k = this.crisp.mul(0.9).mul(edge.mul(0.6).add(0.4)).mul(luminance(room).mul(0.6).add(0.4)), gain = luminance(M0).add(luminance(M0).sub(lum4).mul(k)).clamp(luminance(lo).min(luminance(M0)).mul(0.92), luminance(hi).max(luminance(M0)).mul(1.06)).div(luminance(M0).max(1e-3));
-        const c = vec3(base.sample(screenUV.add(ca)).x.sub(m.x), 0, base.sample(screenUV.sub(ca)).z.sub(m.z)).mul(smoothstep(0.02, 0.12, r2)).add(m).max(0).mul(gain).add(glow.sample(screenUV).xyz).toVar();
+        const lit = float(1).toVar(); if (dim) { // four by four pixels of shade, only those that lie as far away as this one
+          const ds = vec2(dim.size()).toVar(), o = screenUV.mul(ds).sub(0.5).floor().sub(1).toVar(), own = dim.sample(screenUV).level(0).y.toVar(), sum = float(0).toVar(), w = float(1e-4).toVar();
+          for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) { const q = dim.sample(o.add(vec2(x + 0.5, y + 0.5)).div(ds)).level(0).xy, k = float(1).sub(q.y.sub(own).abs().div(own.mul(0.035).add(0.05))).max(0.02); sum.addAssign(q.x.mul(k)); w.addAssign(k); }
+          // Sunlight is not held back by what stands close, only the light of the sky
+          lit.assign(mix(float(1), sum.div(w), this.contact.mul(float(1).sub(smoothstep(0.5, 2.2, luminance(m)).mul(0.6))))); }
+        const c = vec3(base.sample(screenUV.add(ca)).x.sub(m.x), 0, base.sample(screenUV.sub(ca)).z.sub(m.z)).mul(smoothstep(0.02, 0.12, r2)).add(m).max(0).mul(gain).mul(lit).add(glow.sample(screenUV).xyz).toVar();
         if (haze) { const hp = vec2(1).div(vec2(haze.size())).toVar(), s = float(0).toVar(); for (const [x, y] of [[-1.2, -0.5], [0.5, -1.2], [1.2, 0.5], [-0.5, 1.2], [0, 0]]) s.addAssign(haze.sample(screenUV.add(hp.mul(vec2(x, y)))).level(0).w); c.addAssign(U.glow.mul(U.sunColor.div(U.sunColor.x.max(1e-3))).mul(s.mul(0.145))); }
         c.mulAssign(this.exposure.mul(float(1).sub(r2.mul(this.rush.mul(FEEL.vignette).add(0.55)))));
         const o = renderOutput(vec4(c, 1), THREE.AgXToneMapping, THREE.SRGBColorSpace).xyz.toVar();
@@ -53,7 +58,30 @@ export class Post {
     const dbg = new URLSearchParams(location.search).get('dbg'), shown: N = dbg === 'vel' ? vec4(vel.sample(screenUV).xy.abs().mul(4), 0, 1) : dbg === 'raw' ? renderOutput(vec4(col.sample(screenUV).xyz.mul(this.exposure), 1), THREE.AgXToneMapping, THREE.SRGBColorSpace) : this.compose(null);
     this.pipeline = new THREE.RenderPipeline(renderer, shown as never); this.pipeline.outputColorTransform = false; this.debug = !!dbg && dbg !== 'shafts'; this.showShafts = dbg === 'shafts';
   }
-  private debug = false; private showShafts = false; private base!: N;
+  private debug = false; private showShafts = false; private base!: N; private beam: N | null = null; private near = false; private webgl = false; /** How dark the light gets where things touch, 0-1. */ readonly contact = uniform(0.85);
+  /** Everything after the smoothing, put together anew: with or without sunbeams and contact shading. */
+  private wire(): void { if (this.debug) return; this.pipeline.outputNode = (this.showShafts && this.beam ? vec4(vec3(this.beam.mul(2)), 1) : this.compose(this.beam)) as never; this.pipeline.needsUpdate = true; }
+  /** Contact shading on or off. */
+  touch(on: boolean, webgl: boolean): void { if (on === this.near) return; this.near = on; this.webgl = webgl; this.wire(); }
+  /**
+   * Shade where things touch: under the car, in the wheel arches, at the foot of trees and stones, between blades of grass. At half size, ten looks
+   * around every point at the depth of the picture: whatever rises above the surface nearby takes away sky. The looks turn by sixteen fixed steps
+   * from pixel to pixel, and adding up four by four pixels afterwards takes that pattern out again, so nothing flickers. x: light left, y: distance.
+   */
+  private shade(): N {
+    const at = (u: N): N => { const d = this.depthTex.sample(u).level(0).x, q = U.invViewProj.mul(vec4(u.x.mul(2).sub(1), u.y.oneMinus().mul(2).sub(1), this.webgl ? d.mul(2).sub(1) : d, 1)); return q.xyz.div(q.w).sub(U.eye); }, full = vec2(this.depthTex.size());
+    const f = Fn(() => {
+      const cell = screenCoordinate.xy.floor().toVar(), u = cell.mul(2).add(0.5).div(full).toVar(), p = at(u).toVar(), far = p.length().toVar(), out = vec4(1, far, 0, 1).toVar();
+      If(far.lessThan(70), () => {
+        const px = vec2(1).div(full), r1 = at(u.add(vec2(px.x, 0))).toVar(), l1 = at(u.sub(vec2(px.x, 0))).toVar(), b1 = at(u.add(vec2(0, px.y))).toVar(), t1 = at(u.sub(vec2(0, px.y))).toVar(), far1 = (q: N): N => q.sub(p).dot(q.sub(p));
+        const dx = far1(r1).lessThan(far1(l1)).select(r1.sub(p), p.sub(l1)), dy = far1(t1).lessThan(far1(b1)).select(t1.sub(p), p.sub(b1)), n0 = normalize(dx.cross(dy)).toVar(), n1 = n0.mul(n0.dot(p).greaterThan(0).select(float(-1), float(1))).toVar();
+        const turn = fract(cell.x.mod(4).mul(4).add(cell.y.mod(4)).mul(0.4375)).mul(6.2832).toVar(), wide = float(0.55).add(far.mul(0.012)).toVar(), size = wide.div(far).mul(0.62).min(0.085).toVar(), aspect = full.y.div(full.x), sum = float(0).toVar();
+        for (let i = 0; i < 10; i++) { const a = turn.add(i * 2.3999632), r = Math.sqrt((i + 0.6) / 10), v = at(u.add(vec2(a.cos().mul(aspect), a.sin()).mul(size.mul(r)))).sub(p).toVar(), vv = v.dot(v).toVar(), up = v.dot(n1).sub(far.mul(0.0016).add(0.012)); sum.addAssign(up.max(0).div(vv.sqrt().add(0.03)).mul(float(1).sub(vv.div(wide.mul(wide))).max(0))); }
+        out.x.assign(mix(float(1).sub(sum.mul(0.26)).clamp(0, 1), float(1), smoothstep(32, 68, far)));
+      });
+      return out;
+    })(); return rtt(f, null, null, { resolutionScale: 0.5, depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter } as never) as N;
+  }
   /** What is added on top of the picture: glow around bright things, and sunbeams. Both are gathered at half size in one go. The graphics card halves the result again and again by itself, and a small picture adds those up into soft halos of every width. */
   private lights(beam: N | null): { haze: N | null; glow: N } {
     const bright = Fn(() => { const c = this.base.sample(screenUV).level(0).xyz.min(vec3(60)).toVar(); return vec4(c.mul(smoothstep(1.45, 2.3, luminance(c))), beam ?? float(0)); })(), half = rtt(bright, null, null, { resolutionScale: 0.5, depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter } as never) as N;
@@ -61,9 +89,9 @@ export class Post {
     const bell = (level: number): N => { const size = vec2(half.size()).div(2 ** level).floor().max(1), p = screenUV.mul(size).sub(0.5), i = p.floor(), f = p.sub(i), f2 = f.mul(f), f3 = f2.mul(f), a = float(1).sub(f), b0 = a.mul(a).mul(a).div(6), b1 = f3.mul(3).sub(f2.mul(6)).add(4).div(6), b2 = f3.mul(-3).add(f2.mul(3)).add(f.mul(3)).add(1).div(6), b3 = f3.div(6), g0 = b0.add(b1), g1 = b2.add(b3), h0 = b1.div(g0).sub(1).add(i).add(0.5).div(size), h1 = b3.div(g1).add(1).add(i).add(0.5).div(size), t = (x: N, y: N): N => half.sample(vec2(x, y)).level(level).xyz; return t(h0.x, h0.y).mul(g0.x).add(t(h1.x, h0.y).mul(g1.x)).mul(g0.y).add(t(h0.x, h1.y).mul(g0.x).add(t(h1.x, h1.y).mul(g1.x)).mul(g1.y)); };
     const sum = Fn(() => { const s = vec3(0).toVar(); for (const [l, w] of [[1, 0.42], [2, 0.42], [3, 0.42], [4, 0.44], [5, 0.44], [6, 0.40], [7, 0.36]]) s.addAssign(bell(l).mul(w * 0.16)); return vec4(s, 1); })(); return { haze: beam ? half : null, glow: rtt(sum, null, null, { resolutionScale: 0.25, depthBuffer: false } as never) };
   }
-  /** Sunbeams: walk along each view ray and add up the haze that direct sun reaches. */
   /** Without sunbeams. */
-  noShafts(): void { if (!this.debug) { this.pipeline.outputNode = this.compose(null) as never; this.pipeline.needsUpdate = true; } }
+  noShafts(): void { this.beam = null; this.wire(); }
+  /** Sunbeams: walk along each view ray and add up the haze that direct sun reaches. */
   enableShafts(shadows: StageShadowNode, webgl: boolean): void {
     if (this.debug) return; const steps = 14, reach = 64;
     const beam = Fn(() => {
@@ -73,7 +101,7 @@ export class Post {
       // Mist scatters mostly forwards, so beams glow when looking towards the sun
       const g = float(0.72), cs = dir.dot(U.sunDir), phase = g.mul(g).oneMinus().div(g.mul(g).add(1).sub(g.mul(cs).mul(2)).pow(1.5)).mul(0.0796); return sum.div(steps).mul(far).mul(phase).mul(this.beamStrength);
     })();
-    this.pipeline.outputNode = (this.showShafts ? vec4(vec3(beam.mul(2)), 1) : this.compose(beam)) as never; this.pipeline.needsUpdate = true;
+    this.beam = beam; this.wire();
   }
   readonly beamStrength = uniform(0.014);
   setScale(s: number): void { this.scale = s; this.scenePass.setResolutionScale(s); }

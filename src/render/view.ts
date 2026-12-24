@@ -40,7 +40,7 @@ import { Vegetation } from './vegetation.ts';
 
 export interface Options { webgl: boolean; scale: number; quality: number; taa: boolean; blur: number; shadow: { car: number; near: number; far: number }; ground: number; offscreen: boolean }
 /** What the player can choose about the picture, see the graphics page. */
-export interface Quality { limits: Limits; crisp: number; grain: number; smear: number; /** 0 low to 3 ultra. */ shadow: number; forest: number; crowd: Amount; mirrors: boolean; beams: boolean }
+export interface Quality { limits: Limits; crisp: number; grain: number; smear: number; /** 0 low to 3 ultra. */ shadow: number; forest: number; crowd: Amount; mirrors: boolean; /** Contact shading. */ touch: boolean; beams: boolean }
 const SHADOWS = [{ car: 512, near: 1536, far: 3072 }, { car: 1024, near: 2048, far: 4096 }, { car: 1024, near: 3072, far: 6144 }, { car: 2048, near: 4096, far: 8192 }];
 export const DEFAULTS: Options = { webgl: false, scale: 1, quality: 1, taa: true, blur: 13, shadow: { car: 1024, near: 3072, far: 8192 }, ground: 2048, offscreen: false };
 
@@ -142,7 +142,7 @@ export class View {
   readonly governor: Governor; dynamic = true; private mirrors = true; private wantBeams = true;
   /** Everything from the graphics page, at any time. */
   apply(q: Quality): void {
-    const P = this.post; P.crisp.value = q.crisp; P.grain.value = q.grain; P.smear.value = q.smear; this.opt.quality = q.forest; this.vegetation.again(); this.mirrors = q.mirrors; if (q.beams !== this.wantBeams) { this.wantBeams = q.beams; if (!q.beams && this.beams) { P.noShafts(); this.beams = false; } }
+    const P = this.post; P.crisp.value = q.crisp; P.grain.value = q.grain; P.smear.value = q.smear; this.opt.quality = q.forest; this.vegetation.again(); this.mirrors = q.mirrors; P.touch(q.touch, this.backend === 'WebGL2'); if (q.beams !== this.wantBeams) { this.wantBeams = q.beams; if (!q.beams && this.beams) { P.noShafts(); this.beams = false; } }
     this.governor.set(q.limits); if (this.dynamic) this.setScale(this.governor.scale); if (SHADOWS[q.shadow]) { this.opt.shadow = SHADOWS[q.shadow]; this.shadows.resize(this.opt.shadow); } if (q.crowd !== this.audience) { this.audience = q.crowd; if (this.stage && this.things) this.dress(this.stage, this.cameras.stage); }
   }
   /** After every picture: how long since the last one, and how long the processor worked, in seconds. */

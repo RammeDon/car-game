@@ -69,7 +69,7 @@ class Game {
   private asked = false;
   graphics(now = false): void {
     if (!this.view?.post) return; if (!now) { if (!this.asked) { this.asked = true; queueMicrotask(() => { this.asked = false; this.graphics(true); }); } return; } const v = this.ui.settings.v, n = (k: string) => Number(v[k]), most = params.has('scale') ? Number(params.get('scale')) : n('gMost'), crowd = params.get('crowd') ?? v.gCrowd;
-    this.view.apply({ limits: { most, least: v.gAuto === '1' && !params.has('fixed') ? most * 0.5 : most, card: n('gCard'), beat: n('gBeat') }, crisp: n('gSharp'), grain: n('gGrain'), smear: n('gSmear'), shadow: params.has('shadow') ? -1 : n('gShadow'), forest: params.has('quality') ? Number(params.get('quality')) : n('gForest'), crowd: crowd === 'off' || crowd === 'few' ? crowd : 'many', mirrors: v.gMirror === '1', beams: v.gBeams === '1' });
+    this.view.apply({ limits: { most, least: v.gAuto === '1' && !params.has('fixed') ? most * 0.5 : most, card: n('gCard'), beat: n('gBeat') }, crisp: n('gSharp'), grain: n('gGrain'), smear: n('gSmear'), shadow: params.has('shadow') ? -1 : n('gShadow'), forest: params.has('quality') ? Number(params.get('quality')) : n('gForest'), crowd: crowd === 'off' || crowd === 'few' ? crowd : 'many', mirrors: v.gMirror === '1', touch: params.has('touch') ? params.get('touch') === '1' : v.gTouch === '1', beams: v.gBeams === '1' });
   }
   /** Seconds of vibration to try out while its slider moves. */ private taste = 0;
   /** Speed effects: off, normal or strong. */

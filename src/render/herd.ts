@@ -41,9 +41,10 @@ class Lot { // the copies of one drawable
 export class Herd {
   readonly meshes: THREE.Mesh[] = []; /** Copies per shape, now. */ readonly counts: Int32Array; /** Triangles of all copies. */ triangles = 0; private lots: Lot[] = []; private lists: Int32Array[]; private src: Float32Array = new Float32Array(0); private leanOf: Float32Array[] | null; private one: Commands | null = null; private room: number;
   /** While set, every shape is drawn at least once so that all shaders are ready before the drive. */ static warm = false;
-  /** `caps`: at most so many copies of each shape. */
-  constructor(private flock: Flock, material: THREE.Material, caps: number[], leaning = false) {
-    const S = flock.shapes; this.counts = new Int32Array(S.length); this.lists = caps.map(c => new Int32Array(c)); this.leanOf = leaning ? caps.map(c => new Float32Array(c * 4)) : null; this.room = caps.reduce((a, b) => a + b, 0);
+  /** The order in which shapes are drawn: what is near first, so that it hides the rest before the rest is shaded. */ private order: number[];
+  /** `caps`: at most so many copies of each shape. `order`: shapes from near to far, as they come if not given. */
+  constructor(private flock: Flock, material: THREE.Material, caps: number[], leaning = false, order?: number[]) {
+    const S = flock.shapes; this.order = order ?? S.map((_, i) => i); this.counts = new Int32Array(S.length); this.lists = caps.map(c => new Int32Array(c)); this.leanOf = leaning ? caps.map(c => new Float32Array(c * 4)) : null; this.room = caps.reduce((a, b) => a + b, 0);
     if (commands) { const l = new Lot(flock, material, this.room, leaning), o = this.one = l.mesh as unknown as Commands & { isHerd: boolean }; (o as unknown as { isHerd: boolean }).isHerd = true; o.isBatchedMesh = true; o._mergedDrawStarts = new Int32Array(S.length); o._mergedDrawCounts = new Int32Array(S.length); o._mergedDrawInstanceCounts = new Int32Array(S.length); o._mergedDrawCount = 0; o._multiDrawBytesPerElement = 1; o._matricesTexture = { id: 0, version: 0 }; o._indirectTexture = { version: 0 }; o._colorsTexture = null; this.lots.push(l); }
     else S.forEach((s, i) => this.lots.push(new Lot(flock, material, caps[i], leaning, s))); for (const l of this.lots) this.meshes.push(l.mesh);
   }
@@ -56,7 +57,7 @@ export class Herd {
   tip(shape: number, row: number, dx: number, dz: number, angle: number): void { const n = this.counts[shape]; this.push(shape, row); if (this.counts[shape] === n) return; const a = this.leanOf![shape]; a[n * 4] = dx; a[n * 4 + 1] = dz; a[n * 4 + 2] = angle; }
   end(): void {
     const S = this.flock.shapes, src = this.src, copy = (d: Float32Array, at: number, list: Int32Array, n: number): void => { for (let i = 0, o = at * ROW; i < n; i++) { const r = list[i] * ROW; for (let k = 0; k < ROW; k++) d[o++] = src[r + k]; } }; let total = 0, k = 0, tri = 0; const o = this.one, floor = Herd.warm ? 1 : 0;
-    for (let i = 0; i < S.length; i++) { let n = this.counts[i]; if (!n && floor && src.length >= ROW) { this.lists[i][0] = 0; n = 1; if (this.leanOf) this.leanOf[i].fill(0, 0, 4); } if (o) { if (n) { copy(this.lots[0].data, total, this.lists[i], n); if (this.leanOf) this.lots[0].leans!.set(this.leanOf[i].subarray(0, n * 4), total * 4); o._mergedDrawStarts[k] = S[i].start; o._mergedDrawCounts[k] = S[i].count; o._mergedDrawInstanceCounts[k++] = n; total += n; } } else { const l = this.lots[i]; if (n) { copy(l.data, 0, this.lists[i], n); if (this.leanOf) l.leans!.set(this.leanOf[i].subarray(0, n * 4)); } l.show(n); } tri += n * S[i].count / 3; }
+    for (const i of this.order) { let n = this.counts[i]; if (!n && floor && src.length >= ROW) { this.lists[i][0] = 0; n = 1; if (this.leanOf) this.leanOf[i].fill(0, 0, 4); } if (o) { if (n) { copy(this.lots[0].data, total, this.lists[i], n); if (this.leanOf) this.lots[0].leans!.set(this.leanOf[i].subarray(0, n * 4), total * 4); o._mergedDrawStarts[k] = S[i].start; o._mergedDrawCounts[k] = S[i].count; o._mergedDrawInstanceCounts[k++] = n; total += n; } } else { const l = this.lots[i]; if (n) { copy(l.data, 0, this.lists[i], n); if (this.leanOf) l.leans!.set(this.leanOf[i].subarray(0, n * 4)); } l.show(n); } tri += n * S[i].count / 3; }
     if (o) { o._mergedDrawCount = k; this.lots[0].show(total); } this.triangles = tri;
   }
 }
