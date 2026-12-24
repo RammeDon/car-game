@@ -1,6 +1,6 @@
 import art from './brandart.json';
 
-/** The four car makers of this world, their stories, and the three groups their cars start in. All invented. */
+/** The five car makers of this world, their stories, and the three groups their cars start in. All invented. */
 export interface Word { d: string; w: number }
 export interface Brand { id: string; name: string; land: string; since: number; town: string; /** Motto and what it means. */ motto: string; means: string; /** Its light, as a CSS colour. */ neon: string; /** One line for the choice of makers. */ line: string; story: string[]; /** How to know its cars. */ sign: string; cars: string[]; emblem: string; word: Word; models: Record<string, Word> }
 type Art = Record<string, { emblem: string; word: Word; cars: Record<string, Word> }>;
@@ -43,14 +43,23 @@ export const BRANDS: Brand[] = [
     ],
     sign: 'A clean wedge, lamps in two steps, large vents, and every one of them has a job.',
   },
+  {
+    ...of('harlan'), name: 'Harlan', land: 'USA', since: 1946, town: 'Bethel Forge', motto: 'Plenty is a start.', means: 'And it is never the end.', neon: '#ffc21a', cars: ['car38', 'car57', 'car52'],
+    line: 'Forge people. They were told that corners exist and have asked to see one.',
+    story: [
+      'Bethel Forge, Ohio, cast crankshafts for river tugs. When the river trade went, the foundry kept the patterns and looked for something else to put them in. The first Harlan of 1946 was a pick-up with a tug engine. It could pull a barn. Nobody had asked it to, but there is a photograph.',
+      'The rattlesnake on the badge is there for a reason: it warns you first. Every Harlan does. The engine stands in front of you and shakes the bonnet, the power goes to the wheels behind you, and between the two there is a lot of car. Engineers from other makers come to Ohio now and then and ask about weight. They get coffee, and a ride.',
+    ],
+    sign: 'A long flat bonnet with something on it, a dark nose with the lamps deep inside, broad hips, three bars of light at the back.',
+  },
 ];
 export const brandOf = (car: string): Brand => BRANDS.find(b => b.cars.includes(car)) ?? BRANDS[0];
 
 export interface Group { id: 'Z' | 'X' | 'S'; name: string; about: string }
 export const GROUPS: Group[] = [
-  { id: 'Z', name: 'Group Z', about: 'Two driven wheels, 220 to 300 hp. Little weight, no excuses.' },
-  { id: 'X', name: 'Group X', about: '350 to 400 hp. Turbo or a big engine, quick everywhere.' },
-  { id: 'S', name: 'Group S', about: '450 to 500 hp on four driven wheels, hardly a tonne. Built when nobody asked whether one should.' },
+  { id: 'Z', name: 'Group Z', about: 'Two driven wheels, 220 to 310 hp. No excuses.' },
+  { id: 'X', name: 'Group X', about: '350 to 430 hp. Turbo or a big engine, quick everywhere.' },
+  { id: 'S', name: 'Group S', about: '450 hp and far more. Four driven wheels and hardly a tonne, or two and a great deal of engine. Built when nobody asked whether one should.' },
 ];
 
 const svg = (view: string, d: string, cls: string, label: string): string => `<svg class="${cls}" viewBox="${view}" role="img" aria-label="${label}"><path fill="currentColor" fill-rule="evenodd" d="${d}"/></svg>`;

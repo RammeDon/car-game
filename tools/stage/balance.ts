@@ -12,7 +12,7 @@ import { STAGES } from '../../src/game/stages.ts';
 import { DT, Sim } from '../../src/physics/sim.ts';
 import { CAR_PHYSICS } from '../../src/physics/vehicle.ts';
 
-const url = (s: string) => new URL(`../../${s}`, import.meta.url), CLASS: Record<string, string[]> = { Z: ['car41', 'car30', 'car6', 'car33'], X: ['car17', 'car63', 'car8', 'car12'], S: ['car2', 'car10', 'car21', 'car3'] };
+const url = (s: string) => new URL(`../../${s}`, import.meta.url), CLASS: Record<string, string[]> = { Z: ['car41', 'car30', 'car6', 'car33', 'car38'], X: ['car17', 'car63', 'car8', 'car12', 'car57'], S: ['car2', 'car10', 'car21', 'car3', 'car52'] };
 interface Job { car: string; stage: string; dir: Direction; pace: number }
 if (process.argv[2] === 'work') {
   const kept = new Map<string, Stage>(); process.on('message', async (j: Job) => {

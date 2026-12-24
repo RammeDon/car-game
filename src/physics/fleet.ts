@@ -1,4 +1,4 @@
-/** Nine more cars as far as driving is concerned: engine, drive, weight and shape. Number 17, 30 and 6 are in vehicle.ts. All invented. */
+/** Twelve more cars as far as driving is concerned: engine, drive, weight and shape. Number 17, 30 and 6 are in vehicle.ts. All invented. */
 import type { DrivetrainParams } from './drivetrain.ts';
 import type { EngineParams } from './engine.ts';
 import bodies from './bodies.json';
@@ -152,5 +152,45 @@ const KOGARASHI: CarPhysics = {
     brakeTorque: 3700, brakeBias: 0.60, handbrakeTorque: 2300, arbF: 11_500, arbR: 8_000, rearGrip: 1.14, frontShare: 0.32, springs: [0.80, 0.91], dampers: [0.82, 0.92], tyreRadius: 0.320, unsprung: 33, antiRoll: 19_000, dragArea: 0.84, liftF: 0.06, liftR: 0.00, centreLock: { power: 0.30, coast: 0.10, brake: 0.05 },
   }),
 };
-export const FLEET: Record<string, CarPhysics> = { car41: FYR, car33: NAGI, car63: FANG, car8: RAGOT, car12: NOWAKI, car2: REV, car10: HEULER, car21: SOLITAIRE, car3: KOGARASHI };
+// ---- Harlan: big engines in front, everything to the rear wheels, half a tonne more than the others, and soft enough to feel all of it ----
+/** Number 38. Four litres in a V of six: pulls from idle like a tractor and is out of breath at six. The lightest Harlan, which means little. */
+const COPPERHEAD: CarPhysics = {
+  id: 'car38', body: body('car38', 4.65, 1.86, 1.35, 2.57, 0.96, [0.62, -1.40]),
+  engine: {
+    rpm: [0, 1000, 1500, 2000, 2500, 3000, 3500, 4000, 4500, 5000, 5500, 6000, 6500, 7000], torque: [0, 262, 318, 366, 398, 420, 432, 434, 428, 412, 384, 344, 282, 200], press: null, inertia: 0.215, limiter: 6300, idle: 780, friction: [19, 0.0064], brake: 112, fill: 0.034, peak: 480, crackle: 0.45,
+    shift: { up: [3900, 1850], brake: [5900, 5000], roll: [4700, 2250, 1400], hold: 1.3 }, launch: 2700, clutch: [1150, 2100, 1650, 1250],
+  },
+  drive: two([3.05, 2.10, 1.58, 1.27, 1.05, 0.89], 4.05, 800, { preload: 100, power: 0.44, coast: 0.18 }, false, { wheelInertia: 1.35, gearboxInertia: 0.014 }),
+  vehicle: chassis({
+    mass: 1430, inertia: [2020, 2140, 500], cgHeight: 0.475, wheelbase: 2.57, frontWeight: 0.545, trackF: 1.53, trackR: 1.55, maxSteer: 0.72, steerRate: 2.8, grip: 1.03,
+    brakeTorque: 4450, brakeBias: 0.665, handbrakeTorque: 2700, arbF: 11_500, arbR: 4_200, rearGrip: 1.10, frontShare: 0, springs: [0.90, 0.80], dampers: [0.84, 0.76], tyreRadius: 0.320, unsprung: 40, antiRoll: 27_000, dragArea: 0.82, liftF: 0.10, liftR: 0.26,
+  }),
+};
+/** Number 57. Eight cylinders, two valves each, and more torque at walking pace than most cars ever make. Turns in when it is ready, leaves sideways. */
+const SIDEWINDER: CarPhysics = {
+  id: 'car57', body: body('car57', 4.90, 1.90, 1.31, 2.57, 1.12, [0.72, -1.35]),
+  engine: {
+    rpm: [0, 800, 1500, 2000, 2500, 3000, 3500, 4000, 4500, 5000, 5500, 6000, 6500, 7000, 7500], torque: [0, 385, 462, 508, 544, 572, 590, 600, 594, 574, 538, 486, 410, 304, 190], press: null, inertia: 0.265, limiter: 6500, idle: 760, friction: [24, 0.0076], brake: 146, fill: 0.036, peak: 650, crackle: 0.72,
+    shift: { up: [4000, 1950], brake: [6100, 5200], roll: [4800, 2300, 1400], hold: 1.3 }, launch: 2600, clutch: [1150, 2150, 1650, 1250],
+  },
+  drive: two([2.85, 1.96, 1.48, 1.19, 0.99, 0.84], 3.95, 1080, { preload: 120, power: 0.46, coast: 0.20 }, false, { wheelInertia: 1.45, gearboxInertia: 0.016 }),
+  vehicle: chassis({
+    mass: 1560, inertia: [2300, 2440, 540], cgHeight: 0.455, wheelbase: 2.57, frontWeight: 0.55, trackF: 1.55, trackR: 1.57, maxSteer: 0.72, steerRate: 2.8, grip: 1.05,
+    brakeTorque: 4950, brakeBias: 0.665, handbrakeTorque: 3000, arbF: 12_500, arbR: 4_200, rearGrip: 1.14, frontShare: 0, springs: [0.98, 0.86], dampers: [0.90, 0.81], tyreRadius: 0.325, unsprung: 43, antiRoll: 29_000, dragArea: 0.76, liftF: 0.08, liftR: 0.16,
+  }),
+};
+/** Number 52. The same eight cylinders on a flat crank: less weight to spin, 8200 rpm, and a tone that belongs to another continent. Two wheels against the four of everyone else in its group. */
+const DIAMONDBACK: CarPhysics = {
+  id: 'car52', body: body('car52', 4.82, 1.98, 1.37, 2.72, 0.98, [0.70, -1.45]),
+  engine: {
+    rpm: [0, 1000, 2000, 3000, 3500, 4000, 4500, 5000, 5500, 6000, 6500, 7000, 7500, 8000, 8500, 9000], torque: [0, 318, 418, 500, 534, 562, 582, 592, 594, 590, 580, 564, 536, 490, 402, 280], press: null, inertia: 0.180, limiter: 8250, idle: 950, friction: [22, 0.0066], brake: 138, fill: 0.020, peak: 650, crackle: 0.85,
+    shift: { up: [4900, 2800], brake: [7800, 6800], roll: [6500, 2950, 2300], hold: 1.3 }, launch: 3000, clutch: [1500, 2600, 2150, 1650],
+  },
+  drive: two([3.10, 2.18, 1.68, 1.37, 1.14, 0.96], 4.25, 1120, { preload: 130, power: 0.48, coast: 0.24 }, false, { wheelInertia: 1.5, gearboxInertia: 0.014 }),
+  vehicle: chassis({
+    mass: 1480, inertia: [2140, 2280, 540], cgHeight: 0.445, wheelbase: 2.72, frontWeight: 0.525, trackF: 1.63, trackR: 1.66, maxSteer: 0.72, steerRate: 3.0, grip: 1.11,
+    brakeTorque: 5250, brakeBias: 0.645, handbrakeTorque: 3100, arbF: 14_000, arbR: 4_600, rearGrip: 1.24, frontShare: 0, springs: [1.02, 0.94], dampers: [0.96, 0.89], tyreRadius: 0.335, unsprung: 42, antiRoll: 28_000, dragArea: 0.86, liftF: 0.03, liftR: -0.04,
+  }),
+};
+export const FLEET: Record<string, CarPhysics> = { car41: FYR, car33: NAGI, car63: FANG, car8: RAGOT, car12: NOWAKI, car2: REV, car10: HEULER, car21: SOLITAIRE, car3: KOGARASHI, car38: COPPERHEAD, car57: SIDEWINDER, car52: DIAMONDBACK };
 export type { EngineParams };

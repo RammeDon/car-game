@@ -8,7 +8,7 @@ export const FACE: Face = { bars: 72, from: 0.10, to: 0.20, lean: 0.16, fill: 0.
 /** Skarv: straight and even with one line of light. Isegrim: heavy blocks between two rings. Causse: few, long and slanted like tusks. Oroshi: fine blades that grow into a wedge. */
 export const FACES: Record<string, Face> = {
   skarv: { bars: 62, from: 0.135, to: 0.135, lean: 0, fill: 0.50, rim: 'line' }, isegrim: { bars: 42, from: 0.115, to: 0.165, lean: 0, fill: 0.80, rim: 'rings' },
-  causse: { bars: 40, from: 0.09, to: 0.235, lean: 0.62, fill: 0.60, rim: 'notch' }, oroshi: { bars: 98, from: 0.035, to: 0.235, lean: 0.30, fill: 0.58 },
+  causse: { bars: 40, from: 0.09, to: 0.235, lean: 0.62, fill: 0.60, rim: 'notch' }, oroshi: { bars: 98, from: 0.035, to: 0.235, lean: 0.30, fill: 0.58 }, harlan: { bars: 48, from: 0.17, to: 0.17, lean: 0, fill: 0.72, rim: 'rings' },
 };
 
 const SIZE = 338, C = 176, R = 138, A0 = 140 * Math.PI / 180, A1 = 385 * Math.PI / 180, INK = '#eceff1', RED = '#ff2f2a', TAU = Math.PI * 2;
