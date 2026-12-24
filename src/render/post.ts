@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { FEEL } from '../game/speedfeel.ts';
+import { noiseAt } from './ground.ts';
 import { type N, staticVelocity, U } from './shared.ts';
 import { dot, If, float, Fn, fract, Loop, luminance, mix, mrt, normalize, output, pass, renderOutput, rtt, screenCoordinate, screenUV, smoothstep, uniform, vec2, vec3, vec4 } from './tsl.ts';
 import type { StageShadowNode } from './sky.ts';
@@ -96,7 +97,7 @@ export class Post {
       const d = this.depthTex.sample(screenUV).level(0).x, q = U.invViewProj.mul(vec4(screenUV.x.mul(2).sub(1), screenUV.y.oneMinus().mul(2).sub(1), webgl ? d.mul(2).sub(1) : d, 1)), ray = q.xyz.div(q.w).sub(U.eye).toVar(), len = ray.length().toVar(), dir = normalize(ray).toVar(), far = len.min(reach).toVar(), sum = float(0).toVar();
       const jit = fract(dot(screenCoordinate.xy, vec2(0.75487766, 0.56984029)).add(U.time.mul(5.1))).toVar();
       // Mist scatters mostly forwards, so beams glow when looking towards the sun. With the sun in the back they are far too faint to be told apart, and what they come to on average is enough
-      const g = 0.72, cs = dir.dot(U.sunDir), phase = float((1 - g * g) * 0.0796).div(cs.mul(-2 * g).add(1 + g * g).pow(1.5)).toVar(), seen = smoothstep(0.011, 0.020, phase).toVar(), strength = phase.mul(far).mul(this.beamStrength).toVar(), plain = float(0.42).div(far.mul(0.0145).add(1));
+      const g = 0.72, cs = dir.dot(U.sunDir), phase = float((1 - g * g) * 0.0796).div(cs.mul(-2 * g).add(1 + g * g).pow(1.5)).toVar(), seen = smoothstep(0.011, 0.020, phase).toVar(), /* mist is never even: thicker and thinner patches drift through the light */ patchy = noiseAt(U.eye.xz.add(dir.xz.mul(far.mul(0.5))).mul(0.013).add(U.time.mul(vec2(0.004, 0.0027)))).x.mul(1.1).add(0.45), strength = phase.mul(far).mul(this.beamStrength).mul(patchy).toVar(), plain = float(0.42).div(far.mul(0.0145).add(1));
       If(seen.greaterThan(0).and(strength.greaterThan(0)), () => { Loop(steps, ({ i }: { i: N }) => { const t = float(i).add(jit).div(steps).toVar(), dist = far.mul(t.pow(1.35)), p = U.eye.add(dir.mul(dist)); sum.addAssign(shadows.airLight(p).mul(t.pow(0.35).mul(1.35)).mul(dist.mul(-0.020).exp())); }); });
       return mix(plain, sum.div(steps), seen).mul(strength);
     })();

@@ -102,6 +102,9 @@ export class Stage implements Ground, Way {
     return true;
   }
 
+  /** Metre of the road and how far on to the next, for several looks into its tables at one place. The same arithmetic as `at`. */
+  private i0 = 0; private t0 = 0; private look(s: number): void { const i = this.i0 = Math.max(0, Math.min(this.n - 2, Math.floor(s))); this.t0 = Math.max(0, Math.min(1, s - i)); }
+  private here(a: ArrayLike<number>): number { const i = this.i0; return a[i] + (a[i + 1] - a[i]) * this.t0; }
   at(a: ArrayLike<number>, s: number): number { const i = Math.max(0, Math.min(this.n - 2, Math.floor(s))), t = Math.max(0, Math.min(1, s - i)); return a[i] + (a[i + 1] - a[i]) * t; }
   /** Smooth centreline height (cubic B-spline). */
   roadY(s: number): number {
@@ -122,10 +125,10 @@ export class Stage implements Ground, Way {
   }
   /** Mountain: smooth tarmac, a snow bank or a wall, then rock upwards or a drop. */
   private alpine(p: RoadPoint, x: number, z: number): number {
-    const w = this.at(this.w, p.s) / 2, yr = this.roadY(p.s), d = p.d, ad = p.dist, side = d >= 0 ? 0 : 1, bank = this.at(this.bank, p.s), dc = Math.min(w + 0.6, ad), e = ad - w;
+    this.look(p.s); const w = this.here(this.w) / 2, yr = this.roadY(p.s), d = p.d, ad = p.dist, side = d >= 0 ? 0 : 1, bank = this.here(this.bank), dc = Math.min(w + 0.6, ad), e = ad - w;
     let h = yr - 0.009 * dc * dc * (Math.abs(bank) > 0.02 ? 0.3 : 1) - bank * Math.max(-w - 0.6, Math.min(w + 0.6, d)); if (e <= 0) return h; h -= 0.03 * sstep(0, 0.12, e) + 0.045 * Math.min(e, WALL);
-    const b = this.at(this.banks[side], p.s); if (b > 0.01) h += b * this.load * Math.exp(-((e - BANK) / 0.42 * ((e - BANK) / 0.42)) * (e > BANK ? 0.45 : 1)) * (1 + 0.35 * vnoise(x / 0.8, z / 0.8, 36)); if (e <= WALL) return h;
-    const F = this.at(this.span[side], p.s), A = this.at(this.rise[side], p.s), reach = e - WALL, t = sstep(0.4 * F, F, reach), own = 1 - sstep(0.5, 8, reach), nat = baseHeight(x, z), ys = t < 1 ? yr + (this.aroundAt(x, z) - yr) * (1 - own) : nat, diff = nat - ys;
+    const b = this.here(this.banks[side]); if (b > 0.01) h += b * this.load * Math.exp(-((e - BANK) / 0.42 * ((e - BANK) / 0.42)) * (e > BANK ? 0.45 : 1)) * (1 + 0.35 * vnoise(x / 0.8, z / 0.8, 36)); if (e <= WALL) return h;
+    const F = this.here(this.span[side]), A = this.here(this.rise[side]), reach = e - WALL, t = sstep(0.4 * F, F, reach), own = 1 - sstep(0.5, 8, reach), nat = baseHeight(x, z), ys = t < 1 ? yr + (this.aroundAt(x, z) - yr) * (1 - own) : nat, diff = nat - ys;
     let slope = diff > 0 ? soft(diff, reach * 0.62) : -soft(-diff, reach * 0.55); slope += (diff - slope) * t; const fade = 1 - sstep(0.35 * F, F, reach);
     // Rock stands up at more than 60 degrees and is broken into ledges; a drop falls away at 43
     const cut = A > 0 ? soft(A * (1 + 0.30 * vnoise(x / 6, z / 6, 37)), reach * 2.0) + Math.min(1, A / 3) * sstep(0.2, 1.4, reach) * (0.40 * vnoise(x / 2.3, z / 2.3, 38) + 0.18 * vnoise(x / 0.9, z / 0.9, 39)) : -soft(-A, reach * 0.93);
@@ -145,10 +148,10 @@ export class Stage implements Ground, Way {
   }
   private profile(p: RoadPoint, x: number, z: number): number {
     if (this.alps) return this.alpine(p, x, z);
-    const w = this.at(this.w, p.s) / 2, yr = this.roadY(p.s), d = p.d, ad = p.dist, side = Math.sign(d);
-    const bank = this.at(this.bank, p.s);
+    this.look(p.s); const w = this.here(this.w) / 2, yr = this.roadY(p.s), d = p.d, ad = p.dist, side = Math.sign(d);
+    const bank = this.here(this.bank);
     // Carriageway: crown, wheel ruts, loose ridge in the middle and berms at the edge. Positive curvature turns left, so the left side drops.
-    const line = this.at(this.line, p.s), md = this.at(this.mud, p.s);
+    const line = this.here(this.line), md = this.here(this.mud);
     const wob = 0.10 * vnoise(p.s / 9, 1.5, 21);
     // The crown ends with the road. Without the limit it went on falling with the square of the distance, 19 m by 40 m out
     const dc = Math.min(w + 0.6, ad); let h = yr - 0.012 * dc * dc * (Math.abs(bank) > 0.02 ? 0.3 : 1) - bank * Math.max(-w - 0.6, Math.min(w + 0.6, d));
@@ -185,10 +188,10 @@ export class Stage implements Ground, Way {
   height(x: number, z: number, pressed = false): number {
     this.load = pressed ? PRESSED : 1; const p = this.rp;
     if (!this.project(x, z, p)) return baseHeight(x, z) + 0.05 * roadRoughness(x, z);
-    const h = this.profile(p, x, z), w = this.at(this.w, p.s) / 2, off = sstep(w, w + 1, p.dist); if (this.alps) return h + roadRoughness(x, z) * (0.0055 + 0.006 * this.at(this.snow, p.s) + 0.045 * off);
-    const md = this.at(this.mud, p.s), k = Math.abs(this.at(this.kv, p.s));
+    const h = this.profile(p, x, z), w = this.here(this.w) / 2, off = sstep(w, w + 1, p.dist); if (this.alps) return h + roadRoughness(x, z) * (0.0055 + 0.006 * this.here(this.snow) + 0.045 * off);
+    const md = this.here(this.mud), k = Math.abs(this.here(this.kv));
     // Braking and power bumps grow in and around tighter corners.
-    const wash = k < 0.002 || off >= 1 ? 0 : (1 - off) * Math.min(0.011, k * 0.42) * Math.sin(p.s * 2 * Math.PI / 0.85 + 1.5 * Math.sin(p.s * 0.21)) * dent(p.d - this.at(this.line, p.s), 1.6);
+    const wash = k < 0.002 || off >= 1 ? 0 : (1 - off) * Math.min(0.011, k * 0.42) * Math.sin(p.s * 2 * Math.PI / 0.85 + 1.5 * Math.sin(p.s * 0.21)) * dent(p.d - this.here(this.line), 1.6);
     return h + roadRoughness(x, z) * ((0.011 + 0.012 * md) * (1 - off) + 0.055 * off) + wash;
   }
 

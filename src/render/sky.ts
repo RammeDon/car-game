@@ -16,7 +16,7 @@ class LwLight extends THREE.Object3D { target = new THREE.Object3D(); shadow!: T
 const widths = new WeakMap<object, N>(), softness = (s: THREE.DirectionalLightShadow): N => { let u = widths.get(s); if (!u) widths.set(s, u = common(s.radius / s.mapSize.x)); return u; };
 const spun = (): N => { const a = fract(fract(screenCoordinate.x.mul(0.06711056).add(screenCoordinate.y.mul(0.00583715))).mul(52.9829189).add(U.time.mul(37.08))).mul(6.28319).toVar(); return vec2(a.cos(), a.sin()).toVar(); };
 /** The turn of this pixel, shared by all maps it asks, for every shader that is being put together. */ const turns = new WeakMap<object, N>();
-const softEdge = Fn(({ depthTexture, shadowCoord, shadow: s }: { depthTexture: THREE.DepthTexture; shadowCoord: N; shadow: THREE.DirectionalLightShadow }, b: { material: { leafy?: boolean } }) => {
+export const softEdge = Fn(({ depthTexture, shadowCoord, shadow: s }: { depthTexture: THREE.DepthTexture; shadowCoord: N; shadow: THREE.DirectionalLightShadow }, b: { material: { leafy?: boolean } }) => {
   /* needles and grass hide the grain of three samples, and the smoothing adds up thirty pictures anyway */ const n6 = b.material.leafy ? 3 : 6;
   const turn = turns.get(b) ?? spun(), r = softness(s), c = turn.x.mul(r).toVar(), n = turn.y.mul(r).toVar(); let sum: N = float(0);
   for (let i = 0; i < n6; i++) { const a = i * 2.39996, d = Math.sqrt((i + 0.5) / n6), x = Math.cos(a) * d, y = Math.sin(a) * d; /* one turn for all six */ sum = sum.add(texture(depthTexture, shadowCoord.xy.add(vec2(c.mul(x).sub(n.mul(y)), n.mul(x).add(c.mul(y))))).compare(shadowCoord.z)); }

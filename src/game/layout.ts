@@ -36,11 +36,14 @@ function h2(ix: number, iz: number, s: number): number {
   h = Math.imul(h ^ (h >>> 13), 1274126177); h ^= h >>> 16;
   return (h >>> 0) / 4294967296 * 2 - 1;
 }
+/** For every kind of noise the cell that was asked for last, and what stands at its four corners: five looks at the ground under one wheel nearly always fall into the same one. */
+const KEPT = 128, keptX = new Float64Array(KEPT).fill(NaN), keptZ = new Float64Array(KEPT), kept = new Float64Array(KEPT * 4);
 /** Quintic value noise, twice differentiable. */
 export function vnoise(x: number, z: number, s = 0): number {
   const ix = Math.floor(x), iz = Math.floor(z), fx = x - ix, fz = z - iz;
-  const u = fx * fx * fx * (fx * (fx * 6 - 15) + 10), v = fz * fz * fz * (fz * (fz * 6 - 15) + 10);
-  const a = h2(ix, iz, s), b = h2(ix + 1, iz, s), c = h2(ix, iz + 1, s), d = h2(ix + 1, iz + 1, s);
+  const u = fx * fx * fx * (fx * (fx * 6 - 15) + 10), v = fz * fz * fz * (fz * (fz * 6 - 15) + 10); let a: number, b: number, c: number, d: number;
+  if ((s | 0) === s && s >= 0 && s < KEPT) { const k = s * 4; if (keptX[s] !== ix || keptZ[s] !== iz) { keptX[s] = ix; keptZ[s] = iz; kept[k] = h2(ix, iz, s); kept[k + 1] = h2(ix + 1, iz, s); kept[k + 2] = h2(ix, iz + 1, s); kept[k + 3] = h2(ix + 1, iz + 1, s); } a = kept[k]; b = kept[k + 1]; c = kept[k + 2]; d = kept[k + 3]; }
+  else { a = h2(ix, iz, s); b = h2(ix + 1, iz, s); c = h2(ix, iz + 1, s); d = h2(ix + 1, iz + 1, s); }
   return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
 }
 

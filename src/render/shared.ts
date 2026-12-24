@@ -43,8 +43,10 @@ class Matt extends (THREE as unknown as { LightingModel: new () => { start(b: N)
   protected thrown(): N {
     const v = this.nv, r = roughness, straight = r.mul(1.039).add(v.mul(0.7832)).sub(r.mul(v).mul(1.5282)).add(v.mul(v).mul(0.1741)).sub(r.mul(r).mul(0.6492)).add(0.3993), grazing = r.mul(-6.5136).sub(v.mul(3.892)).add(r.mul(v).mul(0.7808)).sub(v.mul(v).mul(6.0354)).add(r.mul(r).mul(0.7072)).add(0.6855).exp2(); return this.f0.mul(straight).add(this.f90.mul(grazing));
   }
-  direct({ lightDirection: L, lightColor, reflectedLight }: N): void {
-    const nl = normalView.dot(L).clamp().toVar(), e = nl.mul(lightColor).toVar(), H = normalize(L.add(positionViewDirection)).toVar(), nh = normalView.dot(H).clamp().toVar(), vh = positionViewDirection.dot(H).clamp().toVar(), fr = vh.mul(-5.55473).sub(6.98316).mul(vh).exp2().toVar(), F = this.f0.mul(fr.oneMinus()).add(this.f90.mul(fr)).toVar(), a = roughness.mul(roughness).toVar(), a2 = a.mul(a).toVar(), nv = this.nv;
+  /** Soft light that comes from many places at once leaves no highlight on something matt. */ protected dull = true;
+  direct({ lightDirection: L, lightColor, reflectedLight, lightNode }: N): void {
+    const nl = normalView.dot(L).clamp().toVar(), e = nl.mul(lightColor).toVar(); if (this.dull && lightNode?.light?.soft) { reflectedLight.directDiffuse.addAssign(e.mul(diffuseContribution).mul(1 / Math.PI)); return; }
+    const H = normalize(L.add(positionViewDirection)).toVar(), nh = normalView.dot(H).clamp().toVar(), vh = positionViewDirection.dot(H).clamp().toVar(), fr = vh.mul(-5.55473).sub(6.98316).mul(vh).exp2().toVar(), F = this.f0.mul(fr.oneMinus()).add(this.f90.mul(fr)).toVar(), a = roughness.mul(roughness).toVar(), a2 = a.mul(a).toVar(), nv = this.nv;
     const V = float(0.5).div(nl.mul(a2.add(a2.oneMinus().mul(nv.mul(nv))).sqrt()).add(nv.mul(a2.add(a2.oneMinus().mul(nl.mul(nl))).sqrt())).max(1e-6)), d = nh.mul(nh).mul(a2.sub(1)).add(1).toVar(), D = a2.div(d.mul(d)).mul(1 / Math.PI);
     reflectedLight.directDiffuse.addAssign(e.mul(diffuseContribution).mul(F.oneMinus()).mul(1 / Math.PI)); reflectedLight.directSpecular.addAssign(e.mul(F.mul(V).mul(D)));
   }
@@ -56,6 +58,7 @@ class Matt extends (THREE as unknown as { LightingModel: new () => { start(b: N)
  * for the gap in which the road runs on.
  */
 class Wet extends Matt {
+  protected override dull = false;
   constructor(shine: N, private open: N) { super(shine); }
   /** After Karis: right for all degrees of smoothness. */
   protected override thrown(): N { const q = roughness.mul(vec4(-1, -0.0275, -0.572, 0.022)).add(vec4(1, 0.0425, 1.04, -0.04)).toVar(), a = q.x.mul(q.x).min(this.nv.mul(-9.28).exp2()).mul(q.x).add(q.y).toVar(); return this.f0.mul(a.mul(-1.04).add(q.z)).add(this.f90.mul(a.mul(1.04).add(q.w))); }

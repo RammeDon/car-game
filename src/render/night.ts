@@ -1,13 +1,13 @@
 import * as THREE from 'three/webgpu';
 import { WORLD } from '../game/layout.ts';
 import { heightAt, mapUV, type N, U } from './shared.ts';
-import { LAYER_NEAR } from './sky.ts';
+import { LAYER_NEAR, softEdge } from './sky.ts';
 import type { Lamp } from './roadside.ts';
 import { attribute, cameraPosition, cameraViewMatrix, float, Fn, If, mix, normalize, positionGeometry, positionWorld, smoothstep, texture, uv, varying, vec3, vec4 } from './tsl.ts';
 
 const WARM = [1.0, 0.63, 0.30], COOL = [0.92, 0.96, 1.0], SIZE = 1024, REACH: Record<Lamp['kind'], number> = { street: 21, flood: 40 };
 /** All lamps beside the road as one light: a map says for every two metres how bright it is, from where, and how warm. However many lamps there are, it costs one look into the map. */
-class Field extends THREE.Light { constructor(readonly map: THREE.DataTexture) { super(0xffffff, 1); } }
+class Field extends THREE.Light { readonly soft = true; constructor(readonly map: THREE.DataTexture) { super(0xffffff, 1); } }
 const Analytic = (THREE as unknown as { AnalyticLightNode: new (l: THREE.Light) => { light: Field; colorNode: N; setupDirect(b: unknown): unknown } }).AnalyticLightNode;
 class FieldNode extends Analytic {
   setupDirect(): unknown {
@@ -16,7 +16,7 @@ class FieldNode extends Analytic {
   }
 }
 /** What the lit road ahead throws back into the forest, and what the tail lamps throw behind the car. One soft light without a shadow of its own: without it the night would be a bright hole in black. */
-class Spill extends THREE.Light {}
+class Spill extends THREE.Light { readonly soft = true; }
 class SpillNode extends Analytic {
   setupDirect(): unknown {
     const q = U.carInv.mul(vec4(positionWorld, 1)).xyz.toVar(), red = smoothstep(-0.9, -1.7, q.z).toVar(), way = mix(vec3(0, 0.5, 13), vec3(0, 0.75, -2.15), red).sub(q).toVar(), d2 = way.dot(way).toVar();
@@ -49,7 +49,7 @@ export class Night {
   constructor(shadow: number) {
     const map = new THREE.DataTexture(new Uint8Array(SIZE * SIZE * 4) as never, SIZE, SIZE, THREE.RGBAFormat, THREE.UnsignedByteType); map.colorSpace = THREE.NoColorSpace; map.minFilter = map.magFilter = THREE.LinearFilter; map.needsUpdate = true; this.field = new Field(map);
     if (!known) { known = true; for (const [L, n] of [[Field, FieldNode], [Head, HeadNode], [Spill, SpillNode]] as unknown as [{ registerNode(n: unknown): void }, unknown][]) L.registerNode(n); }
-    const h = this.head, s = h.shadow; h.castShadow = true; h.map = beamPicture(); s.mapSize.set(shadow, shadow); s.camera.near = 0.4; s.camera.far = 90; s.bias = -0.0012; s.normalBias = 0.05; s.radius = 2; s.camera.layers.set(LAYER_NEAR); h.visible = this.field.visible = this.spill.visible = false; this.halos.visible = false;
+    const h = this.head, s = h.shadow; h.castShadow = true; h.map = beamPicture(); s.mapSize.set(shadow, shadow); s.camera.near = 0.4; s.camera.far = 90; s.bias = -0.0012; s.normalBias = 0.05; s.radius = 2; (s as unknown as { filterNode: N }).filterNode = softEdge; s.camera.layers.set(LAYER_NEAR); h.visible = this.field.visible = this.spill.visible = false; this.halos.visible = false;
     // Glare around every lamp, seen from afar as a star of light
     const g = new THREE.InstancedBufferGeometry(), q = new THREE.PlaneGeometry(2, 2); g.index = q.index; g.setAttribute('position', q.attributes.position); g.setAttribute('uv', q.attributes.uv); this.spots = new THREE.InstancedBufferAttribute(new Float32Array(96 * 4), 4); g.setAttribute('spot', this.spots); g.instanceCount = 0;
     const m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }), a = attribute('spot', 'vec4') as N, right = vec3(cameraViewMatrix[0].x, cameraViewMatrix[1].x, cameraViewMatrix[2].x), up = vec3(cameraViewMatrix[0].y, cameraViewMatrix[1].y, cameraViewMatrix[2].y), flood = a.w, far = a.xyz.sub(cameraPosition).length(), size = mix(float(0.9), float(1.6), flood).add(far.mul(0.012)); m.positionNode = a.xyz.add(right.mul(positionGeometry.x).add(up.mul(positionGeometry.y)).mul(size));

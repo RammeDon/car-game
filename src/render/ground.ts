@@ -3,7 +3,7 @@ import { STRIDE } from '../game/scatter.ts';
 import type { GroundTextures, StripData } from './assets.ts';
 import { Flock, Herd, Pieces } from './herd.ts';
 import { carShade, heightAt, mapNormal, mapUV, type N, RoughMaterial, skyAt, toView, U, W } from './shared.ts';
-import { attribute, cameraPosition, dFdx, dFdy, dot, float, floor, Fn, fract, If, max, mix, normalize, positionGeometry, positionWorld, reflect, smoothstep, texture, varying, vec2, vec3, vec4 } from './tsl.ts';
+import { attribute, cameraPosition, dFdx, dFdy, dot, float, floor, Fn, fract, If, int, mat4, max, mix, normalize, positionGeometry, positionWorld, reflect, smoothstep, texture, varying, vec2, vec3, vec4 } from './tsl.ts';
 void STRIDE; void reflect;
 
 let G!: GroundTextures, noise!: THREE.Texture;
@@ -46,6 +46,9 @@ export function finish(m: RoughMaterial, s: Surface, p: N, extraAO: N, shine: N 
 }
 export const nrm = (base: N, d: N, k: N): N => normalize(vec3(base.x.add(d.x.sub(0.5).mul(2).mul(k)), base.y, base.z.sub(d.y.sub(0.5).mul(2).mul(k))));
 
+/** Works something out only where it can be seen at all, otherwise all of it is 0. Up to four parcels of four numbers. Where its share just begins neighbouring points may read a little wrong, but there it counts for nothing yet. `shared`: what others need as well, worked out before in any case. */
+export const where = (seen: N, make: () => N[], ...shared: N[]): N[] => { const m = Fn(() => { for (const q of shared) q.toVar(); const c = [0, 1, 2, 3].map(() => vec4(0).toVar()); If(seen, () => { make().forEach((v, i) => { c[i].assign(v); }); }); return mat4(c[0], c[1], c[2], c[3]); })().toVar(); return [0, 1, 2, 3].map(i => m.element(int(i))); };
+
 /** Verge, ditch and forest floor. Shared by the terrain and the edge of the road strip. */
 function wild(p: N, nMap: N, grassW: N, extra?: { stones: N; lane?: N; /** Share of this ground in the picture, 1 if not given. */ share?: N }): { a: N; b: N; rough: N; rel: N } {
   const big = noiseAt(p.mul(0.0061)), mid = noiseAt(p.mul(0.037)), share = extra?.share ?? float(1);
@@ -74,8 +77,8 @@ export class Terrain {
       const sink = mix(smoothstep(0.30, 0.80, road), smoothstep(0.01, 0.18, road), smoothstep(0.3, 0.9, cell)).mul(cell.mul(0.24).add(0.20));
       if (!rocky) return vec3(w.x, heightAt(w).sub(sink), w.y);
       // Steep rock is broken into ribs and notches, always a little back from where it is felt. Close by only, further away it would be smaller than a cell
-      const n = texture(W.normalTex, mapUV(w)).level(0).xy.sub(0.5).mul(2).toVar(), l = n.length().max(1e-3).toVar(), bite = smoothstep(0.72, 0.86, l).mul(smoothstep(120, 80, w.sub(cameraPosition.xz).length())).toVar(), y = heightAt(w).toVar(), deep = noiseAt(vec2(w.x.add(w.y.mul(0.6)).mul(0.043), y.mul(0.031))).level(0).x.mul(0.6).add(noiseAt(vec2(w.y.sub(w.x.mul(0.5)).mul(0.13), y.mul(0.09))).level(0).y.mul(0.4)), in1 = n.div(l).mul(deep.oneMinus().mul(bite).mul(0.75));
-      return vec3(w.x.sub(in1.x), y.sub(sink), w.y.sub(in1.y));
+      const n = texture(W.normalTex, mapUV(w)).level(0).xy.sub(0.5).mul(2).toVar(), l = n.length().max(1e-3).toVar(), bite = smoothstep(0.72, 0.86, l).mul(smoothstep(120, 80, w.sub(cameraPosition.xz).length())).toVar(), y = heightAt(w).toVar(), off = vec2(0).toVar(); If(bite.greaterThan(0), () => { const deep = noiseAt(vec2(w.x.add(w.y.mul(0.6)).mul(0.043), y.mul(0.031))).level(0).x.mul(0.6).add(noiseAt(vec2(w.y.sub(w.x.mul(0.5)).mul(0.13), y.mul(0.09))).level(0).y.mul(0.4)), in1 = n.div(l).mul(deep.oneMinus().mul(bite).mul(0.75)); off.assign(in1); });
+      return vec3(w.x.sub(off.x), y.sub(sink), w.y.sub(off.y));
     })();
     this.corner = wp; m.positionNode = wp(false);
     const p = positionWorld.xz, nMap = mapNormal(p).toVar(), sf = texture(W.surfTex, mapUV(p)).toVar(), w = wild(p, nMap, sf.w, { stones: max(verge(sf.y), sf.x), lane: sf.x }), cav = texture(W.normalTex, mapUV(p)).z;
@@ -110,7 +113,7 @@ export class Road {
     // Wheel lines swept clean by traffic, streaky along the road
     const lines = g(0.80, 0.50).add(g(-0.80, 0.50)).add(g(0, 1.55).mul(0.32)).clamp(0, 1).mul(n2.y.mul(0.50).add(0.80)).clamp(0, 1).toVar();
     const edge = smoothstep(-0.35, 0.55, e.add(n3.x.sub(0.5).mul(1.5)).add(n2.w.sub(0.5).mul(0.5))).toVar(), mud = sf.z.mul(edge.oneMinus()).toVar();
-    const vl = sf.x.mul(smoothstep(0.1, 0.7, e)).toVar(), vg = wild(p, nMap, sf.w, { stones: max(verge(sf.y), vl), lane: vl, share: edge });
+    const vl = sf.x.mul(smoothstep(0.1, 0.7, e)).toVar(), beside = where(edge.greaterThan(SEEN), () => { const v = wild(p, nMap, sf.w, { stones: max(verge(sf.y), vl), lane: vl, share: edge }); return [vec4(v.a, v.rel), v.b]; }, nMap, sf, vl), vg = { a: beside[0].xyz, rel: beside[0].w, b: beside[1] };
     const berm = smoothstep(0.62, 0.18, e.abs()).add(smoothstep(0.34, 0.10, x.add(wob).abs()).mul(0.6)).mul(n2.x.add(0.35)).clamp(0, 1).toVar();
     const mudW = smoothstep(0.30, 0.75, mud.add(n3.y.sub(0.5).mul(0.5))).toVar(), road = edge.oneMinus().toVar();
     const kp = lines.mul(mudW.oneMinus()).mul(road).toVar(), kl = lines.oneMinus().mul(berm.mul(0.75).oneMinus()).mul(mudW.oneMinus()).mul(road).toVar(), kn = berm.mul(lines.oneMinus()).mul(mudW.oneMinus()).mul(road).toVar(), km = mudW.mul(road).toVar(), pk = layer(0, p, 2.3, true, kp), lo = layer(1, p, 2.0, true, kl), sn = layer(2, p, 1.7, false, kn), mu = layer(3, p, 2.6, false, max(km, mud.sub(0.2)));

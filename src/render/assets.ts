@@ -90,7 +90,7 @@ export class Album {
   private async fill(q: { t: THREE.Texture; file: Blob; raw: boolean }): Promise<void> { const im = await createImageBitmap(q.file, AS_IT_IS); q.t.image = im as never; letGo(q.t, im); q.t.needsUpdate = true; if (!q.raw) await packer?.(q.t); }
   private drop(): void { for (const { t } of this.list) { t.dispose(); (t.image as Partial<ImageBitmap> | null)?.close?.(); } }
   sleep(): void { this.wanted = this.ready = false; if (!this.busy) this.drop(); }
-  wake(): Promise<void> { this.wanted = true; if (this.ready) return Promise.resolve(); return this.busy ??= Promise.all(this.list.map(q => this.fill(q))).then(() => { if (this.wanted) this.ready = true; else this.drop(); }).finally(() => { this.busy = null; }); }
+  wake(): Promise<void> { this.wanted = true; if (this.ready) return Promise.resolve(); return this.busy ??= Promise.allSettled(this.list.map(q => this.fill(q))).then(l => { for (const r of l) if (r.status === 'rejected') console.error('A picture of the car park is missing', r.reason); /* better without one of them than not at all */ if (this.wanted) this.ready = true; else this.drop(); }).finally(() => { this.busy = null; }); }
 }
 /** Work on pictures that would hold up the loading screen, done beside it. See pictures.worker.ts. */
 function inWorker<T>(job: object, part: (done: number) => void = () => undefined): Promise<T[]> {
@@ -105,7 +105,7 @@ export async function loadGround(size: number, progress: Progress, layers: strin
   const n = layers.length, [A, B] = await unpacked({ size, ground: layers }, v => progress('ground', v)); if (into) { (into.a.image as { data: unknown }).data = A; (into.b.image as { data: unknown }).data = B; }
   if (into) { if (into.a.userData.packed) into.a.dispose(); /* nothing can be written into a packed one: a new one takes its place */ into.a.needsUpdate = into.b.needsUpdate = true; await packer?.(into.a); return into; }
   const mk = (d: Uint8Array, srgb: boolean, name: string) => { const t = new THREE.DataArrayTexture(d as never, size, size, n); t.name = name; t.format = THREE.RGBAFormat; t.type = THREE.UnsignedByteType; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; return once(t); };
-  const a = Object.assign(mk(A, true, 'ground-a'), { anisotropy: 16 }); /* the road is seen at a very flat angle */ await packer?.(a); return { a, /* relief, roughness and shade have nothing to do with each other and would lose too much */ b: Object.assign(mk(B, false, 'ground-b'), { anisotropy: 4 }) };
+  const a = mk(A, true, 'ground-a'); await packer?.(a); return { a, /* relief, roughness and shade have nothing to do with each other and would lose too much */ b: Object.assign(mk(B, false, 'ground-b'), { anisotropy: 4 }) };
 }
 
 /** Several colour pictures as layers of one texture, all brought to the same size. */

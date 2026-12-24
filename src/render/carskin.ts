@@ -5,7 +5,7 @@ import type { CarShape } from './carshape.ts';
 import { noiseAt } from './ground.ts';
 import { mirrorLight } from './mirror.ts';
 import { dither, moved, type N, toView, U } from './shared.ts';
-import { abs, attribute, cameraPosition, float, Fn, frontFacing, int, luminance, max, mix, mrt, normalGeometry, normalize, normalLocal, normalWorld, clearcoatRoughness, pmremTexture, positionGeometry, roughness, sharedUniformGroup, positionWorld, smoothstep, step, texture, uniform, uniformArray, varying, vec2, vec3, vec4 } from './tsl.ts';
+import { abs, attribute, cameraPosition, float, Fn, frontFacing, int, luminance, max, metalness, mix, mrt, normalGeometry, normalize, normalLocal, normalWorld, clearcoatRoughness, pmremTexture, positionGeometry, roughness, sharedUniformGroup, positionWorld, smoothstep, step, texture, uniform, uniformArray, varying, vec2, vec3, vec4 } from './tsl.ts';
 
 /** One material: colour, roughness, metal; then lacquer, how much dirt sticks, gain of the surroundings, and what is special about it. */
 interface Look { c: [number, number, number]; r: number; m?: number; coat?: number; dirt?: number; gain?: number; /** 1 takes its colour from the livery with metal under lacquer, 2 from the livery without (helmets). */ livery?: number; /** 1 cloth and worn panels in the cabin, 2 smooth, 3 overalls, 4 gloves. */ cloth?: number; /** 1 tyre, 2 metal: the dust of wheels. */ dust?: number; /** See GLOW. */ glow?: number }
@@ -58,7 +58,9 @@ export class Surroundings extends (THREE as unknown as { Node: new (type: string
   constructor(private gain: N) { super('vec3'); }
   /** A scene may bring its own surroundings: the car park does. The shader is built for each scene on its own. */
   setup(b: { scene?: THREE.Scene; context: { getUV(n: unknown, b: unknown): N; getTextureLevel(n: unknown): N } }): N {
-    const hall = b.scene?.userData.hall as { map: THREE.Texture; gain: N } | undefined, level = b.context.getTextureLevel(this), d = U.carInv.mul(vec4(b.context.getUV(this, b), 0)).xyz.toVar(); if (hall) return pmremTexture(hall.map, d, level).mul(this.gain).mul(hall.gain);
+    const hall = b.scene?.userData.hall as { map: THREE.Texture; gain: N } | undefined, level = b.context.getTextureLevel(this), d = U.carInv.mul(vec4(b.context.getUV(this, b), 0)).xyz.toVar(); if (hall) { // so close and so still that single flakes of metal in the paint catch the light
+      const p = U.carInv.mul(vec4(positionWorld, 1)).xyz, flakes: N = level === roughness ? smoothstep(0.58, 0.80, noiseAt(vec2(p.x.add(p.y.mul(0.7)), p.z.sub(p.y.mul(0.6))).mul(3.3)).w).mul(metalness).mul(1.5).add(1) : float(1); return pmremTexture(hall.map, d, level).mul(this.gain).mul(hall.gain).mul(flakes);
+    }
     let shade: N = float(1); if (level === roughness || level === clearcoatRoughness) { // what is mirrored, as opposed to soft light from all around
       // The picture shows a dense forest. Where it opens the trees stand further off, and more sky shows in the doors. The lacquer also sees single tree tops stream past
       const f = d.xz.length().max(1e-3).toVar(), rise = smoothstep(0, 0.12, d.y.div(f)).mul(U.canopy.sub(0.45).div(0.55)).mul(0.9).toVar(), L = U.carInv.mul(vec4(positionWorld, 1)).xyz; if (level === clearcoatRoughness) rise.addAssign(noiseAt(vec2(d.z.div(d.x.abs().max(0.15)).mul(9).add(U.travel).mul(NOISE), d.x.sign().mul(0.19))).x.sub(0.5).mul(0.8).mul(smoothstep(0.15, 0.4, d.x.abs().div(f))));
