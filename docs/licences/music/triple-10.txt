@@ -18,4 +18,4 @@ Copyright field inside the file: c2012
 Checked elsewhere on 2026-12-24
   Put online by the net label itself (ON-Mix, Sneek, the Netherlands), which has a collection of its own on archive.org; the file names the label as publisher and says "c2012" with no terms beside it, which goes with a Creative Commons licence. Nothing is said about samples, for or against. Nothing about this song was found outside the archive. Mr.Devo! is the label's own producer, and Ekim's first record came out there too.
 
-Changes made for the game: re-encoded, volume adjusted, silence trimmed, a middle part cut out.
+Changes made for the game: re-encoded, volume adjusted, silence trimmed, a middle part cut out, end shortened.

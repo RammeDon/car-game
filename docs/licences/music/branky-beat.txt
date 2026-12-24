@@ -16,4 +16,4 @@ Copyright field inside the file: none
 Checked elsewhere on 2026-12-24
   The artist page says "I make music for fun. Use it for anything you like, I would be honored." Nothing about this artist was found outside the archive.
 
-Changes made for the game: re-encoded, volume adjusted, silence trimmed, quiet start shortened.
+Changes made for the game: re-encoded, volume adjusted, silence trimmed, quiet start shortened, end shortened.

@@ -32,12 +32,14 @@ START = {'blue': 2.5, 'wolf': 10.4, 'runnin': 5.5, 'broken-hustle': 2.2, 'night-
 # Takes out breaks without a kick and repeats: what is left keeps its force from start to finish, and the download stays small
 CUT = {'kitty-flip': [(163.431, 295.089)], 'tinnitus-dance': [(166.506, 238.507)], 'xteq-nasrex': [(112.297, 246.071)], 'triple-10': [(164.644, 274.358)],
        'psychout': [(102.918, 171.490), (205.775, 233.204)], 'irukandji': [(177.107, 206.620)]}
+# Seconds taken off the end: these die away for so long that the next song would begin after a hole. Now a second and a half is left behind the last beat, as long as a crossfade
+END = {'club-diver': .5, 'system-warning': 6, 'blown-away': 4.5, 'branky-beat': 4.5, 'heat-grind': 1.5, 'xteq-nasrex': 3, 'triple-10': 7}
 # Seconds in the finished file where a song starts at the finish line: a tenth before the hardest hit after a quiet spot, because the player fades in for that long
 DROP = {'string-theory': 84.4, 'dreique-le-mar': 12.91, 'heat-grind': 64.01, 'drown-in-noise': 82.19, 'unrighteous': 53.57, 'invincible': 52.86, 'all-star': 47.92}
 # Beats per minute. A beat that is half as fast fits just as well, so for hip-hop the measuring starts here: the artist's own figure, or for
 # broken-hustle, slick-bypass and wolf, where there is none, the stronger of the two. The two drum and bass songs would else be taken for half as fast
 TEMPO = {'kitty-flip': 175, 'heat-grind': 180, 'night-city': 90, 'heavyweights': 91, 'unrighteous': 85, 'broken-hustle': 84, 'rogue': 150, 'runnin': 145, 'dope': 140, 'slick-bypass': 154, 'wolf': 150, 'invincible': 140, 'all-star': 120}
-changes = lambda i: CHANGES + (', quiet start shortened' if i in START else '') + (', a middle part cut out' if i in CUT else '')
+changes = lambda i: CHANGES + (', quiet start shortened' if i in START else '') + (', a middle part cut out' if i in CUT else '') + (', end shortened' if i in END else '')
 JMHBM = ('The artist is Johnathon M. Horner, also called Beat Mekanik, by his own account a producer for over 25 years. Next to this song he names himself and the programs he made it with. '
     'Next to another one (One More) he wrote "I don\'t normally use samples. But when I do...magic", so nothing points to a sample here, but it is no promise either. One other song of his is marked as made with AI (Suno), this one is marked as not. '
     'The comment inside the file says "All Rights Reserved", the page and its description both give the Creative Commons licence. A web search shows his Bandcamp page (https://johnathonhorner.bandcamp.com), where he sells beats made to order, but not this song under other terms, on a label or in Content ID. Next to a few older songs he names a shop of his own (www.beatmekanik.com), which did not answer.')
@@ -143,11 +145,11 @@ def loudness(x):
     e = subprocess.run(['ffmpeg', '-hide_banner', '-f', 'f32le', '-ar', str(SR), '-ac', '2', '-i', '-', '-af', 'ebur128=peak=true', '-f', 'null', '-'], input=x.astype('<f4').tobytes(), capture_output=True, check=True).stderr.decode(); e = e[e.rfind('Summary'):]
     return float(re.search(r'I:\s+(-?[\d.]+)', e)[1]), float(re.search(r'Peak:\s+(-?[\d.]+)', e)[1])
 def level(x, ms=20): k = SR * ms // 1000; m = len(x) // k; return 20 * np.log10(np.sqrt((x[:m * k].reshape(m, -1) ** 2).mean(1)) + 1e-9), k
-def trim(x, start=0):
+def trim(x, start=0, end=0):
     """Cuts silence. A start or an end that would click gets a fade, everything else stays as the artist made it."""
-    l, k = level(x); on = np.flatnonzero(l > -50); a, b = max(int(start * SR), max(0, on[0] - 1) * k), min(len(x), (np.flatnonzero(l > -60)[-1] + 2) * k); y = x[a:b].copy()
+    l, k = level(x); on = np.flatnonzero(l > -50); a, b = max(int(start * SR), max(0, on[0] - 1) * k), min(len(x), (np.flatnonzero(l > -60)[-1] + 2) * k) - int(end * SR); y = x[a:b].copy()
     n = SR * (50 if start else 4) // 1000; y[:n] *= np.linspace(0, 1, n)[:, None]  # 4 ms: no click, and a first beat keeps its edge
-    m = int(SR * (1.2 if l[on[-1] - 5:on[-1] + 1].max() > -30 else .05)); y[-m:] *= np.cos(np.linspace(0, np.pi / 2, m))[:, None] ** 2; return y, a / SR, (len(x) - b) / SR, m / SR
+    m = int(SR * (1.2 if end or l[on[-1] - 5:on[-1] + 1].max() > -30 else .05)); y[-m:] *= np.cos(np.linspace(0, np.pi / 2, m))[:, None] ** 2; return y, a / SR, (len(x) - b) / SR, m / SR
 def cut(x, jumps):
     """Leaves out the middle parts named in CUT. The two beats are laid on each other to the sample, and the change is done two hundredths before the beat, so its kick stays whole."""
     out, at = [], 0; m = x.mean(1); w, r, f = SR // 5, SR // 100, SR // 100
@@ -175,7 +177,7 @@ def table(_): write(songs())
 def build(ids):
     os.makedirs(OUT, exist_ok=True); done = songs()
     for i in ids:
-        title, artist, _, lic, page, _, _ = SONGS[i]; x, a, b, f = trim(cut(load(raw(i)), CUT.get(i, [])), START.get(i, 0)); l, pk = loudness(x); g = min(LUFS - l, PEAK - .3 - pk); assert g <= 0, f'{i} would have to be turned up'
+        title, artist, _, lic, page, _, _ = SONGS[i]; x, a, b, f = trim(cut(load(raw(i)), CUT.get(i, [])), START.get(i, 0), END.get(i, 0)); l, pk = loudness(x); g = min(LUFS - l, PEAK - .3 - pk); assert g <= 0, f'{i} would have to be turned up'
         name, tags = i + '.webm', {'title': title, 'artist': artist, 'copyright': f'{lic}, {LICENCES[lic]}', 'comment': f'{page} Changes: {changes(i)}.'}
         while True:  # packing rounds single peaks up a little: then once more from the original, a touch quieter
             subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'f32le', '-ar', str(SR), '-ac', '2', '-i', '-', '-map_metadata', '-1', *[q for k, v in tags.items() for q in ('-metadata', f'{k}={v}')], '-c:a', 'libopus', '-b:a', f'{KBPS}k', '-vbr', 'on', '-application', 'audio', '-frame_duration', '20', '-cues_to_front', '1', OUT + name], input=(x * 10 ** (g / 20)).astype('<f4').tobytes(), check=True)

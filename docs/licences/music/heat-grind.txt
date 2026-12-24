@@ -14,4 +14,4 @@ Copyright field inside the file: none
 Checked elsewhere on 2026-12-24
   The composer's own site, where every song has the same line about its licence. A web search shows his forum, where he wrote in 2013 that what he posts as royalty free music stays open for public use for good; the forum itself did not answer.
 
-Changes made for the game: re-encoded, volume adjusted, silence trimmed, quiet start shortened.
+Changes made for the game: re-encoded, volume adjusted, silence trimmed, quiet start shortened, end shortened.

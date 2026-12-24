@@ -17,4 +17,4 @@ Copyright field inside the file: none
 Checked elsewhere on 2026-12-24
   The composer's own site. Its page about licences offers two ways: Creative Commons for nothing, if the music is credited, or a paid licence without a credit; the game takes the first. He asks for a credit with title, name, site and licence, and the game gives it. Much of his music is also on sale at Apple Music. About this song he writes "Almost like euro club meets industrial vampires".
 
-Changes made for the game: re-encoded, volume adjusted, silence trimmed, quiet start shortened.
+Changes made for the game: re-encoded, volume adjusted, silence trimmed, quiet start shortened, end shortened.

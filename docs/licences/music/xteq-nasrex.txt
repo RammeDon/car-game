@@ -18,4 +18,4 @@ Copyright field inside the file: none
 Checked elsewhere on 2026-12-24
   Uploaded from the artist's own account, all seven songs of the album (Tech Nald, 2009) under one licence. A web search shows the name Apostolis Karalis, a producer from Greece. A later album (Monotonic Function Of Theta) is on ektoplazm.com as CC BY-NC-SA; this one is not there.
 
-Changes made for the game: re-encoded, volume adjusted, silence trimmed, quiet start shortened, a middle part cut out.
+Changes made for the game: re-encoded, volume adjusted, silence trimmed, quiet start shortened, a middle part cut out, end shortened.

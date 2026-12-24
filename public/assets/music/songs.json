@@ -88,8 +88,8 @@
   "uses": [
    "home"
   ],
-  "changes": "re-encoded, volume adjusted, silence trimmed, quiet start shortened",
-  "seconds": 139.22,
+  "changes": "re-encoded, volume adjusted, silence trimmed, quiet start shortened, end shortened",
+  "seconds": 138.72,
   "bpm": 140.0,
   "lufs": -14.0
  },
@@ -136,8 +136,8 @@
   "uses": [
    "home"
   ],
-  "changes": "re-encoded, volume adjusted, silence trimmed, quiet start shortened",
-  "seconds": 154.21,
+  "changes": "re-encoded, volume adjusted, silence trimmed, quiet start shortened, end shortened",
+  "seconds": 148.21,
   "bpm": 140.0,
   "lufs": -14.0
  },
@@ -276,8 +276,8 @@
   "uses": [
    "drive"
   ],
-  "changes": "re-encoded, volume adjusted, silence trimmed",
-  "seconds": 218.54,
+  "changes": "re-encoded, volume adjusted, silence trimmed, end shortened",
+  "seconds": 214.04,
   "bpm": 170.0,
   "lufs": -14.0
  },
@@ -322,8 +322,8 @@
   "uses": [
    "drive"
   ],
-  "changes": "re-encoded, volume adjusted, silence trimmed, quiet start shortened",
-  "seconds": 205.68,
+  "changes": "re-encoded, volume adjusted, silence trimmed, quiet start shortened, end shortened",
+  "seconds": 201.18,
   "bpm": 144.0,
   "lufs": -14.0
  },
@@ -370,8 +370,8 @@
    "finish"
   ],
   "drop": 64.01,
-  "changes": "re-encoded, volume adjusted, silence trimmed, quiet start shortened",
-  "seconds": 174.65,
+  "changes": "re-encoded, volume adjusted, silence trimmed, quiet start shortened, end shortened",
+  "seconds": 173.15,
   "bpm": 180.0,
   "lufs": -14.0
  },
@@ -393,8 +393,8 @@
   "uses": [
    "drive"
   ],
-  "changes": "re-encoded, volume adjusted, silence trimmed, quiet start shortened, a middle part cut out",
-  "seconds": 177.69,
+  "changes": "re-encoded, volume adjusted, silence trimmed, quiet start shortened, a middle part cut out, end shortened",
+  "seconds": 174.69,
   "bpm": 143.5,
   "lufs": -14.0
  },
@@ -439,8 +439,8 @@
   "uses": [
    "drive"
   ],
-  "changes": "re-encoded, volume adjusted, silence trimmed, a middle part cut out",
-  "seconds": 221.15,
+  "changes": "re-encoded, volume adjusted, silence trimmed, a middle part cut out, end shortened",
+  "seconds": 214.15,
   "bpm": 140.0,
   "lufs": -14.0
  },

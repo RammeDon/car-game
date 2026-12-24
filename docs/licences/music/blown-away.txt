@@ -17,4 +17,4 @@ Copyright field inside the file: none
 Checked elsewhere on 2026-12-24
   The composer's own site. Its page about licences offers two ways: Creative Commons for nothing, if the music is credited, or a paid licence without a credit; the game takes the first. He asks for a credit with title, name, site and licence, and the game gives it. Much of his music is also on sale at Apple Music. About this song he writes "it might be punk-electronic. It is certainly high energy and loud and fast."
 
-Changes made for the game: re-encoded, volume adjusted, silence trimmed.
+Changes made for the game: re-encoded, volume adjusted, silence trimmed, end shortened.

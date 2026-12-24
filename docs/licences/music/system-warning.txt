@@ -17,4 +17,4 @@ Copyright field inside the file: none
 Checked elsewhere on 2026-12-24
   The artist himself writes "free use with attribution" and names games as a use. The artist page links to a page for supporters (Boosty). The song is marked as not made with AI. Nothing about this song was found outside the archive.
 
-Changes made for the game: re-encoded, volume adjusted, silence trimmed, quiet start shortened.
+Changes made for the game: re-encoded, volume adjusted, silence trimmed, quiet start shortened, end shortened.
