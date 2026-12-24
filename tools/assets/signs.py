@@ -183,7 +183,33 @@ def _(f): f.poly([(0, 0), (430, 0), (300, 512), (0, 512)], (12, 13, 15)); emblem
 def _(f): f.poly([(0, 400), (1024, 340), (1024, 512), (0, 512)], (32, 22, 18)); emblem(f, 'causse', 232, 236, 196, (30, 20, 16)); f.text(470, 170, 'CAUSSE', 'tusk', 170, (246, 240, 228), 'lm', 520); f.text(480, 284, 'Petit. Pas gentil.', 'cond', 84, (32, 22, 18), 'lm'); f.text(480, 444, 'Peyrelade, depuis 1956', 'cond', 44, (226, 160, 120), 'lm')
 @board('oroshi', (240, 240, 238), (208, 212, 214), 0.6)
 def _(f): f.poly([(0, 0), (380, 0), (250, 512), (0, 512)], (196, 22, 30)); emblem(f, 'oroshi', 166, 250, 140, WHI); lean(f, 410, 190, 'OROSHI', 'cond', 226, (24, 26, 30), .14); f.text(412, 330, 'Kudari de katsu.', 'cond', 80, (196, 22, 30), 'lm'); f.text(412, 450, 'Kazemori, since 1962', 'cond', 40, (110, 116, 122), 'lm')
-ROWS = (len(PRINTS) + 1) // 2; prints = Image.new('RGB', (W, ROWS * 512)); pw = {}
-for i, (n, im) in enumerate(PRINTS.items()): x, y = i % 2 * 1024, i // 2 * 512; prints.paste(aged(im, 0.7, 0.5), (x, y)); pw[n] = [x / W, y / (ROWS * 512), 0.5, 1 / ROWS]
+# ---- What only start and finish have, in a row of its own below the boards: arch (5:1), its legs (2:5), flags (1:4), figures of the clock ----
+EXTRA = {}
+MAKERS = [('skarv', (246, 202, 60)), ('isegrim', (222, 227, 232)), ('causse', (236, 104, 34)), ('oroshi', (222, 40, 44))]
+def cloth(name, w, h, bg):
+    def deco(fn): f = Face(w, h, bg); fn(f); EXTRA[name] = f.done(); return fn
+    return deco
+def across(word, bg, fg):
+    def draw(f):
+        f.rect(0, 0, 1536, 307, bg); f.poly([(0, 0), (330, 0), (262, 307), (0, 307)], (17, 18, 21)); f.poly([(1536, 0), (1206, 0), (1274, 307), (1536, 307)], (17, 18, 21))
+        for (n, c), (x, y) in zip(MAKERS, ((82, 153), (208, 153), (1330, 153), (1456, 153))): emblem(f, n, x, y, 52, c)
+        f.text(768, 138, word, 'wide', 190, fg, fit=800); f.text(768, 250, 'GRUS SERIEN', 'cond', 40, fg)
+    return draw
+cloth('start', 1536, 307, (178, 26, 24))(across('START', (178, 26, 24), (244, 242, 236))); cloth('depart', 1536, 307, (178, 26, 24))(across('DÉPART', (178, 26, 24), (244, 242, 236))); cloth('finish', 1536, 307, (228, 228, 224))(across('MÅL', (228, 228, 224), (20, 21, 24))); cloth('arrivee', 1536, 307, (228, 228, 224))(across('ARRIVÉE', (228, 228, 224), (20, 21, 24)))
+@cloth('leg', 246, 614, (17, 18, 21))
+def _(f):
+    for i, (n, c) in enumerate(MAKERS): emblem(f, n, 123, 100 + i * 138, 54, c)
+def feather(bg, fg, word, sub):
+    """A beach flag is read from the foot upwards."""
+    def draw(f):
+        g = Face(560, 140, bg); g.text(290, 62, word, 'wide', 86, fg, fit=430); g.text(290, 114, sub, 'cond', 30, fg); f.im.paste(g.im.rotate(90, expand=True), (0, 0))
+    return draw
+cloth('feather_red', 140, 560, (178, 26, 24))(feather((178, 26, 24), (244, 242, 236), 'GRUS', 'RALLYSERIEN')); cloth('feather_dark', 140, 560, (22, 23, 27))(feather((22, 23, 27), (236, 170, 60), 'GRUS', 'FYRA STRÄCKOR'))
+@cloth('clock', 672, 64, (6, 6, 7))
+def _(f): [f.text(56 + i * 112, 33, t, 'heavy', 58, (255, 255, 255), fit=100) for i, t in enumerate(('0:00', '1', '2', '3', '4', '5'))]
+WHERE = {'start': (0, 0), 'finish': (0, 311), 'arrivee': (0, 622), 'leg': (1542, 0), 'feather_red': (1796, 0), 'feather_dark': (1796, 566), 'depart': (0, 933), 'clock': (0, 1244)}
+ROWS = (len(PRINTS) + 1) // 2; TALL = ROWS * 512 + 1312; prints = Image.new('RGB', (W, TALL)); pw = {}
+for i, (n, im) in enumerate(PRINTS.items()): x, y = i % 2 * 1024, i // 2 * 512; prints.paste(aged(im, 0.7, 0.5), (x, y)); pw[n] = [x / W, y / TALL, 0.5, 512 / TALL]
+for n, im in EXTRA.items(): x, y = WHERE[n]; y += ROWS * 512; prints.paste(im if n == 'clock' else aged(im, 0.35, 0.15), (x, y)); pw[n] = [x / W, y / TALL, im.width / W, im.height / TALL]
 os.makedirs(OUT, exist_ok=True); atlas.save(f'{OUT}/signs.webp', quality=88, method=6); prints.save(f'{OUT}/prints.webp', quality=86, method=6); json.dump(dict(signs=where, prints=pw), open(f'{OUT}/signs.json', 'w'), separators=(',', ':'), ensure_ascii=False)
 print(len(where), 'signs,', len(pw), 'prints;', *(f'{n} {os.path.getsize(f"{OUT}/{n}") / 1e3:.0f} kB' for n in ('signs.webp', 'prints.webp')))

@@ -47,7 +47,7 @@ export function vnoise(x: number, z: number, s = 0): number {
 let ox = 0, oz = 0, hills: Alps['hills'] | null = null;
 /** Move the hills under the map, or put a mountain there. Every stage does this for itself when it is created. */
 export function setTerrain(origin?: [number, number], mountain: Alps['hills'] | null = null): void { [ox, oz] = origin ?? [0, 0]; hills = mountain; }
-const B3 = (t: number): [number, number, number, number] => [(1 - t) ** 3 / 6, (3 * t ** 3 - 6 * t * t + 4) / 6, (-3 * t ** 3 + 3 * t * t + 3 * t + 1) / 6, t ** 3 / 6];
+const B3 = (t: number): [number, number, number, number] => { const u = 1 - t, q = t * t, k = q * t; return [u * u * u / 6, (3 * k - 6 * q + 4) / 6, (-3 * k + 3 * q + 3 * t + 1) / 6, k / 6]; };
 /** A mountain: a coarse grid, smooth in between, with ridges and gullies away from the road. */
 function mountain(q: Alps['hills'], x: number, z: number): number {
   const n = q.n, c = WORLD / (n - 1), u = Math.max(0, Math.min(n - 1.001, (x + WORLD / 2) / c)), v = Math.max(0, Math.min(n - 1.001, (z + WORLD / 2) / c)), i = Math.floor(u), j = Math.floor(v), a = B3(u - i), b = B3(v - j); let h = 0, w = 0;

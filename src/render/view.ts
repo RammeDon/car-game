@@ -130,7 +130,7 @@ export class View {
   /** Frames until every shader has been used once. */ private settling = 0;
 
   /** A small tree has been run over. */
-  snap(s: Snap): void { this.felled.add(s); this.effects.shed(s.x, s.y, s.z, s.h, s.vx, s.vz); this.cameras.bump(0.10 + s.loss * 0.14); }
+  snap(s: Snap): void { this.felled.add(s); this.shadows.renew(); /* its shadow goes with it */ this.effects.shed(s.x, s.y, s.z, s.h, s.vx, s.vz); this.cameras.bump(0.10 + s.loss * 0.14); }
   /** The picture jumps: start the smoothing afresh. */
   cut(): void { this.sinceCut = 0; }
   resize(w: number, h: number, ratio: number): void {

@@ -161,7 +161,7 @@ def cottage_b(T):
     for i, (d, y) in enumerate(((.95, .14), (.62, .28), (.30, .42))): T.box('granite', (-.75, .75), (-.1, y), (pz - .02, pz + d), .015, keep=i != 1)
     lantern(T, (0, 2.80, pz + .06), (0, 0, 1))
     if not T.far:
-        T.box('grey_wood', (-3.9, -2.3), (.44, .49), (Z + .16, Z + .56), .006); [T.box('grey_wood', (x - .03, x + .03), (0, .44), (Z + .20, Z + .52)) for x in (-3.75, -2.45)]; T.box('grey_wood', (-3.9, -2.3), (.72, .92), (Z + .12, Z + .15))
+        T.box('grey_wood', (-3.9, -2.3), (.44, .49), (Z + .16, Z + .56), .006); [T.box('grey_wood', (x - .03, x + .03), (0, .44), (Z + .20, Z + .52)) for x in (-3.75, -2.45)]; T.box('grey_wood', (-3.9, -2.3), (.72, .92), (Z + .18, Z + .21)); [T.box('grey_wood', (x - .03, x + .03), (.44, .90), (Z + .145, Z + .18)) for x in (-3.70, -2.50)]
         [T.lathe('rust', [(.10, 0), (.14, .22), (.155, .23), (.13, .22)], 9, x, 0, Z + 1.35) or [stone_like(T, (x + dx, .32, Z + 1.35 + dz), .10, i) for i, (dx, dz) in enumerate(((.05, 0), (-.05, .04)))] for x in (-1.85, 1.85)]
     T.hull((X, 2.3, Z), (0, 2.3, 0)); T.hull((px, 1.5, .87), (0, 1.5, Z + .87)); T.info['door'] = [0, .42, pz]; T.info['chimney'] = [-1.9, round(H + h + .95, 2), -.30]
 
@@ -200,10 +200,10 @@ def woodstore(T):
     for s in (-1, 1): [T.box('grey_wood', (s * X - .02 + s * .055, s * X + s * .055), (.35 + i * .42, .46 + i * .42), (-Z, Z)) for i in range(T.n(4, 0))]
     a = math.degrees(math.atan2(.26, 2 * Z - .1))
     with T.at(0, 2.06, Z + .20, pitch=a): T.wall('grey_wood', (-X - .2, .025, 0), (1, 0, 0), (0, 0, -1), rect(0, 0, 2 * X + .4, 1.42), grain=1); T.quads('things', [[(-X - .2, 0, -1.42), (X + .2, 0, -1.42), (X + .2, 0, 0), (-X - .2, 0, 0)]], Reg('grey_wood').uv([0, 3.5, 3.5, 0], [.6, .6, .02, .02])); T.box('grey_wood', (-X - .2, X + .2), (-.05, .035), (-.01, .015), keep=True); [T.box('grey_wood', (x - .03, x + .03), (-.09, -.0), (-1.40, -.02)) for x in (-X, 0, X)]; T.far or T.box('tar', (-X - .2, X + .2), (.028, .034), (-1.42, -.02))
-    if T.far: T.box('logs', (-X + .05, X - .05), (y0, 1.50), (-Z + .06, Z - .10), faces=dict(Z='logs'), keep=True, skip='yz'); T.hull((X, 1.0, Z), (0, 1.0, 0)); return
+    if T.far: T.box('logs', (-X + .05, X - .05), (y0, 1.50), (-Z + .06, Z - .10), faces=dict(Z='logs'), keep=True, skip='y'); T.hull((X, 1.0, Z), (0, 1.0, 0)); return
     ring = lambda q, k, w0: [(q * r.uniform(.86, 1.12) * math.cos(t), q * r.uniform(.86, 1.12) * math.sin(t)) for t in np.linspace(0, TAU, k + 1)[:-1] + w0]; B, E = Reg('birch'), Reg('endgrain')
     for bay in (-1, 1):
-        x0, x1 = (-X + .05, -.05) if bay < 0 else (.05, X - .05); T.box('logs', (x0, x1), (y0, 1.36 if bay < 0 else 1.10), (-Z + .06, Z - .16), faces=dict(Z='logs', Y='birch'), skip='yz'); y, row = y0, 0; top = 1.52 if bay < 0 else 1.22
+        x0, x1 = (-X + .05, -.05) if bay < 0 else (.05, X - .05); T.box('logs', (x0, x1), (y0, 1.36 if bay < 0 else 1.10), (-Z + .06, Z - .16), faces=dict(Z='logs', Y='birch'), skip='y'); y, row = y0, 0; top = 1.52 if bay < 0 else 1.22
         while y < top - .06:
             x = x0 + r.uniform(0, .05)
             while x < x1 - .05:

@@ -18,10 +18,10 @@ for extra in ('vehicles', 'buildings', 'rally'):
 OUT, KEEP = 'public/assets/road/', atlas.BUILD + 'models/'
 
 def main():
-    want = sys.argv[1:]; os.makedirs(OUT, exist_ok=True); os.makedirs(KEEP, exist_ok=True); table = pickle.dumps(kit.AT); old = open(KEEP + 'table', 'rb').read() if os.path.exists(KEEP + 'table') else b''
+    want = sys.argv[1:]; os.makedirs(OUT, exist_ok=True); os.makedirs(KEEP, exist_ok=True); table = pickle.dumps(kit.AT); old = open(KEEP + '.regions', 'rb').read() if os.path.exists(KEEP + '.regions') else b''
     if not want or 'textures' in want: atlas.fetch(); atlas.save(OUT)
     if want == ['textures'] and old == table: return
-    if old != table: [os.remove(KEEP + f) for f in os.listdir(KEEP)]; open(KEEP + 'table', 'wb').write(table)   # the regions have moved: everything has to be made again
+    if old != table: [os.remove(KEEP + f) for f in os.listdir(KEEP)]; open(KEEP + '.regions', 'wb').write(table)   # the regions have moved: everything has to be made again
     everything = []
     for n, m in kit.MODELS.items():
         f = KEEP + n

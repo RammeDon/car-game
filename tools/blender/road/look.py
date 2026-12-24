@@ -1,7 +1,7 @@
 """
 Pictures of the shipped models in daylight, to judge them by. They are read back from public/assets/road, so what is seen is what the game gets.
 
-    python tools/blender/road/look.py out.png van:5 van:15:200 cone:4      name:distance:yaw:height of the eye:aim height, several in a row: a+b+c
+    python tools/blender/road/look.py out.png van:5 van:15:200 cone:4      name:distance:yaw:height of the eye:aim height, several in a row: a+b+c, in one place: a+=b
     Options: --far (the far versions), --ao (only the baked occlusion), --size 640x400, --samples 20, --cols 3, --tint 8a2020, --sun 60, --fov 40
 """
 import json, math, os, sys
@@ -34,6 +34,8 @@ def material(name, tint=(1, 1, 1)):
     elif k == 'lamp': L.new(vc.outputs[0], b.inputs['Base Color']); b.inputs['Roughness'].default_value = .15; b.inputs['Emission Strength'].default_value = .15; L.new(vc.outputs[0], b.inputs['Emission Color'])
     elif k == 'window': b.inputs['Base Color'].default_value = (.03, .035, .04, 1); b.inputs['Roughness'].default_value = .04
     else: c = N.new('ShaderNodeTexImage'); c.image = IMG[2]; L.new(c.outputs[0], b.inputs['Base Color']); b.inputs['Roughness'].default_value = .5
+    if k != 'glass':   # the game does not draw backs, so a triangle that looks the wrong way must show as a hole here too
+        last = out.inputs[0].links[0].from_socket; mx, g, tr = N.new('ShaderNodeMixShader'), N.new('ShaderNodeNewGeometry'), N.new('ShaderNodeBsdfTransparent'); L.new(g.outputs['Backfacing'], mx.inputs[0]); L.new(last, mx.inputs[1]); L.new(tr.outputs[0], mx.inputs[2]); L.new(mx.outputs[0], out.inputs[0])
     return m
 IMG = [image(BUILD + 'things.png') if os.path.exists(BUILD + 'things.png') else image(D + 'things.webp'), image(BUILD + 'things_n.png', True) if os.path.exists(BUILD + 'things_n.png') else image(D + 'things_n.webp', True), image(poster())]; MATS = {}
 def mat(k, tint=0): key = f'{k}.{tint if k == "tint" else 0}'; MATS[key] = MATS.get(key) or material(key, TINTS[tint % len(TINTS)] if k == 'tint' else (1, 1, 1)); return MATS[key]
@@ -48,8 +50,9 @@ if not AO: sc.view_settings.look = 'AgX - Medium High Contrast'
 cam = bpy.data.objects.new('cam', bpy.data.cameras.new('cam')); sc.collection.objects.link(cam); sc.camera = cam; cam.data.sensor_fit = 'VERTICAL'; cam.data.angle = math.radians(float(opt('--fov', 36))); shots, x0 = [], 0
 for i, it in enumerate(items):
     dist, yaw, eye = [float(it[k]) if len(it) > k and it[k] else d for k, d in ((1, 5), (2, 30), (3, 1.55))]; x0 += 80; new, x, tri, box = [], 0, 0, []; a = math.radians(yaw)
-    for name in it[0].split('+'):   # several side by side: a+b+c
-        j = INFO[name]; lo, hi = np.array(j['low']), np.array(j['high']); up = 1.4 - (lo[1] + hi[1]) / 2 if name[:5] == 'plate' or name == 'sign_clamp' else 0; w = max(hi[0] - lo[0], .3) + .35; tri += j['far' if FAR else 'triangles']; box.append((x, x + w, max(lo[1], 0) + up, hi[1] + up, (lo[2] + hi[2]) / 2))
+    for name in it[0].split('+'):   # several side by side: a+b+c, or in the same place: a+=b
+        same = name[0] == '='; name = name.lstrip('='); x -= w * same if same else 0
+        j = INFO[name]; lo, hi = np.array(j['low']), np.array(j['high']); up = 1.4 - (lo[1] + hi[1]) / 2 if name[:5] == 'plate' or name == 'sign_clamp' else 0; w = w if same else max(hi[0] - lo[0], .3) + .35; tri += j['far' if FAR else 'triangles']; box.append((x, x + w, max(lo[1], 0) + up, hi[1] + up, (lo[2] + hi[2]) / 2))
         for p in j['far_parts' if FAR else 'parts']: o = objs[p]; q = o.copy(); q.data = o.data.copy(); sc.collection.objects.link(q); q.hide_render = False; k = o.data.materials[0].name.split('.')[0]; q.data.materials.clear(); q.data.materials.append(mat(k, i + len(box) - 1)); q.parent = None; q.location = (x0 + x + w / 2 - (lo[0] + hi[0]) / 2, 0, up); new.append(q)
         x += w
     aim = float(it[4]) if len(it) > 4 and it[4] else (min(b[2] for b in box) + max(b[3] for b in box)) / 2; c = Vector((x0 + x / 2, -box[0][4], aim)); e = Vector((c.x + math.sin(a) * dist, c.y - math.cos(a) * dist, eye)); cam.location = e; cam.rotation_euler = (c - e).to_track_quat('-Z', 'Y').to_euler(); f = f'{BUILD}shot{os.getpid()}_{i}.png'; sc.render.filepath = os.path.abspath(f); bpy.ops.render.render(write_still=True); shots.append((f, f'{" ".join(it)}  {tri}')); [bpy.data.objects.remove(q) for q in new]

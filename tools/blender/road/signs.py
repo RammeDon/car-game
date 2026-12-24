@@ -14,7 +14,7 @@ def sign_post(T):
 @model('sign_clamp', 'road', ground=False)
 def sign_clamp(T):
     """Two half shells round the pipe with a bolt on each side. Its origin is on the axis of the pipe, at the height of the plate's rail."""
-    n = T.n(12, 4); T.lathe(GALV, [(.0306, -.014), (.0345, -.014), (.0345, .014), (.0306, .014)], n, keep=True)
+    n = T.n(12, 4); T.lathe(GALV, [(.0306, -.014), (.0345, -.014), (.0345, .014), (.0306, .014)], n, keep=True); T.lone = True
     for sx in (-1, 1): T.box(GALV, (sx * .033, sx * .062), (-.014, .014), (-.004, .004), .001); T.lathe('steel', [(0, -.013), (.0065, -.013), (.0065, .013), (0, .013)], 6, sx * .049, 0, 0, axis='z'); T.box(GALV, (sx * .040, sx * .058), (-.012, .012), (.004, .040), 0)
 def plate(T, outline, rails, half):
     """A sign as it is made: sheet with a folded rim, grey behind, two rails for the clamps. The origin lies on the axis of the post it hangs on."""
@@ -46,7 +46,7 @@ def blinker(T, x, y, z=0):
 @model('barrier', 'road')
 def barrier(T):
     """Two boards on A-shaped feet, two lamps on top."""
-    for y in (.52, .90): T.box('white', (-1.0, 1.0), (y, y + .20), (-.012, .012), .003, faces=dict(Z='redwhite', z='redwhite'), keep=True, skip=T.n('', 'xXyY'))
+    for y in (.52, .90): T.box('white', (-1.0, 1.0), (y, y + .20), (-.012, .012), .003, faces=dict(Z='redwhite', z='redwhite'), keep=True, skip=T.n('', 'xXy'))
     for x in (-.72, .72):
         for sg in (-1, 1): T.tube(GALV, [(x, 1.13, sg * .020), (x, .62, sg * .115), (x, .045, sg * .30)], .016, 6, caps=(False, False))
         T.far or T.tube(GALV, [(x, .34, -.20), (x, .34, .20)], .010, 5); T.far or T.box(GALV, (x - .02, x + .02), (1.09, 1.135), (-.035, .035), .004); T.box('black', (x - .11, x + .11), (-.014, .055), (-.40, .40), .014, keep=True, skip='y')
@@ -87,7 +87,7 @@ def tape_post(T):
 def gate(T):
     """The bar at the end of a forest road: a tube on a hinge post with a stay, a rest with a padlock at the other end."""
     n = T.n(12, 4); x0, x1, y = -2.50, 2.50, 1.0; T.lathe('steel', [(.057, -.3), (.057, 1.42), (.050, 1.435), (0, 1.44)], n, x0, 0, 0, keep=True); T.lathe('concrete', [(.20, -.3), (.20, .01), (.17, .04), (.058, .05)], n, x0)
-    a, b = x0 + .10, x1 - .04; R = Reg('bom'); w = np.linspace(0, TAU, n + 1); P = np.array([[(x, y + .038 * math.cos(t), .038 * math.sin(t)) for t in w] for x in (a, b)]); T.sheet_raw('things', P, R.full(np.repeat([[0.], [1.]], n + 1, 1), np.repeat(np.abs(np.linspace(-1, 1, n + 1))[None], 2, 0)), None, 60, flip=False); T.lathe('steel', [(.040, 0), (.040, .012), (0, .013)], n, b, y, 0, axis='x')
+    a, b = x0 + .10, x1 - .04; R = Reg('bom'); w = np.linspace(0, TAU, n + 1); P = np.array([[(x, y + .038 * math.cos(t), .038 * math.sin(t)) for t in w] for x in (a, b)]); T.sheet_raw('things', P, R.full(np.repeat([[0.], [1.]], n + 1, 1), np.repeat(np.abs(np.linspace(-1, 1, n + 1))[None], 2, 0)), None, 60, flip=True); T.lathe('steel', [(.040, 0), (.040, .012), (0, .013)], n, b, y, 0, axis='x')
     for yy in (y, 1.36): T.lathe('steel', [(.060, yy - .035), (.068, yy - .035), (.068, yy + .035), (.060, yy + .035)], n, x0); T.box('steel', (x0 + .06, x0 + .13), (yy - .02, yy + .02), (-.012, .012), .003)
     T.tube('steel', [(x0 + .10, 1.36, 0), (-.55, y + .036, 0)], .017, 6); T.box('steel', (-.60, -.50), (y + .02, y + .05), (-.022, .022), .004)
     T.box('steel', (x1 - .05, x1 + .05), (-.3, .93), (-.04, .04), .006, keep=True)
@@ -106,7 +106,7 @@ def edge_post(T):
     T.hull((.05, .5, .03), (0, .5, 0))
 def letterbox(T, key, w=.30, h=.24, d=.38, label='labels'):
     """A steel box with a lid that reaches over, the name on the front."""
-    if T.far: return T.box(key, (-w / 2, w / 2), (0, h), (-d / 2, d / 2), skip='yz', faces=dict(Z=label), keep=True)
+    if T.far: return T.box(key, (-w / 2, w / 2), (0, h), (-d / 2, d / 2), skip='y', faces=dict(Z=label), keep=True)
     side = rounded([(-d / 2, 0), (d / 2, 0), (d / 2, h * .80), (d / 2 - .02, h * .86), (-d / 2 + .05, h * 1.12), (-d / 2, h * 1.10)], [.01, .01, .01, .03, .03, .01], T.n(2, 1)); T.prism(key, side, -w / 2, w / 2, .004, plane='zy')
     with T.at(0, 0, d / 2): T.box(key, (-w / 2 - .008, w / 2 + .008), (h * .78, h * .90), (-.012, .014), .004); T.sign('things', (-w * .42, h * .06, .0025), (1, 0, 0), (0, 1, 0), w * .84, h * .70, label); T.box('steel', (-.014, .014), (h * .70, h * .78), (.004, .012), .002)
 @model('letterbox_a', 'road')
@@ -169,7 +169,7 @@ def bin_glass(T):
 def culvert(T):
     """The end of a concrete pipe with the stones that keep the bank from washing out. The pipe runs back along -z, its lower edge at the ground."""
     n = T.n(22, 8); y = .33
-    with T.at(0, y, 0, pitch=-2): T.lathe('concrete', [(.38, -1.2), (.38, .0), (.37, .012)], n, axis='z', keep=True); T.lathe('concrete', [(.37, .012), (.31, .012), (.30, .0), (.30, -.9)], n, axis='z', keep=True); T.lathe('ink', [(.31, -.60), (0, -.60)], n, axis='z', keep=True)
+    with T.at(0, y, 0, pitch=-2): T.lathe('concrete', [(.38, -1.2), (.38, .0), (.37, .012)], n, axis='z', keep=True); T.lathe('concrete', [(.37, .012), (.31, .012), (.30, .0), (.30, -.9)], n, axis='z', keep=True); T.lathe('ink', [(.31, -.60), (0, -.60)], n, axis='z', keep=True); T.lone = True
     r = np.random.default_rng(8)
     for i in range(T.n(8, 2)): a = (-1 if i % 2 else 1) * (T.n(38, 50) + (i // 2) * 14); x = math.sin(math.radians(a)) * .56; stone(T, (x, .06 + .46 * (abs(a) / 80) ** 2 * r.uniform(.6, 1.0) - .04, -.16 + r.uniform(-.08, .22)), r.uniform(.11, .20), int(r.integers(1e6)))
 def stone(T, c, s, seed, key='granite'):
@@ -188,7 +188,7 @@ def rail_se(T):
         for x in (1.76, 1.94):
             for y in (-.130, .130, -.027, .027): z = float(np.interp(y, b[:, 0], b[:, 1])); T.lathe(GALV, [(.013, .003), (.011, .010), (0, .012)], 6, x, y0 + y, z + .003, axis='z')
     for x in (-1, 1):
-        if T.far: T.box(GALV, (x - .028, x + .028), (-.1, .72), (-.135, -.035), keep=True, skip='yYz'); continue
+        if T.far: T.box(GALV, (x - .028, x + .028), (-.1, .72), (-.135, -.035), keep=True, skip='yY'); continue
         T.box(GALV, (x - .028, x + .028), (-.4, .72), (-.135, -.129)); [T.box(GALV, (sx, sx + .005), (-.4, .72), (-.135, -.035)) for sx in (x - .028, x + .023)]
         T.box(GALV, (x - .03, x + .03), (.52, .68), (-.035, .004), .003); T.lathe(GALV, [(.016, .006), (.013, .016), (0, .018)], 6, x, y0, 0, axis='z')
     T.hull((2.0, .40, .06), (0, .40, 0))
@@ -234,11 +234,11 @@ def billboard_steel(T):
     for i in range(n if n > 1 else 0): x = -w / 2 + .10 + i * (w - .20) / (n - 1); T.box(GALV, (x - .03, x + .03), (y0 + .02, y0 + h - .02), (-.11, -.055), 0)
     [T.face('alu', (w / 2 - i * w / n, y0, -.05), (-1, 0, 0), (0, 1, 0), w / n, h) for i in range(n)]
     T.sign('print', (-w / 2, y0, 0), (1, 0, 0), (0, 1, 0), w, h)
-    for y in (y0 - .07, y0 + h): T.box('alu', (-w / 2 - .07, w / 2 + .07), (y, y + .07), (-.06, .030), .006, keep=True, skip=T.n('', 'zxX'))
-    for x in (-w / 2 - .07, w / 2): T.box('alu', (x, x + .07), (y0, y0 + h), (-.06, .029), .006, skip=T.n('yY', 'yYz'), keep=True)
+    for y in (y0 - .07, y0 + h): T.box('alu', (-w / 2 - .07, w / 2 + .07), (y, y + .07), (-.06, .030), .006, keep=True, skip=T.n('', 'xX'))
+    for x in (-w / 2 - .07, w / 2): T.box('alu', (x, x + .07), (y0, y0 + h), (-.06, .029), .006, skip='yY', keep=True)
     # Catwalk in front, below the picture: brackets, grating, a rail and a ladder with a guard
-    yc = y0 - .80; T.box(GALV, (-w / 2, w / 2), (yc, yc + .035), (.06, .72), 0, faces=dict(Y='grating', y='grating'), keep=True)
-    for x in np.linspace(-w / 2 + .12, w / 2 - .12, T.n(5, 0)): T.box(GALV, (x - .025, x + .025), (yc - .06, yc), (-.18, .74)); T.tube(GALV, [(x, yc - .03, .66), (x, yc - .42, -.10)], .016, 4, caps=(False, False)); T.tube(GALV, [(x, yc, .72), (x, yc + .95, .72)], .017, 5, caps=(False, False))
+    yc = y0 - .80; T.box(GALV, (-w / 2, w / 2), (yc, yc + .035), (.06, .72), 0, faces=dict(Y='grating', y='grating'), keep=True); T.box(GALV, (-w / 2 + .05, w / 2 - .05), (yc - .14, yc - .06), (-.205, -.12), 0, keep=True)
+    for x in np.linspace(-w / 2 + .12, w / 2 - .12, T.n(5, 0)): T.box(GALV, (x - .025, x + .025), (yc - .06, yc), (-.20, .74)); T.tube(GALV, [(x, yc - .03, .66), (x, yc - .12, .02), (x, yc - .12, -.13)], .016, 4, caps=(False, False)); T.tube(GALV, [(x, yc, .72), (x, yc + .95, .72)], .017, 5, caps=(False, False))
     for y in (.50, .95): T.tube(GALV, [(-w / 2 + .1, yc + y, .72), (w / 2 - .1, yc + y, .72)], .017, 5, keep=y > .9)
     for x in (2.22, 2.62)[:T.n(2, 0)]: T.tube(GALV, [(x, 0, -.32), (x, y0 + h - .2, -.32)], .017, 5)
     for y in np.arange(.35, y0 + h - .3, .33 if not T.far else 9): T.tube(GALV, [(2.22, y, -.32), (2.62, y, -.32)], .011, 3, caps=(False, False))

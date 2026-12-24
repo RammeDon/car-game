@@ -2,15 +2,19 @@
  * The soundtrack: techno and hip-hop, streamed songs with crossfades, and everything a menu needs to show and control them. It knows nothing about the
  * game: tell it the scene, and it plays what fits. Nothing in here throws, a song that cannot be played is skipped.
  */
-const DIR = `${import.meta.env.BASE_URL}assets/music/`, KEY = 'grus-music', /** The first song anyone hears, of the first of these that fits the chosen style: full on from its first second. */ OPENERS = ['256x-oversampling', 'heavyweights'];
+const DIR = `${import.meta.env.BASE_URL}assets/music/`, KEY = 'grus-music', /** The first song anyone hears, of the first of these that fits the chosen style: full on from its first second. */ OPENERS = ['club-diver', 'heavyweights'];
 /** Seconds. FADE: one song into the next. SKIP: the same after a press on a button. STOP: falling silent and going on. */
 export const FADE = 1.5, SKIP = 0.6, STOP = 0.3;
 /** Seconds. The finish line: its song is there after HIT, just in time for the blow it starts with, and the driving song is gone after OUT. */
 export const HIT = 0.1, OUT = 0.2;
 /** Seconds. PRELOAD: how long before the end the next song is fetched. RESTART: from here on "back" means the start of this song. TAIL: a song with less than this left is not taken up again. */
 export const PRELOAD = 20, RESTART = 4, TAIL = 20;
-/** How far the music steps back. The songs are at -14 LUFS, the car at speed at about -17: with both volumes at their standard 0.8 the music stays 7 dB behind the engine. */
+/** How far the music steps back. The songs are at -14 LUFS, the car at speed at about -17: with both volumes at their standard 0.8 and `drive` at 1 the music stays 7 dB behind the engine. */
 export const DRIVE_DB = -6, PAUSE_DB = -14, /** Behind the pause screen it sounds as if from next door. */ PAUSE_HZ = 480;
+/** `Music.drive`: how loud the music is while driving. Standard and most. */
+export const DRIVE = 1.25, DRIVE_MOST = 2;
+/** From `Music.drive` to a gain: 1 is DRIVE_DB, above it 8 dB more for every whole step, so 1.25 is 2 dB louder and 2 is 8 dB. Below 1 it falls to silence, squared like the volume. */
+export const driveGain = (v: number): number => 10 ** (DRIVE_DB / 20) * (v < 1 ? v * v : 10 ** (8 * (v - 1) / 20));
 
 export type Scene = 'home' | 'drive' | 'pause' | 'finish' | 'off';
 export type Use = 'home' | 'drive' | 'finish'; export type Style = 'techno' | 'hiphop'; /** What the player wants to hear. */ export type Taste = Style | 'mix'; const TASTES: readonly unknown[] = ['techno', 'hiphop', 'mix'];
@@ -64,18 +68,18 @@ export class Music {
   /** All songs, for the list and the credits. Filled shortly after the start. */ songs: Song[] = []; readonly ready: Promise<void>;
   /** A new song can be heard: slide in its title. */ onSong: ((song: Song) => void) | null = null; /** Anything but the position has changed: draw the controls again. */ onChange: (() => void) | null = null;
   scene: Scene = 'off'; /** False after the player has paused the music. */ on = true;
-  private loud = 0.8; private driving = true; private off = new Set<string>(); /** Could not be played. Forgotten at the next scene or button, the network may be back. */ private bad = new Set<string>();
+  private loud = 0.8; private driving = true; private force = DRIVE; private off = new Set<string>(); /** Could not be played. Forgotten at the next scene or button, the network may be back. */ private bad = new Set<string>();
   private pools: Record<Use, Pool> = { home: pool('home'), drive: pool('drive'), finish: pool('finish') }; private taste: Taste = 'mix';
   private ctx: AudioContext | null = null; private out!: GainNode; private room!: GainNode; private wall!: BiquadFilterNode; /** Two take turns, the third keeps the next finish song ready. */ private decks: Deck[] = [];
   /** The song you hear, and one that has been asked for and does not sound yet. */ private live: Deck | null = null; private coming: Deck | null = null;
   private before: Scene = 'off'; private away = false; private refused = false; private told: Song | null = null; /** The finish line has been crossed: it needs a song. */ private line = false; /** That song has been chosen and does not sound yet. */ private blow = false;
 
   constructor(private parts: Parts = browser()) {
-    try { const s = JSON.parse(parts.store?.getItem(KEY) ?? '{}'); if (Number.isFinite(s.volume)) this.loud = Math.max(0, Math.min(1, s.volume)); if (typeof s.inDrive === 'boolean') this.driving = s.inDrive; if (typeof s.on === 'boolean') this.on = s.on; if (TASTES.includes(s.style)) this.taste = s.style; if (Array.isArray(s.off)) this.off = new Set(s.off.filter((i: unknown) => typeof i === 'string')); } catch { /* damaged or blocked storage: start afresh */ }
+    try { const s = JSON.parse(parts.store?.getItem(KEY) ?? '{}'); if (Number.isFinite(s.volume)) this.loud = Math.max(0, Math.min(1, s.volume)); if (Number.isFinite(s.drive)) this.force = Math.max(0, Math.min(DRIVE_MOST, s.drive)); if (typeof s.inDrive === 'boolean') this.driving = s.inDrive; if (typeof s.on === 'boolean') this.on = s.on; if (TASTES.includes(s.style)) this.taste = s.style; if (Array.isArray(s.off)) this.off = new Set(s.off.filter((i: unknown) => typeof i === 'string')); } catch { /* damaged or blocked storage: start afresh */ }
     parts.hidden(h => { this.away = h; if (!h) this.resume(); this.sync(); }); this.ready = this.list();
   }
   private async list(): Promise<void> { try { const l = await this.parts.songs(); if (Array.isArray(l)) this.songs = l.map(s => s.uses ? s : { ...s, style: 'techno', uses: [s.use] }); /* a browser may still hold an older list */ } catch (e) { console.error('No music', e); } this.sync(); }
-  private save(): void { try { this.parts.store?.setItem(KEY, JSON.stringify({ volume: this.loud, inDrive: this.driving, on: this.on, style: this.taste, off: [...this.off] })); } catch { /* private window or full: lasts until the page is closed */ } }
+  private save(): void { try { this.parts.store?.setItem(KEY, JSON.stringify({ volume: this.loud, drive: this.force, inDrive: this.driving, on: this.on, style: this.taste, off: [...this.off] })); } catch { /* private window or full: lasts until the page is closed */ } }
   private resume(): void { if (this.ctx && this.ctx.state !== 'running') void this.ctx.resume().catch(() => { /* not yet allowed */ }); }
 
   /** Call from inside the first click. `out` lets the music run through another node than the speakers. Calling it again does no harm. */
@@ -100,8 +104,8 @@ export class Music {
   enter(scene: Scene): void { if (scene === this.scene) return; const back = this.scene === 'pause' && scene === this.before; this.scene = scene; this.guest = null; if (scene !== 'pause') { this.before = scene; this.line = scene === 'finish' && (this.line || !back); this.blow = false; } this.bad.clear(); this.sync(); }
   /** The other kind of songs, listened to from the menu. Until the scene changes. */ private guest: Use | null = null;
   /** Which songs this moment asks for. Null is silence. */
-  private get wants(): Pool | null { const s = this.scene === 'pause' ? this.before : this.scene; return s === 'off' || s === 'pause' ? null : this.guest ? this.pools[this.guest] : s !== 'drive' || this.driving ? this.pools[s] : null; }
-  private mood(): [gain: number, hz: number] { return this.scene === 'pause' ? [db(PAUSE_DB), PAUSE_HZ] : [this.scene === 'drive' ? db(DRIVE_DB) : 1, 20000]; }
+  private get wants(): Pool | null { const s = this.scene === 'pause' ? this.before : this.scene; return s === 'off' || s === 'pause' ? null : this.guest ? this.pools[this.guest] : s !== 'drive' || (this.driving && this.force > 0) ? this.pools[s] : null; }
+  private mood(): [gain: number, hz: number] { return this.scene === 'pause' ? [db(PAUSE_DB), PAUSE_HZ] : [this.scene === 'drive' ? driveGain(this.force) : 1, 20000]; }
   private tone(slow: number): void { const t = this.ctx!.currentTime, [g, hz] = this.mood(); this.room.gain.setTargetAtTime(g, t, slow); this.wall.frequency.setTargetAtTime(hz, t, slow); }
   private fit(s: Song): boolean { return !this.off.has(s.id) && !this.bad.has(s.id); }
   /** The songs for a scene: the chosen style and made for it. If the player has switched all of these off, the style counts more than the scene, and any song more than silence. */
@@ -150,7 +154,7 @@ export class Music {
     if ((!held || at >= 0) && d.level > 0.02) { d.fade(0, 0.04, true); setTimeout(start, 50); } else start();
   }
   private sounds(d: Deck, fade: number): void {
-    const old = this.live === d ? null : this.live, cross = old?.wanted, hit = fade === HIT; this.live = d; this.coming = null; this.refused = this.blow = false; if (hit) this.tone(0.004); d.fade(1, cross || hit ? fade : STOP); if (hit) old?.rest(OUT, db(DRIVE_DB)); else old?.rest(fade); /* the step up from the driving level is not for the old song */ this.arm();
+    const old = this.live === d ? null : this.live, cross = old?.wanted, hit = fade === HIT; this.live = d; this.coming = null; this.refused = this.blow = false; if (hit) this.tone(0.004); d.fade(1, cross || hit ? fade : STOP); if (hit) old?.rest(OUT, driveGain(this.force)); else old?.rest(fade); /* the step up from the driving level is not for the old song */ this.arm();
     if (d.song && this.told !== d.song) { this.told = d.song; this.onSong?.(d.song); } this.onChange?.();
   }
   private refuse(d: Deck, e: unknown): void {
@@ -183,6 +187,11 @@ export class Music {
   toggle(): void { this.on = !this.on; this.bad.clear(); this.save(); this.sync(); }
   /** 0 to 1. Squared on its way to the speakers, because ears count in ratios. */
   get volume(): number { return this.loud; } set volume(v: number) { if (!Number.isFinite(v)) return; this.loud = Math.max(0, Math.min(1, v)); this.save(); if (this.ctx) this.out.gain.setTargetAtTime(this.loud ** 2, this.ctx.currentTime, 0.03); this.onChange?.(); }
+  /** Volume of the music while driving, on top of `volume`: 0 to 2, see `driveGain`. At 0 nothing plays there and nothing is fetched. The menus and the finish line keep their level. */
+  get drive(): number { return this.force; } set drive(v: number) {
+    if (!Number.isFinite(v)) return; const was = this.force; this.force = Math.max(0, Math.min(DRIVE_MOST, v)); if (this.force === was) return; this.save();
+    if (!this.force !== !was) this.sync(); else { if (this.ctx && this.scene === 'drive') this.tone(0.03); this.onChange?.(); }
+  }
   /** Music while driving, yes or no. The menus keep theirs. */
   get inDrive(): boolean { return this.driving; } set inDrive(v: boolean) { this.driving = v; this.save(); this.sync(); }
   /** Techno, hip-hop or both, in every scene. A song that does not belong to the new choice makes room at once. */

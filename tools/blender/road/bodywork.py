@@ -49,7 +49,9 @@ class Tub:
         """`W`: half width, `nose`, `tail`: z. `rows`: (height, side, nose, tail) set back. `rf`, `rr`: corner radius, `bf`, `br`: bow of nose and tail, `xs`: columns over the nose from the middle (0) to the corner (1), `zs`: columns along the side.
         `middle`: columns before it lean with the nose, those behind it with the tail. `taper`: how much narrower nose and tail are. `lift`: bends the heights, (y, z) -> y."""
         s.W, s.nose, s.tail, s.rows, s.rf, s.rr, s.bf, s.br, s.xs, s.zs, s.nc, s.middle, s.taper, s.crown = W, nose, tail, [tuple(r) for r in rows], rf, rr, bf, br, np.array(xs, float), None, nc, middle, taper, crown
-        xm = 1 - rf / W; a_, b_ = nose - bf * xm ** 2 - rf, tail + br * (1 - rr / W) ** 2 + rr; s.zs = np.array([a_] + sorted([z for z in zs if b_ + .03 < z < a_ - .03], reverse=True) + [b_]); s.zs_ = tuple(zs); s.lift = lift or (lambda y, z: y); a = np.arange(1, nc) / nc * math.pi / 2; s.ang = a; m = len(s.xs); s.nf, s.ns = m + nc - 1, len(s.zs); s.P = np.array([s.ring(r) for r in range(len(rows))]).transpose(1, 0, 2)   # columns, rows, xyz
+        xm = 1 - rf / W; a_, b_ = s.ends = nose - bf * xm ** 2 - rf, tail + br * (1 - rr / W) ** 2 + rr   # where the corners end and the sides begin
+        assert max(r[2] for r in rows) < a_ - middle and max(r[3] for r in rows) < middle - b_, 'a row is set back beyond the middle: the band would fold over'
+        s.zs = np.array([a_] + sorted([z for z in zs if b_ + .03 < z < a_ - .03], reverse=True) + [b_]); s.zs_ = tuple(zs); s.lift = lift or (lambda y, z: y); a = np.arange(1, nc) / nc * math.pi / 2; s.ang = a; m = len(s.xs); s.nf, s.ns = m + nc - 1, len(s.zs); s.P = np.array([s.ring(r) for r in range(len(rows))]).transpose(1, 0, 2)   # columns, rows, xyz
         w = s.P[:, int(np.argmin([sum(r[1:]) for r in s.rows]))]; s.A = np.r_[0, np.cumsum(np.maximum(np.linalg.norm(np.diff(w[:, [0, 2]], axis=0), axis=1), .002))]; s.Y = np.array([r[0] for r in s.rows], float)
     def simple(s, rows, zs=()):
         """The same band with fewer rows and columns, for what is seen only through glass."""
@@ -67,14 +69,15 @@ class Tub:
             if sg > 0: [add(*p) for p in part]
             else: back = part
             if sg > 0:
-                for z in s.zs: f, t = np.clip((z - s.middle) / (s.nose - s.middle), 0, 1), np.clip((s.middle - z) / (s.middle - s.tail), 0, 1); add(s.W - dS - s.narrow(z), z - dF * f + dR * t, s.W, z)
+                for z in s.zs: f, t = np.clip((z - s.middle) / (s.ends[0] - s.middle), 0, 1), np.clip((s.middle - z) / (s.middle - s.ends[1]), 0, 1); add(s.W - dS - s.narrow(z), z - dF * f + dR * t, s.W, z)
         [add(*p) for p in back[::-1]]; s.base = base; return out
     # The band as a plane: `a` runs from the middle of the nose round to the middle of the tail, y is the height
-    def side(s, poly):
-        """An outline in (z, y) as one sees it on the finished side."""
+    def side(s, poly, fine=False):
+        """An outline in (z, y) as one sees it on the finished side. `fine`: with a corner at every row, for tall edges that have to be straight."""
         out = []
+        if fine: poly = [p for a, b in zip(poly, [*poly[1:], poly[0]]) for p in [a] + [(a[0] + (b[0] - a[0]) * t, y) for t, y in sorted(((y - a[1]) / (b[1] - a[1]), y) for y in s.Y if min(a[1], b[1]) + .02 < y < max(a[1], b[1]) - .02)]]
         for z, y in poly:
-            dS, dF, dR = s.at(y); m = s.middle; z = (z - m) / (1 - dF / (s.nose - m)) + m if z > m else m - (m - z) / (1 - dR / (m - s.tail)); j = np.searchsorted(-s.zs, -z).clip(1, s.ns - 1); u = (s.zs[j - 1] - z) / (s.zs[j - 1] - s.zs[j]); out.append((s.A[s.nf + j - 1] * (1 - u) + s.A[s.nf + j] * u, y))
+            dS, dF, dR = s.at(y); m = s.middle; z = (z - m) / (1 - dF / (s.ends[0] - m)) + m if z > m else m - (m - z) / (1 - dR / (m - s.ends[1])); j = np.searchsorted(-s.zs, -z).clip(1, s.ns - 1); u = (s.zs[j - 1] - z) / (s.zs[j - 1] - s.zs[j]); out.append((s.A[s.nf + j - 1] * (1 - u) + s.A[s.nf + j] * u, y))
         return out
     def rows_at(s, a): i = int(np.clip(np.searchsorted(s.A, a), 0, len(s.A) - 1)); return [s.lift(y, s.P[i, k, 2]) for k, y in enumerate(s.Y)]
     def front(s, poly): return [(a, float(np.interp(y, s.rows_at(abs(a)), s.Y))) for a, y in poly]
@@ -191,7 +194,7 @@ def inlay(T, B, piece, key, off=.008, rim='ink', centre=False, back=.02, smooth=
 def lining(T, tub, windows, key='lining', deck=True, by=.032):
     """The inside of a band with the same windows left open: what one sees of roof and pillars through the glass on the other side."""
     if T.far: return
-    R = tub.skin({f'g{i}': tub.same(o) for i, (o, *_) in enumerate(windows)}); P = both(np.concatenate([R['skin'][0]] + ([tub.deck()] if deck else []))); lo, hi = P.reshape(-1, 3).min(0), P.reshape(-1, 3).max(0); c = np.clip(P, [-.05, (lo[1] + hi[1]) / 2, lo[2] + .6], [.05, (lo[1] + hi[1]) / 2, max(lo[2] + .6, hi[2] - 1.0)]); q = (P - unit(P - c) * by * 1.3)[:, ::-1]; T.add('things', q, plan_uv(key, q), None, 40)
+    R = tub.skin({f'g{i}': tub.same(o) for i, (o, *_) in enumerate(windows)}); P = both(np.concatenate([R['skin'][0]] + ([tub.deck()] if deck else []))); lo, hi = P.reshape(-1, 3).min(0), P.reshape(-1, 3).max(0); c = np.clip(P, [-.05, (lo[1] + hi[1]) / 2, lo[2] + .6], [.05, (lo[1] + hi[1]) / 2, max(lo[2] + .6, hi[2] - 1.0)]); q = (P - unit(P - c) * by * 1.3)[:, ::-1]; T.add('things', q, plan_uv(key, q), None, 40); T.single.add(('things', len(T.parts['things']) - 1))   # where it pokes through the roof nobody should see it
 def border_of(P):
     """The open edges of loose triangles, as segments."""
     k = np.unique(np.round(P.reshape(-1, 3), 5), axis=0, return_inverse=True)[1].reshape(-1, 3); e = np.concatenate([k[:, [0, 1]], k[:, [1, 2]], k[:, [2, 0]]]); q = np.concatenate([P[:, [0, 1]], P[:, [1, 2]], P[:, [2, 0]]]); _, i, c = np.unique(np.sort(e, 1), axis=0, return_index=True, return_counts=True); return q[i[c == 1]]

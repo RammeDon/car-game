@@ -21,6 +21,12 @@ export interface Cover { ice: number; snow: number }
 export const BANK = 1.25, WALL = 1.75;
 
 const sstep = (a: number, b: number, x: number) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+// The tyres ask for the ground several hundred times per step of the physics, so everything below is written without powers and without functions made anew on every call
+/** v as long as it is small, l at most. */ const soft = (v: number, l: number): number => { const q = v / (l + 1e-6); return q <= 0 ? 0 : l * (q / Math.cbrt(1 + q * q * q)); };
+/** A smooth dent of depth 1, `w` its width squared. */ const dent = (x: number, w: number): number => Math.exp(-(x * x) / w);
+const flatDent = (x: number): number => { const q = x * x; return Math.exp(-(q * q)); };
+/** Patches of ice or snow: share of the area -> threshold in the noise. Traffic keeps the wheel lines a little clearer as long as the ice is broken up. */
+const patch = (x: number, z: number, share: number, seed: number, clear: number, track: number): number => share <= 0.004 ? 0 : share >= 0.996 ? 1 : sstep(-0.07, 0.07, vnoise(x / 6.2, z / 6.2, seed) * 0.66 + vnoise(x / 2.3, z / 2.3, seed + 1) * 0.40 - (0.5 - share) * 1.06 - clear * track * 4 * share * (1 - share));
 
 /**
  * The stage as one height and surface function. Physics, terrain rendering, plant
@@ -37,7 +43,7 @@ export class Stage implements Ground, Way {
   private around: Float32Array;
   /** Lateral offset of the driven line and road banking per sample. */
   readonly line: Float32Array; readonly bank: Float32Array;
-  readonly px: Float64Array; readonly pz: Float64Array; readonly py: Float64Array; readonly hd: Float64Array; readonly kv: Float64Array; readonly w: Float64Array; readonly mud: Float64Array;
+  readonly px: Float64Array; readonly pz: Float64Array; readonly py: Float64Array; readonly hd: Float64Array; readonly kv: Float64Array; readonly w: Float64Array; readonly mud: Float64Array; /** Sine and cosine of the heading: asked for a hundred thousand times a second. */ private hs: Float64Array; private hc: Float64Array;
   private rp: RoadPoint = { s: 0, d: 0, i: 0, dist: 0 };
 
   /** The winter mountain, null in the forests, with its values per metre: ice, snow, height of the banks, rock or drop and how far out they reach (left, right). */
@@ -47,7 +53,7 @@ export class Stage implements Ground, Way {
   constructor(public data: StageData) {
     const A = this.alps = data.alps ?? null, none = new Float64Array(0); setTerrain(data.origin, A?.hills); const n = this.n = data.x.length;
     this.px = Float64Array.from(data.x); this.pz = Float64Array.from(data.z); this.py = Float64Array.from(data.y);
-    this.hd = Float64Array.from(data.heading); this.kv = Float64Array.from(data.curv); this.w = Float64Array.from(data.width); this.mud = Float64Array.from(data.mud);
+    this.hd = Float64Array.from(data.heading); this.hs = this.hd.map(Math.sin); this.hc = this.hd.map(Math.cos); this.kv = Float64Array.from(data.curv); this.w = Float64Array.from(data.width); this.mud = Float64Array.from(data.mud);
     this.near = new Int32Array(this.cells * this.cells).fill(-1);
     const sum = new Float32Array(this.near.length), wide = 47 * 47; this.around = new Float32Array(this.near.length);
     const best = new Float32Array(this.near.length).fill(1e9), r = Math.ceil(this.corridor / 2) + 1;
@@ -84,7 +90,7 @@ export class Stage implements Ground, Way {
     let i = this.near[cz * this.cells + cx]; if (i < 0) return false;
     let u = 0, d = 0;
     for (let k = 0; k < 3; k++) {
-      const sh = Math.sin(this.hd[i]), ch = Math.cos(this.hd[i]), dx = x - this.px[i], dz = z - this.pz[i];
+      const sh = this.hs[i], ch = this.hc[i], dx = x - this.px[i], dz = z - this.pz[i];
       u = dx * sh + dz * ch; d = dx * ch - dz * sh; // left of +Z is +X
       const den = 1 - this.kv[i] * d; u = den > 0.2 ? u / den : u;
       const j = Math.max(0, Math.min(this.n - 1, i + Math.round(u))); if (j === i) break; i = j;
@@ -100,7 +106,7 @@ export class Stage implements Ground, Way {
   /** Smooth centreline height (cubic B-spline). */
   roadY(s: number): number {
     const i = Math.max(1, Math.min(this.n - 3, Math.floor(s))), t = Math.max(0, Math.min(1, s - i)), y = this.py;
-    const a = (1 - t) ** 3 / 6, b = (3 * t ** 3 - 6 * t * t + 4) / 6, c = (-3 * t ** 3 + 3 * t * t + 3 * t + 1) / 6, d = t ** 3 / 6;
+    const u = 1 - t, q = t * t, k = q * t, a = u * u * u / 6, b = (3 * k - 6 * q + 4) / 6, c = (-3 * k + 3 * q + 3 * t + 1) / 6, d = k / 6;
     return y[i - 1] * a + y[i] * b + y[i + 1] * c + y[i + 2] * d;
   }
 
@@ -118,8 +124,8 @@ export class Stage implements Ground, Way {
   private alpine(p: RoadPoint, x: number, z: number): number {
     const w = this.at(this.w, p.s) / 2, yr = this.roadY(p.s), d = p.d, ad = p.dist, side = d >= 0 ? 0 : 1, bank = this.at(this.bank, p.s), dc = Math.min(w + 0.6, ad), e = ad - w;
     let h = yr - 0.009 * dc * dc * (Math.abs(bank) > 0.02 ? 0.3 : 1) - bank * Math.max(-w - 0.6, Math.min(w + 0.6, d)); if (e <= 0) return h; h -= 0.03 * sstep(0, 0.12, e) + 0.045 * Math.min(e, WALL);
-    const b = this.at(this.banks[side], p.s); if (b > 0.01) h += b * this.load * Math.exp(-(((e - BANK) / 0.42) ** 2) * (e > BANK ? 0.45 : 1)) * (1 + 0.35 * vnoise(x / 0.8, z / 0.8, 36)); if (e <= WALL) return h;
-    const F = this.at(this.span[side], p.s), A = this.at(this.rise[side], p.s), reach = e - WALL, t = sstep(0.4 * F, F, reach), own = 1 - sstep(0.5, 8, reach), nat = baseHeight(x, z), ys = t < 1 ? yr + (this.aroundAt(x, z) - yr) * (1 - own) : nat, diff = nat - ys, soft = (v: number, l: number) => { const q = v / (l + 1e-6); return q <= 0 ? 0 : l * (q / Math.cbrt(1 + q * q * q)); };
+    const b = this.at(this.banks[side], p.s); if (b > 0.01) h += b * this.load * Math.exp(-((e - BANK) / 0.42 * ((e - BANK) / 0.42)) * (e > BANK ? 0.45 : 1)) * (1 + 0.35 * vnoise(x / 0.8, z / 0.8, 36)); if (e <= WALL) return h;
+    const F = this.at(this.span[side], p.s), A = this.at(this.rise[side], p.s), reach = e - WALL, t = sstep(0.4 * F, F, reach), own = 1 - sstep(0.5, 8, reach), nat = baseHeight(x, z), ys = t < 1 ? yr + (this.aroundAt(x, z) - yr) * (1 - own) : nat, diff = nat - ys;
     let slope = diff > 0 ? soft(diff, reach * 0.62) : -soft(-diff, reach * 0.55); slope += (diff - slope) * t; const fade = 1 - sstep(0.35 * F, F, reach);
     // Rock stands up at more than 60 degrees and is broken into ledges; a drop falls away at 43
     const cut = A > 0 ? soft(A * (1 + 0.30 * vnoise(x / 6, z / 6, 37)), reach * 2.0) + Math.min(1, A / 3) * sstep(0.2, 1.4, reach) * (0.40 * vnoise(x / 2.3, z / 2.3, 38) + 0.18 * vnoise(x / 0.9, z / 0.9, 39)) : -soft(-A, reach * 0.93);
@@ -127,10 +133,8 @@ export class Stage implements Ground, Way {
   }
   /** Ice and snow on the road at a place. What the tyres feel is what the picture shows, down to half a metre. */
   cover(p: RoadPoint, x: number, z: number, out: Cover): void {
-    const I = this.at(this.ice, p.s), N = this.at(this.snow, p.s), lane = Math.abs(p.d - this.at(this.line, p.s)), track = Math.exp(-(((lane - 0.8) / 0.45) ** 4));
-    // Share of the area -> threshold in the noise. Traffic keeps the wheel lines a little clearer as long as the ice is broken up
-    const patch = (share: number, seed: number, clear: number) => share <= 0.004 ? 0 : share >= 0.996 ? 1 : sstep(-0.07, 0.07, vnoise(x / 6.2, z / 6.2, seed) * 0.66 + vnoise(x / 2.3, z / 2.3, seed + 1) * 0.40 - (0.5 - share) * 1.06 - clear * track * 4 * share * (1 - share));
-    out.snow = patch(N, 73, 0.05); out.ice = patch(I, 71, 0.16);
+    const I = this.at(this.ice, p.s), N = this.at(this.snow, p.s), lane = Math.abs(p.d - this.at(this.line, p.s)), track = flatDent((lane - 0.8) / 0.45);
+    out.snow = patch(x, z, N, 73, 0.05, track); out.ice = patch(x, z, I, 71, 0.16, track);
   }
   /** How white the ground beside the road is, 0-1: patches below the snow line, everything above it. */
   white(x: number, z: number, y: number): number { const A = this.alps!; return sstep(-0.10, 0.12, (y - A.snowline) / 90 + 0.75 * vnoise(x / 24, z / 24, 75) + 0.35 * vnoise(x / 5, z / 5, 76)); }
@@ -145,23 +149,21 @@ export class Stage implements Ground, Way {
     const bank = this.at(this.bank, p.s);
     // Carriageway: crown, wheel ruts, loose ridge in the middle and berms at the edge. Positive curvature turns left, so the left side drops.
     const line = this.at(this.line, p.s), md = this.at(this.mud, p.s);
-    const rut = (c: number) => Math.exp(-((d - c) ** 2) / 0.11);
     const wob = 0.10 * vnoise(p.s / 9, 1.5, 21);
     // The crown ends with the road. Without the limit it went on falling with the square of the distance, 19 m by 40 m out
     const dc = Math.min(w + 0.6, ad); let h = yr - 0.012 * dc * dc * (Math.abs(bank) > 0.02 ? 0.3 : 1) - bank * Math.max(-w - 0.6, Math.min(w + 0.6, d));
     const on = 1 - sstep(w - 0.4, w + 0.35, ad);
-    h -= on * (0.032 + 0.05 * md) * (rut(line + 0.77 + wob) + rut(line - 0.77 + wob));
-    h += on * 0.012 * Math.exp(-((d - line - wob) ** 2) / 0.09);
-    if (Math.abs(ad - w - 0.05) < 0.75) h += 0.062 * Math.exp(-((ad - w - 0.05) ** 2) / 0.07) * (0.6 + 0.6 * vnoise(p.s / 5, side * 3.3, 22));
+    h -= on * (0.032 + 0.05 * md) * (dent(d - (line + 0.77 + wob), 0.11) + dent(d - (line - 0.77 + wob), 0.11));
+    h += on * 0.012 * dent(d - line - wob, 0.09);
+    if (Math.abs(ad - w - 0.05) < 0.75) h += 0.062 * dent(ad - w - 0.05, 0.07) * (0.6 + 0.6 * vnoise(p.s / 5, side * 3.3, 22));
     if (ad <= w + 0.25) return md > 0.01 ? h + on * md * 0.03 * vnoise(x / 1.3, z / 1.3, 27) : h;
     // Ditch, then a cut or fill slope up to the natural ground
     const e = ad - w - 0.25;
     const ditchDepth = 0.27 + 0.20 * vnoise(p.s / 38, side * 7.7, 23);
-    const ditch = -Math.max(0, ditchDepth) * Math.exp(-((e - 1.15) ** 2) / 0.5);
+    const ditch = -Math.max(0, ditchDepth) * dent(e - 1.15, 0.5);
     // Away from the edge everything depends on the place alone, not on which part of the road happens to be nearest
     const nat = baseHeight(x, z), reach = Math.max(0, e - 1.25), t = sstep(12, 34, reach), own = 1 - sstep(0.5, 8, reach), ys = t < 1 ? yr + (this.aroundAt(x, z) - yr) * (1 - own) : nat, diff = nat - ys;
     const up = reach * (0.56 + 0.17 * vnoise(x / 26, z / 26, 24)), dn = -reach * 0.5;
-    const soft = (v: number, l: number) => { const q = v / (l + 1e-6); return q <= 0 ? 0 : l * (q / Math.pow(1 + q * q * q, 1 / 3)); };
     let slope = diff > 0 ? soft(diff, up) : -soft(-diff, -dn);
     // By 34 m out the ground is purely natural, so two parts of the stage that pass each other (78 m apart at least) meet without a seam
     slope += (diff - slope) * t; h = ys + (h - yr) * own;
@@ -186,7 +188,7 @@ export class Stage implements Ground, Way {
     const h = this.profile(p, x, z), w = this.at(this.w, p.s) / 2, off = sstep(w, w + 1, p.dist); if (this.alps) return h + roadRoughness(x, z) * (0.0055 + 0.006 * this.at(this.snow, p.s) + 0.045 * off);
     const md = this.at(this.mud, p.s), k = Math.abs(this.at(this.kv, p.s));
     // Braking and power bumps grow in and around tighter corners.
-    const wash = k < 0.002 || off >= 1 ? 0 : (1 - off) * Math.min(0.011, k * 0.42) * Math.sin(p.s * 2 * Math.PI / 0.85 + 1.5 * Math.sin(p.s * 0.21)) * Math.exp(-((p.d - this.at(this.line, p.s)) ** 2) / 1.6);
+    const wash = k < 0.002 || off >= 1 ? 0 : (1 - off) * Math.min(0.011, k * 0.42) * Math.sin(p.s * 2 * Math.PI / 0.85 + 1.5 * Math.sin(p.s * 0.21)) * dent(p.d - this.at(this.line, p.s), 1.6);
     return h + roadRoughness(x, z) * ((0.011 + 0.012 * md) * (1 - off) + 0.055 * off) + wash;
   }
 
@@ -207,8 +209,8 @@ export class Stage implements Ground, Way {
   }
   /** 1 on the swept wheel lines, 0 on loose stone. */
   packed(p: RoadPoint): number {
-    const line = this.at(this.line, p.s), wob = 0.10 * vnoise(p.s / 9, 1.5, 21), g = (c: number) => Math.exp(-(((p.d - c) / 0.52) ** 4));
-    return Math.min(1, g(line + 0.80 + wob) + g(line - 0.80 + wob) + 0.35 * Math.exp(-(((p.d - line) / 1.5) ** 4)));
+    const line = this.at(this.line, p.s), wob = 0.10 * vnoise(p.s / 9, 1.5, 21), a = (p.d - (line + 0.80 + wob)) / 0.52, b = (p.d - (line - 0.80 + wob)) / 0.52;
+    return Math.min(1, flatDent(a) + flatDent(b) + 0.35 * flatDent((p.d - line) / 1.5));
   }
 
   /** World position at distance s and lateral offset d. */

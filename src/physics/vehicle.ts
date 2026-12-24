@@ -105,8 +105,8 @@ export const CAR6: CarPhysics = {
   body: { touch: both([[0.7, 0.22, 1.7], [0.7, 0.22, 0.7], [0.7, 0.22, -0.7], [0.7, 0.26, -1.6], [0.48, 0.28, 1.952], [0.881, 0.4, 1.7], [0.5, 0.33, -1.785], [0.884, 0.42, -1.62], [0.818, 0.42, 0.62], [0.823, 0.42, -0.62], [0.68, 0.745, 1.68], [0.735, 0.9, -1.52], [0.47, 1.317, 0.02], [0.5, 1.338, -0.5], [0.48, 1.314, -1.05], [0.5, 1.4, -1.7]], [[0, 0.21, 1.2], [0, 0.21, 0], [0, 0.22, -1.4]]),
     lower: both([[0.66, 0.2, 1.72], [0.66, 0.24, -1.6], [0.52, 0.42, 1.94], [0.56, 0.42, -1.77], [0.86, 0.55, 1.62], [0.86, 0.6, -1.56], [0.66, 0.74, 1.72], [0.7, 0.97, -1.58]]), cabin: both([[0.74, 0.82, 0.8], [0.68, 0.9, -1.55], [0.5, 1.35, 0.03], [0.48, 1.32, -1.32], [0.54, 1.375, -0.5]]) },
   vehicle: {
-    mass: 1160, inertia: [1290, 1250, 385], cgHeight: 0.49, wheelbase: 2.445, frontWeight: 0.625, trackF: 1.48, trackR: 1.48, maxSteer: 0.62, steerRate: 3.3, ackermann: 0.40,
-    brakeTorque: 3500, brakeBias: 0.735, handbrakeTorque: 2500, arbF: 6_000, arbR: 21_000, rearGrip: 0.87, frontShare: 1, springs: [0.92, 0.80], dampers: [0.90, 0.80], tyreRadius: 0.305, unsprung: 31, antiRoll: 20_000,
+    mass: 1160, inertia: [1290, 1250, 385], cgHeight: 0.49, wheelbase: 2.445, frontWeight: 0.625, trackF: 1.48, trackR: 1.48, maxSteer: 0.62, steerRate: 3.3, ackermann: 0.40, grip: 1.03,
+    brakeTorque: 3500, brakeBias: 0.735, handbrakeTorque: 2500, arbF: 6_000, arbR: 21_000, rearGrip: 0.86, frontShare: 1, springs: [0.92, 0.80], dampers: [0.90, 0.80], tyreRadius: 0.305, unsprung: 31, antiRoll: 20_000,
     dragArea: 0.72, liftF: 0.14, liftR: 0.16, centreLock: { power: 0, coast: 0, brake: 0 },
   },
 };
@@ -462,7 +462,7 @@ export class Vehicle {
     if (this.touching.length) {
       const oz = p.wheelbase * (1 - p.frontWeight) - p.wheelbase / 2, oy = p.cgHeight - (p.ride ?? 0), hs = this.hs; let taken = 0;
       for (const i of this.touching) {
-        const q = this.hull[i], a = q[0], b = q[1] - oy, c = q[2] + oz, rx = L[0] * a + U[0] * b + F[0] * c, ry = L[1] * a + U[1] * b + F[1] * c, rz = L[2] * a + U[2] * b + F[2] * c; this.ground.sample(this.px + rx, this.pz + rz, hs); const pen = (hs.height - this.py - ry) * hs.ny; if (pen <= 0) continue;
+        const q = this.hull[i], a = q[0], b = q[1] - oy, c = q[2] + oz, rx = L[0] * a + U[0] * b + F[0] * c, ry = L[1] * a + U[1] * b + F[1] * c, rz = L[2] * a + U[2] * b + F[2] * c; /* most of them are in the air: only one that is not needs the slope as well */ if (this.ground.height(this.px + rx, this.pz + rz) - this.py - ry <= 0) continue; this.ground.sample(this.px + rx, this.pz + rz, hs); const pen = (hs.height - this.py - ry) * hs.ny; if (pen <= 0) continue;
         const ux = this.vx + this.wy * rz - this.wz * ry, uy = this.vy + this.wz * rx - this.wx * rz, uz = this.vz + this.wx * ry - this.wy * rx, un = ux * hs.nx + uy * hs.ny + uz * hs.nz, soft = hs.kind === KIND.deep /* a snow bank is pressed down and pushed aside, it does not lift the car off its wheels */, fn = Math.min(45_000, Math.max(0, (soft ? BANK.lift * Math.min(pen, 0.32) + 95_000 * Math.min(Math.max(0, pen - 0.32), 0.40) : 95_000 * Math.min(pen, 0.40)) - (soft && pen < 0.32 ? 700 : un < 0 ? 5_200 : 3_600) * un)); if (fn <= 0) continue;
         const sx = ux - hs.nx * un, sy = uy - hs.ny * un, sz = uz - hs.nz * un, sl = Math.hypot(sx, sy, sz), k = (sl > 0.01 ? 0.42 * fn * Math.min(1, sl / 0.4) / sl : 0) + (soft ? BANK.drag * Math.min(pen, 0.32) / 0.32 / Math.max(1, sl) : 0), into = soft ? Math.max(0, BANK.hold * Math.min(pen, 0.32) - BANK.damp * (ux * hs.nx + uz * hs.nz)) : 0, X = hs.nx * (fn + into) - sx * k, Y = hs.ny * fn - sy * k, Z = hs.nz * (fn + into) - sz * k;
         fpx += X; fpy += Y; fpz += Z; tx += ry * Z - rz * Y; ty += rz * X - rx * Z; tz += rx * Y - ry * X; taken += fn; this.groundHit.x = this.px + rx; this.groundHit.y = this.py + ry; this.groundHit.z = this.pz + rz;

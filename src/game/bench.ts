@@ -11,7 +11,7 @@ const nameOf = (n: string): string => { const p = PASS.find(([r]) => r.test(n));
 interface Trial { name: string; on(g: Game): void; off(g: Game): void }
 const hide = (name: string, pick: (v: any) => ({ visible: boolean } | null | undefined)[]): Trial => ({ name: `without ${name}`, on: g => { for (const o of pick(g.view)) if (o) o.visible = false; }, off: g => { for (const o of pick(g.view)) if (o) o.visible = true; } });
 const scale = (s: number): Trial => { let was = 1; return { name: `resolution ${s}`, on: g => { was = g.view.scaleNow; g.view.setScale(s); }, off: g => g.view.setScale(was) }; };
-const TRIALS: Trial[] = [{ name: 'as it is', on: () => undefined, off: () => undefined }, scale(1), scale(0.5), hide('trees and plants', v => [v.vegetation.group]), hide('far trees', v => [v.vegetation.far]), hide('the ground beside the road', v => [v.terrain.group]), hide('the road', v => [v.road.group]), hide('the car', v => [v.car.root]), hide('things beside the road', v => [v.things])];
+const TRIALS: Trial[] = [{ name: 'as it is', on: () => undefined, off: () => undefined }, scale(1), scale(0.5), hide('trees and plants', v => [v.vegetation.group]), hide('far trees', v => [v.vegetation.far]), hide('the ground beside the road', v => [v.terrain.group]), hide('the road', v => [v.road.group]), hide('the car', v => [v.car.root]), hide('people', v => [v.crowd.group]), hide('signs, barriers, cars and houses', v => [v.things, v.wayside.group])];
 
 /**
  * Drives the stage by itself and writes down how fast the machine drew it: real time of the graphics card, of the processor, and between two
@@ -29,7 +29,7 @@ export class Bench {
   /** After every picture: seconds since the one before, and how long the processor was busy with it. */
   frame(raw: number, busy: number): void {
     this.count++; const v = this.g.view, i = v.renderer.info; if (this.phase === 'done') return; if (this.phase === 'lab') { this.labFrame(); return; }
-    if (raw > 0.5) return; /* another window lay on top */ this.t += raw; if (this.t > 2.5) {
+    if (raw > 0.5 && this.trials) return; /* another window lay on top */ this.t += Math.min(raw, 1); if (this.t > 2.5) {
       this.ms.push(raw * 1000); this.cpu.push(busy); this.scales.push(v.scaleNow); this.draws.push(i.render.drawCalls); this.tris.push(i.render.triangles / 1e6);
       if (this.t - this.last > 1) { this.last = this.t; const n = 60; this.marks.push({ s: Math.round(this.g.s), ms: r2(avg(this.ms.slice(-n))), gpu: r2(avg(this.gpu.slice(-n))), cpu: r2(avg(this.cpu.slice(-n))), triangles: r2(avg(this.tris.slice(-n))) }); }
     }
