@@ -13,6 +13,10 @@ def cloth(T, P, U, thick=.004, both=True, key='tint', smooth=60, flip=False):
     """A cloth: seen from both sides."""
     T.sheet_raw(key, P, U, None, smooth, flip); n = np.cross(np.gradient(P, axis=0), np.gradient(P, axis=1)); n = unit(n) * (-1 if flip else 1); both and T.sheet_raw(key, P - n * thick, U, None, smooth, not flip)
 
+def sandbag(T, x, z, yaw, w=.42, d=.24, h=.11, key='black'):
+    """A filled bag that lies on the ground, slack in the middle."""
+    t = np.linspace(0, TAU, 8); xs = (-1, -.84, -.3, .3, .84, 1); fat = (.25, .88, .96, .92, .86, .25)
+    with T.at(x, 0, z, yaw=yaw): P = np.array([[(u * w / 2, h * .47 + h * .5 * f * math.sin(a) * (1.1 if math.sin(a) > 0 else .9) - (h * .06 if f < .5 else 0), d / 2 * (f if f > .5 else .7) * math.cos(a)) for a in t] for u, f in zip(xs, fat)]); R = Reg(key); T.sheet_raw('things', P, R.uv(P[..., 0] + 2 + x, np.abs(t / math.pi - 1)[None] * R.mh + 0 * P[..., 0]), None, 60)
 @model('gazebo', 'rally', reach=2.2)
 def gazebo(T):
     """A pop-up tent, 3 x 3 m: cloth that hangs a little between its ridges, a valance, scissor bars, plates and sandbags on the feet."""
@@ -29,7 +33,7 @@ def gazebo(T):
             x, z = sx * (W - .04), sz * (W - .04); T.box('alu', (x - .018, x + .018), (.95, h), (z - .018, z + .018), .003, skip='yY', keep=True); T.box('alu', (x - .013, x + .013), (.015, 1.0), (z - .013, z + .013), 0, skip='yY', keep=True); T.box('steel', (x - .055, x + .055), (0, .014), (z - .055, z + .055), 0)
             if T.far: continue
             T.box('dark', (x - .030, x + .030), (h - .13, h - .07), (z - .030, z + .030), .006); T.box('dark', (x - .030, x + .030), (h - .49, h - .43), (z - .030, z + .030), .006); T.box('dark', (x - .025, x + .025), (.93, .98), (z - .025, z + .025), .004); T.tube('dark', [(x, h - .02, z), (x * .5, h + .42, z * .5), (0, top - .05, 0)], .011, 5)
-            P = np.array([[(x + (.10 + .035 * math.cos(t)) * math.sin(a), .035 + .032 * math.sin(t) * 1.2 + .004, z + (.10 + .035 * math.cos(t)) * math.cos(a)) for t in np.linspace(0, TAU, 6)] for a in np.linspace(-1.9, 1.9, 7) + math.atan2(-sx, -sz)]); T.sheet_raw('things', P, np.tile(Reg('ink').full(.5, .5), (*P.shape[:2], 1)), None, 60)
+            yaw = math.degrees(math.atan2(-sx, -sz)); u, v = math.sin(math.radians(yaw)), math.cos(math.radians(yaw)); [sandbag(T, x + sg * v * .13 - u * .03, z - sg * u * .13 - v * .03, yaw + 90, .36, .20, .12) for sg in (-1, 1)]; T.tube('dark', [(x + v * .15, .11, z - u * .15), (x + v * .04, .17, z - u * .04), (x - v * .04, .17, z + u * .04), (x - v * .15, .11, z + u * .15)], .012, 4, flat=2)
             e = (sx * 2.25, 0, sz * 2.25); rope(T, (sx * W, h - .02, sz * W), e, 'offwhite'); peg(T, e[0], e[2], sx * .7, sz * .7)
     T.info['tints'] = ['b3261c', '1f4a86', 'e6e4dc', '23262a', 'e0a81a']; T.info['wall'] = dict(at=[0, 0, 1.5], width=3.0, height=2.0); [T.hull((.04, 1.0, .04), (sx * 1.46, 1.0, sz * 1.46)) for sx in (-1, 1) for sz in (-1, 1)]
 @model('gazebo_side', 'rally', reach=1.0)
@@ -89,14 +93,14 @@ def beam(T):
 @model('mast', 'rally', reach=1.6)
 def mast(T):
     """A lighting tower for the service park: generator under a hood on a small trailer, outriggers, a telescopic mast with four lamps."""
-    X, z0, z1 = .56, -.95, .80; T.box('steel', (-X, X), (.38, .46), (z0, z1), .006, keep=True); T.box('yellow', (-X + .02, X - .02), (.46, 1.28), (z0 + .05, z1 - .12), .035, keep=True); T.box('dark', (-X, X), (1.27, 1.32), (z0 + .03, z1 - .10), .012)
+    X, z0, z1 = .56, -.95, .80; T.box('steel', (-X, X), (.38, .46), (z0, z1), .006, keep=True); T.box('yellow', (-X + .02, X - .02), (.46, 1.28), (z0 + .05, z1 - .12), .035, keep=True, faces=dict(x='gen_side', X='gen_side', z='gen_side', Z='gen_side')); T.box('dark', (-X, X), (1.27, 1.32), (z0 + .03, z1 - .10), .012)
     if not T.far:
         for sx in (-1, 1):
-            with T.at(sx * (X - .018), 0, 0, yaw=90 * sx): T.sign('things', (-.52 if sx > 0 else .16, .62, .003), (1, 0, 0), (0, 1, 0), .42, .42, 'vents'); T.sign('things', (.10 if sx > 0 else -.52, .62, .003), (1, 0, 0), (0, 1, 0), .50 if sx > 0 else .56, .40, 'gen_panel' if sx > 0 else 'vents'); T.box('ink', (-.01, .01), (.50, 1.24), (0, .003), 0, skip='z')
+            with T.at(sx * (X - .018), 0, 0, yaw=90 * sx): T.sign('things', (-.52 if sx > 0 else .16, .62, .003), (1, 0, 0), (0, 1, 0), .42, .42, 'vents'); T.sign('things', (.10 if sx > 0 else -.52, .62, .003), (1, 0, 0), (0, 1, 0), .50 if sx > 0 else .56, .40, 'gen_panel' if sx > 0 else 'vents')
         T.sign('things', (.24, .60, z0 + .046), (-1, 0, 0), (0, 1, 0), .48, .48, 'vents'); T.box('steel', (-.09, .09), (1.02, 1.05), (z1 - .125, z1 - .09), .004); T.tube('rust', [(.30, 1.30, -.60), (.30, 1.46, -.60), (.30, 1.50, -.68)], .030, 7, caps=(True, False)); T.lathe('ink', [(.05, 1.32), (.05, 1.345), (0, 1.35)], 9, -.28, 0, .30)
     for sx in (-1, 1):
         wheel(T, sx * (X + .10), -.14, .29, .17, 'w_van', .60, side=sx, n=16, dish=.02); o = [(.24, .42), (.18, .62), (.02, .66), (-.30, .66), (-.46, .62), (-.52, .42)]; P = np.array([[(x, y, z) for z, y in o] for x in sorted((sx * (X - .0), sx * (X + .22)))])
-        if not T.far: q = tri(np.stack([P[:-1, :-1], P[1:, :-1], P[1:, 1:], P[:-1, 1:]], 2).reshape(-1, 4, 3))[:, ::-1]; T.add('things', q, plan_uv('black', q), None, 50); q = q[:, ::-1] - vec(0, .01, 0); T.add('things', q, plan_uv('black', q), None, 50)
+        if not T.far: q = tri(np.stack([P[:-1, :-1], P[1:, :-1], P[1:, 1:], P[:-1, 1:]], 2).reshape(-1, 4, 3)); T.add('things', q, plan_uv('black', q), None, 50); q = q[:, ::-1] - vec(0, .01, 0); T.add('things', q, plan_uv('black', q), None, 50)
         T.box('dark', (sx * .40 - .10, sx * .40 + .10), (.36, .46), (z0 - .03, z0 + .01), .004, faces=dict(z='tail_box'))
         for z in (z0 + .12, z1 - .16): T.box(GALV_, (sx * X, sx * (X + .62)), (.385, .435), (z - .025, z + .025), .003, keep=z > 0) if not T.far else None; T.tube(GALV_, [(sx * (X + .60), .02, z), (sx * (X + .60), .72, z)], .022, 6, keep=True); T.box('steel', (sx * (X + .60) - .09, sx * (X + .60) + .09), (0, .02), (z - .09, z + .09), .003); T.far or T.tube('steel', [(sx * (X + .60), .72, z), (sx * (X + .60), .75, z), (sx * (X + .68), .75, z), (sx * (X + .68), .82, z)], .008, 4)
     T.tube('steel', [(-.42, .42, z1 - .05), (0, .42, z1 + .85)], .032, 4, keep=True); T.tube('steel', [(.42, .42, z1 - .05), (0, .42, z1 + .85)], .032, 4, keep=True); T.box('steel', (-.04, .04), (.38, .47), (z1 + .80, z1 + 1.06), .012); T.tube(GALV_, [(.12, .05, z1 + .62), (.12, .80, z1 + .62)], .022, 6); T.lathe('ink', [(0, -.03), (.08, -.03), (.09, 0), (.08, .03), (0, .03)], 10, .12, .09, z1 + .62, axis='x'); plate(T, 0, .42, z0 - .016, 'p_trailer', back=True)
@@ -114,84 +118,109 @@ def mast(T):
     T.info['tints'] = []; T.hull((.70, .65, .95), (0, .66, -.05)); T.hull((.06, 2.9, .06), (0, 4.1, zm))
 GALV_ = 'galv'
 
-def arch_path():
-    """The middle line of the tube: straight legs, slanted shoulders, a straight top. Metres; inner width 9, inner height 5."""
-    r = .52; x, y = 4.5 + r, 5.0 + r; c = rounded([(-x, 0), (-x, y - 1.25), (-x + 1.25, y), (x - 1.25, y), (x, y - 1.25), (x, 0)], [0, .9, .9, .9, .9, 0], 4); return c, r
+ARCH = dict(half=4.7, r=.56, top=5.0, slant=1.25)   # half the inner width, radius of the tube, inner height, how far the shoulders are cut
+class Hoop:
+    """The middle line of the inflated tube, by the length along it from the left foot: straight legs, slanted shoulders, a straight top."""
+    def __init__(s):
+        s.r = ARCH['r']; s.x = x = ARCH['half'] + s.r; y = ARCH['top'] + s.r; k = ARCH['slant']; s.c = rounded([(-x, 0), (-x, y - k), (-x + k, y), (x - k, y), (x, y - k), (x, 0)], [0, .9, .9, .9, .9, 0], 4); s.L = np.r_[0, np.cumsum(np.linalg.norm(np.diff(s.c, axis=0), axis=1))]; s.end = s.L[-1]
+    def at(s, l): return np.stack([np.interp(l, s.L, s.c[:, 0]), np.interp(l, s.L, s.c[:, 1])], -1)
+    def on(s, l, a, r):
+        """A point `r` from the middle line; `a` = 0 looks forward (+z), a quarter turn is the outside of the arch."""
+        p = s.at(l); d = unit(s.at(min(l + .05, s.end)) - s.at(max(l - .05, 0))); return p[0] - d[1] * r * math.sin(a), p[1] + d[0] * r * math.sin(a), r * math.cos(a)
+    def panel(s, T, l0, l1, half, back, long, round_):
+        """Cloth for print laid on the tube, its uv running from 0 to 1, left to right and top to bottom as it is read. A cord runs along its edges."""
+        l, a = np.linspace(l0, l1, long + 1), np.linspace(-half, half, round_ + 1) + (math.pi if back else 0); G = np.array([[s.on(u, v, s.r + .030) for v in a] for u in l]); c, n = G.reshape(-1, 3).mean(0), -1 if back else 1
+        if np.ptp(G[..., 0]) > np.ptp(G[..., 1]): u, v = (G[..., 0] - c[0]) * n, np.broadcast_to(a - (math.pi if back else 0), G.shape[:2]) * -n   # lies: right is along the tube
+        else: v, u = -G[..., 1], G[..., 0] * n; u = np.arcsin(np.clip((u - (u.min() + u.max()) / 2) / (s.r + .03), -1, 1))
+        f = lambda q: (q - q.min()) / np.ptp(q); UV = np.stack([f(u), f(v)], -1); out = np.cross(G[1, 0] - G[0, 0], G[0, 1] - G[0, 0]) @ (G[0, 0] - np.r_[s.at(l0), 0]) > 0; T.sheet_raw('print', G, UV, None, 60, flip=not out)
+        if not T.far: [T.tube('offwhite', [s.on(u, a[i], s.r + .025) for u in l], .012, 3, caps=(False, False)) for i in (0, -1)]; [T.tube('offwhite', [s.on(u, v, s.r + .025) for v in a], .012, 3, caps=(False, False)) for u in (l0, l1)]
+        T.far or T.area('print', (c[0], c[1], n * (s.r + .03)), (0, 0, n), *((l1 - l0, 2 * half * (s.r + .03))[::1 if np.ptp(G[..., 0]) > np.ptp(G[..., 1]) else -1]))
 @model('arch', 'rally', reach=2.5)
 def arch(T):
-    """An inflated arch over the road: round tubes that bulge between their seams, panels for print in front, behind and on the legs, ropes, two blowers."""
-    c, r = arch_path(); L = np.r_[0, np.cumsum(np.linalg.norm(np.diff(c, axis=0), axis=1))]; n = T.n(18, 6); seams = np.linspace(0, L[-1], T.n(17, 9)); at = lambda s: np.stack([np.interp(s, L, c[:, 0]), np.interp(s, L, c[:, 1])], -1)
-    ring = lambda s, rr: (lambda p, d: np.array([(p[0] + d[1] * rr * math.cos(t), max(p[1] - d[0] * rr * math.cos(t), .0) if s > .01 and s < L[-1] - .01 else 0.0, rr * math.sin(t)) for t in np.linspace(0, TAU, n + 1)]))(at(s), unit(at(min(s + .05, L[-1])) - at(max(s - .05, 0))))
-    st = []
-    for i, (a, b) in enumerate(zip(seams, seams[1:])):
-        for f, k in (((0, .955), (.18, 1.0), (.5, 1.012), (.82, 1.0)) if not T.far else ((0, 1.0),)): st.append((a + (b - a) * f, r * k))
-    st.append((L[-1], r * .97)); P = np.array([ring(s, k) for s, k in st]); R = Reg('cloth'); a = np.linspace(0, 1, n + 1); S = np.array([s for s, _ in st]); seg = np.abs((S / 2.8) % 2 - 1); U = R.full(.02 + .96 * np.repeat(seg[:, None], n + 1, 1), .02 + .96 * np.abs(2 * a - 1)[None] + 0 * P[..., 0]); T.sheet_raw('tint', P, U, None, 50 if not T.far else 80, flip=False)
-    if not T.far:
-        for s in seams[1:-1]: p = ring(s, r * .957); T.tube('offwhite', p, .010, 3, closed=False, caps=(False, False), smooth=60)
-    # Panels: laid round the tube, fixed with a cord along their edges
-    def panel(s0, s1, half, face, k):
-        m, q = T.n(k, 1), T.n(6, 1); ss = np.linspace(s0, s1, m + 1); ts = np.linspace(-half, half, q + 1); G = []
-        for s in ss: p = at(s); d = unit(at(s + .05) - at(s - .05)); G.append([(p[0] + d[1] * (r + .022) * math.sin(t), p[1] - d[0] * (r + .022) * math.sin(t), face * (r + .022) * math.cos(t)) for t in ts])
-        return np.array(G)
-    mid = L[-1] / 2; areas = []
-    for face in (1, -1):
-        G = panel(mid - 3.15, mid + 3.15, .92, face, 7); G = G if face > 0 else G[::-1]; u, v = np.meshgrid(np.linspace(0, 1, G.shape[0]), np.linspace(0, 1, G.shape[1]), indexing='ij'); G = G[:, ::-1]; T.sheet_raw('print', G, np.stack([u, 1 - v], -1), None, 60); areas.append(((0, 5.52, face * (r + .022)), (0, 0, face), 6.3, 2 * .92 * (r + .022)))
-        for sx in (-1, 1):
-            s0, s1 = (.55, 3.35) if sx < 0 else (L[-1] - 3.35, L[-1] - .55); G = panel(s0, s1, .86, face, 4); up = G[-1, 0, 1] > G[0, 0, 1]; G = G if up else G[::-1]; G = G.transpose(1, 0, 2); G = G if (G[-1, 0, 0] > G[0, 0, 0]) == (face > 0) else G[::-1]; u, v = np.meshgrid(np.linspace(0, 1, G.shape[0]), np.linspace(0, 1, G.shape[1]), indexing='ij'); T.sheet_raw('print', G, np.stack([u, 1 - v], -1), None, 60); areas.append(((sx * 5.02, 1.95, face * (r + .022)), (0, 0, face), 2 * .86 * (r + .022), 2.8))
-    T.far or [T.area('print', *q) for q in areas]
+    """An inflated arch over the road: a round tube that bulges between its seams, a long panel for print on the front and on the back, ropes, two blowers. Its feet and pegs reach half a metre into the ground, so that it can stand on a slope."""
+    H = Hoop(); r, X = H.r, H.x; n = T.n(16, 6); seams = T.n(np.linspace(0, H.end, 16), H.L[[0, 1, 3, 5, 6, 8, 10, 11, 13, 15, 16, 18, 20, 21]]); deep = .45; st = [(0, .97, -deep)]
+    for a, b in zip(seams, seams[1:]): st += [(a + (b - a) * f, k, 0) for f, k in (((0, .955), (.16, .998), (.5, 1.012), (.84, .998)) if not T.far else ((0, 1.0),))]
+    st += [(H.end, .97, 0), (H.end, .97, -deep)]; ang = np.linspace(0, TAU, n + 1); P = np.array([[np.add(H.on(l, a, r * k), (0, dy, 0)) for a in ang] for l, k, dy in st]); wide = np.abs((np.array([l for l, _, _ in st]) / 2.8) % 2 - 1)
+    if not T.far: P += (np.random.default_rng(8).normal(0, .004, (*P.shape[:2], 1)) * unit(P - np.array([[*H.at(l), 0] for l, _, _ in st])[:, None]))[:, :] * (np.arange(n + 1) < n)[None, :, None]; P[:, -1] = P[:, 0]
+    T.sheet_raw('tint', P, Reg('cloth').full(.02 + .96 * np.repeat(wide[:, None], n + 1, 1), .02 + .96 * np.abs(ang / math.pi - 1)[None] + 0 * P[..., 0]), None, 50 if not T.far else 80); mid = H.end / 2; T.far or [T.sheet_raw('things', np.array([[H.on(l + d, a, r * .968) for a in ang] for d in (-.013, .013)]), np.tile(Reg('offwhite').full(.5, .5), (2, n + 1, 1)), None, 60) for l in seams[1:-1]]
+    for back in (False, True): H.panel(T, mid - 3.3, mid + 3.3, .66 / (r + .03), back, T.n(8, 1), T.n(6, 4))   # 6.6 x 1.32 m
     for sx in (-1, 1):
-        T.lathe('ink', [(.60, .0), (.60, .03), (.50, .035)], T.n(18, 6), sx * 5.02, 0, 0, keep=True)
+        T.lathe('ink', [(r + .09, -deep), (r + .09, .025), (r - .02, .035)], T.n(16, 6), sx * X, 0, 0, keep=True)
         for sz in (-1, 1):
-            e = (sx * 6.9, 0, sz * 2.3); rope(T, (sx * 5.02, 4.05, sz * .50), e, r=.007); rope(T, (sx * 3.2, 5.85, sz * .36), (sx * 5.7, 0, sz * 3.1), r=.007); peg(T, e[0], e[2], sx * .7, sz * .7); peg(T, sx * 5.7, sz * 3.1, 0, sz)
-            if not T.far:
-                T.box('offwhite', (sx * 5.02 - .05, sx * 5.02 + .05), (4.0, 4.12), (sz * .505 - .02, sz * .505 + .02), .004)
-                P = np.array([[(sx * 5.02 + dx, .055 + .045 * math.sin(t) + .008 * math.sin(dx * 30), sz * .74 + .10 * math.cos(t)) for t in np.linspace(0, TAU, 7)] for dx in np.linspace(-.24, .24, 5)]); T.sheet_raw('things', P, np.tile(Reg('dark').full(.5, .5), (*P.shape[:2], 1)), None, 60, flip=False)
-        # Blower behind the leg with its sleeve
-        if T.far: T.box('ink', (sx * 5.55, sx * 6.0), (0, .45), (-.95, -.55), keep=True); continue
-        with T.at(sx * 5.72, 0, -.86, yaw=sx * -28):
+            for a, e in (((X, 4.05, r * .95), (X + 1.75, 0, 2.1)), ((X - 1.75, 5.95, r * .75), (X + .75, 0, 2.8))):
+                a, e = np.array(a), np.array(e); e_ = e + (e - a) * .5 / a[1]; f = vec(sx, 1, sz); rope(T, a * f, e_ * f, r=.007)
+                if not T.far: T.tube('steel', [((e[0] - .05) * sx, -.45, (e[2] - .05) * sz), ((e[0] + .04) * sx, .10, (e[2] + .04) * sz)], .010, 5); T.box('offwhite', (a[0] * sx - .05, a[0] * sx + .05), (a[1] - .06, a[1] + .06), (a[2] * sz - .03, a[2] * sz + .03), .004)
+            if not T.far: sandbag(T, sx * X, sz * (r + .16), 0, .50)
+        # The blower behind the leg, with its sleeve
+        if T.far: T.box('ink', (sx * (X + .53), sx * (X + .98)), (0, .45), (-.95, -.55), keep=True); continue
+        with T.at(sx * (X + .72), 0, -.92, yaw=sx * -28):
             T.lathe('ink', [(.0, -.14), (.20, -.14), (.235, -.11), (.235, .11), (.20, .14), (.0, .14)], 14, 0, .28, 0, axis='x'); T.box('ink', (-.13, .13), (.02, .30), (.0, .34), .012); T.lathe('steel', [(.15, .141), (.15, .150), (.13, .152), (.13, .143)], 12, 0, .28, 0, axis='x'); [T.box('steel', (.141, .148), (.28 + .13 * math.sin(a) - .012, .28 + .13 * math.sin(a) + .012), (-.13 * abs(math.cos(a)), .13 * abs(math.cos(a)))) for a in np.linspace(-1.2, 1.2, 6)]; T.box('yellow', (-.16, .16), (0, .03), (-.22, .22), .006); T.tube('orange', [(-.05, .10, -.22), (-.05, .02, -.35), (.2, .012, -.8), (.7, .012, -1.4)], .007, 4)
-        T.tube('ink', [(sx * 5.64, .20, -.62), (sx * 5.52, .24, -.48), (sx * 5.36, .26, -.34)], [.10, .13, .12], 9, caps=(False, False), flat=.95)
-    T.info['tints'] = ['b3261c', 'e0a81a', '1f4a86', 'e6e4dc', '1f2226']; T.info['inner'] = dict(width=9.0, height=5.0); [T.hull((.52, 2.3, .52), (sx * 5.02, 2.3, 0)) for sx in (-1, 1)]
+        T.tube('ink', [(sx * (X + .64), .20, -.66), (sx * (X + .52), .24, -.52), (sx * (X + .34), .26, -.34)], [.10, .13, .12], 9, caps=(False, False), flat=.95)
+    T.info['tints'] = ['b3261c', 'e0a81a', '1f4a86', 'e6e4dc', '1f2226']; T.info['inner'] = dict(width=2 * ARCH['half'], height=ARCH['top']); [T.hull((r, 2.3, r), (sx * X, 2.3, 0)) for sx in (-1, 1)]
+@model('arch_legs', 'rally', reach=1.0)
+def arch_legs(T):
+    """The prints on the legs of the arch, front and back: a thing of its own, to be put exactly where the arch stands, so that it can show another picture."""
+    T.lone = True; H = Hoop(); [H.panel(T, a, b, .55 / (H.r + .03), back, T.n(4, 1), T.n(6, 3)) for a, b in ((.75, 3.50), (H.end - 3.50, H.end - .75)) for back in (False, True)]; T.hull((.1, .1, .1), (H.x, 2.1, 0))
 
 @model('flagpole', 'rally', reach=1.0)
 def flagpole(T):
     """A beach flag, 4 m: a rod that bends over at the top, a cross on the ground with a bag of water on it."""
     y = np.linspace(.12, 1, T.n(14, 5)); bend = lambda t: np.stack([.62 * np.clip((t - .55) / .45, 0, 1) ** 2.4, 4.02 * t - .28 * np.clip((t - .72) / .28, 0, 1) ** 2, 0 * t], -1); rod = bend(np.linspace(0, 1, T.n(15, 5))); T.tube('dark', rod + vec(0, .10, 0), np.linspace(.014, .005, len(rod)), 5, keep=True); T.tube('steel', [(0, .02, 0), (0, .46, 0)], .019, 6)
     for a in (45, 135): a = math.radians(a); T.tube('steel', [(-.36 * math.cos(a), .016, -.36 * math.sin(a)), (.36 * math.cos(a), .016, .36 * math.sin(a))], .018, 4, flat=.5, keep=a < 1)
-    if not T.far: t = np.linspace(0, TAU, 13); g = np.linspace(0, TAU, 7); P = np.array([[((.23 + .075 * math.cos(b)) * math.sin(a), .055 + .045 * math.sin(b) + .006 * math.sin(a * 5), (.23 + .075 * math.cos(b)) * math.cos(a)) for b in g] for a in t]); T.sheet_raw('things', P, np.tile(Reg('darkblue').full(.5, .5), (*P.shape[:2], 1)), None, 60)
-    n, m = T.n(16, 5), T.n(4, 1); s = np.linspace(.20, .985, n + 1); e = bend(s) + vec(0, .10, 0); w = np.interp(s, [.20, .30, .70, .90, .985], [.60, .74, .80, .66, .10]); G = np.array([[p + vec(w_ * k, -.06 * k - (.16 * k if i < 2 else 0), .035 * math.sin(k * 5 + i * .35) * k) for k in np.linspace(0, 1, m + 1)] for i, (p, w_) in enumerate(zip(e, w))]).transpose(1, 0, 2); u, v = np.meshgrid(np.linspace(0, 1, m + 1), (s - s[0]) / (s[-1] - s[0]), indexing='ij'); UV = np.stack([u, 1 - v], -1); T.sheet_raw('flag', G, UV, None, 70); T.sheet_raw('flag', G - vec(0, 0, .003), UV, None, 70, True); T.far or T.area('flag', (.42, 2.5, 0), (0, 0, 1), .80, 3.15); T.hull((.05, 2.0, .05), (0, 2.0, 0))
+    if not T.far: t = np.linspace(0, TAU, 11); g = np.linspace(0, TAU, 6); P = np.array([[((.23 + .075 * math.cos(b)) * math.sin(a), .055 + .045 * math.sin(b) + .006 * math.sin(a * 5), (.23 + .075 * math.cos(b)) * math.cos(a)) for b in g] for a in t]); T.sheet_raw('things', P, np.tile(Reg('darkblue').full(.5, .5), (*P.shape[:2], 1)), None, 60)
+    n, m = T.n(16, 5), T.n(4, 1); s = np.linspace(.20, .985, n + 1); e = bend(s) + vec(0, .10, 0); w = .78 - .13 * ((s - .2) / .785) ** 4 - e[:, 0]; G = np.array([[p + vec(w_ * k, -.06 * k - (.16 * k if i < 2 else 0), .035 * math.sin(k * 5 + i * .35) * k) for k in np.linspace(0, 1, m + 1)] for i, (p, w_) in enumerate(zip(e, w))]).transpose(1, 0, 2); u, v = np.meshgrid(np.linspace(0, 1, m + 1), (s - s[0]) / (s[-1] - s[0]), indexing='ij'); UV = np.stack([u, 1 - v], -1); T.sheet_raw('flag', G, UV, None, 70); T.sheet_raw('flag', G - vec(0, 0, .003), UV, None, 70, True); T.far or T.area('flag', (.42, 2.5, 0), (0, 0, 1), .80, 3.15); T.hull((.05, 2.0, .05), (0, 2.0, 0))
 
 @model('bale', 'rally', reach=1.0)
 def bale(T):
     """A round bale in net, lying on its side, a little flat where it stands. Its axis runs along x."""
-    r, w = .62, .61; n = T.n(26, 9); xs = T.n([-w, -w + .05, -w * .5, 0, w * .5, w - .05, w], [-w, w]); a = np.linspace(0, TAU, n + 1); rr = T.n([.93, .99, 1.005, 1.0, 1.005, .99, .93], [1, 1]); P = np.array([[(x, 0, 0) for x in xs] for _ in a], float); k = 1 + (.018 * wobble(np.stack([np.repeat(np.array(xs)[None] * 1.5, n + 1, 0), np.repeat(np.sin(a)[:, None], len(xs), 1) * 2, np.repeat(np.cos(a)[:, None], len(xs), 1) * 2], -1), 6, 1.3) if not T.far else 0); P[..., 1] = r * np.cos(a)[:, None] * np.array(rr)[None] * k; P[..., 2] = r * np.sin(a)[:, None] * np.array(rr)[None] * k; P[..., 1] = np.maximum(P[..., 1], -r * .955) + r * .955; T.sheet_raw('things', P, Reg('bale_side').full(np.repeat((a / TAU)[:, None], len(xs), 1), np.repeat(((np.array(xs) + w) / (2 * w))[None], n + 1, 0)), None, 45, flip=True); E = Reg('bale_end'); c = r * .955
+    r, w = .62, .61; n = T.n(26, 9); xs = T.n([-w, -w + .05, -w * .5, 0, w * .5, w - .05, w], [-w, w]); a = np.linspace(0, TAU, n + 1); rr = T.n([.93, .99, 1.005, 1.0, 1.005, .99, .93], [1, 1]); P = np.array([[(x, 0, 0) for x in xs] for _ in a], float); k = 1 + (.018 * wobble(np.stack([np.repeat(np.array(xs)[None] * 1.5, n + 1, 0), np.repeat(np.sin(a)[:, None], len(xs), 1) * 2, np.repeat(np.cos(a)[:, None], len(xs), 1) * 2], -1), 6, 1.3) if not T.far else 0); P[..., 1] = r * np.cos(a)[:, None] * np.array(rr)[None] * k; P[..., 2] = r * np.sin(a)[:, None] * np.array(rr)[None] * k; P[..., 1] = np.maximum(P[..., 1], -r * .955) + r * .955; T.sheet_raw('things', P, Reg('bale_side').full(np.repeat((a / TAU)[:, None], len(xs), 1), np.repeat(((np.array(xs) + w) / (2 * w))[None], n + 1, 0)), None, 45); E = Reg('bale_end'); c = r * .955
     for sg, i in ((-1, 0), (1, -1)):
-        o = P[:, i]; rings = [o + (vec(sg * w, c, 0) - o) * f + vec(sg * b, 0, 0) for f, b in T.n(((0, 0), (.30, .012), (.70, .004), (1.0, -.012)), ((0, 0), (1, 0)))]; G = np.stack(rings, 1); T.sheet_raw('things', G, E.full(.5 + G[..., 2] * -sg / (2.05 * r), .5 + (G[..., 1] - c) / (2.05 * r)), None, 40, flip=sg > 0)
+        o = P[:, i]; rings = [o + (vec(sg * w, c, 0) - o) * f + vec(sg * b, 0, 0) for f, b in T.n(((0, 0), (.30, .012), (.70, .004), (1.0, -.012)), ((0, 0), (1, 0)))]; G = np.stack(rings, 1); T.sheet_raw('things', G, E.full(.5 + G[..., 2] * -sg / (2.05 * r), .5 + (G[..., 1] - c) / (2.05 * r)), None, 40, flip=sg < 0)
     if not T.far:
         q = np.random.default_rng(3)
         for _ in range(12): x, z = q.uniform(-.9, .9), q.choice([-1, 1]) * q.uniform(.45, .85); d = q.uniform(0, 3); T.tube('straw', [(x, .008, z), (x + math.cos(d) * .16, .012, z + math.sin(d) * .16)], .004, 3, caps=(False, False))
     T.info['tints'] = []; T.hull((w, r * .95, r * .8), (0, r * .95, 0))
 @model('bale_small', 'rally', reach=.6)
 def bale_small(T):
-    """A small square bale, two strings round it, stalks that stick out."""
-    X, Y, Z = .45, .36, .235; n = T.n(9, 1); xs = np.linspace(-X, X, n + 1); prof = T.n([(-Z + .02, 0), (-Z, .03), (-Z, Y - .03), (-Z + .03, Y), (Z - .03, Y), (Z, Y - .03), (Z, .03), (Z - .02, 0)], [(-Z, 0), (-Z, Y), (Z, Y), (Z, 0)]); r = np.random.default_rng(5); P = np.array([[(x, y, z) for z, y in prof] for x in xs]); 
-    if not T.far: d = np.array([.035 * math.exp(-((abs(x) - .20) / .045) ** 2) for x in xs])[:, None]; c = vec(0, Y / 2, 0); P[..., 1] -= (P[..., 1] - Y / 2) * d * 1.4 * (P[..., 1] > .05); P[..., 2] -= P[..., 2] * d * 1.2; P += r.normal(0, .006, P.shape) * vec(0, 1, 1) * (P[..., 1:2] > .02)
-    L = np.r_[0, np.cumsum(np.linalg.norm(np.diff(np.array(prof), axis=0), axis=1))]; b = np.abs((L / .40 + .1) % 2 - 1); T.sheet_raw('things', P, Reg('straw_block').full(np.repeat(((xs + X) / (2 * X))[:, None], len(prof), 1), np.repeat(b[None], n + 1, 0)), None, 35, flip=False)
-    for sg, i in ((-1, 0), (1, -1)): o = P[i]; m = len(o); f = np.array([[0, j, j + 1] for j in range(1, m - 1)]); q = o[f]; g = np.cross(q[0, 1] - q[0, 0], q[0, 2] - q[0, 0])[0]; f = f if g * sg > 0 else f[:, ::-1]; T.add('things', o[f], Reg('straw_block').full(.1 + (o[:, 2] + Z) / (2 * Z) * .5, o[:, 1] / Y)[f], None, 5)
+    """A small square bale, two strings cut into it, stalks that stick out."""
+    X, Y, Z = .45, .36, .235; r = np.random.default_rng(5); xs = np.array(T.n([-X, -X + .025, -.31, -.225, -.20, -.175, -.06, .07, .175, .20, .225, .33, X - .025, X], [-X, X])); prof = np.array(T.n([(-Z + .025, 0), (-Z, .035), (-Z - .008, Y * .5), (-Z, Y - .045), (-Z + .05, Y), (Z - .05, Y), (Z, Y - .045), (Z + .008, Y * .5), (Z, .035), (Z - .025, 0)], [(-Z, 0), (-Z, Y), (Z, Y), (Z, 0)])); c = vec(0, Y / 2, 0)
+    P = np.array([[(x, y, z) for z, y in prof] for x in xs])
     if not T.far:
-        for x in (-.20, .20): T.tube('orange', [(x, .0, -Z + .012), (x, Y - .02, -Z + .012), (x + .01, Y - .010, -Z + .05), (x, Y - .012, Z - .05), (x, Y - .02, Z - .012), (x, 0, Z - .012)], .0035, 3, caps=(False, False))
-        for _ in range(16): x, y, z = r.uniform(-X, X), r.uniform(.05, Y), r.choice([-1, 1]) * Z; T.tube('straw', [(x, y, z * .97), (x + r.normal(0, .06), y + r.normal(0, .04), z * 1.0 + math.copysign(r.uniform(.03, .08), z))], .003, 3, caps=(False, False))
+        k = 1 - .060 * np.exp(-((np.abs(xs) - .20) / .020) ** 2) - .06 * (np.abs(xs) > X - .01); q = P * vec(1, 0, 0) + c; low = P[..., 1:2] < .01; P = np.where(low, P, q + (P - q) * k[:, None, None]) + (wobble(P * vec(1, 1, 1.3), 5, 5.0)[..., None] * unit(P - q) * .016 + r.normal(0, .004, P.shape)) * ~low; P[..., 1] = np.maximum(P[..., 1], 0)
+    L = np.r_[0, np.cumsum(np.linalg.norm(np.diff(prof, axis=0), axis=1))]; b = np.abs((L / .40 + .1) % 2 - 1); R = Reg('straw_block'); T.sheet_raw('things', P, R.full(np.repeat(((xs + X) / (2 * X))[:, None], len(prof), 1), np.repeat(b[None], len(xs), 0)), None, 35, flip=True)
+    for sg, i in ((-1, 0), (1, -1)):
+        o = P[i]; m = vec(sg * (X + T.n(.012, 0)), Y / 2, 0); f = np.array([(m, o[j], o[(j + 1) % len(o)]) for j in range(len(o))]); f = f if np.cross(f[2, 1] - f[2, 0], f[2, 2] - f[2, 0])[0] * sg > 0 else f[:, ::-1]; T.add('things', f, R.uv(.03 + f[..., 2] + Z if sg > 0 else .40 + f[..., 2] + Z, .02 + f[..., 1]), None, 25)
+    if not T.far:
+        for i in (4, 9): q = vec(P[i, 0, 0], Y / 2, 0); T.tube('orange', q + (P[i, :] - q) * 1.018, .0045, 4, caps=(False, False))
+        for _ in range(18): x, y, z = r.uniform(-X, X), r.uniform(.03, Y), r.choice([-1, 1]) * Z; T.tube('straw', [(x, y, z * .97), (x + r.normal(0, .06), y + r.normal(0, .04), z * 1.0 + math.copysign(r.uniform(.02, .06), z))], .0025, 3, caps=(False, False))
     T.hull((X, Y / 2, Z), (0, Y / 2, 0))
+@model('tyre_stack', 'rally', reach=.9)
+def tyre_stack(T):
+    """Five worn tyres on top of each other, the second and the fourth painted (`tint`), as they stand at the inside of a corner."""
+    r_ = np.random.default_rng(14); y = 0.0; K, W, C = Reg('tyre'), Reg('tyre_paint'), Reg('w_estate'); n = T.n(16, 8); a = np.linspace(0, TAU, n + 1)
+    for i in range(5):
+        R, w = .315 + r_.uniform(-.012, .012), .195 + r_.uniform(-.015, .012); h = w / 2; paint = i % 2 == 1; top = i == 4; q = R * .62; c = vec(r_.uniform(-.022, .022), y + h, r_.uniform(-.022, .022)); y += w - .006; ph = r_.uniform(0, 6)
+        ring = lambda pr: np.array([[c + vec(math.sin(t) * d, z, math.cos(t) * d) for d, z in pr] for t in a]); mirror = np.abs(np.arange(n + 1) / (n / 2) % 2 - 1)[:, None]   # the painted strip shows one metre: there and back
+        def lay(pr, tread):
+            P = ring(pr); m = len(pr); mat = 'tint' if paint else 'things'
+            if paint: v = np.linspace(.02, .60, m) if tread else np.linspace(.66, .98, m); U = W.full(mirror.repeat(m, 1), np.repeat(v[None], n + 1, 0))
+            elif tread: U = K.uv(np.repeat((a * R)[:, None] + ph, m, 1), np.repeat(np.linspace(0, K.mh, m)[None], n + 1, 0))
+            else: d = np.linspace(.70, .98, m)[None]; U = C.full(.5 + np.sin(a)[:, None] * d * .5, .5 - np.cos(a)[:, None] * d * .5)
+            T.sheet_raw(mat, P, U, None, 50, flip=True)
+        if T.far: lay([(R, h), (R, -h)], True); top and lay([(q, h * .8), (R, h)], False); continue
+        lay([(R * .985, h * .80), (R, h * .55), (R, -h * .55), (R * .985, -h * .80)], True); lay([(q, h * .55), (q + .035, h * .97), (R * .93, h), (R * .985, h * .80)][0 if top else 1:], False); lay([(R * .985, -h * .80), (R * .93, -h)], False)
+        if top: P = ring([(q, h * .55), (q * .99, -h * .6), (0, -h * .6)]); T.sheet_raw('things', P, plan_uv('under', P.reshape(-1, 1, 3).repeat(3, 1)).reshape(-1, 3, 2)[:, 0].reshape(*P.shape[:2], 2), None, 50)
+    T.far and T.lathe('under', [(.20, y - .02), (0, y - .03)], 8, keep=True); T.info['tints'] = ['e6e4dc', 'b3261c', 'e0a81a']; T.hull((.30, y / 2, .30), (0, y / 2, 0))
 @model('extinguisher', 'rally', reach=.6)
 def extinguisher(T):
     """A powder extinguisher of 6 kg on its stand."""
-    n = T.n(16, 6); r = .080; T.lathe('red', T.n([(.070, .035), (r, .05), (r, .40), (.072, .445), (.045, .475), (.022, .485), (.022, .50)], [(r, .03), (r, .40), (.02, .49)]), n, keep=True); T.lathe('ink', [(.082, .02), (.086, .025), (.086, .060), (.080, .065)], n); R = Reg('ext_label')
+    n = T.n(12, 6); r = .080; T.lathe('red', T.n([(.070, .035), (r, .05), (r, .40), (.072, .445), (.045, .475), (.022, .485), (.022, .50)], [(r, .03), (r, .40), (.02, .49)]), n, keep=True); T.lathe('ink', [(.082, .02), (.086, .025), (.086, .060), (.080, .065)], n); R = Reg('ext_label')
     a = np.linspace(-.85, .85, T.n(7, 2)); P = np.array([[(math.sin(t) * (r + .0012), y, math.cos(t) * (r + .0012)) for y in (.17, .37)] for t in a]); T.sheet_raw('things', P, R.full(np.repeat(np.linspace(0, 1, len(a))[:, None], 2, 1), np.array([[0, 1.]]) + 0 * P[..., 0]), None, 60); T.box('ink', (-.018, .018), (.495, .535), (-.022, .022), .005, keep=True)
     if not T.far:
         T.box('chrome', (-.012, .012), (.535, .547), (-.05, .085), .002)
         with T.at(0, .555, -.02, pitch=16): T.box('chrome', (-.011, .011), (0, .010), (-.02, .115), .002)
-        T.lathe('brass', [(.017, .020), (.017, .032), (0, .033)], 9, 0, .515, 0, axis='z'); T.lathe('white', [(.014, .0325), (0, .034)], 9, 0, .515, 0, axis='z'); T.tube('ink', curve([(-.02, .515, 0), (-.075, .52, .02), (-.108, .42, .035), (-.104, .22, .03), (-.098, .12, .03)], 12), .0105, 6); T.lathe('ink', [(.011, .05), (.016, .12)], 7, -.098, 0, .03); T.box('ink', (-.10, .0), (.24, .255), (.02, .035)); T.tube('yellow', [(.010, .55, .05), (.032, .55, .05), (.032, .535, .05), (.014, .535, .05)], .0028, 4)
-        T.tube('steel', [(-.10, .010, .10), (-.10, .010, -.11), (-.10, .62, -.115), (.10, .62, -.115), (.10, .010, -.11), (.10, .010, .10)], .008, 5); T.box('steel', (-.10, .10), (.30, .325), (-.118, -.112)); T.box('red', (-.10, .10), (.62, .80), (-.120, -.114), .002, skip='z', faces=dict(Z='ext_label'))
+        T.lathe('brass', [(.017, .020), (.017, .032), (0, .033)], 9, 0, .515, 0, axis='z'); T.lathe('white', [(.014, .0325), (0, .034)], 9, 0, .515, 0, axis='z'); T.tube('ink', curve([(-.02, .515, 0), (-.075, .52, .02), (-.108, .42, .035), (-.104, .22, .03), (-.098, .12, .03)], 9), .0105, 5); T.lathe('ink', [(.011, .05), (.016, .12)], 7, -.098, 0, .03); T.box('ink', (-.10, .0), (.24, .255), (.02, .035)); T.tube('yellow', [(.010, .55, .05), (.032, .55, .05), (.032, .535, .05), (.014, .535, .05)], .0028, 4)
+        T.tube('steel', [(-.10, .010, .10), (-.10, .010, -.11), (-.10, .62, -.115), (.10, .62, -.115), (.10, .010, -.11), (.10, .010, .10)], .008, 5); T.box('steel', (-.10, .10), (.30, .325), (-.118, -.112)); T.box('red', (-.10, .10), (.62, .80), (-.120, -.114), .002, faces=dict(Z='ext_label'))
     T.hull((.09, .28, .09), (0, .28, 0))
 @model('crates', 'rally', reach=1.0)
 def crates(T):
@@ -208,7 +237,7 @@ def crates(T):
             for s in (-1, 1): T.tube('green', [(-.10, .08, s * .078), (.10, .36, s * .078)], .012, 4, flat=.5); T.tube('green', [(.10, .08, s * .078), (-.10, .36, s * .078)], .012, 4, flat=.5)
             for z in (-.045, 0, .045): T.tube('green', [(-.10, .45, z), (-.085, .495, z), (.055, .495, z), (.07, .45, z)], .010, 5)
             T.lathe('green', [(.028, .43), (.028, .485), (.034, .487), (.034, .51), (0, .512)], 9, .125, 0, 0)
-    with T.at(.32, .35, -.05, pitch=-90): wheel_flat(T, .315, .20)
+    with T.at(.32, .35, -.05, pitch=90): wheel_flat(T, .315, .20)
     if not T.far:
         T.tube('steel', [(.66, .02, .36), (1.22, .02, .46)], .014, 6); T.lathe('ink', [(.05, 0), (.05, .14), (.035, .16), (.02, .165), (.02, .19), (0, .19)], 10, -.02, 0, .36); T.lathe('yellow', [(.034, 0), (.034, .17), (.022, .185), (.012, .21), (0, .21)], 9, .10, 0, .40)
     T.hull((.32, .45, .22), (-.42, .45, 0)); T.hull((.33, .25, .24), (.31, .25, -.05)); T.hull((.17, .24, .10), (.98, .24, .02))

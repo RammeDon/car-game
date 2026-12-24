@@ -3,7 +3,7 @@ The shared textures of the things beside the road: colour in things.webp, normal
 
 Every surface is a region. Strips run across the whole width and wrap to the sides, so boards and pipes can be as long as they like; cells
 hold one picture. `regions` lists them; kit.py asks `table()` where each one lies and how many metres it shows. Painted by code, except
-for wood, roof tiles, brick, concrete, bark and chequer plate, which come from Poly Haven (CC0).
+for wood, roof tiles, brick, concrete and chequer plate, which come from Poly Haven (CC0).
 """
 import glob, json, math, os, urllib.request
 import numpy as np
@@ -12,7 +12,7 @@ from scipy.ndimage import gaussian_filter, map_coordinates
 
 SIDE = 2048; PAD = 4; TAU = 2 * math.pi
 SRC, FONTS, BUILD = '.cache/src/tex/', '.cache/fonts/', '.cache/road/'
-SOURCES = ['roof_09', 'old_planks_02', 'weathered_planks', 'red_brick_03', 'rough_wood', 'concrete_wall_006', 'pine_bark', 'metal_plate', 'withered_grass']
+SOURCES = ['roof_09', 'old_planks_02', 'red_brick_03', 'rough_wood', 'concrete_wall_006', 'metal_plate']
 LUM = np.array([.2126, .7152, .0722], 'f')
 
 
@@ -100,6 +100,14 @@ def dirt(t, low, seed, ppm, height=.25, dust=.10, colour=MUD):
     w, h = t.size; up = (h - low - np.arange(h) - .5) / ppm; n = noise(h, w, 60, seed, .6); f = noise(h, w, 7, seed + 1); k = np.exp(-np.maximum(up, 0) / height)[:, None]; thick = step(.50, .95, k * .8 + n * .55 + f * .18 - .12)
     spots = step(.70, .80, noise(h, w, 4, seed + 2, 1, .8) * .72 + k * .30); return t.paint(DUST, dust * (.35 + n) + k * .32 * n, .85).paint(colour, np.clip(thick * .72 + spots * .5 * k, 0, .85), .9)
 
+STRAW = [np.array([int(c[i:i + 2], 16) for i in (0, 2, 4)]) for c in ('ded0a6', 'cdb784', 'bfa36c', 'a98a55', '94784a', 'e6dcc0', 'a89c80')]
+def straw(w, h, ppm, seed, angle=lambda x, y: 0.0, spread=.35, long=.18, thick=.0045, layers=7.0, k=3):
+    """Straw: stalks laid over each other from the bottom up, each with its own colour and a shadow along its lower edge. `angle` gives the way they lie at a place."""
+    r = np.random.default_rng(seed); im, up = Image.new('RGB', (w * k, h * k), (58, 45, 26)), Image.new('L', (w * k, h * k), 0); g, q = ImageDraw.Draw(im), ImageDraw.Draw(up); l = long * ppm; n = int(w * h * layers / (l * .6 * max(thick * ppm, .5))); wide = max(1, round(thick * ppm * k)); m = l * .6
+    for i in range(n):
+        x, y = r.uniform(-m, w + m), r.uniform(-m, h + m); a = angle(x, y) + r.normal(0, spread); s = r.uniform(.25, 1) * l / 2; dx, dy = math.cos(a) * s, -math.sin(a) * s; t = i / n; c = STRAW[min(int(r.exponential(2.0)), 6)] * r.uniform(.82, 1.08) * (.55 + .45 * t); p = [(x - dx) * k, (y - dy) * k, (x + dx) * k, (y + dy) * k]
+        g.line([p[0], p[1] + wide, p[2], p[3] + wide], fill=tuple(int(v * .34) for v in c), width=wide); g.line(p, fill=tuple(int(min(v, 255)) for v in c), width=wide); q.line(p, fill=int(60 + 195 * t * r.uniform(.6, 1)), width=wide)
+    d, H = (np.asarray(v.resize((w, h), Image.BOX)).astype('f') / 255 for v in (im, up)); old = noise(h, w, 80, seed + 1)[..., None]; t = Tex(lin(d), None, .92); t.d = mix(t.d, (t.d @ LUM)[..., None] * np.array([1.0, .93, .80], 'f'), .08 + .30 * old[..., 0]); return t.tone(.30, 0, None, .92).shade(np.array([[[1.08, 1.0, .84]]], 'f')).bump(H * 3, ppm)
 
 # ---- Regions ----
 REGIONS = {}   # name: (w, h, metres across, metres up, strip, painter, pixels to leave free of corners)
@@ -114,14 +122,13 @@ def boards(src, n, w, h, seed, sw, sh, rows, joint=1.6, lip=1.2):
         k = int(r.integers(len(n))); y0, y1 = n[k]; q = s.cut(0, y0, W, y1 - y0); q = q.flip() if r.random() < .5 else q; q = q.cut(int(r.integers(W)), 0, w, y1 - y0); i = np.linspace(0, y1 - y0 - 1, b - a).round().astype(int); q = q.each(lambda v: v[i]); q.shade(float(r.uniform(.88, 1.12))); out.put(q, 0, a)
     return out
 
-def wood(name, lo, hi, length):
+def wood(name, length):
     """A photographed wall of upright boards, turned so that they lie, at 256 pixels to the metre."""
     return source(name, length, length).turn()
-OLD = lambda: wood('old_planks_02', 0, 0, 512); WEATHERED = lambda: wood('weathered_planks', 0, 0, 512)
+OLD = lambda: wood('old_planks_02', 512)
 def rows_of(positions, length): return [(int(a * length) + 1, int(b * length) - 1) for a, b in zip(positions, positions[1:])]
 # Where the joints between the boards of the photographs are (turned a quarter to the left: right becomes up)
 OLD_ROWS = lambda L: rows_of([1 - v for v in (.997, .868, .738, .595, .455, .313, .163, .012)], L)
-WEA_ROWS = lambda L: rows_of([1 - v for v in (.955, .845, .732, .618, .506, .397, .285, .168, .062)], L)
 
 @region('falu', 2048, 176, 8.0, .6875, strip=True)
 def falu(w, h):
@@ -459,34 +466,43 @@ def kiosk_sign(w, h):
     t = plain(w, h, 'e0c66a', .4, 465, .05); t.paint(hexa('8f1f18'), Pen(w, h).box(0, 0, w, h).box(5, 5, w - 5, h - 5, 4, 0).get()); t.paint(hexa('8f1f18'), Pen(w, h).text(w * .58, h * .40, 'GRILL', 46).get()); t.paint(hexa('2a2623'), Pen(w, h).text(w * .58, h * .76, 'KORV · KAFFE · VÅFFLOR', 15).get()); t.paint(hexa('b9813a'), Pen(w, h).box(12, 38, 60, 56, 9).get()); t.paint(hexa('8a3a1e'), Pen(w, h).box(8, 34, 64, 48, 7).get()); return t.paint(hexa('d9a52a'), Pen(w, h).line([(14, 41), (22, 37), (30, 43), (38, 37), (46, 43), (58, 38)], 2.4).get())
 
 # ---- Rally ----
-@region('cloth', 224, 120, 3.0, 1.6)
+@region('cloth', 272, 144, 3.0, 1.6)
 def cloth(w, h):
     """Coated polyester, tinted per copy: folds from the bag it lives in, hems, a little dirt."""
-    t = plain(w, h, 'e9e9e6', .62, 501, .04, .02); p = (noise(h, w, 46, 502, 1, 1.9) - .5) * 26 + (noise(h, w, 18, 503, 2.0, 1.7) - .5) * 8; x, y = np.meshgrid(np.arange(w), np.arange(h)); p += 3.0 * np.exp(-(((x % (w / 4)) - w / 8) / 1.6) ** 2) + 2.4 * np.exp(-(((y % (h / 2)) - h / 4) / 1.6) ** 2); t.bump(p, 75); t.shade(1 + (p - gaussian_filter(p, 6)) * .012); return t.paint(DUST, .05 + .20 * step(.55, 1, noise(h, w, 70, 504)), .75)
-def strokes(w, h, n, seed, along, spread, long, colours, base='6d5528', wide=1.0):
-    """Straw: thousands of stalks over each other."""
-    t = plain(w, h, base, .95, seed, .2); r = np.random.default_rng(seed + 1); H = np.zeros((h, w), 'f')
-    for k, c in enumerate(colours):
-        p = Pen(w, h, 3)
-        for _ in range(n): x, y, a, l = r.uniform(-long / 2, w + long / 2), r.uniform(0, h), r.normal(along, spread), r.uniform(.3, 1) * long; p.line([(x, y), (x + math.cos(a) * l, y - math.sin(a) * l)], wide * r.uniform(.6, 1.3), int(r.uniform(120, 255)))
-        m = p.get(); t.paint(hexa(c), m); H = np.maximum(H * (1 - m * .5), m * (k + 1))
-    return t.bump(H * 2.2, 220)
-STRAW = ('8a6c36', 'a78546', 'c3a25e', 'd8bb7c')
-@region('bale_side', 240, 96, 4.0, 1.25)
+    t = plain(w, h, 'e9e9e6', .62, 501, .04, .02); p = (noise(h, w, 58, 502, 1, 1.9) - .5) * 26 + (noise(h, w, 22, 503, 2.0, 1.7) - .5) * 8; x, y = np.meshgrid(np.arange(w), np.arange(h)); p += 3.0 * np.exp(-(((x % (w / 4)) - w / 8) / 1.6) ** 2) + 2.4 * np.exp(-(((y % (h / 2)) - h / 4) / 1.6) ** 2); t.bump(p, 90); t.shade(1 + (p - gaussian_filter(p, 7)) * .012); return t.paint(DUST, .05 + .20 * step(.55, 1, noise(h, w, 70, 504)), .75)
+@region('bale_side', 512, 160, 4.0, 1.25)
 def bale_side(w, h):
-    """The round side of a bale under white net."""
-    t = strokes(w, h, 420, 511, 0, .25, 26, STRAW); x, y = np.meshgrid(np.arange(w), np.arange(h)); net = ((x + y * .5) % 7 < 1.0) | ((x - y * .5) % 7 < 1.0); t.paint(hexa('cfccc0'), net * (.45 + .3 * noise(h, w, 30, 515)), .7); e = np.minimum(y, h - 1 - y) / h; return t.shade(.82 + .18 * step(0, .10, e))
-@region('bale_end', 112, 112, 1.25, 1.25)
+    """The round side of a bale: straw wound round it, under a net of thin white threads."""
+    t = straw(w, h, 128, 511, spread=.30, long=.26); y = np.arange(h); t.shade((1 + (noise(h, w, 90, 516, .4) - .5) * .5)); p = Pen(w, h); r = np.random.default_rng(517); gap = 5.9; rows = int(h / gap) + 1
+    for i in range(rows): y0 = 3 + i * gap; xs = np.linspace(0, w, 33); p.line([(x, y0 + .5 * math.sin(x * .049 + i)) for x in xs], .6, 255)
+    for i in range(rows - 1): y0 = 3 + i * gap; p.line([(j * 8 + r.normal(0, .5), y0 + (gap if (j + i) % 2 else 0)) for j in range(w // 8 + 2)], .45, 235)
+    net = p.get(); t.shade(1 - .25 * np.roll(net, 1, 0)); t.paint(hexa('d9d7cd'), net * 1.0, .6); return t.shade(.72 + .28 * step(0, .07, np.minimum(y, h - 1 - y)[:, None] / h * np.ones((1, w))))
+@region('bale_end', 160, 160, 1.25, 1.25)
 def bale_end(w, h):
     """The end of a bale: straw wound in a spiral."""
-    t = strokes(w, h, 700, 521, .6, 1.6, 12, STRAW); x, y = np.meshgrid(np.arange(w) - w / 2, np.arange(h) - h / 2); d = np.hypot(x, y); a = np.arctan2(y, x); k = .5 + .5 * np.sin((d / 4.6 - a / TAU) * TAU + 2 * (noise(h, w, 30, 524) - .5)); t.shade(.62 + .45 * k); return t.bump(9 * k, 90)
-@region('straw_block', 120, 60, .90, .42)
-def straw_block(w, h): t = strokes(w, h, 380, 531, 0, .35, 16, STRAW); x = np.arange(w); return t.shade(.86 + .16 * np.sin(x / w * TAU * 7 + 2 * noise(h, w, 30, 534)))
+    c = w / 2; t = straw(w, h, 128, 521, lambda x, y: math.atan2(-(x - c), -(y - c)), .55, .13); x, y = np.meshgrid(np.arange(w) - c, np.arange(h) - c); d = np.hypot(x, y); a = np.arctan2(y, x); k = .5 + .5 * np.sin((d / 7.5 - a / TAU) * TAU + 9 * (noise(h, w, 50, 524) - .5)); k *= .3 + 1.2 * noise(h, w, 36, 525); t.shade(.86 + .22 * k); return t.bump(7 * k, 128)
+@region('straw_block', 240, 112, .90, .42)
+def straw_block(w, h):
+    """The side of a small bale: pressed in slices a hand wide."""
+    t = straw(w, h, 267, 531, spread=.45, long=.13, thick=.0034, layers=9); x = np.arange(w)[None] + 9 * (noise(h, w, 60, 534) - .5); k = np.abs(np.sin(x / w * math.pi * 9)) ** .5; t.shade(.70 + .38 * k); return t.bump(12 * k, 267)
+@region('tyre_paint', 320, 64, 1.0, .20)
+def tyre_paint(w, h):
+    """An old tyre painted light, tinted per copy: tread in the upper part, sidewall in the lower; the paint is worn on the ribs."""
+    x, y = np.meshgrid(np.arange(w), np.arange(h)); v = y / 40; g = np.zeros((h, w), 'f'); [np.maximum(g, step(.034, .014, np.abs(v - c)), out=g) for c in (.27, .5, .73)]; d = 16; k = ((x + np.abs(v - .5) * 22) % d) / d; g = np.maximum(g, step(.16, .08, np.abs(k - .5)) * (np.abs(v - .5) > .25) * .9) * (y < 40)
+    ribs = np.maximum(step(1.6, .4, np.abs(y - 46)), step(1.4, .3, np.abs(y - 58))) * (y >= 40); t = plain(w, h, 'dcdad2', .6, 571, .08, .05); t.shade(1 - .55 * g).bump(-5 * g + 2 * ribs, 320); t.paint(hexa('1c1b1a'), step(.70, .74, noise(h, w, 34, 574, 1, 1.5) * .85 + noise(h, w, 5, 575, 1, .9) * .25 - g * .3 + ribs * .10) * .85, .9)
+    return t.paint(MUD, .06 + .40 * step(.45, .95, noise(h, w, 60, 576)), .9)
 @region('ext_label', 48, 72, .13, .20)
 def ext_label(w, h):
     t = plain(w, h, 'c9c6bb', .4, 541, .04); t.paint(hexa('a81c16'), Pen(w, h).box(0, 0, w, 14).get()); t.paint(hexa('e9e7e0'), Pen(w, h).text(w / 2, 7, 'PULVER 6 kg', 8.5).get()); p = Pen(w, h)
     for i in range(3): p.disc(9 + i * 15, 26, 4.5); 
     lines(p, 5, w - 5, 38, 4, 8, 542, .8); return t.paint(hexa('25272a'), p.get()).paint(hexa('a81c16'), Pen(w, h).text(9, 26, 'A', 6).text(24, 26, 'B', 6).text(39, 26, 'C', 6).get())
+@region('gen_side', 160, 78, 1.70, .82)
+def gen_side(w, h):
+    """The side of a generator hood: sheet with a pressed edge, two doors, hinges, a stripe with the hirer's name, rain and mud."""
+    t = plain(w, h, 'c9910f', .42, 581, .07, .02); p = Pen(w, h).line([(3, 3), (w - 3, 3), (w - 3, h - 3), (3, h - 3), (3, 3)], 1).line([(w * .5, 3), (w * .5, h - 3)], 1).get(); t.shade(1 - .6 * p).bump(-2.5 * p, 94); q = Pen(w, h)
+    for x in (6, w * .5 - 7, w * .5 + 4, w - 9): [q.box(x, y, x + 3, y + 5) for y in (22, h - 17)]
+    t.paint(hexa('1b1c1e'), q.get(), .5).bump(2 * q.get(), 94); t.paint(hexa('24272b'), Pen(w, h).box(3.6, 8, w - 3.6, 17).get(), .4); t.paint(hexa('d9d6cc'), Pen(w, h).text(w * .25, 12.5, 'KVARNSJÖ HYR', 7).text(w * .75, 12.5, 'MASKIN 14', 7).get()); r = np.random.default_rng(582)
+    run = np.repeat(noise(1, w, 5, 583, 1, 1.0), h, 0) * np.linspace(.2, 1, h)[:, None]; t.paint(hexa('5b4a30'), step(.52, .9, run) * .35, .7); t.paint(hexa('3b2415'), step(.80, .86, noise(h, w, 7, 584, 1, 1.0) + p * .10) * .8, .9); return dirt(t, 0, 585, 94, .16, .14)
 @region('timecard', 56, 76, .21, .29)
 def timecard(w, h):
     t = sheet_of(w, h, 551, 'dedccf'); t.paint(hexa('c23a22'), Pen(w, h).box(0, 0, w, 10).get()); p = Pen(w, h).text(w / 2, 5, 'TIDKORT', 8)

@@ -345,8 +345,8 @@ def trailer_open(T):
         for sg in (-1, 1): wheel(T, sg * (W + .125), z, r, .19, 'w_van', .60, side=sg, n=16, dish=.02)
     o = [(.50, .42), (.44, .62), (.28, .72), (-.80, .72), (-.96, .62), (-1.02, .42)]; n = len(o)
     for sg in (-1, 1):
-        P = np.array([[(x, y, z) for z, y in o] for x in ((sg * (W + .01), sg * (W + .245)) if sg > 0 else (sg * (W + .245), sg * (W + .01)))]); q = grid(P)[:, ::-1]; T.add('things', q, plan_uv('black', q), None, 50); q = grid(P - vec(0, .012, 0)); T.add('things', q, plan_uv('black', q), None, 50)
-        e = np.array([(sg * (W + .245), y, z) for z, y in o]); w = np.stack([e[:-1], e[1:], e[1:] - vec(0, .05, 0), e[:-1] - vec(0, .05, 0)], 1); m = tri(w if sg < 0 else w[:, ::-1]); T.add('things', m, plan_uv('black', m), None, 20)
+        P = np.array([[(x, y, z) for z, y in o] for x in ((sg * (W + .01), sg * (W + .245)) if sg > 0 else (sg * (W + .245), sg * (W + .01)))]); q = grid(P); T.add('things', q, plan_uv('black', q), None, 50); q = grid(P - vec(0, .012, 0))[:, ::-1]; T.add('things', q, plan_uv('black', q), None, 50)
+        e = np.array([(sg * (W + .245), y, z) for z, y in o]); w = np.stack([e[:-1], e[1:], e[1:] - vec(0, .05, 0), e[:-1] - vec(0, .05, 0)], 1); m = tri(w if sg > 0 else w[:, ::-1]); T.add('things', m, plan_uv('black', m), None, 20)
     # Ramps on the ground, lamps on the tail beam
     a = math.degrees(math.atan2(y1 - .03, 1.75))
     for sg in (-1, 1):
@@ -393,7 +393,7 @@ def tractor(T):
     o = [(.86 * math.cos(t), .86 * math.sin(t)) for t in np.radians(T.n([2, 22, 44, 66, 88, 110, 132, 152], [2, 60, 110, 152]))]
     for sg in (-1, 1):
         x0, x1 = .47, .99; P = np.array([[(sg * x, rr + y, zr + z) for z, y in o] for x in (x0, x1)]); q = grid(P); q = q[:, ::-1] if sg > 0 else q; g = np.cross(q[0, 1] - q[0, 0], q[0, 2] - q[0, 0]); q = q if g[2] + g[1] > 0 else q[:, ::-1]; B.paint(q, two=False, show=False, smooth=60); i = (q - vec(0, .01, .004))[:, ::-1]; T.add('things', i, plan_uv('under', i), None, 60)
-        c = [(sg * x0, rr + y, zr + z) for z, y in o]; f = np.array([[(sg * x0, rr + .02, zr), c[k], c[k + 1]] for k in range(len(c) - 1)]); B.paint(np.concatenate([f, f[:, ::-1] - vec(sg * .006, 0, 0)]), two=False, show=False); T.box('steel', (sg * .20, sg * .50), (.62, .65), (-.45, .28), .006, keep=True); T.box('steel', (sg * .42, sg * .56), (.36, .385), (.02, .24), .006); T.far or [T.box('steel', (sg * .43, sg * .55), (.37, .63), (z - .008, z + .008)) for z in (.03, .23)]
+        c = [(sg * x0, rr + y, zr + z) for z, y in o]; f = np.array([[(sg * x0, rr + .02, zr), c[k], c[k + 1]] for k in range(len(c) - 1)])[:, ::-1 if np.cross(vec(0, c[0][1] - rr - .02, c[0][2] - zr), vec(0, c[1][1] - rr - .02, c[1][2] - zr))[0] * sg < 0 else 1]; B.paint(np.concatenate([f, f[:, ::-1] - vec(sg * .006, 0, 0)]), two=False, show=False); T.box('steel', (sg * .20, sg * .50), (.62, .65), (-.45, .28), .006, keep=True); T.box('steel', (sg * .42, sg * .56), (.36, .385), (.02, .24), .006); T.far or [T.box('steel', (sg * .43, sg * .55), (.37, .63), (z - .008, z + .008)) for z in (.03, .23)]
         T.box('dark', (sg * .60, sg * .72), (rr + .85, rr + .93), (zr - .06, zr + .02), .01, faces=dict(z='tail_box')); T.box('amber_lens', (sg * .86, sg * .94), (rr + .80, rr + .88), (zr + .22, zr + .28), .01)
     # Cab: four posts, glass, a roof with a beacon
     y0, y1 = 1.32, 2.42; zf0, zb = .16, -1.22; px, qx = .60, .54
