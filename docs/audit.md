@@ -33,3 +33,28 @@ From the player's first benchmark: the time per picture did not depend on the re
 | Preparing all drawing programs before the first picture | Hitches | In use behind the loading screen |
 | Work spread over several pictures | Hitches | In use for car changes |
 
+## 3. Plan
+
+Sorted by what it brings for what it risks. "Gain" is what was expected before the work; what came out is in section 5.
+
+| | Step | Expected gain | Risk | Effort |
+|---|---|---|---|---|
+| 1 | Free the main-memory copy of pictures and models once the card has them | 400 MB of main memory | Going back to a stage or a sky could miss data | Medium |
+| 2 | Sky light on matt surfaces from nine numbers instead of several picture lookups | Fewer lookups on most pixels | Brightness could shift | Medium |
+| 3 | Shadow maps with 16 instead of 32 bits | 150 MB on the card, less traffic | Stripes in shadows | Small |
+| 4 | Models packed for the download | 11 MB per first stage | Tiny shifts of corners | Small |
+| 5 | Reflections of a sky worked out once and kept | Faster change of stage | None | Small |
+| 6 | All passes of a picture sent together | Work in the browser, about ten times per picture | A pass could see a value meant for another | Medium |
+| 7 | Groups at the roadside with nothing in sight are skipped | A few draw commands | A stutter when something appears for the first time | Small |
+| 8 | Trees change to their distant picture over a longer way | Calmer picture | A few more leaves drawn | Small |
+| 9 | More light in the shade of trees, blue instead of black snow | Detail where the picture was black | Mood of the forest | Small |
+
+## 4. Review of the plan
+
+Every step had to answer three questions before it was let in.
+
+- **Does it touch what really limits the game?** On the player's computer that was the processor and the waiting between passes, not the pixels. Steps 1, 5, 6 and 7 aim there. Steps 2 and 3 help the card and matter at full resolution and on weaker machines.
+- **Can it be proved here, without a graphics card?** Sizes, counts, script time and equal pictures can. Milliseconds on the card cannot. Where only that would show a gain, the step stays out, however good it sounds.
+- **Does the picture stay the same or get better?** Steps 1 to 7 have to give the same picture, which is checked against the state before. Steps 8 and 9 change it on purpose and were judged side by side.
+
+Step 6 was the one with a real trap: values written to the card count at once, while commands only count when they are sent. The collecting therefore notes what was written and sends early when a value is about to be overwritten. With that condition the plan was approved.
