@@ -38,7 +38,7 @@ for k in ('left', 'right'):
     T(.010, .300, 'GRUSKRAFT    VINTERSOL    HJULSPOR', SB, 40, CHALK, track=4); T(.050, .795, 'J. COSTERASTE   A. VAYSSADE', SB, 33, CHALK, track=2)
     L.signs(k, (.640, .655), ((.52, .275), (-.42, .285)))
 xy = lambda x, y: L.at('top', x, y, 0); T = lambda x, y, *q, **o: L.text(*xy(x, y), *q, **o)
-T(-.690, 0, 'BOREAL OIL', XB, 86, CHALK, rot=90, flip=True, track=4); T(1.115, 0, 'GRUS', XB, 96, CHALK, rot=90, flip=True, track=8); T(-1.180, 0, '8', XB, 210, ORANGE, rot=90, flip=True)
+T(-.690, 0, 'BOREAL OIL', XB, 86, CHALK, rot=-90, flip=True, track=4); T(1.115, 0, 'GRUS', XB, 96, CHALK, rot=90, flip=True, track=8); T(-1.180, 0, '8', XB, 210, ORANGE, rot=-90, flip=True)
 x0, _ = xy(.360, 0); x1, _ = xy(.220, 0); L.rect(x0, xy(0, .56)[1], x1, xy(0, -.56)[1], CHALK); L.maker(*xy(.306, 0), 'CAUSSE', 58, EARTH, rot=90, flip=True, track=6)
 for q in (1, -1): L.emblem(*xy(.306, .215 * q), 25, ORANGE, rot=90, flip=True); T(.300, .355 * q, 'GRUS', XB, 34, EARTH, rot=90, flip=True)
 b = L.at('blade', -1.462, 0, 0); L.text(*b, 'GRUS SERIEN', BB, 112, CHALK, rot=-90, flip=True, track=14)
