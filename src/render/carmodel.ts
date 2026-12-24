@@ -35,7 +35,7 @@ export class CarModel {
   get shape(): CarShape { return this.set!.shape; } get id(): string { return this.set?.id ?? ''; }
   /** Centres of the rear lamps, in the space of `body`. */ get tailLamps(): THREE.Vector3[] { return this.set!.pack.lamps.map(l => new THREE.Vector3(...l)); }
   /** Brings the points of the next car onto the graphics card, one part per picture, while the present one is still shown. */
-  async ready(s: CarSet, next: () => Promise<void>): Promise<void> { const o = this.spare; for (const k of ['front', 'both', 'glass', 'shadow'] as const) { s[k].setDrawRange(0, 0); o.geometry = s[k]; o.visible = true; await next(); await next(); s[k].setDrawRange(0, Infinity); } o.visible = false; o.geometry = this.none; }
+  async ready(s: CarSet, next: () => Promise<void>): Promise<void> { const o = this.spare; for (const k of ['glass', 'both', 'front', 'shadow'] as const) { /* the smallest list first: with it come the points, which all of them share */ s[k].setDrawRange(0, 0); o.geometry = s[k]; o.visible = true; await next(); await next(); s[k].setDrawRange(0, Infinity); } o.visible = false; o.geometry = this.none; }
   /** Another model from now on. The one before goes back to the store by its owner. */
   put(s: CarSet, p: VehicleParams): void {
     this.set = s; for (const k of ['front', 'both', 'glass', 'shadow'] as const) this.meshes[k].geometry = s[k]; this.values.wear(s.pack, s.shape, s.livery); this.fresh = true; this.root.visible = true; this.fit(p); this.bones.hide(BONE.body, false); this.bones.hide(BONE.head, this.inside);
