@@ -52,7 +52,7 @@ const LIST: Entry[] = [
     story: 'The kogarashi is the first wind of winter, the one that takes the last leaves. A turbo comes too late, a compressor gives up too soon, so somebody on the night shift bolted on both and went home. The driver\'s card from the first run has one line on it, and the handwriting is not steady. It says: lighter is not necessary.', tips: ['Oroshi Kogarashi: it pulls from idle. There is no need for the lowest gear, and no forgiveness in it.', 'The whine is the compressor. When it goes quiet, the turbo has taken over, so hold on.'] },
 ];
 /** Cars whose 3D model is there. */
-const BUILT = ['car17', 'car30', 'car6', 'car12'];
+const BUILT = ['car17', 'car30', 'car6', 'car12', 'car41', 'car3'];
 export const ALL_CARS: CarInfo[] = LIST.map(e => { const brand = brandOf(e.id); return { ...e, name: `${brand.name} ${e.model}`, brand, neon: brand.neon, facts: (FACTS as Record<string, CarFacts>)[e.id], physics: CAR_PHYSICS[e.id] }; });
 /** In the order of the menu: maker by maker, from Group Z to S. */
 export const CARS = ALL_CARS.filter(c => BUILT.includes(c.id));
