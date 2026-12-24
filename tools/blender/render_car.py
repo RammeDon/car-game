@@ -1,5 +1,5 @@
 """Studio check renders. import and call shots(out, views)."""
-import bpy, math, os, numpy as np
+import bpy, math, os, re, numpy as np
 from mathutils import Vector
 def studio(samples=24, threads=4, res=(960, 540)):
     sc = bpy.context.scene; sc.render.engine = 'CYCLES'; sc.cycles.samples = samples; sc.cycles.use_denoising = False; sc.render.threads_mode = 'FIXED'; sc.render.threads = threads; sc.render.resolution_x, sc.render.resolution_y = res; sc.view_settings.view_transform = 'AgX'; sc.view_settings.look = 'AgX - Medium High Contrast'
@@ -16,7 +16,7 @@ VIEWS = {'front': ((4.6, 3.3, 1.25), (.35, 0, .62), 42), 'rear': ((-4.8, 3.2, 1.
 def shot(path, view):
     p, t, f = VIEWS[view]; sc = bpy.context.scene
     if view == 'cockpit':
-        for n in ('helmetL', 'visorL'): bpy.data.objects[n].hide_render = True
+        for o in bpy.data.objects: o.hide_render |= bool(re.match(r'^(helmet|visor|head)\w*L$', o.name))
         sc.view_settings.exposure = 1.6
     cam = bpy.data.objects.get('cam')
     if not cam: cam = bpy.data.objects.new('cam', bpy.data.cameras.new('cam')); sc.collection.objects.link(cam); sc.camera = cam

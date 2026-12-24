@@ -1,0 +1,11 @@
+import { expect, it } from 'vitest';
+import { ALL, GRAPHICS, Settings } from '../../src/game/ui/settings.ts';
+
+const shelf = (start: Record<string, string> = {}) => { const m: Record<string, string> = { 'gravel-settings': JSON.stringify(start) }; return { m, getItem: (k: string) => m[k] ?? null, setItem: (k: string, v: string) => { m[k] = v; } }; };
+it('Q1 a quality sets the whole page, a single change makes it custom, and changing it back finds the quality again', () => {
+  const told: string[] = [], s = new Settings(shelf(), k => told.push(k)); expect(s.v.quality).toBe('high'); s.set('quality', 'low'); expect(s.v.gCrowd).toBe('few'); expect(s.v.gMirror).toBe('0'); expect(told).toContain('gShadow'); s.set('gCrowd', 'off'); expect(s.v.quality).toBe('custom'); s.set('gCrowd', 'few'); expect(s.v.quality).toBe('low');
+});
+it('Q2 the limit for the graphics card is left alone by the qualities and stays between 40 and 100 %', () => { const s = new Settings(shelf(), () => undefined), l = ALL.find(q => q.key === 'gCard')!; expect(Number(s.v.gCard)).toBe(0.7); for (let i = 0; i < 20; i++) s.move(l, -1); expect(Number(s.v.gCard)).toBe(0.4); s.set('quality', 'ultra'); expect(Number(s.v.gCard)).toBe(0.4); for (let i = 0; i < 20; i++) s.move(l, 1); expect(Number(s.v.gCard)).toBe(1); });
+it('Q3 stepping through the qualities never lands on "Custom"', () => { const s = new Settings(shelf(), () => undefined), q = ALL.find(x => x.key === 'quality')!, seen = new Set<string>(); for (let i = 0; i < 9; i++) { s.move(q, 1); seen.add(s.v.quality); } expect([...seen].sort()).toEqual(['high', 'low', 'medium', 'ultra']); });
+it('Q4 settings from the version before are taken over', () => { const s = new Settings(shelf({ quality: 'medium', musicDrive: '1', help: 'full' }), () => undefined); expect(s.v.gMost).toBe('0.8'); expect(s.v.musicDrive).toBe('1.25'); const off = new Settings(shelf({ musicDrive: '0' }), () => undefined); expect(off.v.musicDrive).toBe('0'); });
+it('Q5 everything on the page says what it does, and is remembered', () => { for (const g of GRAPHICS) for (const s of g.list) expect(s.say?.length ?? 0).toBeGreaterThan(20); const box = shelf(), a = new Settings(box, () => undefined); a.set('gSharp', '0.80'); expect(new Settings(box, () => undefined).v.gSharp).toBe('0.80'); });

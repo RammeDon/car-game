@@ -8,6 +8,7 @@ HERE = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [HERE, os.path
 from PIL import Image, ImageDraw, ImageFont
 from scipy.ndimage import zoom, distance_transform_edt
 import body as B
+import crew, crewstyle
 import shape as S
 from carlib import poly_sdf
 
@@ -108,6 +109,7 @@ def chips(kind, n, where):
 ring = lambda x, z: np.exp(-((np.minimum(np.hypot(x - S.WB, z - .34), np.hypot(x + S.WB, z - .34)) - .42) / .03) ** 2)
 chips('front', 420, lambda x, y, z: .5 * (z < .56) + .2); [chips(k, 520, lambda x, y, z: .8 * ring(x, z) + .5 * (z < .36) + .25 * (x > 1.7)) for k in ('left', 'right')]; chips('top', 160, lambda x, y, z: 1. * (x > 1.55))
 im = Image.fromarray(rgb); out = im.copy(); out.putalpha(Image.fromarray((255 - vin.astype('f') * 191 / 255).round().astype('u1')))
+crew.paint(out, crewstyle.ATLAS['6'], **crewstyle.CREW['6'])
 if __name__ == '__main__':
-    f = sys.argv[1]; out.save(f, quality=int(sys.argv[3]) if len(sys.argv) > 3 else 84, method=6, exact=True); print('livery', os.path.getsize(f) // 1024, 'KB')
+    f = sys.argv[1]; out.save(f, quality=int(sys.argv[3]) if len(sys.argv) > 3 else 78, method=6, exact=True); print('livery', os.path.getsize(f) // 1024, 'KB')
     if len(sys.argv) > 2: out.save(sys.argv[2])

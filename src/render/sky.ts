@@ -8,9 +8,11 @@ class LwLight extends THREE.Object3D { target = new THREE.Object3D(); shadow!: T
  * Soft shadow edge from six samples. The pattern turns every frame: three.js keeps it fixed to the screen, and as the car also
  * stands still on the screen, its paint would carry the same speckle for as long as you drive.
  */
+/** Width of the soft edge as a share of the map, which may change its size. */
+const widths = new WeakMap<object, N>(), softness = (s: THREE.DirectionalLightShadow): N => { let u = widths.get(s); if (!u) widths.set(s, u = common(s.radius / s.mapSize.x)); return u; };
 const softEdge = Fn(({ depthTexture, shadowCoord, shadow: s }: { depthTexture: THREE.DepthTexture; shadowCoord: N; shadow: THREE.DirectionalLightShadow }) => {
-  const spin = fract(fract(screenCoordinate.x.mul(0.06711056).add(screenCoordinate.y.mul(0.00583715))).mul(52.9829189).add(U.time.mul(37.08))).mul(6.28319).toVar(), r = s.radius / s.mapSize.x; let sum: N = float(0);
-  for (let i = 0; i < 6; i++) { const a = spin.add(i * 2.39996), d = Math.sqrt((i + 0.5) / 6) * r; sum = sum.add(texture(depthTexture, shadowCoord.xy.add(vec2(a.cos(), a.sin()).mul(d))).compare(shadowCoord.z)); }
+  const spin = fract(fract(screenCoordinate.x.mul(0.06711056).add(screenCoordinate.y.mul(0.00583715))).mul(52.9829189).add(U.time.mul(37.08))).mul(6.28319).toVar(), r = softness(s); let sum: N = float(0);
+  for (let i = 0; i < 6; i++) { const a = spin.add(i * 2.39996), d = r.mul(Math.sqrt((i + 0.5) / 6)); sum = sum.add(texture(depthTexture, shadowCoord.xy.add(vec2(a.cos(), a.sin()).mul(d))).compare(shadowCoord.z)); }
   return sum.div(6);
 });
 
@@ -38,6 +40,8 @@ export class StageShadowNode extends (THREE as unknown as { ShadowBaseNode: new 
     mk(3.6, sizes.car, LAYER_CAR, -0.0016, 0.034, 24, 1.6); mk(this.nearHalf, sizes.near, LAYER_NEAR, -0.0011, 0.05, 260, 4.5); mk(1000, sizes.far, LAYER_FAR, -0.0010, 0.25, 2600, 1.2);
     this.maps[0].light.shadow.autoUpdate = true;
   }
+  /** Other sizes for the maps, drawn afresh with the next picture. */
+  resize(sizes: { car: number; near: number; far: number }): void { [sizes.car, sizes.near, sizes.far].forEach((n, i) => { const s = this.maps[i].light.shadow; if (s.mapSize.x === n) return; s.mapSize.set(n, n); softness(s).value = s.radius / n; s.needsUpdate = true; }); this.renew(); }
   /** Fit the big map to a stage and draw it afresh. */
   cover(box: THREE.Box3): void {
     const c = box.getCenter(new THREE.Vector3()), sz = box.getSize(new THREE.Vector3()), m = this.maps[2], s = m.light.shadow, cam = s.camera; m.half = Math.max(sz.x, sz.z) / 2 + 40; cam.left = cam.bottom = -m.half; cam.right = cam.top = m.half; cam.updateProjectionMatrix(); this.place(2, c, 1300); s.needsUpdate = true; this.last.set(1e9, 0, 0);

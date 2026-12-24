@@ -2,9 +2,14 @@ import type { Gauge } from './cars.ts';
 
 /** What the driver sees at the lower right, all of it. `launch`: the best revs for the start, only while the car stands on the line. */
 export interface Reading { rpm: number; gear: number; kmh: number; boost: number; throttle: number; brake: number; clutch: boolean; launch: [number, number] | null }
-/** Look of the instrument. Every make has its own later on. */
-export interface Face { /** Number of light bars from 0 to the end of the scale. */ bars: number; /** Length of a bar at the start and at the end, as a share of the radius. */ from: number; to: number; /** Lean of the bars, radians. */ lean: number; /** Width of a bar against its share of the circle. */ fill: number }
+/** Look of the instrument: every maker has its own. */
+export interface Face { /** Number of light bars from 0 to the end of the scale. */ bars: number; /** Length of a bar at the start and at the end, as a share of the radius. */ from: number; to: number; /** Lean of the bars, radians. */ lean: number; /** Width of a bar against its share of the circle. */ fill: number; /** What runs along the outside: nothing, one thin line of light, two rings, or notches. */ rim?: 'line' | 'rings' | 'notch'; /** Outline of the maker's emblem, 200 units wide. */ emblem?: string }
 export const FACE: Face = { bars: 72, from: 0.10, to: 0.20, lean: 0.16, fill: 0.62 };
+/** Skarv: straight and even with one line of light. Isegrim: heavy blocks between two rings. Causse: few, long and slanted like tusks. Oroshi: fine blades that grow into a wedge. */
+export const FACES: Record<string, Face> = {
+  skarv: { bars: 62, from: 0.135, to: 0.135, lean: 0, fill: 0.50, rim: 'line' }, isegrim: { bars: 42, from: 0.115, to: 0.165, lean: 0, fill: 0.80, rim: 'rings' },
+  causse: { bars: 40, from: 0.09, to: 0.235, lean: 0.62, fill: 0.60, rim: 'notch' }, oroshi: { bars: 98, from: 0.035, to: 0.235, lean: 0.30, fill: 0.58 },
+};
 
 const SIZE = 338, C = 176, R = 138, A0 = 140 * Math.PI / 180, A1 = 385 * Math.PI / 180, INK = '#eceff1', RED = '#ff2f2a', TAU = Math.PI * 2;
 /** Boost sits lower left, half behind the big one. */
@@ -42,6 +47,10 @@ export class Dial {
     for (let i = 0; i < F.bars; i++) { const v = (i + 0.5) / F.bars * G.top; g.fillStyle = v >= G.red ? 'rgba(255,47,42,.30)' : 'rgba(236,239,241,.13)'; g.beginPath(); this.bar(g, i); g.fill(); }
     g.textAlign = 'center'; g.textBaseline = 'middle'; for (let v = 0; v <= G.top; v += 1000) { const a = this.at(v), r = R * 0.70; this.font(g, 17, 600); g.fillStyle = v >= G.red ? RED : 'rgba(236,239,241,.88)'; g.fillText(String(v / 1000), C + Math.cos(a) * r, C + Math.sin(a) * r + 1); }
     this.font(g, 11, 500, 'condensed'); g.fillStyle = 'rgba(236,239,241,.6)'; g.fillText('km/h', C, C + 84);
+    if (F.rim === 'line') { g.strokeStyle = css(this.neon, 0.9); g.shadowColor = css(this.neon); g.shadowBlur = 8 * this.k; g.lineWidth = 1.5; g.beginPath(); g.arc(C, C, R + 5.5, A0, this.at(G.red)); g.stroke(); g.shadowBlur = 0; g.strokeStyle = RED; g.lineWidth = 2; g.beginPath(); g.arc(C, C, R + 5.5, this.at(G.red), A1); g.stroke(); }
+    if (F.rim === 'rings') for (const r of [R + 5, R * 0.80]) { g.strokeStyle = 'rgba(236,239,241,.34)'; g.lineWidth = r > R ? 2.2 : 1.1; g.beginPath(); g.arc(C, C, r, A0, A1); g.stroke(); }
+    if (F.rim === 'notch') for (let v = 0; v <= G.top; v += 500) { const a = this.at(v), big = v % 1000 === 0; g.strokeStyle = v >= G.red ? RED : `rgba(236,239,241,${big ? 0.8 : 0.4})`; g.lineWidth = big ? 2.6 : 1.4; g.beginPath(); g.moveTo(C + Math.cos(a) * (R + 3), C + Math.sin(a) * (R + 3)); g.lineTo(C + Math.cos(a + 0.03) * (R + 9), C + Math.sin(a + 0.03) * (R + 9)); g.stroke(); }
+    if (F.emblem) { g.save(); g.translate(C, C + 113); g.scale(0.155, 0.155); g.fillStyle = css(mix(this.neon, [255, 255, 255], 0.35), 0.92); g.shadowColor = css(this.neon); g.shadowBlur = 7 * this.k; g.fill(new Path2D(F.emblem), 'evenodd'); g.restore(); }
     for (const [a, b] of [[-0.62, 0.62], [Math.PI + 0.62, Math.PI - 0.62]]) { g.strokeStyle = 'rgba(236,239,241,.13)'; g.lineWidth = 3.4; g.beginPath(); g.arc(C, C, R + 19, a, b, a > b); g.stroke(); }
   }
   /** The boost gauge lies over the big one. */

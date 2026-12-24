@@ -6,7 +6,8 @@ from mathutils.bvhtree import BVHTree
 from carlib import *
 from car_body import honey, inner, near
 import shape as S
-from thin import add, simplify, soften
+from exhaust import System, notched
+from thin import add, lighter, plain, simplify, soften
 from shape import WB, ARCH, K, NV
 
 # ---- Livery atlas: left, right, top, front and rear view of the car side by side, metres to uv ----
@@ -72,6 +73,10 @@ def f_gill(i):
         return when((p[:, 1] > .5) & (dx > 0), d)
     return f
 
+# A single pipe low on the right, through the dark valance; the silencer sits right behind it
+EX = System(tips=[(-1.838, -.395, .306)], r=.045, slash=0, gap=.0195, collar=.0095, can=((-1.724, -.392, .312), (-1.525, -.345, .308), (.106, .070)),
+            run=[(-1.462, -.262, .285), (-1.350, -.195, .263), (-1.200, -.180, .254), (-1.000, -.125, .249), (-.860, -.045, .246), (-.640, 0, .245), (-.250, 0, .245), (.100, 0, .245)], run_r=.032, flange_at=.42,
+            hang=[((-1.690, -.310, .310), .399), ((-1.060, -.150, .280), .334)], shields=((.10, .32), (.46, .99)), ring=.070)
 GAP = .0030; BACKING = []
 def backing(e, depth=.011, half=.012):
     """Dark ribbon under a shut line, so that nobody looks through the car."""
@@ -161,7 +166,7 @@ def build():
         elif nm == 'left': done.append(w); gloss_one.append(k)
         else: done.append(w.both()); gloss.append(k) if k is not None else None
     back1 = []; BACKING[:] = BACKING
-    add('body', charted(cat(*done)), 'paint')
+    add('body', lighter(charted(cat(*done)), None, 4, .0003, 1.2, seams=True), 'paint')
     # ---- Glass with a black printed border ----
     for k, (f, wd) in PANES.items():
         strip = lambda p, u: 1.3065 - .012 * (p[:, 1] / .45) ** 2 - p[:, 2]; c, b = panes[k].split(lambda p, u: f(p) + wd); frit.append(thin(b, 3, .0003).offset(-.0018))
@@ -173,13 +178,13 @@ def build():
     for i, (cx, cz, R) in enumerate(ARCH):
         th = np.radians(np.linspace(-22, 202, 57)); Ri = R + .058; m = np.stack([cx + np.cos(th) * Ri, cz + np.sin(th) * Ri], 1); y0 = S.FACE - .011
         yy = [y0, .60, .46]; g = np.stack([np.stack([m[:, 0], np.full(57, y), m[:, 1]], 1) for y in yy], 1); n = np.stack([-np.cos(th), 0 * th, -np.sin(th)], 1)[:, None].repeat(3, 1); dark.append(fix(grid(g, n))); face = np.stack([np.stack([cx + np.cos(th) * q, np.full(57, y0), cz + np.sin(th) * q], 1) for q in (R + .003, Ri)], 1); dark.append(fix(grid(face, np.tile([0, -1., 0], (57, 2, 1))))); disc = np.stack([np.stack([cx + np.cos(th) * q, np.full(57, .46), cz + np.sin(th) * q], 1) for q in (0, Ri)], 1); dark.append(fix(grid(disc, np.tile([0, 1., 0], (57, 2, 1)))))
-    h = {k: thin(v) for k, v in hole.items()}; dark += [h['gillF'].offset(-.015), h['gillR'].offset(-.015), h['duct'].move(-.050, -.010), h['val'].move(.045), h['rcut'].move(.050, -.012), h['plate'].move(.014)]; dark += fins(h['duct']) + fins(h['rcut'], -1)
+    h = {k: thin(v) for k, v in hole.items()}; EX.around(h['val'].move(.045).both()); dark += [h['gillF'].offset(-.015), h['gillR'].offset(-.015), h['duct'].move(-.050, -.010), h['val'].move(.045), h['val'].move(.049).flip(), h['rcut'].move(.050, -.012), h['plate'].move(.014)]; dark += fins(h['duct']) + fins(h['rcut'], -1)
     add('mesh_low', honey(INTAKE, 1.945, .036, .0038), 'black_plastic'); dark.append(box(1.86, 0, .36, .02, 1.02, .28).split(lambda p, u: -p[:, 1])[0]); yb = np.linspace(0, .512, 26); C = skin(); path = np.array([C.front(y, .365)[0] - [.040, 0, 0] for y in yb]); path[:, 1] = yb; add('blade', vane(path).both(), 'paint', PLAIN2)
     add('mesh_up', cat(*[extrude([(q, z - .0022), (q + .012, z + .0004), (q, z + .0030)], -.392, .392, 0) for q, z in ((1.905, .600), (1.900, .611), (1.895, .622))]), 'black_plastic'); dark.append(box(1.862, 0, .612, .02, .80, .06))
     # ---- Lamps ----
     a = simplify(hole['head'], 2.5, .0003); add('head_lens', a.offset(-.0012).both(), 'lens'); p, c, b, o = headlamp(hole['head'], None); add('head_house', mir(*[thin(q, 5) for q in p]), 'lamp_black'); add('head_reflector', mir(*c), 'chrome'); add('head_bulb', mir(*b), 'emit_head'); add('head_indicator', mir(*[thin(q, 5) for q in o]), 'lens_orange')
     a = simplify(hole['tail'], 2.5, .0003); t, r = a.offset(-.0012).split(lambda p, u: .935 + (p[:, 0] + 1.6) * .3 - p[:, 2]); add('tail_lens', r.both(), 'lens_red'); add('tail_amber', t.both(), 'lens_orange'); p, c, tl, br = taillamp(hole['tail']); add('tail_house', mir(*[thin(q, 5) for q in p]), 'lamp_black'); add('tail_reflector', mir(*c), 'chrome'); add('tail_light', mir(*tl), 'emit_tail'); add('brake_light', mir(*br), 'emit_brake')
-    flat = lambda s: Soup(s.P, s.N, s.U * 0); add('surrounds', soften(flat(cat(cat(*frit, *gloss).both(), *[g for g in gloss_one if g is not None]))), 'black_gloss'); add('dark', soften(flat(cat(*dark, under_skin(cat(*BACKING))).both())), 'black_plastic'); return OBJ
+    flat = lambda s: Soup(s.P, s.N, s.U * 0); add('surrounds', lighter(soften(flat(cat(cat(*frit, *gloss).both(), *[g for g in gloss_one if g is not None]))), None, 4, .0003, 1.2), 'black_gloss'); add('dark', plain(EX.pierce(soften(flat(cat(*dark, under_skin(cat(*BACKING))).both())))), 'black_plastic'); return OBJ
 gloss_one = []
 def under_skin(s):
     """Only those faces of the dark ribbons that really lie under the skin; at tight folds a ribbon could come out again."""

@@ -30,7 +30,7 @@ import { Road, setGround, setNoise, Terrain } from './ground.ts';
 import type { Vehicle } from '../physics/vehicle.ts';
 import { Post } from './post.ts';
 import { glow, type Lamp, Roadside } from './roadside.ts';
-import { ResolutionScaler } from './scaler.ts';
+import { Governor, type Limits } from './governor.ts';
 import { hazeAmount, hazeColor, type RoughMaterial, setWorld, U } from './shared.ts';
 import { StageShadowNode } from './sky.ts';
 import { Streaks } from './streaks.ts';
@@ -39,7 +39,10 @@ import { pebbles } from './pebbles.ts';
 import { Vegetation } from './vegetation.ts';
 
 export interface Options { webgl: boolean; scale: number; quality: number; taa: boolean; blur: number; shadow: { car: number; near: number; far: number }; ground: number; offscreen: boolean }
-export const DEFAULTS: Options = { webgl: false, scale: 0.77, quality: 1, taa: true, blur: 13, shadow: { car: 1024, near: 3072, far: 8192 }, ground: 2048, offscreen: false };
+/** What the player can choose about the picture, see the graphics page. */
+export interface Quality { limits: Limits; crisp: number; grain: number; smear: number; /** 0 low to 3 ultra. */ shadow: number; forest: number; crowd: Amount; mirrors: boolean; /** Contact shading. */ touch: boolean; beams: boolean }
+const SHADOWS = [{ car: 512, near: 1536, far: 3072 }, { car: 1024, near: 2048, far: 4096 }, { car: 1024, near: 3072, far: 6144 }, { car: 2048, near: 4096, far: 8192 }];
+export const DEFAULTS: Options = { webgl: false, scale: 1, quality: 1, taa: true, blur: 13, shadow: { car: 1024, near: 3072, far: 8192 }, ground: 2048, offscreen: false };
 
 /** Let the page breathe between two long pieces of work, so the loading screen keeps moving. */
 const pause = (): Promise<void> => new Promise(r => setTimeout(r, 0));
@@ -50,7 +53,7 @@ export class View {
   cameras!: Cameras; car!: CarModel; effects!: Effects; streaks!: Streaks; flames!: Flames; felled!: Felled; private vel = new THREE.Vector3(); /** Posts, signs and boards beside the road, for the sound of passing them. */ posts: { x: number; z: number }[] = []; vegetation = new Vegetation(); terrain!: Terrain; road!: Road; private sun!: THREE.DirectionalLight; private shadows!: StageShadowNode; post!: Post; private exposure = 1; world!: World; target: THREE.RenderTarget | null = null; scaleNow: number;
   private pos = new THREE.Vector3(); private quat = new THREE.Quaternion(); private sinceShadow = 0;
   constructor(canvas: HTMLCanvasElement, readonly opt: Options) {
-    this.renderer = new THREE.WebGPURenderer({ canvas, antialias: false, forceWebGL: opt.webgl, powerPreference: 'high-performance' } as never); this.clock = new GpuClock(this.renderer); this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = THREE.PCFShadowMap; this.renderer.toneMapping = THREE.NoToneMapping; this.renderer.info.autoReset = false; this.scaleNow = opt.scale; this.scaler = new ResolutionScaler(opt.scale);
+    this.renderer = new THREE.WebGPURenderer({ canvas, antialias: false, forceWebGL: opt.webgl, powerPreference: 'high-performance' } as never); this.clock = new GpuClock(this.renderer); this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = THREE.PCFShadowMap; this.renderer.toneMapping = THREE.NoToneMapping; this.renderer.info.autoReset = false; this.scaleNow = opt.scale; this.governor = new Governor({ most: opt.scale, least: opt.scale, card: 0.7, beat: 1 });
   }
   get backend(): string { return (this.renderer.backend as { isWebGPUBackend?: boolean }).isWebGPUBackend ? 'WebGPU' : 'WebGL2'; }
 
@@ -99,7 +102,7 @@ export class View {
   place(where: 'garage' | 'stage'): void { const s = where === 'garage' ? this.garage.scene : this.scene; if (this.crew.parent !== s) { s.add(this.crew); this.effects.clear(); this.flames.clear(); this.cut(); if (where === 'stage' && this.withGarage) this.garage.sleep(); } this.post.show(s); }
   /** One picture of the garage. */
   hall(sim: Sim, prev: PoseState, a: number, dt: number): void {
-    const c = sim.car, cam = this.camera, P = this.pos.set(prev.px + (c.px - prev.px) * a, prev.py + (c.py - prev.py) * a, prev.pz + (c.pz - prev.pz) * a), Q = this.quat.set(c.qx, c.qy, c.qz, c.qw); U.time.value += dt; this.car.setView(false); this.car.update(c, P, Q, c.wheels.map(w => w.comp), c.wheels.map(w => w.spin), dt, { distance: 0, time: 0 }); this.garage.update(dt, cam); this.flames.update(dt, this.car.body.matrixWorld, this.vel.set(0, 0, 0)); this.effects.update(dt, cam.position); this.effects.amount = this.post.rush.value = 0; this.mirror.enabled = false; this.motion(cam); this.post.exposure.value = 1.42 * this.light(dt); this.post.beamStrength.value = 0; this.post.setShutter(dt); this.renderer.info.reset(); this.clock.begin(); this.post.render(); this.clock.end(); if (this.dynamic && this.scaler.update(dt)) this.setScale(this.scaler.scale);
+    const c = sim.car, cam = this.camera, P = this.pos.set(prev.px + (c.px - prev.px) * a, prev.py + (c.py - prev.py) * a, prev.pz + (c.pz - prev.pz) * a), Q = this.quat.set(c.qx, c.qy, c.qz, c.qw); U.time.value += dt; this.car.setView(false); this.car.update(c, P, Q, c.wheels.map(w => w.comp), c.wheels.map(w => w.spin), dt, { distance: 0, time: 0 }); this.garage.update(dt, cam); this.flames.update(dt, this.car.body.matrixWorld, this.vel.set(0, 0, 0)); this.effects.update(dt, cam.position); this.effects.amount = this.post.rush.value = 0; this.mirror.enabled = false; this.motion(cam); this.post.exposure.value = 1.42 * this.light(dt); this.post.beamStrength.value = 0; this.post.setShutter(dt); this.renderer.info.reset(); this.clock.begin(); this.post.render(); this.clock.end();
   }
   /** Where everything was in the last picture and is now: for smoothing and motion blur. */
   private motion(cam: THREE.PerspectiveCamera): void {
@@ -136,7 +139,14 @@ export class View {
   setScale(s: number): void { if (Math.abs(s - this.scaleNow) < 0.01) return; this.scaleNow = s; this.post.setScale(s); }
 
   /** a = 0..1 between the last two physics states. */
-  private scaler!: ResolutionScaler; dynamic = true;
+  readonly governor: Governor; dynamic = true; private mirrors = true; private wantBeams = true;
+  /** Everything from the graphics page, at any time. */
+  apply(q: Quality): void {
+    const P = this.post; P.crisp.value = q.crisp; P.grain.value = q.grain; P.smear.value = q.smear; this.opt.quality = q.forest; this.vegetation.again(); this.mirrors = q.mirrors; P.touch(q.touch, this.backend === 'WebGL2'); if (q.beams !== this.wantBeams) { this.wantBeams = q.beams; if (!q.beams && this.beams) { P.noShafts(); this.beams = false; } }
+    this.governor.set(q.limits); if (this.dynamic) this.setScale(this.governor.scale); if (SHADOWS[q.shadow]) { this.opt.shadow = SHADOWS[q.shadow]; this.shadows.resize(this.opt.shadow); } if (q.crowd !== this.audience) { this.audience = q.crowd; if (this.stage && this.things) this.dress(this.stage, this.cameras.stage); }
+  }
+  /** After every picture: how long since the last one, and how long the processor worked, in seconds. */
+  pace(gap: number, processor: number): void { if (this.dynamic && this.governor.picture(gap, this.clock.ms / 1000, processor)) { this.setScale(this.governor.scale); this.clock.clear(); } }
   frame(sim: Sim, prev: PoseState, a: number, real: number, info: { distance: number; time: number; s: number }, pace = 1): void {
     const dt = real * pace; // everything that moves in the world. Eyes, cameras and smoothing stay on the player's clock
     const c = sim.car, P = this.pos.set(prev.px + (c.px - prev.px) * a, prev.py + (c.py - prev.py) * a, prev.pz + (c.pz - prev.pz) * a), Q = this.quat.set(prev.qx, prev.qy, prev.qz, prev.qw).slerp(new THREE.Quaternion(c.qx, c.qy, c.qz, c.qw), a);
@@ -148,12 +158,12 @@ export class View {
     const cam = this.camera; this.motion(cam); this.post.beamStrength.value = this.beamsBase;
     this.renderer.info.reset(); this.clock.begin(this.detail);
     // The mirrors, 30 times a second. Also once behind the loading screen, so that the first look costs nothing
-    const inside = this.cameras.cockpit; this.mirror.enabled = inside; if (inside && this.drawn % 2 === 0 || this.settling === 3) this.mirror.render(this.scene, P, Q, (e, f) => { this.dome.position.copy(e); this.terrain.update(e, f); this.road.update(e, f); this.effects.update(0, e); this.vegetation.picturesOnly(true); this.vegetation.face(-2 * (Q.x * Q.z + Q.w * Q.y), -(1 - 2 * (Q.x * Q.x + Q.y * Q.y))); }), this.vegetation.picturesOnly(false);
+    const inside = this.cameras.cockpit && this.mirrors; this.mirror.enabled = inside; if (inside && this.drawn % 2 === 0 || this.settling === 3) this.mirror.render(this.scene, P, Q, (e, f) => { this.dome.position.copy(e); this.terrain.update(e, f); this.road.update(e, f); this.effects.update(0, e); this.vegetation.picturesOnly(true); this.vegetation.face(-2 * (Q.x * Q.z + Q.w * Q.y), -(1 - 2 * (Q.x * Q.x + Q.y * Q.y))); }), this.vegetation.picturesOnly(false);
     this.dome.position.copy(cam.position); this.frustum.setFromProjectionMatrix(U.viewProj.value, this.renderer.coordinateSystem); this.terrain.update(cam.position, this.frustum); this.road.update(cam.position, this.frustum); this.wayside.update(cam.position); const moved = this.shadows.follow(P, this.ahead.set(c.F[0], c.F[1], c.F[2])), at = moved ? this.shadows.nearCentre : null; for (const q of this.still) q.update(cam.position, this.frustum, at); this.effects.update(dt, cam.position);
     this.vegetation.update(cam, at, this.opt.quality); this.crowd.update(dt, cam, c, this.night.on, moved, this.renderer.domElement.height * this.scaleNow, inside);
     // Eyes adapt to how much sky is above; the car's ambient light follows the clearing it is in
     const sky = this.skyAt(P.x, P.z), fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(cam.quaternion), ahead = (d: number) => this.skyAt(cam.position.x + fwd.x * d, cam.position.z + fwd.z * d), se = ahead(0) * 0.35 + ahead(14) * 0.35 + ahead(34) * 0.30, into = Math.max(0, fwd.dot(U.sunDir.value) - 0.45) / 0.55, want = this.night.on ? 1 : 1.0 / (0.30 + 0.70 * se) / (1 + 1.7 * into * (0.3 + 0.7 * se)); this.exposure += (want - this.exposure) * Math.min(1, real * 1.6 + (this.sinceShadow++ < 3 ? 1 : 0)); U.ambient.value = 1; this.post.exposure.value = this.exposure * this.exposureBase; this.carSky(sky); this.post.setShutter(real);
-    this.post.render(); this.clock.end(); this.drawn++; if (!this.beams && !this.night.on) { this.beams = true; this.post.enableShafts(this.shadows, this.backend === 'WebGL2'); } if (this.settling > 0 && --this.settling === 0) this.vegetation.warm = this.effects.warm = this.streaks.warm = false; if (this.dynamic && this.scaler.update(real)) this.setScale(this.scaler.scale);
+    this.post.render(); this.clock.end(); this.drawn++; if (this.wantBeams && !this.beams && !this.night.on) { this.beams = true; this.post.enableShafts(this.shadows, this.backend === 'WebGL2'); } if (this.settling > 0 && --this.settling === 0) this.vegetation.warm = this.effects.warm = this.streaks.warm = false;
   }
   private frustum = new THREE.Frustum(); private ahead = new THREE.Vector3(); /** Walls, fences, posts: drawn in stretches. */ private still: Still[] = []; private drawn = 0; private beams = false; private lastEye = new THREE.Vector3(1e9, 0, 0); private sinceCut = 0; private dome!: THREE.Mesh; private mirror!: Mirror;
   exposureBase = LANDS.forest.exposure; private stones!: THREE.Mesh;

@@ -73,7 +73,7 @@ The options have a setting for the speed effects (strong, normal, off). Their st
 
 ## Checks
 
-    npm test                                                            physics, stage drives, sound, dynamic resolution
+    npm test                                                            physics, stage drives, sound, frame pacing
     npm run build && npx vite preview --port 4173                       needed for the checks below
     npx tsx tests/visual/play.ts                                        plays the game with real key presses (add the address and `menu`, `drive`, `pad`, `limits`, `fast`, `round`, `setup`, `shop` or `reach` for one part)
     npx tsx tests/visual/screens.ts                                     pictures of every screen (add names for single ones)

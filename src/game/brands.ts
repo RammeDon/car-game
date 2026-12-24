@@ -1,0 +1,60 @@
+import art from './brandart.json';
+
+/** The four car makers of this world, their stories, and the three groups their cars start in. All invented. */
+export interface Word { d: string; w: number }
+export interface Brand { id: string; name: string; land: string; since: number; town: string; /** Motto and what it means. */ motto: string; means: string; /** Its light, as a CSS colour. */ neon: string; /** One line for the choice of makers. */ line: string; story: string[]; /** How to know its cars. */ sign: string; cars: string[]; emblem: string; word: Word; models: Record<string, Word> }
+type Art = Record<string, { emblem: string; word: Word; cars: Record<string, Word> }>;
+const of = (id: string) => { const a = (art as Art)[id]; return { id, emblem: a.emblem, word: a.word, models: a.cars }; };
+
+export const BRANDS: Brand[] = [
+  {
+    ...of('skarv'), name: 'Skarv', land: 'Sweden', since: 1934, town: 'Hamnvik', motto: 'Startar ändå.', means: 'Starts anyway.', neon: '#2f9bff', cars: ['car41', 'car17', 'car2'],
+    line: 'Built by people who made boat engines and never trusted good weather.',
+    story: [
+      'Hamnvik lies where the road ends and the ice road begins. Skarv built engines for its fishing boats, and nothing else, until the winter of 1934, when three lorries refused to start and the catch froze on the quay. By spring the workshop had a car of its own. It was square, loud, and it started.',
+      'The cormorant on the nose is the one that stands on the skerries in January with its wings open, as if the wind were doing it a favour. The company has changed hands twice. The test has not changed: a car stands on the quay for one night, and in the morning somebody turns the key. Once.',
+    ],
+    sign: 'Upright and square, straight lines, one thin line of light across the nose.',
+  },
+  {
+    ...of('isegrim'), name: 'Isegrim', land: 'Germany', since: 1949, town: 'Wolfsgrund', motto: 'Im Rudel. Allein vorn.', means: 'In the pack. Alone in front.', neon: '#ff2a4d', cars: ['car30', 'car63', 'car10'],
+    line: 'Mining engineers with a slide rule, a grudge and no taste for luck.',
+    story: [
+      'When the silver ran out, Wolfsgrund had a shaft four hundred metres deep, a winding engine, and eleven engineers with nothing to lift. In 1949 they put wheels on what they knew. The first cars were tested at night in the old galleries, because nobody down there could see them fail.',
+      'Isegrim is the wolf in the old fables: clever, hungry, never invited. The works still files every part to the hundredth and writes down who did it. Ask why a car came second and you will be shown a drawing. Ask why it came first and you will be shown the same drawing.',
+    ],
+    sign: 'Two round eyes in a dark mask, edges as if folded from steel, arches screwed on.',
+  },
+  {
+    ...of('causse'), name: 'Causse', land: 'France', since: 1956, town: 'Peyrelade', motto: 'Petit. Pas gentil.', means: 'Small. Not nice.', neon: '#ff7a1a', cars: ['car6', 'car8', 'car21'],
+    line: 'Two farm boys, a delivery van and a hill that belonged to other people.',
+    story: [
+      'On the high plateau above Peyrelade there is limestone, thyme, and one road worth driving. Every August rich men came up from the valley to race on it. In 1956 the two sons of a man who mended pumps came along with the baker\'s van. It had a pump engine in it. The bread was still in the back. They won by nine seconds.',
+      'Nobody has ever called a Causse handsome. They are as short as the law allows and wider than the road likes, and like the boar on the badge they do not turn away when something comes towards them. The brothers fell out in 1971 over a gear ratio and never spoke again. Both were right, says the factory, and builds both.',
+    ],
+    sign: 'Very short, very wide, round arches, lamps that slant like tusks.',
+  },
+  {
+    ...of('oroshi'), name: 'Oroshi', land: 'Japan', since: 1962, town: 'Kazemori', motto: 'Kudari de katsu.', means: 'Win it downhill.', neon: '#2feec0', cars: ['car33', 'car12', 'car3'],
+    line: 'From the foot of a pass where the wind arrives before the snow does.',
+    story: [
+      'An oroshi is the wind that falls down a mountain. In Kazemori it comes every night around ten, and since 1962 the night shift has gone out to meet it. The company made pumps for snow cannons. The pass above the factory had forty-three corners. One thing led to another.',
+      'They weigh everything here: bolts, paint, excuses. A car leaves for the pass at midnight, comes back before the first bus, and what the driver says is written on a card and pinned above the bench. The oldest card still hangs there. It says: good. Lighter would be better.',
+    ],
+    sign: 'A clean wedge, lamps in two steps, large vents, and every one of them has a job.',
+  },
+];
+export const brandOf = (car: string): Brand => BRANDS.find(b => b.cars.includes(car)) ?? BRANDS[0];
+
+export interface Group { id: 'Z' | 'X' | 'S'; name: string; about: string }
+export const GROUPS: Group[] = [
+  { id: 'Z', name: 'Group Z', about: 'Two driven wheels, 220 to 300 hp. Little weight, no excuses.' },
+  { id: 'X', name: 'Group X', about: '350 to 400 hp. Turbo or a big engine, quick everywhere.' },
+  { id: 'S', name: 'Group S', about: '450 to 500 hp on four driven wheels, hardly a tonne. Built when nobody asked whether one should.' },
+];
+
+const svg = (view: string, d: string, cls: string, label: string): string => `<svg class="${cls}" viewBox="${view}" role="img" aria-label="${label}"><path fill="currentColor" fill-rule="evenodd" d="${d}"/></svg>`;
+export const emblem = (b: Brand, cls = 'emblem'): string => svg('-104 -104 208 208', b.emblem, cls, b.name);
+export const word = (w: Word, label: string, cls = 'word'): string => svg(`0 -2 ${w.w} 104`, w.d, cls, label);
+/** The emblem and the name side by side. */
+export const mark = (b: Brand): string => `<span class="mark" style="--c:${b.neon}">${emblem(b)}${word(b.word, b.name)}</span>`;

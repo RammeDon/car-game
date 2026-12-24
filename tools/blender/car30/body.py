@@ -1,5 +1,12 @@
 """Number 30, outside skin: panels with real gaps, blistered arches, bumpers, slatted nose and tail panels, lamps, glass."""
 from shape import *
+from exhaust import System, notched
+from thin import lighter, plain
+
+# Twin pipes under the left end of the rear bumper, which has an arch cut into its lower edge for them
+EX = System(tips=[(-2.178, .487, .336), (-2.178, .403, .336)], r=.0355, slash=0, gap=.0185, collar=.0, can=((-2.035, .445, .344), (-1.745, .372, .338), (.112, .070)),
+            run=[(-1.660, .272, .306), (-1.560, .195, .274), (-1.400, .166, .262), (-1.120, .150, .262), (-.930, .060, .262), (-.780, .005, .262), (-.400, 0, .262), (.100, 0, .262)], flange_at=.38,
+            hang=[((-1.985, .340, .330), .437), ((-1.150, .155, .292), .328)], shields=((.10, .30), (.42, .99)), ring=.070)
 
 # ---- Livery atlas: 850 pixels per metre on every side of the car ----
 S0 = 850 / 4096; PX = 1 / 4096
@@ -208,7 +215,7 @@ def bumpers():
     # Black lip under the dam
     lip, f = f.split(lambda p, u: p[:, 2] - .2285); dark.append(lip.split(f_open(AF))[1]); prof = [(.050, .229, 0), (-.010, .2285, .003), (-.016, .224, .003), (-.014, .2175, .003), (.055, .2125, 0)]; dark.append(outward(skin(bump_pt(BPF, prof), dense(BPF, [(0, 3, .04), (3, 7.6, .02)]), rows([1, 1, 1, 1], [2, 2, 2])), (1.2, 0, .222)).split(lambda p, u: f_open(AF, .012)(p * [1, 1, 0] + [0, 0, .3]))[1])
     r = outward(skin(bump_pt(BPR, BUMPR), dense(BPR, [(0, 3, .030), (3, 6, .020), (6, 9, .022)]), rows([1, 1, 4, 4, 1, 1], [3, 3, 3, 3, 2])), (-1.2, 0, .45))
-    VAL = rounded([(-1, .20), (.560, .20), (.535, .392), (-1, .392)], .02); g = lambda p, u: when(p[:, 0] < -1.9, poly_sdf(np.c_[_br(u[:, 0]), p[:, 2]], VAL)); a, r, w = opening(r, g, vec=(.030, 0, 0)); dark += [w, a.move(.030)]
+    VAL = rounded([(-1, .20), (.560, .20), (.535, .392), (-1, .392)], .02); g = lambda p, u: when(p[:, 0] < -1.9, poly_sdf(np.c_[_br(u[:, 0]), p[:, 2]], VAL)); a, r, w = opening(r, g, vec=(.030, 0, 0)); a = a.move(.030); EX.around(a.both()); dark += [w, a, a.move(.004).flip()]
     out = []
     for q, A in ((f, AF), (r, AR)): g = f_open(A); _, q, w = opening(q, g, vec=(0, -A['lip'], 0)); big_ = f_open(A, .040 if A is AF else .075); _, q = q.split(lambda p, u: np.max([big_(p), p[:, 1] - (FLANK - A['lip']), (.505 if A is AF else .585) - p[:, 2]], 0)); out += [q, w]
     add('bumpers', cat(*out).both(), 'paint', round_uv)
@@ -250,7 +257,7 @@ def glasshouse():
     for nm, f, wd in (('wind', f_wind, .020), ('rearw', f_rear, .022), ('sideF', f_gF, .010), ('sideR', f_gR, .012)):
         a, g = g.split(f); lp, ln, cl = chain(near(g.edges(), f)); q = lp + ln * .0008; q = slim(even(np.vstack([q, q[:1]]) if cl else q, .010)); lines[nm] = (q[:-1] if cl else q, cl); c, b = a.split(lambda p, u: f(p, u) + wd); gl[nm] = c.offset(-.0030); black += [b.offset(-.0030), wall(inner(near(g.edges(), f)), along=.0175)]
     bp, g = g.split(lambda p, u: when((p[:, 1] > .5) & (p[:, 2] > .955), poly_sdf(xz(p), [(-.488, .90), (-.574, .90), (-.580, 1.311), (-.494, 1.311)]))); black.append(bp.offset(-.0015))
-    add('pillars', g.both(), 'paint', green_uv)
+    add('pillars', lighter(g.both(), green_uv), 'paint')
     for k, v in gl.items(): add('glass_' + k, v.both(), 'glass_front' if k == 'wind' else 'glass')
     # Rubber round every pane, gutter along the roof
     for nm in ('sideF', 'sideR'): q, cl = lines[nm]; seal.append(tube(q, .0050, 6, closed=cl).both())
@@ -271,4 +278,4 @@ def build():
     bonnet()
     for f in (f_door, f_boot): a, body = panel(body, f); paint.append(a)
     paint.append(body); whole = cat(*paint).both(); a, whole = panel(whole, f_fuel); add('body', whole + a, 'paint', body_uv); add('blisters', cat(*side).both(), 'paint', sgn_side_uv)
-    black = glasshouse(); add('surrounds', cat(*black, *gloss).both(), 'black_gloss'); add('dark', cat(*dark, *BACKING).both(), 'black_plastic'); return OBJ
+    black = glasshouse(); add('surrounds', lighter(cat(*black, *gloss), None, 4, .0003, 1.2).both(), 'black_gloss'); add('dark', plain(EX.pierce(cat(*dark, *BACKING).both())), 'black_plastic'); return OBJ
