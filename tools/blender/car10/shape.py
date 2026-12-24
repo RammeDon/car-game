@@ -1,6 +1,6 @@
 """Number 10, "Heuler": the surfaces of the body for the left half. A saloon of the maker cut short: long high nose in front of the axle,
 upright screen, one pair of windows, a stub of a boot. Car axes as in carlib."""
-from kit import *
+from foldkit import *
 
 WB, TF, TR, RW, TW = 1.12, 1.52, 1.50, .322, .228   # half wheelbase, tracks, tyre radius and width
 FLANK = .930                                        # outer face of the box arches

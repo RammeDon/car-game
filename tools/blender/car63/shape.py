@@ -1,7 +1,7 @@
 """Number 63, "Fang": the surfaces of the body for the left half. A coupe with its engine behind the rear axle: low nose, long screen, a roof that
 falls to the tail in one straight line, one long pointed pair of windows. Car axes as in carlib."""
 import os, sys; sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'car10'))
-from kit import *
+from foldkit import *
 
 WB, TF, TR, RW, TW = 1.18, 1.51, 1.56, .322, .222   # half wheelbase, tracks, tyre radius and width
 FLANK = .915                                        # outer face of the box arches

@@ -7,7 +7,7 @@ def extra(): return {'rim_white': {'color': [.70, .70, .68], 'roughness': .34, '
 def game(p): return [round(float(p[1]), 3), round(float(p[2]), 3), round(float(p[0]), 3)]
 def both(*p): return [[s * x, y, z] for x, y, z in p for s in (1, -1)]
 POD_Y, POD_Z, POD_R = (.128, .384, .640), .474, .0745
-def pod_at(y): """Middle of the glass of an auxiliary lamp."""; from body import on_bump; from kit import np; return on_bump(np.array([[y * 1.012, POD_Z, .066]]))[0]
+def pod_at(y): """Middle of the glass of an auxiliary lamp."""; from body import on_bump; from foldkit import np; return on_bump(np.array([[y * 1.012, POD_Z, .066]]))[0]
 def data():
     from body import EX, eye_front
     lamp = game(eye_front()); pods = [game(pod_at(y)) for y in POD_Y]; pods = [[-a, b, c] for a, b, c in pods] + pods

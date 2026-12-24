@@ -74,5 +74,6 @@ def cage():
     add('cage', cat(*[tube(q, .0200, 10) for q in st], *[tube(curve(q, 40), .0200, 10) for q in bent], *gus, *feet), 'cage'); add('cage_pads', cat(*pads), 'fabric')
 
 def build():
-    lining(); dash(); cage(); C17.add = add; C17.steering(); C17.arms(); sh, ins, rl = zip(*[C17.seat(s) for s in (1, -1)])
+    lining(); dash(); cage(); wolf = I.place(I.emblem(.0440, .0022, .0005), (.0390, 0, .001), (-1, 0, 0)); C17.add = lambda n, s, m, *a, **k: add(n, cat(s, wolf), 'alu', *a, **k) if n == 'steer_buttons' else add(n, s, m, *a, **k); C17.steering(); C17.add = add; C17.arms();     # the wolf sits on the hub, between the keys
+    sh, ins, rl = zip(*[C17.seat(s) for s in (1, -1)])
     moved('seat_shell', cat(*sh), 'carbon'); moved('seat_pad', cat(*ins), 'fabric'); moved('seat_rails', cat(*rl), 'alu'); crew.build(carlib.add, DY, (DX, 0, DZ), crewstyle.ATLAS['30'], sh[0].move(DX, 0, DZ))

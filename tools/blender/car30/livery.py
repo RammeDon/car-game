@@ -57,7 +57,7 @@ fx = lambda y: (y + .89) * M + 16; rx = lambda y: (.89 - y) * M + 1560; fz = lam
 rect(fx(-.90), fz(.345), fx(.90), fz(.10), BLACK)
 for s in (1, -1): poly([(fx(s * .92), fz(.432)), (fx(s * .560), fz(.432)), (fx(s * .522), fz(.362)), (fx(s * .92), fz(.362))], RED); text(fx(s * .60), fz(.508), 'ÅSKA', BC, 34, BLACK)
 text(fx(0), fz(.4185), 'SKG 030', SB, 38, BLACK, track=5); text(fx(0), fz(.7165), 'BOREAL OIL', BC, 30, BLACK, track=2)
-rect(rx(.90), rz(.8585), rx(-.90), rz(.10), BLACK); text(rx(0), rz(.922), 'BOREAL OIL', XB, 68, RED, track=3); text(rx(.55), rz(.925), '30', XB, 74, BLACK); text(rx(0), rz(.432), 'HJULSPOR', SB, 74, WHITE, track=10); rect(rx(.90), rz(.592), rx(-.90), rz(.556), RED)
+rect(rx(.90), rz(.8585), rx(-.90), rz(.10), BLACK); text(rx(0), rz(.432), 'HJULSPOR', SB, 74, WHITE, track=10); rect(rx(.90), rz(.592), rx(-.90), rz(.556), RED)
 for s in (1, -1): text(rx(s * .60), rz(.432), 'GRUS', XB, 42, WHITE)
 
 # Plain patches, wing, plate, dials
