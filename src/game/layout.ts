@@ -6,7 +6,9 @@ export interface Note { s: number; dir: -1 | 0 | 1; grade: number; angle: number
 export type EdgeKind = 'wall' | 'rail' | 'rock' | 'bank' | 'house';
 /** A piece of road edge, in metres along the stage. */
 export interface Edge { from: number; to: number; side: 1 | -1; kind: EdgeKind }
-/** A winter mountain. Missing in the forests. */
+/** What a stage looks and drives like: gravel in the forest, the winter mountain, a Japanese pass, dry Greek hills, the forest under snow. */
+export type LandName = 'forest' | 'alps' | 'touge' | 'hellas' | 'midvinter';
+/** A road whose hills are shaped around it, with something at its edges: the winter mountain first, and every land made after it. Missing in the forests. */
 export interface Alps {
   /** Heights of the natural ground on a grid over the whole map, and how rugged it is there (0-1). */ hills: { n: number; h: number[]; wild: number[] };
   /** Per metre: share of the road under ice and under snow. */ ice: number[]; snow: number[]; /** Single patches of ice: metre along the road, metres left of its middle, half length and half width. */ lumps?: [number, number, number, number][];
@@ -20,7 +22,7 @@ export interface StageData {
   x: number[]; z: number[]; y: number[]; heading: number[]; curv: number[]; width: number[]; mud: number[];
   notes: Note[]; startS: number; finishS: number;
   /** Which piece of the endless hills this stage lies in. The first stage has none and sits at the origin. */
-  origin?: [number, number];
+  origin?: [number, number]; /** Missing in the first four stages: then `alps` says which of two it is. */ land?: LandName;
   alps?: Alps;
 }
 
