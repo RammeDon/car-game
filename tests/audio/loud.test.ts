@@ -23,7 +23,7 @@ function mix(c: Stereo, m: Stereo, yields = 1): { out: Stereo; top: number; low:
   for (let i = 0; i < N; i += 128) { q.mix(cut(c, i), cut(m, i), out[0].subarray(i, i + 128), out[1].subarray(i, i + 128)); if (i > 3 * SR) { gains.push(q.lim * q.all); low = Math.min(low, q.lim); } }
   for (let i = 0, w = Math.floor(SR / 256); i + w < gains.length; i += 8) { const p = gains.slice(i, i + w); swing = Math.max(swing, dB(Math.max(...p) / Math.min(...p))); } for (const x of out) for (const v of x) top = Math.max(top, Math.abs(v)); return { out, top, low: dB(low), swing, car: dB(q.car), all: dB(q.all), gains };
 }
-const cars = [car('car17', OUTSIDE), car('car17', INSIDE)], songs: [string, Stereo][] = [['beat', beat()], ...(canRead ? [['psychout', song('psychout', 60)], ['triple-10', song('triple-10', 60)], ['storm-chase', song('storm-chase', 60)]] as [string, Stereo][] : [])], VOL = 0.8 ** 2;
+const cars = [car('car17', OUTSIDE), car('car17', INSIDE)], songs: [string, Stereo][] = [['beat', beat()], ...(canRead ? [['heat-grind', song('heat-grind', 60)], ['triple-10', song('triple-10', 60)], ['storm-chase', song('storm-chase', 60)]] as [string, Stereo][] : [])], VOL = 0.8 ** 2;
 describe('engine and music together', () => {
   it('S25 at 0, 1 and the standard 1.25 both go through as they are', () => {
     for (const c of cars) for (const [id, m] of songs) for (const v of [0, 1, DRIVE]) { const r = mix(c, scale(m, VOL * driveGain(v))); expect(r.top, `${id} ${v}`).toBeLessThanOrEqual(0.9601); expect(r.low, `${id} ${v}`).toBeGreaterThan(-0.3); expect(r.car, `${id} ${v}`).toBeGreaterThan(-0.1); expect(r.all).toBeGreaterThan(-0.01); }

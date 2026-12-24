@@ -27,11 +27,11 @@ CHANGES = 're-encoded, volume adjusted, silence trimmed'
 # faint for a car at speed, "broken-hustle" and "night-city" a stretch of hiss. Now the first beat, or the first chord, falls at the end of the crossfade.
 # The techno songs in the second line have introductions without a full kick, some of them a minute long: they start at the bar where it comes in
 START = {'blue': 2.5, 'wolf': 10.4, 'runnin': 5.5, 'broken-hustle': 2.2, 'night-city': 1.05,
-         'club-diver': 3.36, 'system-warning': 3.41, 'branky-beat': 6.62, 'heat-grind': 21.37, 'xteq-nasrex': 13.53, 'psychout': 27.39, 'irukandji': 103.23}
+         'club-diver': 3.36, 'system-warning': 3.41, 'branky-beat': 6.62, 'heat-grind': 21.37, 'xteq-nasrex': 13.53, 'irukandji': 103.23}
 # Seconds in the original: the song jumps from the first figure to the second. Both are the first beat of a bar, whole phrases apart, so the beat runs on.
 # Takes out breaks without a kick and repeats: what is left keeps its force from start to finish, and the download stays small
 CUT = {'kitty-flip': [(163.431, 295.089)], 'tinnitus-dance': [(166.506, 238.507)], 'xteq-nasrex': [(112.297, 246.071)], 'triple-10': [(164.644, 274.358)],
-       'psychout': [(102.918, 171.490), (205.775, 233.204)], 'irukandji': [(177.107, 206.620)]}
+       'irukandji': [(177.107, 206.620)]}
 # Seconds taken off the end: these die away for so long that the next song would begin after a hole. Now a second and a half is left behind the last beat, as long as a crossfade
 END = {'club-diver': .5, 'system-warning': 6, 'blown-away': 4.5, 'branky-beat': 4.5, 'heat-grind': 1.5, 'xteq-nasrex': 3, 'triple-10': 7}
 # Seconds in the finished file where a song starts at the finish line: a tenth before the hardest hit after a quiet spot, because the player fades in for that long
@@ -79,8 +79,6 @@ SONGS = {
         'The composer\'s own site, where every song has the same line about its licence. A web search shows his forum, where he wrote in 2013 that what he posts as royalty free music stays open for public use for good; the forum itself did not answer.'),
     'xteq-nasrex': ('Xteq Nasrex', 'Sentna', 'techno drive', 'CC BY 3.0', IA + 'details/PSTRO2', IA + 'download/PSTRO2/05_-_sentna-xteq_nasrex.wav',
         'Uploaded from the artist\'s own account, all seven songs of the album (Tech Nald, 2009) under one licence. A web search shows the name Apostolis Karalis, a producer from Greece. A later album (Monotonic Function Of Theta) is on ektoplazm.com as CC BY-NC-SA; this one is not there.'),
-    'psychout': ('Psychout', 'Computer Music All-stars', 'techno drive', 'CC BY 4.0', FMA + 'Computer_Music_All-Stars/CPlaylistsRandom/Psychout/', FILES + 'music/Music_for_Video/Computer_Music_All-stars/CPlaylistsRandom/Computer_Music_All-stars_-_Psychout.mp3',
-        'The artist page calls the group "literal pets who love to make music", so who made the song is not known. The file itself carries the same licence as the page. Nothing about this song was found outside the archive.'),
     'triple-10': ("Triple 10 (Mr.Devo!'s hit it hard mix)", 'Ekim', 'techno drive', 'CC BY 3.0', IA + 'details/onmp201', IA + 'download/onmp201/01_Ekim_Triple_10_Mr_Devo_s_hit_it_hard_mix.mp3', ONMIX % 2012 + ' Mr.Devo! is the label\'s own producer, and Ekim\'s first record came out there too.'),
     'night-city': ('Night City', 'JMHBM', 'hiphop home', 'CC BY 4.0', FMA + 'beat-mekanik/single/night-city/', FILES + 'tracks/CshhcQqqebATAgdZj4IkA7DfpbvRjDkDbCAtofLo.mp3', JMHBM),
     'heavyweights': ('Heavyweights', 'JMHBM', 'hiphop home', 'CC BY 4.0', FMA + 'beat-mekanik/single/heavyweights/', FILES + 'tracks/lnVCeT3OpE4DIEnvsJUG944rpnEeIyx6BQnm2B9g.mp3', JMHBM),

@@ -399,29 +399,6 @@
   "lufs": -14.0
  },
  {
-  "id": "psychout",
-  "title": "Psychout",
-  "artist": "Computer Music All-stars",
-  "licence": "CC BY 4.0",
-  "licenceUrl": "https://creativecommons.org/licenses/by/4.0/",
-  "pageUrl": "https://freemusicarchive.org/music/Computer_Music_All-Stars/CPlaylistsRandom/Psychout/",
-  "files": [
-   {
-    "src": "psychout.webm",
-    "type": "audio/webm; codecs=\"opus\""
-   }
-  ],
-  "style": "techno",
-  "use": "drive",
-  "uses": [
-   "drive"
-  ],
-  "changes": "re-encoded, volume adjusted, silence trimmed, quiet start shortened, a middle part cut out",
-  "seconds": 193.55,
-  "bpm": 140.0,
-  "lufs": -14.2
- },
- {
   "id": "triple-10",
   "title": "Triple 10 (Mr.Devo!'s hit it hard mix)",
   "artist": "Ekim",

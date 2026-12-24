@@ -25,7 +25,6 @@ need no credit and get one all the same.
 | Tinnitus Dance | Dancefloor is Lava | Techno | Driving | 160 | 3:27 | CC0 1.0 |
 | Heat Grind | TeknoAXE | Techno | Driving, Finish | 180 | 2:53 | CC BY 4.0 |
 | Xteq Nasrex | Sentna | Techno | Driving | 144 | 2:55 | CC BY 3.0 |
-| Psychout | Computer Music All-stars | Techno | Driving | 140 | 3:14 | CC BY 4.0 |
 | Triple 10 (Mr.Devo!'s hit it hard mix) | Ekim | Techno | Driving | 140 | 3:34 | CC BY 3.0 |
 | Night City | JMHBM | Hip-hop | Home | 90 | 2:39 | CC BY 4.0 |
 | Heavyweights | JMHBM | Hip-hop | Home | 91 | 3:19 | CC BY 4.0 |
@@ -56,7 +55,6 @@ need no credit and get one all the same.
 - "Tinnitus Dance" from the album La Boum 2020 by Dancefloor is Lava, licence [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/), from [Free Music Archive](https://freemusicarchive.org/music/Dancefloor_is_Lava/La_Boum_2020/Dancefloor_is_Lava_-_La_Boum_2020_-_03_Tinnitus_Dance/). Changes: re-encoded, volume adjusted, silence trimmed, a middle part cut out.
 - "Heat Grind" by TeknoAXE, licence [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), from [teknoaxe.com](https://teknoaxe.com/Link_Code_3.php?q=1743). Changes: re-encoded, volume adjusted, silence trimmed, quiet start shortened, end shortened.
 - "Xteq Nasrex" from the album Tech Nald by Sentna, licence [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), from [archive.org](https://archive.org/details/PSTRO2). Changes: re-encoded, volume adjusted, silence trimmed, quiet start shortened, a middle part cut out, end shortened.
-- "Psychout" by Computer Music All-stars, licence [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), from [Free Music Archive](https://freemusicarchive.org/music/Computer_Music_All-Stars/CPlaylistsRandom/Psychout/). Changes: re-encoded, volume adjusted, silence trimmed, quiet start shortened, a middle part cut out.
 - "Triple 10 (Mr.Devo!'s hit it hard mix)" from the album Triple 10-The Battle by Ekim, licence [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), from [archive.org](https://archive.org/details/onmp201). Changes: re-encoded, volume adjusted, silence trimmed, a middle part cut out, end shortened.
 - "Night City" by JMHBM (Johnathon M. Horner, Beat Mekanik), licence [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), from [Free Music Archive](https://freemusicarchive.org/music/beat-mekanik/single/night-city/). Changes: re-encoded, volume adjusted, silence trimmed, quiet start shortened.
 - "Heavyweights" by JMHBM (Johnathon M. Horner, Beat Mekanik), licence [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), from [Free Music Archive](https://freemusicarchive.org/music/beat-mekanik/single/heavyweights/). Changes: re-encoded, volume adjusted, silence trimmed.

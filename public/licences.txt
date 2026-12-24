@@ -518,11 +518,6 @@ CC BY 3.0: https://creativecommons.org/licenses/by/3.0/
 https://archive.org/details/PSTRO2
 Changes: re-encoded, volume adjusted, silence trimmed, quiet start shortened, a middle part cut out, end shortened
 
-"Psychout" by Computer Music All-stars
-CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
-https://freemusicarchive.org/music/Computer_Music_All-Stars/CPlaylistsRandom/Psychout/
-Changes: re-encoded, volume adjusted, silence trimmed, quiet start shortened, a middle part cut out
-
 "Triple 10 (Mr.Devo!'s hit it hard mix)" by Ekim
 CC BY 3.0: https://creativecommons.org/licenses/by/3.0/
 https://archive.org/details/onmp201
