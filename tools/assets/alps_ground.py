@@ -66,7 +66,7 @@ if 'touge' in what:
 if 'hellas' in what:
     layer('hellas/packed', 'dry_ground_rocks', (.430, .330, .215), .335, .35, 1.0, (.3, 1), .30); layer('hellas/loose', 'gravelly_sand', (.400, .312, .210), .315, .35, 1.2, (.3, 1), .30); layer('hellas/stones', 'rocky_trail', (.420, .365, .285), .365, .45, 1.1, (.2, 1), .35)
     layer('hellas/rock', 'marble_cliff_01', (.470, .425, .355), .420, .55, 1.0, (.3, 1), .5); layer('hellas/earth', 'rocks_ground_08', (.330, .255, .170), .255, .30, 1.1, (.2, 1), .40); layer('hellas/grass', 'withered_grass', (.350, .275, .140), .270, .25, 1.0, (.2, 1), .35)
-SKIES = [q for k, l in (('sky', (('givre', 'syferfontein_18d_clear_puresky'), ('neiges', 'snow_field_puresky'), ('night', 'qwantani_night_puresky'))), ('newsky', (('touge', 'table_mountain_1_puresky'), ('hellas', 'kloofendal_48d_partly_cloudy_puresky'), ('midvinter', 'rosendal_park_sunset_puresky')))) if k in what for q in l]
+SKIES = [q for k, l in (('sky', (('givre', 'syferfontein_18d_clear_puresky'), ('neiges', 'snow_field_puresky'), ('night', 'qwantani_night_puresky'))), ('newsky', (('touge', 'table_mountain_1_puresky'), ('hellas', 'kloofendal_48d_partly_cloudy_puresky'), ('midvinter', 'belfast_sunset_puresky')))) if k in what for q in l]
 if SKIES:
     for name, src in SKIES:
         a = read_hdr(f'{S}hdri/{src}.hdr'); a = a.reshape(a.shape[0] // 2, 2, a.shape[1] // 2, 2, 3).mean((1, 3)); a = a[:, :a.shape[1]]; y = a @ np.array([.2126, .7152, .0722]); i = np.unravel_index(y.argmax(), y.shape); print(name, a.shape, 'sun at elevation %.0f degrees, brightest %.0f, upper half %.3f' % (90 - i[0] / a.shape[0] * 180, y.max(), np.median(y[:a.shape[0] // 2]))); write_hdr(O + f'sky/{name}.hdr', a)

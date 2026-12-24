@@ -233,3 +233,46 @@ About forty ideas came from two looks at the game, mine and that of a second rev
 | **Sum** | **100** | **95** | |
 
 Both sheets are a judgement by the one who did the work. The benchmark in the game (`?bench`) on a real card, and a look at the screen while driving, are worth more than either.
+
+## 8. Third round: three more landscapes, three more cars
+
+The rule again: what was won stays won. A new road may cost what the old ones cost, not more, and the old ones must not pay for it.
+
+### How three landscapes fit into the room of one
+
+| | |
+|---|---|
+| Trees | Every land plants its own models and pictures into the same fifteen places, written over those that were there. No land needs more room on the card than another |
+| Ground | Six layers for each land in the same texture array, read only where they can be seen |
+| Materials | Two for each land, made when somebody drives there for the first time |
+| Horizon | One picture at a time |
+| Things beside the road | The materials and pictures of the forest and the mountain. New shapes come in a file of their own per land, 90 to 260 kB |
+| Rubber on the pass, concrete up to the wall | In channels of a map that is read anyway |
+
+### What a review of the first version found
+
+Two reviewers (other runs of the same AI) read the code without knowing what I thought of it. What they found was measured again before anything was changed.
+
+| Found | Done |
+|---|---|
+| Leafy trees asked for 2.4 times as many leaf pixels as the forest: a third of every card was empty | Cards cut to the twig on them. Same number of triangles, a third fewer pixels |
+| Noise was read for paint, rubber and leaves where none of it can be | Asked first whether it counts: 39 % fewer small reads on the road of the pass, 31 % on the snow road. The old roads gain 1 to 1.6 reads as well |
+| Skies of lands one had left stayed on the card, 29 MB each | Let go of |
+| Shapes of trees and roads of the stage before stayed in main memory, because three.js remembers everything it has drawn | It is told when a thing is gone |
+| Pictures of houses and rocks were loaded where none stand, and trees of the forest where others grow | Each land fetches what it uses: 7 MB less on the way to a new land |
+| The shadows of the far forest came from the sun of the land before, after every change of land. Older than this round | They wait for the right sun |
+
+### What came out
+
+MEASURED
+
+The memory that stayed behind with every change of landscape is the largest single gain of this round, and it is an old one: `tests/visual/tour-lands.ts` drives forest, mountain, forest, mountain, forest and counts.
+
+| Main memory held by data, after | Before | Now |
+|---|---|---|
+| First forest | 172 MB | 177 MB |
+| Second time in the forest | 312 MB | 172 MB |
+| Third time in the forest | 446 MB | 172 MB |
+
+(Before with the mountain in between, now with the pass, because the old game has no pass.)
+

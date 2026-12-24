@@ -104,7 +104,7 @@ repacked by `tools/blender/trees.py`, `tools/blender/props.py`, `tools/blender/c
 | `weathered_planks`, `weathered_brown_planks`, `roof_slates_02`, `green_rough_planks`, `rough_pine_door`, `pine_bark` | Timber, shingles, shutters, doors, firewood |
 | `corrugated_iron`, `plastered_wall_04`, `rusty_metal_02` | Guard rails, lamps, lighting masts |
 | `fir_sapling_medium` | Branches of the larches; their twigs are drawn by `tools/assets/alps.py` |
-| `kloofendal_28d_misty_puresky`, `syferfontein_18d_clear_puresky`, `snow_field_puresky`, `qwantani_night_puresky`, `table_mountain_1_puresky`, `kloofendal_48d_partly_cloudy_puresky`, `rosendal_park_sunset_puresky` | Skies and lighting, by day and at night |
+| `kloofendal_28d_misty_puresky`, `syferfontein_18d_clear_puresky`, `snow_field_puresky`, `qwantani_night_puresky`, `table_mountain_1_puresky`, `kloofendal_48d_partly_cloudy_puresky`, `belfast_sunset_puresky` | Skies and lighting, by day and at night |
 | `roof_09`, `old_planks_02`, `red_brick_03`, `rough_wood`, `concrete_wall_006`, `metal_plate` | Houses, sheds, barriers, billboards and vehicles beside the closed road |
 | `concrete_layers_02`, `concrete`, `concrete_floor_worn_001` | Walls, ceiling and floor of the car park |
 | `metal_tool_chest`, `metal_toolbox`, `boombox`, `plastic_crate_03`, `spray_paint_bottles_02`, `cardboard_box_01`, `trashbag`, `covered_car`, `concrete_road_barrier_02`, `utility_box_01`, `power_box_01`, `korean_fire_extinguisher_01`, `security_camera_01`, `fire_alarm`, `barrel_03`, `metal_trash_can` | Things in the car park |

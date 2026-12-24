@@ -20,7 +20,7 @@ const ALPS_MODEL_TEXTURES = ['stone_wall', 'marble_cliff_02', 'rock_face_03', 'r
 const ALPS_MODELS = ['rock_face_01', 'rock_face_02', 'mountainside', 'namaqualand_cliff_02', 'coastal_cliff_02', 'namaqualand_boulder_03', 'namaqualand_boulder_04', 'namaqualand_boulder_06'];
 /** The Japanese pass and the Greek hills: see tools/assets/alps_ground.py. */
 export const LAND_TEXTURES = ['asphalt_04', 'concrete_wall_007', 'mossy_rock', 'forest_leaves_03', 'leafy_grass', 'brown_mud_leaves_01', 'dry_ground_rocks', 'gravelly_sand', 'rocky_trail', 'marble_cliff_01', 'rocks_ground_08'];
-const HDRIS = ['kloofendal_28d_misty_puresky', 'syferfontein_18d_clear_puresky', 'snow_field_puresky', 'qwantani_night_puresky', 'table_mountain_1_puresky', 'kloofendal_48d_partly_cloudy_puresky', 'rosendal_park_sunset_puresky'];
+const HDRIS = ['kloofendal_28d_misty_puresky', 'syferfontein_18d_clear_puresky', 'snow_field_puresky', 'qwantani_night_puresky', 'table_mountain_1_puresky', 'kloofendal_48d_partly_cloudy_puresky', 'belfast_sunset_puresky'];
 
 async function get(url: string, file: string): Promise<void> {
   if (existsSync(file)) return;

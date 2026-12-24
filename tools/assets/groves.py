@@ -41,7 +41,7 @@ def twig_sheet(kind, base, vary, seed):
             for pts, w in stems:
                 line(pts, w * 1.0, wood)
                 for i in range(2, len(pts) - 1):
-                    for _ in range(3):
+                    for _ in range(2):
                         x, y = pts[i]; a = r.uniform(-1, 1); L = N * r.uniform(.07, .19); fine = [(x + math.sin(a) * L * q, y - math.cos(a) * L * .35 * q + L * .85 * q ** 2) for q in np.linspace(0, 1, 9)]; line(fine, 6.5, tuple(int(v * r.uniform(.75, 1.2)) for v in wood))
                         for q in fine[3::2]: d.ellipse([q[0] - 5, q[1] - 9, q[0] + 5, q[1] + 9], fill=(150, 116, 92, 255))
         elif kind == 'needles':
@@ -199,9 +199,9 @@ GROVES = {
     # Oak and beech with maple between them, thick undergrowth. The conifers in their midst are the firs of the first forest
     'touge': dict(twigs={'spruce': ('beech', (142, 172, 92), .07), 'larch': ('maple', (168, 188, 92), .08)}, bark=(150, 136, 118), trees={
         'spruce': [B(first=.05, crown=(.50, .50), wide=3.5, thick=.011, arms=14, subs=5, card=.62, spread=(.55, 1.15), bush=True), B(first=.04, crown=(.48, .50), wide=3.7, thick=.010, arms=14, subs=5, card=.64, spread=(.35, 1.1), bush=True), B(first=.03, crown=(.50, .52), wide=2.7, thick=.010, arms=12, subs=4, card=.52, spread=(.4, 1.1), bush=True)],
-        'pine': [B(first=.30, crown=(.64, .37), wide=5.0), B(first=.18, crown=(.58, .43), wide=4.6), B(first=.25, crown=(.61, .40), wide=4.9)],
-        'tall': [B(first=.34, crown=(.66, .35), wide=4.4, lean=.05), B(first=.24, crown=(.60, .41), wide=4.7, lean=.03), B(first=.20, crown=(.58, .43), wide=3.9)],
-        'larch': [B(first=.26, crown=(.62, .39), wide=5.1, spread=(.15, .95), flat=.62), B(first=.20, crown=(.58, .42), wide=5.0, spread=(.10, .95), flat=.62), B(first=.16, crown=(.56, .44), wide=4.3, spread=(.10, .9), flat=.62)]}),
+        'pine': [B(first=.30, crown=(.64, .37), wide=5.0, open_=.32), B(first=.18, crown=(.58, .43), wide=4.6, open_=.32), B(first=.25, crown=(.61, .40), wide=4.9, open_=.32)],
+        'tall': [B(first=.34, crown=(.66, .35), wide=4.4, lean=.05, open_=.30), B(first=.24, crown=(.60, .41), wide=4.7, lean=.03, open_=.30), B(first=.20, crown=(.58, .43), wide=3.9, open_=.30)],
+        'larch': [B(first=.26, crown=(.62, .39), wide=5.1, spread=(.15, .95), flat=.62, open_=.28), B(first=.20, crown=(.58, .42), wide=5.0, spread=(.10, .95), flat=.62, open_=.28), B(first=.16, crown=(.56, .44), wide=4.3, spread=(.10, .9), flat=.62, open_=.28)]}),
     # Aleppo pines with clouds of long needles, grey olives, dense thorny scrub
     'hellas': dict(twigs={'spruce': ('oak', (138, 148, 100), .09), 'larch': ('needles', (158, 174, 98), .05)}, bark=(158, 134, 112), trees={
         'spruce': [B(first=.03, crown=(.46, .50), wide=4.6, thick=.010, arms=15, subs=5, card=.70, spread=(.25, 1.1), bush=True), B(first=.02, crown=(.44, .50), wide=4.4, thick=.010, arms=15, subs=5, card=.70, spread=(.15, 1.0), bush=True), B(first=.02, crown=(.46, .52), wide=3.4, thick=.010, arms=13, subs=4, card=.60, spread=(.2, 1.1), bush=True)],
@@ -210,7 +210,7 @@ GROVES = {
         'larch': [B(first=.34, crown=(.69, .32), wide=4.5, open_=.5, lean=.09, card=.70, arms=13, spread=(.10, 1.0)), B(first=.27, crown=(.64, .36), wide=4.6, open_=.5, lean=.12, card=.70, arms=13, spread=(.10, 1.0)), B(first=.22, crown=(.62, .38), wide=3.9, open_=.5, lean=.10, card=.64, arms=12, spread=(.10, 1.0))]}),
     # Birches without leaves; everything else is the first forest, under snow
     'midvinter': dict(twigs={'larch': ('birch', (0, 0, 0), 0)}, bark=(236, 232, 226), trees={
-        'larch': [B(first=.26, crown=(.62, .40), wide=3.0, thick=.0105, arms=22, subs=5, card=.70, droop=.22, spread=(.70, 1.25), up=.8, cards=.20), B(first=.22, crown=(.60, .42), wide=3.0, thick=.0110, arms=21, subs=5, card=.68, droop=.24, spread=(.65, 1.2), up=.8, cards=.20), B(first=.18, crown=(.58, .44), wide=2.4, thick=.0115, arms=18, subs=5, card=.58, droop=.22, spread=(.65, 1.2), up=.8, cards=.20)]}),
+        'larch': [B(first=.26, crown=(.62, .40), wide=3.0, thick=.0105, arms=22, subs=5, card=.70, droop=.22, spread=(.70, 1.25), up=.8, cards=.09), B(first=.22, crown=(.60, .42), wide=3.0, thick=.0110, arms=21, subs=5, card=.68, droop=.24, spread=(.65, 1.2), up=.8, cards=.09), B(first=.18, crown=(.58, .44), wide=2.4, thick=.0115, arms=18, subs=5, card=.58, droop=.22, spread=(.65, 1.2), up=.8, cards=.09)]}),
 }
 if __name__ == '__main__':
     g = sys.argv[1]; G = GROVES[g]; os.makedirs('.cache', exist_ok=True); twigs = {}
