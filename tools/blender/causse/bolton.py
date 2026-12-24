@@ -21,7 +21,7 @@ def barrel(y1, r=.2045, bed=.182, y0=-.096, n=60, lip=.0025):
     b = lathe([(r - .002, y1 - .001), (r - .0010, y1 - .005), (r - .0010, y1 - .005), (r - .0085, y1 - .0085), (r - .0135, y1 - .018), (bed + .004, y1 - .036), (bed, y1 - .056), (bed, -.050), (bed + .010, -.080), (r - .004, y0)], n, inward=True); e = tube([(math.cos(a) * (r - .0018), y1, math.sin(a) * (r - .0018)) for a in np.linspace(0, 2 * math.pi, n + 1)[:-1]], lip, 7, closed=True); return cat(b, e)
 def centre(y, r=.021, width=.030):
     """Centre cap with the emblem: (black disc, metal emblem and ring)."""
-    e = relief(emblem(width, .012), .0016, .0003); P = np.stack([e.P[..., 0], e.P[..., 2] + y, -e.P[..., 1]], -1); N = np.stack([e.N[..., 0], e.N[..., 2], -e.N[..., 1]], -1)     # x right, z up seen from outside
+    e = relief(emblem(width, .012), .0016, .0003); P = np.stack([-e.P[..., 0], e.P[..., 2] + y, e.P[..., 1]], -1); N = np.stack([-e.N[..., 0], e.N[..., 2], e.N[..., 1]], -1)     # upright on a standing car, seen from outside
     return lathe([(0, y), (r - .001, y), (r, y - .001), (r, y - .001), (r + .001, y - .014)], 28), cat(fix(Soup(P, N, e.U)), lathe([(r - .0006, y - .0006), (r + .0008, y + .0010), (r + .0022, y - .0004), (r + .0026, y - .012)], 32))
 def nuts(n, pcd, y, first=0, r=.0088): return ring(cat(lathe([(0, y + .0150), (r * .55, y + .0150), (r * .62, y + .0135), (r * .62, y + .0105), (r * .62, y + .0105), (r * .90, y + .0100), (r, y + .0080), (r, y)], 6), lathe([(r, y + .0032), (r * 1.4, y + .0026), (r * 1.5, y - .001)], 14)).move(pcd, 0, 0), n, 'y', first)
 
