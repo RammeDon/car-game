@@ -62,12 +62,12 @@ class System:
     def free(s, soup):
         """Cut away what of the lower bodywork lies in the way of the silencer, with a small fold upwards."""
         if not s.can: return soup
-        a, b, (ry, rz) = np.array(s.can[0]), np.array(s.can[1]), s.can[2]; t = (b - a)[:2] / np.linalg.norm((b - a)[:2]); L = np.linalg.norm((b - a)[:2]); w = ry + .014; box_ = lambda p, g=0.: np.maximum(np.abs((p[:, :2] - a[:2]) @ [-t[1], t[0]]) - w, np.maximum(-.016 - (p[:, :2] - a[:2]) @ t, (p[:, :2] - a[:2]) @ t - L - .03)) - g
-        P = soup.P.reshape(-1, 3); m = (box_(P).reshape(-1, 3) < .02).any(1) & (soup.P[..., 2].min(1) < a[2]) & (soup.P[..., 0].max(1) < b[0] + .1); q, far = Soup(soup.P[m], soup.N[m], soup.U[m]), Soup(soup.P[~m], soup.N[~m], soup.U[~m])
+        a, b, (ry, rz) = np.array(s.can[0]), np.array(s.can[1]), s.can[2]; t = (b - a)[:2] / np.linalg.norm((b - a)[:2]); L = np.linalg.norm((b - a)[:2]); w = ry + .020; box_ = lambda p, g=0.: np.maximum(np.abs((p[:, :2] - a[:2]) @ [-t[1], t[0]]) - w, np.maximum(-.024 - (p[:, :2] - a[:2]) @ t, (p[:, :2] - a[:2]) @ t - L - .03)) - g
+        P = soup.P.reshape(-1, 3); m = (box_(P).reshape(-1, 3) < .02).any(1) & (soup.P[..., 2].min(1) < a[2] + rz * .5) & (soup.P[..., 0].max(1) < b[0] + .1); q, far = Soup(soup.P[m], soup.N[m], soup.U[m]), Soup(soup.P[~m], soup.N[~m], soup.U[~m])
         if not len(q): return soup
-        up, low = q.split(lambda p, u: a[2] - .004 - p[:, 2]); n = np.array([-t[1], t[0]]); lim = [((-n, w), 1), ((n, w), 1), ((-t, .016), 1), ((t, L + .03), 1)]; keep = []   # four straight cuts, one after the other, are exact on large triangles
+        top = a[2] + rz * .5; up, low = q.split(lambda p, u: top - p[:, 2]); n = np.array([-t[1], t[0]]); lim = [((-n, w), 1), ((n, w), 1), ((-t, .024), 1), ((t, L + .03), 1)]; keep = []   # four straight cuts, one after the other, are exact on large triangles
         for (d, r), _ in lim: low, out = low.split(lambda p, u: (p[:, :2] - a[:2]) @ d - r); keep.append(out)
-        rest = cat(up, *keep); P, N, U = rest.edges(); on = (np.abs(box_(P[:, 0])) < 1e-4) & (np.abs(box_(P[:, 1])) < 1e-4) & (P[:, 0, 2] < a[2]) & (P[:, 1, 2] < a[2]); return cat(far, rest, wall((P[on], N[on], U[on]), vec=(0, 0, .016)) if on.any() else None)
+        rest = cat(up, *keep); P, N, U = rest.edges(); on = (np.abs(box_(P[:, 0])) < 1e-4) & (np.abs(box_(P[:, 1])) < 1e-4) & (P[:, 0, 2] < top) & (P[:, 1, 2] < top); return cat(far, rest, wall((P[on], N[on], U[on]), vec=(0, 0, .016)) if on.any() else None)
     def centre(s, x):
         """Nearest point on the line between the two tips."""
         a, b = s.tips[0], s.tips[-1]; d = (b - a) * [0, 1, 1]; t = np.clip(((x - a) @ d) / (d @ d + 1e-12), 0, 1) if len(s.tips) > 1 else 0 * x[..., 0]; return a * [0, 1, 1] + x * [1, 0, 0] + t[..., None] * d
@@ -130,7 +130,7 @@ class System:
                 for j, f in enumerate(m): q, v = at(f); R = turnto(v); rr = s.run_r + .0165 + .0022 * (j % 3 == 0); c, k = np.cos(th), np.sin(th); e2 = np.sign(c) * np.abs(c) ** .62 * rr * 1.18, np.where(k > 0, np.abs(k) ** .72, k) * rr; G.append(q + e2[0][:, None] * R[:, 1] + e2[1][:, None] * R[:, 2])
                 g = grid(np.array(G)); mid = np.array([at(f)[0] for f in m])[:, None].repeat(10, 1); mm = grid(mid); g = fix(crinkle(Soup(g.P, g.N * np.sign(((mm.P - g.P) * g.N).sum(-1).mean()), g.U), .5, 5, .020)); alu.append(g)
         if s.can: # flat shield above the silencer
-            ry, rz = s.can[2]; gx, gy = np.meshgrid(np.linspace(-.02, L + .02, 9), np.linspace(-1.12, 1.12, 11), indexing='ij'); G = np.stack([gx, gy * ry, rz + .016 - .030 * np.abs(gy) ** 4], -1); g = grid(G); g = place(Soup(g.P, g.N, g.U), a, d); g = Soup(g.P, g.N * np.sign(-g.N[..., 2:]), g.U); alu.append(fix(crinkle(g, .5, 9, .022)))
+            ry, rz = s.can[2]; gx, gy = np.meshgrid(np.linspace(.022, L + .02, 9), np.linspace(-1.05, 1.05, 11), indexing='ij'); G = np.stack([gx, gy * ry, rz + .016 - .030 * np.abs(gy) ** 4], -1); g = grid(G); g = place(Soup(g.P, g.N, g.U), a, d); g = Soup(g.P, g.N * np.sign(-g.N[..., 2:]), g.U); alu.append(fix(crinkle(g, .5, 9, .022)))
         for q0, top in s.hang: # steel pin on the pipe, rubber ring, bracket on the body
             q0 = np.array(q0, float); h = top - q0[2]; mid = q0 + [0, 0, h * .52]; steel += [tube(curve([q0, q0 + [0, 0, h * .20], mid + [-.004, 0, -.013], mid + [.022, 0, -.013]], 9), .0045, 6), tube([mid + [.022, 0, .013], mid + [-.010, 0, .013], [q0[0] - .010, q0[1], top]], .0045, 6)]
             a = np.linspace(0, 2 * math.pi, 17)[:-1]; ov = np.stack([0 * a + .006, np.cos(a) * .0145, np.sin(a) * .0215], 1); rub.append(tube(ov, .0085, 7, closed=True).move(*mid))

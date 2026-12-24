@@ -1,12 +1,16 @@
 """Driver and co-driver for all cars: helmets with peak, visor, padding, intercom and a head inside, neck supports with their tethers,
-sewn overalls (crew_cloth.npz, made by crew_cloth.py), belts that lie on them, gloves, boots, pace notes. A car needs two steps:
+sewn overalls (crew_cloth.npz, made by crew_cloth.py), belts that lie on them, gloves, boots, pace notes. Two steps for a car:
 
-    import crew
-    crew.build(add, seat=.37, move=(DX, 0, DZ), atlas=ATLAS)                   # in the interior script; seat = middle of the seats left and right
-    crew.paint(im, alpha, ATLAS, dict(number='17', driver=..., codriver=...))  # in the livery script
+    import carlib, crew, crewstyle
+    crew.build(carlib.add, seat=.37, move=(DX, 0, DZ), atlas=crewstyle.ATLAS['17'], shell=shell)   # interior script
+    crew.paint(im, crewstyle.ATLAS['17'], **crewstyle.CREW['17'])                                  # livery script, on the finished RGBA picture
 
-ATLAS = {'L': (x, y, w, h), 'R': ..., 'tagL': (x, y, w, h), 'tagR': ...} are free places in the livery in pixels, about 1080 x 380 for a
-helmet and 400 x 130 for the badges on the overalls. Seat axes: X forward, Y left from the middle of the seat, Z up, as in number 17."""
+seat: middle of the seats, left and right of the car. move: how far the seats stand from where number 17 has them. shell: the driver's seat
+shell (car_interior.seat) at its place in the car; the overalls are pressed into it. atlas: free places in the livery in pixels, x, y, w, h:
+{'L': driver's helmet, 'R': co-driver's helmet, both about 1080 x 380, 'tagL', 'tagR': badges 440 x 90, 'page': pace notes 250 x 170}.
+The driver's arms are not in here, the game moves them (car_interior.arms). Everything of a head ends in L or R and starts with helmet,
+visor or head. Alpha in the painted places: 255 lacquer, 64 dull (cloth, skin, paper).
+Seat axes: X forward, Y left from the middle of the seat, Z up from the road, as in number 17."""
 import math, os
 import numpy as np
 from scipy.interpolate import CubicSpline
