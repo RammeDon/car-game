@@ -458,6 +458,64 @@ def menu(w, h):
 def kiosk_sign(w, h):
     t = plain(w, h, 'e0c66a', .4, 465, .05); t.paint(hexa('8f1f18'), Pen(w, h).box(0, 0, w, h).box(5, 5, w - 5, h - 5, 4, 0).get()); t.paint(hexa('8f1f18'), Pen(w, h).text(w * .58, h * .40, 'GRILL', 46).get()); t.paint(hexa('2a2623'), Pen(w, h).text(w * .58, h * .76, 'KORV · KAFFE · VÅFFLOR', 15).get()); t.paint(hexa('b9813a'), Pen(w, h).box(12, 38, 60, 56, 9).get()); t.paint(hexa('8a3a1e'), Pen(w, h).box(8, 34, 64, 48, 7).get()); return t.paint(hexa('d9a52a'), Pen(w, h).line([(14, 41), (22, 37), (30, 43), (38, 37), (46, 43), (58, 38)], 2.4).get())
 
+# ---- Rally ----
+@region('cloth', 224, 120, 3.0, 1.6)
+def cloth(w, h):
+    """Coated polyester, tinted per copy: folds from the bag it lives in, hems, a little dirt."""
+    t = plain(w, h, 'e9e9e6', .62, 501, .04, .02); p = (noise(h, w, 46, 502, 1, 1.9) - .5) * 26 + (noise(h, w, 18, 503, 2.0, 1.7) - .5) * 8; x, y = np.meshgrid(np.arange(w), np.arange(h)); p += 3.0 * np.exp(-(((x % (w / 4)) - w / 8) / 1.6) ** 2) + 2.4 * np.exp(-(((y % (h / 2)) - h / 4) / 1.6) ** 2); t.bump(p, 75); t.shade(1 + (p - gaussian_filter(p, 6)) * .012); return t.paint(DUST, .05 + .20 * step(.55, 1, noise(h, w, 70, 504)), .75)
+def strokes(w, h, n, seed, along, spread, long, colours, base='6d5528', wide=1.0):
+    """Straw: thousands of stalks over each other."""
+    t = plain(w, h, base, .95, seed, .2); r = np.random.default_rng(seed + 1); H = np.zeros((h, w), 'f')
+    for k, c in enumerate(colours):
+        p = Pen(w, h, 3)
+        for _ in range(n): x, y, a, l = r.uniform(-long / 2, w + long / 2), r.uniform(0, h), r.normal(along, spread), r.uniform(.3, 1) * long; p.line([(x, y), (x + math.cos(a) * l, y - math.sin(a) * l)], wide * r.uniform(.6, 1.3), int(r.uniform(120, 255)))
+        m = p.get(); t.paint(hexa(c), m); H = np.maximum(H * (1 - m * .5), m * (k + 1))
+    return t.bump(H * 2.2, 220)
+STRAW = ('8a6c36', 'a78546', 'c3a25e', 'd8bb7c')
+@region('bale_side', 240, 96, 4.0, 1.25)
+def bale_side(w, h):
+    """The round side of a bale under white net."""
+    t = strokes(w, h, 420, 511, 0, .25, 26, STRAW); x, y = np.meshgrid(np.arange(w), np.arange(h)); net = ((x + y * .5) % 7 < 1.0) | ((x - y * .5) % 7 < 1.0); t.paint(hexa('cfccc0'), net * (.45 + .3 * noise(h, w, 30, 515)), .7); e = np.minimum(y, h - 1 - y) / h; return t.shade(.82 + .18 * step(0, .10, e))
+@region('bale_end', 112, 112, 1.25, 1.25)
+def bale_end(w, h):
+    """The end of a bale: straw wound in a spiral."""
+    t = strokes(w, h, 700, 521, .6, 1.6, 12, STRAW); x, y = np.meshgrid(np.arange(w) - w / 2, np.arange(h) - h / 2); d = np.hypot(x, y); a = np.arctan2(y, x); k = .5 + .5 * np.sin((d / 4.6 - a / TAU) * TAU + 2 * (noise(h, w, 30, 524) - .5)); t.shade(.62 + .45 * k); return t.bump(9 * k, 90)
+@region('straw_block', 120, 60, .90, .42)
+def straw_block(w, h): t = strokes(w, h, 380, 531, 0, .35, 16, STRAW); x = np.arange(w); return t.shade(.86 + .16 * np.sin(x / w * TAU * 7 + 2 * noise(h, w, 30, 534)))
+@region('ext_label', 48, 72, .13, .20)
+def ext_label(w, h):
+    t = plain(w, h, 'c9c6bb', .4, 541, .04); t.paint(hexa('a81c16'), Pen(w, h).box(0, 0, w, 14).get()); t.paint(hexa('e9e7e0'), Pen(w, h).text(w / 2, 7, 'PULVER 6 kg', 8.5).get()); p = Pen(w, h)
+    for i in range(3): p.disc(9 + i * 15, 26, 4.5); 
+    lines(p, 5, w - 5, 38, 4, 8, 542, .8); return t.paint(hexa('25272a'), p.get()).paint(hexa('a81c16'), Pen(w, h).text(9, 26, 'A', 6).text(24, 26, 'B', 6).text(39, 26, 'C', 6).get())
+@region('timecard', 56, 76, .21, .29)
+def timecard(w, h):
+    t = sheet_of(w, h, 551, 'dedccf'); t.paint(hexa('c23a22'), Pen(w, h).box(0, 0, w, 10).get()); p = Pen(w, h).text(w / 2, 5, 'TIDKORT', 8)
+    for i in range(6): p.line([(4, 18 + i * 9.5), (w - 4, 18 + i * 9.5)], .7)
+    for x in (4, 26, 40, w - 4): p.line([(x, 18), (x, 65.5)], .7)
+    for i in range(4): p.text(33, 23 + i * 9.5, f'{9 + i}.{(17 * i + 4) % 60:02d}', 7, '500-normal')
+    return t.paint(hexa('24314e'), p.get())
+@region('laptop', 88, 58, .34, .23)
+def laptop(w, h):
+    t = plain(w, h, '2a2c2f', .5, 555, .05); p = Pen(w, h)
+    for j in range(5): [p.box(7 + i * 6.2, 6 + j * 6, 12 + i * 6.2, 11 + j * 6, .6) for i in range(12)]
+    p.box(32, 40, 56, 54, 1); return t.paint(hexa('111214'), p.get(), .6)
+@region('listing', 88, 56, .34, .21)
+def listing(w, h):
+    """What the timing program shows."""
+    t = plain(w, h, '10161c', .15, 557, .02, .0); p, q = Pen(w, h), Pen(w, h); p.text(5, 6, 'SS 4  FINISH', 7, '800-normal', 'lm')
+    for i in range(7): y = 15 + i * 6; p.text(5, y, f'{i + 1}', 5.5, '500-normal', 'lm').text(14, y, ('Alm', 'Berg', 'Dahl', 'Eker', 'Falk', 'Gran', 'Hav')[i], 5.5, '500-normal', 'lm'); (q if i == 0 else p).text(w - 6, y, f'4.{(12 + i * 7) % 60:02d}.{i * 3 % 10}', 5.5, '500-normal', 'rm')
+    return t.paint(hexa('b9c4cc'), p.get()).paint(hexa('4fc36a'), q.get())
+@region('gen_panel', 88, 60, .66, .45)
+def gen_panel(w, h):
+    """The control panel of a generator: meter, switches, sockets."""
+    t = plain(w, h, '3a3d40', .5, 561, .06); p = Pen(w, h).disc(16, 17, 9).get(); t.paint(hexa('d5d3ca'), p, .3); t.paint(SOOT, Pen(w, h).line([(16, 21), (22, 12)], 1.2).get()); b = Pen(w, h)
+    for i in range(3): b.box(34 + i * 17, 32, 47 + i * 17, 46, 2)
+    t.paint(hexa('1f4f8f'), b.get(), .5); t.paint(hexa('0e1011'), Pen(w, h).disc(40, 39, 4).disc(57, 39, 4).disc(74, 39, 4).get()); t.paint(hexa('b8241a'), Pen(w, h).disc(40, 14, 4.5).get(), .4); t.paint(hexa('3f8f45'), Pen(w, h).disc(54, 14, 4.5).get(), .4); return t.paint(hexa('c9c7bd'), Pen(w, h).box(8, 34, 26, 52, 1).get()).paint(hexa('d9a512'), Pen(w, h).poly([(72, 8), (80, 20), (64, 20)]).get())
+@region('crate_side', 88, 48, .60, .33)
+def crate_side(w, h):
+    """A stacking crate: ribs, a grip."""
+    t = plain(w, h, '8f979c', .55, 565, .08); x, y = np.meshgrid(np.arange(w), np.arange(h)); k = ((x % 11 < 1.6) | (y < 4) | (y > h - 4) | (np.abs(y - h * .55) < 1.2)).astype('f'); g = Pen(w, h).box(w * .34, 9, w * .66, 17, 3).get(); t.shade(.80 + .22 * k); t.bump(5 * k * (1 - g), 146); t.paint(hexa('14161a'), g, .8); return dirt(t, 0, 566, 146, .12, .12)
+
 def table():
     """Where each region lies, in pixels: strips from the top, cells below, tallest first."""
     at, y = {}, 0
