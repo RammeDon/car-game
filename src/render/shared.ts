@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { cameraPosition, cameraViewMatrix, Fn, floor, float, fract, ivec2, mat4, mix, mrt, normalize, normalWorld, positionWorld, renderGroup, screenCoordinate, smoothstep, texture, textureLoad, uniform, specularColor, specularColorBlended, specularF90, vec2, vec3, vec4 } from './tsl.ts';
+import { cameraPosition, cameraViewMatrix, diffuseColor, diffuseContribution, Fn, floor, float, fract, If, ivec2, mat4, metalness, mix, mrt, normalize, normalView, normalWorld, positionViewDirection, positionWorld, renderGroup, roughness, screenCoordinate, smoothstep, texture, textureLoad, uniform, specularColor, specularColorBlended, specularF90, vec2, vec3, vec4 } from './tsl.ts';
 import { WORLD } from '../game/layout.ts';
 import { MAP_N, type SkyInfo, type World } from './assets.ts';
 
@@ -23,14 +23,38 @@ export const U = {
 /** The light the whole sky throws on a matt surface, by the way the surface faces: nine colours (spherical harmonics) say it as well as a blurred picture of the sky. */
 const SKY = Array.from({ length: 9 }, () => common(new THREE.Vector3()));
 export function skyLight(n: N): N { const x = n.x, y = n.y, z = n.z; return SKY[0].add(SKY[1].mul(y)).add(SKY[2].mul(z)).add(SKY[3].mul(x)).add(SKY[4].mul(x.mul(y))).add(SKY[5].mul(y.mul(z))).add(SKY[6].mul(z.mul(z).mul(3).sub(1))).add(SKY[7].mul(x.mul(z))).add(SKY[8].mul(x.mul(x).sub(y.mul(y)))).max(0); }
-class SkyLight extends THREE.LightingNode { override setup(b: N): undefined { const e = skyLight(normalWorld).toVar(); b.context.irradiance.addAssign(e); b.context.radiance.addAssign(e.mul(1 / Math.PI)); return undefined; } }
+class SkyLight extends THREE.LightingNode { override setup(b: N): undefined { const e = skyLight(normalWorld).toVar(); b.context.irradiance.addAssign(e); return undefined; } }
+/** Light that bounces about in a hollow: dark corners of pale things are less dark. As in three.js. */
+const bounced = (open: N, c: N): N => open.mul(c.mul(2.0404).sub(0.3324)).add(c.mul(-4.7951).add(0.6417)).mul(open).add(c.mul(2.7552).add(0.6903)).mul(open).max(open);
+/**
+ * How a matt surface throws light back. The usual model of three.js with everything left out that only polished things need: the table of a second and third
+ * bounce between scratches, and shares of light that are below one step of the screen here. Needles, grass, earth and bark fill most of the picture.
+ */
+class Matt extends (THREE as unknown as { LightingModel: new () => { start(b: N): void } }).LightingModel {
+  private nv!: N; private back!: N; private f0!: N; private f90!: N;
+  constructor(private shine: N) { super(); }
+  override start(b: N): void {
+    this.nv = normalView.dot(positionViewDirection).clamp().toVar(); this.f90 = float(this.shine).toVar(); this.f0 = this.f90.mul(0.04);
+    // Share of the sky's light that is mirrored, all directions together (Karis, "Physically based shading on mobile")
+    const a = roughness.oneMinus().toVar(), k = a.mul(a).min(this.nv.mul(-9.28).exp2()).mul(a).add(roughness.mul(-0.0275).add(0.0425)).toVar(); this.back = this.f0.mul(k.mul(-1.04).add(roughness.mul(-0.572).add(1.04))).add(this.f90.mul(k.mul(1.04).add(roughness.mul(0.022).sub(0.04)))).max(0).toVar(); super.start(b);
+  }
+  direct({ lightDirection: L, lightColor, reflectedLight }: N): void {
+    const nl = normalView.dot(L).clamp().toVar(), e = nl.mul(lightColor).toVar(), H = normalize(L.add(positionViewDirection)).toVar(), nh = normalView.dot(H).clamp().toVar(), vh = positionViewDirection.dot(H).clamp().toVar(), fr = vh.mul(-5.55473).sub(6.98316).mul(vh).exp2().toVar(), F = this.f0.mul(fr.oneMinus()).add(this.f90.mul(fr)).toVar(), a = roughness.mul(roughness).toVar(), a2 = a.mul(a).toVar(), nv = this.nv;
+    const V = float(0.5).div(nl.mul(a2.add(a2.oneMinus().mul(nv.mul(nv))).sqrt()).add(nv.mul(a2.add(a2.oneMinus().mul(nl.mul(nl))).sqrt())).max(1e-6)), d = nh.mul(nh).mul(a2.sub(1)).add(1).toVar(), D = a2.div(d.mul(d)).mul(1 / Math.PI);
+    reflectedLight.directDiffuse.addAssign(e.mul(diffuseContribution).mul(F.oneMinus()).mul(1 / Math.PI)); reflectedLight.directSpecular.addAssign(e.mul(F.mul(V).mul(D)));
+  }
+  indirect(b: N): void { const { ambientOcclusion: ao, irradiance, reflectedLight } = b.context; reflectedLight.indirectDiffuse.addAssign(irradiance.mul(bounced(ao, diffuseContribution)).mul(diffuseContribution).mul(this.back.oneMinus()).mul(1 / Math.PI)); reflectedLight.indirectSpecular.addAssign(irradiance.mul(this.back).mul(ao).mul(1 / Math.PI)); }
+}
 /**
  * Standard material whose surface shine can be turned down. Needles, grass and gravel shade their own highlights; at full strength a low sun in front
  * of the lens turns them all white. Unless it is `glossy`, it takes the light of the sky from nine numbers instead of several lookups per pixel.
  */
 export class RoughMaterial extends THREE.MeshStandardNodeMaterial {
-  shine: N = 0.2; glossy = false;
+  shine: N = 0.2; glossy = false; /** Fine and busy, like needles: its shadows make do with fewer samples. */ leafy = false;
   setupSpecular(): void { const s = float(this.shine).toVar(), f = vec3(0.04).mul(s); specularColor.assign(f); specularColorBlended.assign(f); specularF90.assign(s); }
+  setupLightingModel(): N { return this.glossy ? (super.setupLightingModel as () => N)() : new Matt(this.shine); }
+  /** Without the extra roughness three.js gives to edges of polished things. */
+  setupVariants(b: N): void { if (this.glossy) { (super.setupVariants as (b: N) => void)(b); return; } metalness.assign(float(0)); roughness.assign(float(this.roughnessNode ?? 1).max(0.045)); diffuseContribution.assign(diffuseColor.xyz); }
   setupEnvironment(b: N): N { return this.glossy ? (super.setupEnvironment as (b: N) => N)(b) : new SkyLight(); }
 }
 

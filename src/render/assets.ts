@@ -6,6 +6,7 @@ import { WORLD } from '../game/layout.ts';
 import type { StageData } from '../game/layout.ts';
 import type { Scatter } from '../game/scatter.ts';
 import type { Land } from './lands.ts';
+import { Press } from './press.ts';
 
 export const BASE = `${import.meta.env.BASE_URL}assets/`;
 export const MAP_N = 4096;
@@ -60,10 +61,20 @@ export async function loadWorld(world: World, progress: Progress, file = 'stage.
   room(world.skyTex, () => new Uint8Array(WORLD * WORLD / 4)).set(scatter.sky); world.stage = stage; world.scatter = scatter; world.strip = strip; for (const t of [world.heightTex, world.normalTex, world.surfTex, world.skyTex]) t.needsUpdate = true; return world;
 }
 
+/** Packs a picture right after it came onto the graphics card, where the card can do that. See press.ts. */
+let packer: ((t: THREE.Texture) => Promise<void>) | null = null;
+/** From now on pictures are packed on the graphics card of this renderer, if it can. */
+export function packOn(r: THREE.WebGPURenderer | null): Press | null {
+  const B = r?.backend as unknown as { device: unknown; get(t: THREE.Texture): Record<string, unknown> & { texture?: { destroy(): void } } } | undefined; if (!r || !B?.device || !Press.fits(B.device)) { packer = null; return null; } const press = new Press(B.device);
+  packer = async t => { r.initTexture(t); const d = B.get(t), old = d.texture; if (!old || !Press.can(old)) return; const now = await press.pack(old); if (d.texture !== old) { now.destroy(); return; } d.texture = now; for (const k of Object.keys(d)) if (k.startsWith('view-')) delete d[k]; old.destroy(); t.userData.packed = true; }; return press;
+}
+
 const imageLoader = new THREE.ImageBitmapLoader(); imageLoader.setOptions({ imageOrientation: 'none', premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
-export async function tex(url: string, srgb: boolean, repeat = true): Promise<THREE.Texture> {
+/** `image`: `once` lets go of the unpacked picture as soon as the graphics card has it, all of them together would be half a gigabyte; `keep` holds on to it for whoever reads it later; `raw` neither lets go nor packs. */
+export async function tex(url: string, srgb: boolean, repeat = true, image: 'once' | 'keep' | 'raw' = 'once'): Promise<THREE.Texture> {
   const im = await imageLoader.loadAsync(BASE + url), t = new THREE.Texture(im); t.name = url; t.flipY = false; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
-  t.wrapS = t.wrapT = repeat ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping; t.anisotropy = 8; t.needsUpdate = true; return t;
+  t.wrapS = t.wrapT = repeat ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping; t.anisotropy = 8; t.needsUpdate = true;
+  if (image === 'once') t.onUpdate = () => { t.image = { width: im.width, height: im.height } as never; im.close(); }; if (image !== 'raw') await packer?.(t); return t;
 }
 async function pixels(url: string, size: number): Promise<Uint8ClampedArray> {
   const b = await createImageBitmap(await (await fetch(BASE + url)).blob(), { colorSpaceConversion: 'none' }), c = new OffscreenCanvas(size, size), g = c.getContext('2d', { willReadFrequently: true })!; g.drawImage(b, 0, 0, size, size); b.close(); return g.getImageData(0, 0, size, size).data;
@@ -79,9 +90,9 @@ export async function loadGround(size: number, progress: Progress, layers: strin
     for (let i = 0; i < c.length; i += 4) { A[o + i] = c[i]; A[o + i + 1] = c[i + 1]; A[o + i + 2] = c[i + 2]; A[o + i + 3] = h[i]; B[o + i] = m[i]; B[o + i + 1] = m[i + 1]; B[o + i + 2] = m[i + 2]; B[o + i + 3] = h[i + 1]; }
     progress('ground', ++done / n);
   }));
-  if (into) { into.a.needsUpdate = into.b.needsUpdate = true; return into; }
+  if (into) { if (into.a.userData.packed) into.a.dispose(); /* nothing can be written into a packed one: a new one takes its place */ into.a.needsUpdate = into.b.needsUpdate = true; await packer?.(into.a); return into; }
   const mk = (d: Uint8Array, srgb: boolean, name: string) => { const t = new THREE.DataArrayTexture(d as never, size, size, n); t.name = name; t.format = THREE.RGBAFormat; t.type = THREE.UnsignedByteType; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; return once(t); };
-  return { a: mk(A, true, 'ground-a'), b: mk(B, false, 'ground-b') };
+  const a = mk(A, true, 'ground-a'); await packer?.(a); return { a, /* relief, roughness and shade have nothing to do with each other and would lose too much */ b: mk(B, false, 'ground-b') };
 }
 
 /** Tiling noise: four independent octave mixes. */
@@ -101,6 +112,12 @@ export function noiseTexture(size = 256): THREE.DataTexture {
 export const loadGLB = async (url: string): Promise<Map<string, THREE.Mesh>> => {
   const g = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(BASE + url), m = new Map<string, THREE.Mesh>(); g.scene.traverse(o => { if ((o as THREE.Mesh).isMesh) m.set(o.name, o as THREE.Mesh); }); return m;
 };
+
+/** Simpler versions of trees and plants: lists of triangles over the points of their models, by name and level. See tools/assets/levels.ts. */
+export async function loadLevels(): Promise<(name: string, level: string) => Uint32Array> {
+  const [r] = await Promise.all([fetch(BASE + 'trees/levels.bin'), MeshoptDecoder.ready]); if (!r.ok) throw new Error(`levels.bin: ${r.status}`); const b = await r.arrayBuffer(), n = new DataView(b).getUint32(0, true), list = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))) as { name: string; level: string; n: number; size: number }[], all = new Map<string, Uint32Array>(); let at = 4 + n;
+  for (const q of list) { const a = new Uint32Array(q.n); MeshoptDecoder.decodeIndexBuffer(new Uint8Array(a.buffer), q.n, 4, new Uint8Array(b, at, q.size)); all.set(`${q.name}|${q.level}`, a); at += q.size; } return (name, level) => { const a = all.get(`${name}|${level}`); if (!a) throw new Error(`levels.bin has no ${level} of ${name}`); return a; };
+}
 
 export interface SkyInfo { texture: THREE.DataTexture; sun: THREE.Vector3; sunColor: THREE.Color; haze: THREE.Color; glow: THREE.Color; zenith: THREE.Color; /** Light on a matt surface, see `skyLight`. */ matt: THREE.Vector3[] }
 /** Loads the sky, measures the sun and haze, and swaps the mirrored lower half for ground light. */

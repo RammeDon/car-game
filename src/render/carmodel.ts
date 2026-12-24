@@ -7,6 +7,8 @@ import type { CarSet } from './carstore.ts';
 import { U } from './shared.ts';
 import { LAYER_CAR } from './sky.ts';
 
+/** How far a surface has moved in the simpler versions, in metres. */
+const OFF = [0.0016, 0.007];
 const X = new THREE.Vector3(1, 0, 0), Z = new THREE.Vector3(0, 0, 1), ONE = new THREE.Vector3(1, 1, 1), V = () => new THREE.Vector3(), M = () => new THREE.Matrix4();
 
 /** What moves on a car, for the player's and for the ghost: one matrix each, in the space of the body. */
@@ -35,13 +37,20 @@ export class CarModel {
   get shape(): CarShape { return this.set!.shape; } get id(): string { return this.set?.id ?? ''; }
   /** Centres of the rear lamps, in the space of `body`. */ get tailLamps(): THREE.Vector3[] { return this.set!.pack.lamps.map(l => new THREE.Vector3(...l)); }
   /** Brings the points of the next car onto the graphics card, one part per picture, while the present one is still shown. */
-  async ready(s: CarSet, next: () => Promise<void>): Promise<void> { const o = this.spare; for (const k of ['glass', 'both', 'front', 'shadow'] as const) { /* the smallest list first: with it come the points, which all of them share */ s[k].setDrawRange(0, 0); o.geometry = s[k]; o.visible = true; await next(); await next(); s[k].setDrawRange(0, Infinity); } o.visible = false; o.geometry = this.none; }
+  async ready(s: CarSet, next: () => Promise<void>): Promise<void> { const o = this.spare; for (const g of [s.glass, s.both, s.front, s.shadow, ...s.levels.slice(1).flat()]) { /* the smallest list first: with it come the points, which all of them share */ g.setDrawRange(0, 0); o.geometry = g; o.visible = true; await next(); await next(); g.setDrawRange(0, Infinity); } o.visible = false; o.geometry = this.none; }
   /** Another model from now on. The one before goes back to the store by its owner. */
   put(s: CarSet, p: VehicleParams): void {
-    this.set = s; for (const k of ['front', 'both', 'glass', 'shadow'] as const) this.meshes[k].geometry = s[k]; this.values.wear(s.pack, s.shape, s.livery); this.fresh = true; this.root.visible = true; this.fit(p); this.bones.hide(BONE.body, false); this.bones.hide(BONE.head, this.inside);
+    this.set = s; for (const k of ['front', 'both', 'glass', 'shadow'] as const) this.meshes[k].geometry = s[k]; this.level = 0; this.values.wear(s.pack, s.shape, s.livery); this.fresh = true; this.root.visible = true; this.fit(p); this.bones.hide(BONE.body, false); this.bones.hide(BONE.head, this.inside);
   }
   /** Car origin: on the ground, midway between the axles. The physics origin is the centre of gravity. A setup may lift or lower the body. */
   fit(p: VehicleParams): void { this.body.position.set(0, (p.ride ?? 0) - p.cgHeight, p.wheelbase * (1 - p.frontWeight) - p.wheelbase / 2); }
+  /** Which of the three versions is shown: 0 all of it. */ level = 0;
+  /** The simplest version that cannot be told from the full one: what tools/car/lod.ts moved must stay below 0.6 of a pixel. `pixels`: how many a metre has at one metre from the lens. */
+  detail(eye: THREE.Vector3, pixels: number): void {
+    const p = this.s.copy(eye).applyMatrix4(U.carInv.value), S = this.shape, d = Math.hypot(Math.max(0, Math.abs(p.x) - S.width / 2), Math.max(0, p.y - S.height, -p.y), Math.max(0, Math.abs(p.z) - S.length / 2)), off = (l: number) => OFF[l] * pixels / Math.max(0.05, d) * (this.level > l ? 0.9 : 1); /* a little slower back than forth, so that it does not flutter */
+    this.use(this.inside ? 0 : off(1) < 0.6 ? 2 : off(0) < 0.6 ? 1 : 0);
+  }
+  use(level: number): void { if (level === this.level || !this.set) return; this.level = level; [this.meshes.front.geometry, this.meshes.both.geometry] = this.set.levels[level]; }
   setView(inside: boolean): void { if (inside !== this.inside) { this.inside = inside; this.bones.hide(BONE.head, inside); this.gaugeClock = 0; } }
   /** How brightly the four discs and the tailpipe glow, 0-1. */
   setHeat(disc: number[], pipe: number): void { const h = this.values.heat.array as number[]; for (let i = 0; i < 4; i++) h[i] = disc[i]; h[4] = pipe; }

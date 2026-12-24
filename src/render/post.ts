@@ -1,47 +1,40 @@
 import * as THREE from 'three/webgpu';
-import { taau } from 'three/addons/tsl/display/TAAUNode.js';
 import { FEEL } from '../game/speedfeel.ts';
 import { type N, staticVelocity, U } from './shared.ts';
-import { convertToTexture, getViewPosition, If, projectionDepth, viewZToPerspectiveDepth, dot, float, Fn, fract, Loop, luminance, mix, mrt, normalize, output, pass, renderOutput, rtt, screenCoordinate, screenUV, smoothstep, uniform, vec2, vec3, vec4 } from './tsl.ts';
+import { dot, If, float, Fn, fract, Loop, luminance, mix, mrt, normalize, output, pass, renderOutput, rtt, screenCoordinate, screenUV, smoothstep, uniform, vec2, vec3, vec4 } from './tsl.ts';
 import type { StageShadowNode } from './sky.ts';
-
-/**
- * Depth that last frame's surface should have now. three.js assumes that nothing moves but the camera, which throws away the
- * smoothing on everything that travels with it: the car, and the whole cockpit. Whatever was inside the car now moves along with it.
- */
-function depthBefore(r: N, at: N, nf: N): N {
-  const p = r.previousCameraWorldMatrix.mul(vec4(getViewPosition(at, projectionDepth(r.previousDepthNode.sample(at).r, nf.x, nf.y), r.previousCameraProjectionMatrixInverse), 1)).xyz.toVar(), q = U.carPrevInv.mul(vec4(p, 1)).xyz.toVar();
-  const inCar = q.x.abs().lessThan(1.15).and(q.y.greaterThan(q.z.abs().sub(1.6).max(0).mul(0.16).add(0.10))).and(q.y.lessThan(1.95)).and(q.z.abs().lessThan(2.34)), now = inCar.select(U.carNow.mul(vec4(q, 1)).xyz, p);
-  return viewZToPerspectiveDepth(r.cameraViewMatrix.mul(vec4(now, 1)).z, nf.x, nf.y);
-}
+import { Upscaler } from './upscale.ts';
 
 /** Scene at reduced resolution -> temporal upscaling -> motion blur -> bloom -> film response -> lens and grain. */
 export class Post {
   readonly pipeline: THREE.RenderPipeline; private scenePass: N; private compose: (shafts: N | null) => N; private depthTex: N; private shutter = uniform(0.34); /** Speed effects, 0..1. */ readonly rush = uniform(0); /** Share of each new frame in the smoothed picture. */ readonly blend = uniform(0.03); readonly exposure = uniform(1); /** Film grain, 0 none. */ readonly grain = uniform(0); /** How much fine detail is brought out, 0-1. */ readonly crisp = uniform(0.55); /** Motion blur, 1 = as a film camera. */ readonly smear = uniform(1); scale = 1;
-  constructor(renderer: THREE.WebGPURenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, opt: { taa: boolean; samples: number; scale: number }) {
-    const sp = this.scenePass = pass(scene, camera, { samples: 0 }); // Motion follows each material's own blending, so see-through dust can leave the motion behind it untouched
-    const targets = mrt({ output, velocity: vec4(staticVelocity(), 0, 1) }); targets.setBlendMode('velocity', new (THREE as unknown as { BlendMode: new (b: number) => object }).BlendMode((THREE as unknown as { MaterialBlending: number }).MaterialBlending)); sp.setMRT(targets); this.setScale(opt.scale);
+  constructor(renderer: THREE.WebGPURenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, opt: { taa: boolean; samples: number; scale: number; /** The card can draw into packed colours. */ slim: boolean }) {
+    // Colours in 32 bits instead of 64 where the card can draw into that: six bits per step are too few for a smooth sky, so a grain of half a step is laid over, which the smoothing takes out again
+    const slim = opt.slim && opt.taa, step = fract(fract(screenCoordinate.x.mul(0.06711056).add(screenCoordinate.y.mul(0.00583715))).mul(52.9829189).add(U.time.mul(23.7))).sub(0.5), sp = this.scenePass = pass(scene, camera, slim ? { samples: 0, type: THREE.UnsignedInt101111Type } : { samples: 0 }); if (slim) sp.renderTarget.texture.format = THREE.RGBFormat; // Motion follows each material's own blending, so see-through dust can leave the motion behind it untouched
+    const targets = mrt({ output: slim ? vec4(output.xyz.mul(vec3(1 / 85, 1 / 85, 1 / 43).mul(step).add(1)), output.w) : output, velocity: vec4(staticVelocity(), 0, 1) }); targets.setBlendMode('velocity', new (THREE as unknown as { BlendMode: new (b: number) => object }).BlendMode((THREE as unknown as { MaterialBlending: number }).MaterialBlending)); sp.setMRT(targets); this.setScale(opt.scale);
     const col = sp.getTextureNode('output'), depth = sp.getTextureNode('depth'), vel = sp.getTextureNode('velocity');
-    const aa: N = opt.taa ? (taau as unknown as (...a: N[]) => N)(col, depth, vel, camera) : col, src = opt.taa ? aa.getTextureNode() : col; if (opt.taa) { // A depth step counts relative to its distance. The fixed limits would take a tree 100 m away and the sky behind it for one surface
-      // Taken from the nearest thing around the pixel, so that the gaps between branches keep their history too
-      const px = vec2(1).div(vec2(depth.size())), near = [[0, 0], [1, 1], [-1, 1], [1, -1], [-1, -1], [1, 0], [-1, 0], [0, 1], [0, -1]].map(([x, y]) => depth.sample(screenUV.add(px.mul(vec2(x, y)))).r as N).reduce((a, b) => a.min(b)), share = float(1).sub(near).toVar(); aa.depthThreshold = share.mul(0.009).add(2e-6); aa.edgeDepthDiff = share.mul(0.12).add(3e-6); aa.currentFrameWeight = this.blend; aa._reprojection.getPreviousDepth = (at: N, nf: N): N => depthBefore(aa._reprojection, at, nf); }
+    // Motion has two numbers, not four: half the memory and half the traffic
+    { const t = sp.getTexture('velocity') as THREE.Texture; t.format = THREE.RGFormat; t.type = THREE.HalfFloatType; }
+    const aa: N = opt.taa ? new Upscaler(col, depth, vel, camera) : null, src = opt.taa ? aa.getTextureNode() : col; if (aa) aa.weight = this.blend;
     // Motion blur: samples along the pixel's own motion, ignoring things that move much less (the car against the background). Where nothing moves the picture is passed on as it is
     const n = opt.samples, blurred = Fn(() => {
       // Speed: longer streaks towards the edges, along the real motion, so the middle of the road stays sharp
       const eu = screenUV.sub(0.5).mul(vec2(1.25, 1)), more = smoothstep(0.16, 0.62, eu.length()).mul(this.rush.mul(FEEL.edge)).add(1).mul(this.shutter).mul(this.smear).toVar(), cap = this.rush.mul(FEEL.streak).add(0.055).toVar(), vs = vel.sample(screenUV).level(0).xy.toVar(), /* parts marked as new, see flames.ts, stay as they are */ v0 = vs.length().greaterThan(5).select(vec2(0), vs).mul(vec2(0.5, -0.5)).mul(more).toVar(), l = v0.length().toVar(), v = v0.mul(l.min(cap).div(l.max(1e-5))).toVar(), len = v.length().toVar(), c = src.sample(screenUV).level(0).toVar(), sum = c.xyz.toVar(), wt = float(1).toVar();
       If(len.greaterThan(0.0005), () => { const j = fract(dot(screenCoordinate.xy, vec2(0.7548, 0.5698)).add(U.time.mul(3.7))).sub(0.5).toVar(), some = smoothstep(0.0004, 0.0012, len).toVar();
-        for (let i = 0; i < n; i++) { const o = screenUV.add(v.mul(float((i + 0.5) / n - 0.5).add(j.div(n)))).toVar(), vo = vel.sample(o).level(0).xy.length().toVar(), w = smoothstep(0.25, 0.6, vo.greaterThan(5).select(float(0), vo.mul(0.5).mul(more)).min(cap).div(len)).mul(some).toVar(); sum.addAssign(src.sample(o).level(0).xyz.mul(w)); wt.addAssign(w); } });
+        for (let i = 0; i < n; i++) { const o = screenUV.add(v.mul(float((i + 0.5) / n - 0.5).add(j.div(n)))).toVar(), s = src.sample(o).level(0).toVar(), /* the smoothed picture carries the speed of each pixel in its fourth channel */ vo = (aa ? s.w : vel.sample(o).level(0).xy.length()).toVar(), w = smoothstep(0.25, 0.6, vo.greaterThan(5).select(float(0), vo.mul(0.5).mul(more)).min(cap).div(len)).mul(some).toVar(); sum.addAssign(s.xyz.mul(w)); wt.addAssign(w); } });
       return vec4(sum.div(wt), 1);
     })();
-    const base: N = n > 0 ? convertToTexture(blurred) : src; this.base = base; this.depthTex = depth;
+    this.sharp = src; this.blurred = this.base = n > 0 ? rtt(blurred, null, null, { depthBuffer: false } as never) : src; this.depthTex = depth;
     this.compose = (shafts: N | null) => {
+      const base = this.base;
       const { haze, glow } = this.lights(shafts), dim = this.near ? this.shade() : null; return Fn(() => {
         const px = vec2(1).div(vec2(base.size())).toVar(), u = screenUV.sub(0.5).toVar(), r2 = dot(u, u).toVar(), ca = u.mul(r2).mul(this.rush.mul(FEEL.fringe).add(0.0030)), at = (x: number, y: number): N => base.sample(screenUV.add(px.mul(vec2(x, y)))).xyz;
         // Fine detail that smoothing has softened is brought out again, never beyond what lies around it. In a scale where highlights do not count more than shadows
         const flat = (q: N): N => q.div(luminance(q).add(0.6)), m = at(0, 0).toVar(), N0 = flat(at(0, -1)).toVar(), S0 = flat(at(0, 1)).toVar(), W0 = flat(at(-1, 0)).toVar(), E0 = flat(at(1, 0)).toVar(), M0 = flat(m).toVar(), lo = N0.min(S0).min(W0).min(E0).toVar(), hi = N0.max(S0).max(W0).max(E0).toVar(), lum4 = luminance(N0.add(S0).add(W0).add(E0)).mul(0.25), room = lo.min(M0).div(hi.max(M0).max(1e-3)).toVar(), edge = float(1).sub(luminance(hi.sub(lo)).div(luminance(hi).add(0.02))).clamp(0, 1), k = this.crisp.mul(0.9).mul(edge.mul(0.6).add(0.4)).mul(luminance(room).mul(0.6).add(0.4)), gain = luminance(M0).add(luminance(M0).sub(lum4).mul(k)).clamp(luminance(lo).min(luminance(M0)).mul(0.92), luminance(hi).max(luminance(M0)).mul(1.06)).div(luminance(M0).max(1e-3));
         const lit = float(1).toVar(); if (dim) { // four by four pixels of shade, only those that lie as far away as this one
           const ds = vec2(dim.size()).toVar(), o = screenUV.mul(ds).sub(0.5).floor().sub(1).toVar(), own = dim.sample(screenUV).level(0).y.toVar(), sum = float(0).toVar(), w = float(1e-4).toVar();
-          for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) { const q = dim.sample(o.add(vec2(x + 0.5, y + 0.5)).div(ds)).level(0).xy, k = float(1).sub(q.y.sub(own).abs().div(own.mul(0.035).add(0.05))).max(0.02); sum.addAssign(q.x.mul(k)); w.addAssign(k); }
+          if (this.webgl) for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) { const q = dim.sample(o.add(vec2(x + 0.5, y + 0.5)).div(ds)).level(0).xy, k = float(1).sub(q.y.sub(own).abs().div(own.mul(0.035).add(0.05))).max(0.02); sum.addAssign(q.x.mul(k)); w.addAssign(k); }
+          else for (const [x, y] of [[1, 1], [3, 1], [1, 3], [3, 3]]) { const u = o.add(vec2(x, y)).div(ds).toVar(), k = float(1).sub(dim.sample(u).gather(1).sub(own).abs().div(own.mul(0.035).add(0.05))).max(0.02).toVar(); /* four at once */ sum.addAssign(dot(dim.sample(u).gather(0), k)); w.addAssign(dot(k, vec4(1))); }
           // Sunlight is not held back by what stands close, only the light of the sky
           lit.assign(mix(float(1), sum.div(w), this.contact.mul(float(1).sub(smoothstep(0.5, 2.2, luminance(m)).mul(0.6))))); }
         const c = vec3(base.sample(screenUV.add(ca)).x.sub(m.x), 0, base.sample(screenUV.sub(ca)).z.sub(m.z)).mul(smoothstep(0.02, 0.12, r2)).add(m).max(0).mul(gain).mul(lit).add(glow.sample(screenUV).xyz).toVar();
@@ -58,9 +51,11 @@ export class Post {
     const dbg = new URLSearchParams(location.search).get('dbg'), shown: N = dbg === 'vel' ? vec4(vel.sample(screenUV).xy.abs().mul(4), 0, 1) : dbg === 'raw' ? renderOutput(vec4(col.sample(screenUV).xyz.mul(this.exposure), 1), THREE.AgXToneMapping, THREE.SRGBColorSpace) : this.compose(null);
     this.pipeline = new THREE.RenderPipeline(renderer, shown as never); this.pipeline.outputColorTransform = false; this.debug = !!dbg && dbg !== 'shafts'; this.showShafts = dbg === 'shafts';
   }
-  private debug = false; private showShafts = false; private base!: N; private beam: N | null = null; private near = false; private webgl = false; /** How dark the light gets where things touch, 0-1. */ readonly contact = uniform(0.85);
+  /** The smoothed picture before and after motion blur. */ private sharp!: N; private blurred!: N; private debug = false; private showShafts = false; private base!: N; private beam: N | null = null; private near = false; private webgl = false; /** How dark the light gets where things touch, 0-1. */ readonly contact = uniform(0.85);
   /** Everything after the smoothing, put together anew: with or without sunbeams and contact shading. */
   private wire(): void { if (this.debug) return; this.pipeline.outputNode = (this.showShafts && this.beam ? vec4(vec3(this.beam.mul(2)), 1) : this.compose(this.beam)) as never; this.pipeline.needsUpdate = true; }
+  /** Without motion blur its pass is left out altogether. */
+  streaks(on: boolean): void { const b = on ? this.blurred : this.sharp; if (b === this.base) return; this.base = b; this.wire(); }
   /** Contact shading on or off. */
   touch(on: boolean, webgl: boolean): void { if (on === this.near) return; this.near = on; this.webgl = webgl; this.wire(); }
   /**
@@ -71,7 +66,7 @@ export class Post {
   private shade(): N {
     const at = (u: N): N => { const d = this.depthTex.sample(u).level(0).x, q = U.invViewProj.mul(vec4(u.x.mul(2).sub(1), u.y.oneMinus().mul(2).sub(1), this.webgl ? d.mul(2).sub(1) : d, 1)); return q.xyz.div(q.w).sub(U.eye); }, full = vec2(this.depthTex.size());
     const f = Fn(() => {
-      const cell = screenCoordinate.xy.floor().toVar(), u = cell.mul(2).add(0.5).div(full).toVar(), p = at(u).toVar(), far = p.length().toVar(), out = vec4(1, far, 0, 1).toVar();
+      const cell = screenCoordinate.xy.floor().toVar(), u = cell.mul(2).add(0.5).div(full).toVar(), p = at(u).toVar(), far = p.length().toVar(), out = vec4(1, far, 0, 1).toVar(); /* what lies far away gets none, and asks for none */
       If(far.lessThan(70), () => {
         const px = vec2(1).div(full), r1 = at(u.add(vec2(px.x, 0))).toVar(), l1 = at(u.sub(vec2(px.x, 0))).toVar(), b1 = at(u.add(vec2(0, px.y))).toVar(), t1 = at(u.sub(vec2(0, px.y))).toVar(), far1 = (q: N): N => q.sub(p).dot(q.sub(p));
         const dx = far1(r1).lessThan(far1(l1)).select(r1.sub(p), p.sub(l1)), dy = far1(t1).lessThan(far1(b1)).select(t1.sub(p), p.sub(b1)), n0 = normalize(dx.cross(dy)).toVar(), n1 = n0.mul(n0.dot(p).greaterThan(0).select(float(-1), float(1))).toVar();
@@ -80,7 +75,7 @@ export class Post {
         out.x.assign(mix(float(1).sub(sum.mul(0.26)).clamp(0, 1), float(1), smoothstep(32, 68, far)));
       });
       return out;
-    })(); return rtt(f, null, null, { resolutionScale: 0.5, depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter } as never) as N;
+    })(); return rtt(f, null, null, { resolutionScale: 0.5, depthBuffer: false, format: THREE.RGFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter } as never) as N;
   }
   /** What is added on top of the picture: glow around bright things, and sunbeams. Both are gathered at half size in one go. The graphics card halves the result again and again by itself, and a small picture adds those up into soft halos of every width. */
   private lights(beam: N | null): { haze: N | null; glow: N } {
@@ -97,9 +92,10 @@ export class Post {
     const beam = Fn(() => {
       const d = this.depthTex.sample(screenUV).level(0).x, q = U.invViewProj.mul(vec4(screenUV.x.mul(2).sub(1), screenUV.y.oneMinus().mul(2).sub(1), webgl ? d.mul(2).sub(1) : d, 1)), ray = q.xyz.div(q.w).sub(U.eye).toVar(), len = ray.length().toVar(), dir = normalize(ray).toVar(), far = len.min(reach).toVar(), sum = float(0).toVar();
       const jit = fract(dot(screenCoordinate.xy, vec2(0.75487766, 0.56984029)).add(U.time.mul(5.1))).toVar();
-      Loop(steps, ({ i }: { i: N }) => { const t = float(i).add(jit).div(steps).toVar(), dist = far.mul(t.pow(1.35)), p = U.eye.add(dir.mul(dist)); sum.addAssign(shadows.airLight(p).mul(t.pow(0.35).mul(1.35)).mul(dist.mul(-0.020).exp())); });
-      // Mist scatters mostly forwards, so beams glow when looking towards the sun
-      const g = float(0.72), cs = dir.dot(U.sunDir), phase = g.mul(g).oneMinus().div(g.mul(g).add(1).sub(g.mul(cs).mul(2)).pow(1.5)).mul(0.0796); return sum.div(steps).mul(far).mul(phase).mul(this.beamStrength);
+      // Mist scatters mostly forwards, so beams glow when looking towards the sun. With the sun in the back they are far too faint to see, and nothing is added up
+      const g = 0.72, cs = dir.dot(U.sunDir), phase = float((1 - g * g) * 0.0796).div(cs.mul(-2 * g).add(1 + g * g).pow(1.5)).sub(0.011).max(0).mul(this.beamStrength).toVar();
+      If(phase.greaterThan(0), () => { Loop(steps, ({ i }: { i: N }) => { const t = float(i).add(jit).div(steps).toVar(), dist = far.mul(t.pow(1.35)), p = U.eye.add(dir.mul(dist)); sum.addAssign(shadows.airLight(p).mul(t.pow(0.35).mul(1.35)).mul(dist.mul(-0.020).exp())); }); });
+      return sum.div(steps).mul(far).mul(phase);
     })();
     this.beam = beam; this.wire();
   }

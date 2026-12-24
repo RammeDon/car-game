@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { Fn, If, float, fract, min, mix, positionWorld, screenCoordinate, shadow, smoothstep, step, texture, vec2, vec4 } from './tsl.ts';
+import { Fn, If, float, fract, min, mix, normalWorld, positionWorld, screenCoordinate, shadow, smoothstep, step, texture, vec2, vec4 } from './tsl.ts';
 import { common, type N, U } from './shared.ts';
 
 class LwLight extends THREE.Object3D { target = new THREE.Object3D(); shadow!: THREE.DirectionalLightShadow; castShadow = true; }
@@ -10,10 +10,11 @@ class LwLight extends THREE.Object3D { target = new THREE.Object3D(); shadow!: T
  */
 /** Width of the soft edge as a share of the map, which may change its size. */
 const widths = new WeakMap<object, N>(), softness = (s: THREE.DirectionalLightShadow): N => { let u = widths.get(s); if (!u) widths.set(s, u = common(s.radius / s.mapSize.x)); return u; };
-const softEdge = Fn(({ depthTexture, shadowCoord, shadow: s }: { depthTexture: THREE.DepthTexture; shadowCoord: N; shadow: THREE.DirectionalLightShadow }) => {
-  const spin = fract(fract(screenCoordinate.x.mul(0.06711056).add(screenCoordinate.y.mul(0.00583715))).mul(52.9829189).add(U.time.mul(37.08))).mul(6.28319).toVar(), r = softness(s); let sum: N = float(0);
-  for (let i = 0; i < 6; i++) { const a = spin.add(i * 2.39996), d = r.mul(Math.sqrt((i + 0.5) / 6)); sum = sum.add(texture(depthTexture, shadowCoord.xy.add(vec2(a.cos(), a.sin()).mul(d))).compare(shadowCoord.z)); }
-  return sum.div(6);
+const softEdge = Fn(({ depthTexture, shadowCoord, shadow: s }: { depthTexture: THREE.DepthTexture; shadowCoord: N; shadow: THREE.DirectionalLightShadow }, b: { material: { leafy?: boolean } }) => {
+  /* needles and grass hide the grain of three samples, and the smoothing adds up thirty pictures anyway */ const n6 = b.material.leafy ? 3 : 6;
+  const spin = fract(fract(screenCoordinate.x.mul(0.06711056).add(screenCoordinate.y.mul(0.00583715))).mul(52.9829189).add(U.time.mul(37.08))).mul(6.28319).toVar(), r = softness(s), c = spin.cos().mul(r).toVar(), n = spin.sin().mul(r).toVar(); let sum: N = float(0);
+  for (let i = 0; i < n6; i++) { const a = i * 2.39996, d = Math.sqrt((i + 0.5) / n6), x = Math.cos(a) * d, y = Math.sin(a) * d; /* one turn for all six */ sum = sum.add(texture(depthTexture, shadowCoord.xy.add(vec2(c.mul(x).sub(n.mul(y)), n.mul(x).add(c.mul(y))))).compare(shadowCoord.z)); }
+  return sum.div(n6);
 });
 
 /** Render layers used only by shadow cameras. */
@@ -50,10 +51,10 @@ export class StageShadowNode extends (THREE as unknown as { ShadowBaseNode: new 
     q.x = Math.round(q.x / tx) * tx; q.y = Math.round(q.y / tx) * tx; q.applyMatrix4(m); light.position.copy(q).addScaledVector(this.dir, back); light.target.position.copy(q); light.updateMatrixWorld(true); light.target.updateMatrixWorld(true);
   }
   /** Follow the car. Returns true when the near map was moved and its casters need refreshing. */
-  follow(car: THREE.Vector3, ahead: THREE.Vector3): boolean {
+  follow(car: THREE.Vector3, ahead: THREE.Vector3, step = 7): boolean {
     this.place(0, car, 12); this.maps[0].light.shadow.needsUpdate = true; // once per picture: the mirrors make do with the one before
     const c = car.clone().addScaledVector(ahead, 14);
-    if (c.distanceTo(this.last) < 7) return false;
+    if (c.distanceTo(this.last) < step) return false;
     this.last.copy(c); this.centre.value.copy(c); this.place(1, c, 130); this.maps[1].light.shadow.needsUpdate = true; return true;
   }
   get nearCentre(): THREE.Vector3 { return this.last; }
@@ -66,9 +67,10 @@ export class StageShadowNode extends (THREE as unknown as { ShadowBaseNode: new 
     const [car, near, far] = this.maps.map(m => m.node);
     return Fn((b: N) => {
       this.setupShadowPosition(b);
-      // Only the map that counts at this place is read, both only in the narrow ring where one passes into the other
-      const t = smoothstep(this.nearHalf * 0.70, this.nearHalf * 0.92, positionWorld.sub(this.centre).length()).toVar(), lit = float(1).toVar();
-      If(t.lessThan(1), () => { lit.assign(near); }); If(t.greaterThan(0), () => { lit.assign(mix(lit, far, t)); }); return min(car, lit);
+      // What faces away from the sun is dark without asking a map. Elsewhere only the map that counts at this place is read, two only in the narrow ring where one passes into the other. The car's own is part of the near one
+      const lit = float(1).toVar(); If(normalWorld.dot(U.sunDir).greaterThan(0), () => {
+        const t = smoothstep(this.nearHalf * 0.70, this.nearHalf * 0.92, positionWorld.sub(this.centre).length()).toVar();
+        If(t.lessThan(1), () => { lit.assign(near); If(lit.greaterThan(0), () => { lit.assign(min(lit, car)); }); }); If(t.greaterThan(0), () => { lit.assign(mix(lit, far, t)); }); }); return lit;
     })();
   }
   updateBefore(): void {
