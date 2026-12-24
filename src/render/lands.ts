@@ -6,7 +6,7 @@ export interface Land {
   exposure: number; fog: number; /** Sunbeams in the air. */ beams: number;
   /** Mountains on the horizon, 0-1. */ peaks: number; /** Their colour against rock and snow of the winter Alps. */ range?: [number, number, number];
   /** Snow on trees and plants below and above the snow line, 0-1. */ frost: [number, number]; /** Snowflakes in the air at the top, 0-1. */ flakes: number;
-  /** Least height of the sun in degrees: one that stands on the horizon lights nothing. */ sunAbove?: number; /** Trees of its own, see tools/assets/groves.py. */ grove?: 'touge' | 'hellas' | 'midvinter'; /** How dead and yellow the grass is, 0-1, and the colour of dust. Grass is straw in winter anyway. */ parched?: number; dust?: [number, number, number];
+  /** Least height of the sun in degrees: one that stands on the horizon lights nothing. */ sunAbove?: number; /** Trees of its own, see tools/assets/groves.py. */ grove?: 'touge' | 'hellas' | 'midvinter'; /** How dead and yellow the grass is, 0-1, and the colour of dust. Grass is straw in winter anyway. */ parched?: number; dust?: [number, number, number]; /** See U.leaves. */ leaves?: [number, number, number, number];
   ground: string[]; /** What a car's paint mirrors: share of the trees that stand around it in the forest, and the ground against the haze. */ mirror: { trees: number; ground: [number, number, number] };
 }
 export const ALPS_LAYERS = ['alps/asphalt', 'alps/snow', 'alps/rock', 'alps/ice', 'alps/alpgrass', 'alps/scree'];
@@ -19,11 +19,11 @@ export const LANDS: Record<'forest' | 'givre' | 'neiges' | 'touge' | 'hellas' | 
   // The weather closes in: soft light through cloud
   neiges: { sky: 'sky/neiges.hdr', bounce: [0.70, 0.73, 0.78], soft: 8, gain: 1.25, sun: 2.6, sunColor: [1, 0.93, 0.84], veil: 0.15, lift: 1.0, exposure: 0.88, fog: 0.0019, beams: 0.004, peaks: 0.8, frost: [0.45, 1], flakes: 1, ground: ALPS_LAYERS, mirror: { trees: 0.25, ground: [0.50, 0.52, 0.55] } },
   // A late summer afternoon after rain: the sun comes in flat between the trunks
-  touge: { sky: 'sky/touge.hdr', bounce: [0.27, 0.32, 0.18], soft: 3.0, gain: 3.6, sun: 4.3, sunColor: [1, 0.885, 0.70], veil: 0.08, lift: 0.80, exposure: 1.52, fog: 0.0017, beams: 0.010, peaks: 0.9, range: [0.24, 0.34, 0.30], frost: [0, 0], flakes: 0, sunAbove: 20, grove: 'touge', ground: PASS, mirror: { trees: 1, ground: [0.22, 0.23, 0.18] } },
+  touge: { sky: 'sky/touge.hdr', bounce: [0.27, 0.32, 0.18], soft: 3.0, gain: 3.6, sun: 4.3, sunColor: [1, 0.885, 0.70], veil: 0.08, lift: 0.80, exposure: 1.52, fog: 0.0017, beams: 0.010, peaks: 0.9, range: [0.24, 0.34, 0.30], frost: [0, 0], flakes: 0, sunAbove: 20, grove: 'touge', leaves: [0.72, 0.68, 0.46, 0.42], ground: PASS, mirror: { trees: 1, ground: [0.22, 0.23, 0.18] } },
   // Noon in September: hard light, short shadows, dust in the air
-  hellas: { sky: 'sky/hellas.hdr', bounce: [0.50, 0.42, 0.30], soft: 2.4, gain: 1.0, sun: 4.3, sunColor: [1, 0.955, 0.86], veil: 0.06, lift: 0.95, exposure: 1.02, fog: 0.0013, beams: 0.003, peaks: 0.9, range: [0.72, 0.62, 0.47], frost: [0, 0], flakes: 0, grove: 'hellas', parched: 1, dust: [0.90, 0.76, 0.56], ground: DRY, mirror: { trees: 0.30, ground: [0.52, 0.43, 0.30] } },
+  hellas: { sky: 'sky/hellas.hdr', bounce: [0.50, 0.42, 0.30], soft: 2.4, gain: 1.0, sun: 4.3, sunColor: [1, 0.955, 0.86], veil: 0.06, lift: 0.95, exposure: 1.02, fog: 0.0013, beams: 0.003, peaks: 0.9, range: [0.72, 0.62, 0.47], frost: [0, 0], flakes: 0, grove: 'hellas', leaves: [0.95, 0.80, 0.66, 0.42], parched: 1, dust: [0.90, 0.76, 0.56], ground: DRY, mirror: { trees: 0.30, ground: [0.52, 0.43, 0.30] } },
   // Two in the afternoon in January: the sun has given up already
-  midvinter: { sky: 'sky/midvinter.hdr', bounce: [0.66, 0.68, 0.76], soft: 5, gain: 1.0, sun: 2.9, sunColor: [1, 0.80, 0.66], veil: 0.0, lift: 1.0, exposure: 0.86, fog: 0.0017, beams: 0.0055, peaks: 0, frost: [0.62, 0.92], flakes: 0, sunAbove: 9, grove: 'midvinter', ground: ALPS_LAYERS, mirror: { trees: 0.9, ground: [0.52, 0.54, 0.60] } },
+  midvinter: { sky: 'sky/midvinter.hdr', bounce: [0.66, 0.68, 0.76], soft: 5, gain: 1.0, sun: 2.9, sunColor: [1, 0.80, 0.66], veil: 0.0, lift: 1.0, exposure: 0.86, fog: 0.0017, beams: 0.0055, peaks: 0, frost: [0.62, 0.92], flakes: 0, sunAbove: 9, grove: 'midvinter', leaves: [1, 1, 1, 0.8], ground: ALPS_LAYERS, mirror: { trees: 0.9, ground: [0.52, 0.54, 0.60] } },
 };
 export type LandId = keyof typeof LANDS;
 /** The same places without a sun: stars, a trace of light in the sky, and otherwise only lamps. */

@@ -128,14 +128,15 @@ export function smooth(a: Float64Array, n: number, w: number, passes = 2): Float
 }
 
 /** Search seeds for a layout with a good mix of corners, then cut it into the terrain. */
-export function buildLayout(target = 4900, from = 1, tries = 60000): StageData {
+/** `hairs`: how many hairpins one would like. */
+export function buildLayout(target = 4900, from = 1, tries = 60000, hairs = 3): StageData {
   let best: { L: NonNullable<ReturnType<typeof tryLayout>>; score: number; seed: number } | null = null; let found = 0;
   for (let seed = from; seed < from + tries && found < 40; seed++) {
     const L = tryLayout(seed, target); if (!L) continue; found++;
     let hair = 0, fast = 0, flips = 0; let pd = 0, relief = 0;
     for (const { e } of L.els) { const r = 1 / Math.abs(e.k); if (r < 20) hair++; if (r > 100) fast++; const d = Math.sign(e.k); if (d !== pd) flips++; pd = d; }
     for (let i = 60; i < L.n; i += 60) relief += Math.abs(baseHeight(L.x[i], L.z[i]) - baseHeight(L.x[i - 60], L.z[i - 60]));
-    const score = -Math.abs(hair - 3) * 4 + Math.min(fast, 12) + flips * 0.6 - Math.abs(relief / 80 - 3.2) * 2;
+    const score = -Math.abs(hair - hairs) * 4 + Math.min(fast, 12) + flips * 0.6 - Math.abs(relief / 80 - 3.2) * 2;
     if (!best || score > best.score) best = { L, score, seed };
   }
   if (!best) throw new Error('no layout found');

@@ -1,6 +1,6 @@
 # GRUS
 
-A rally in the browser: three cars, four stages in both directions, by day and by night, and the ghost of your best run. "Grus" is Swedish for gravel.
+A rally in the browser: fifteen cars, seven stages in both directions, by day and by night, and the ghost of your best run. "Grus" is Swedish for gravel.
 
     npm install
     npm run dev
@@ -77,8 +77,13 @@ complete with an id of its own (`src/game/setups.ts`), so that a database can ta
 |---|---|---|
 | Skogslandet | 5 km gravel, forest | Twisty, crests, small trees |
 | Långåsen | 5.6 km gravel, forest | Long straights, six jumps |
-| Col du Givre | 5.1 km uphill, 361 m of climb | Tarmac, ice and patches of both |
-| Route des Neiges | 4.8 km uphill | Tarmac at the bottom, more and more ice, snow at the top |
+| Midvinter | 5.1 km snow, forest | Under five metres wide between high banks, everything white |
+| Col du Givre | 5.1 km uphill, 361 m of climb | Tarmac with small patches of ice on the straights |
+| Route des Neiges | 4.8 km uphill | Tarmac with a few patches of ice at the bottom, snow at the top |
+| Kazemori Pass | 5.2 km downhill, 331 m of fall | Japanese mountain road: dry tarmac, 43 corners, five hairpins in a row, rails, concrete gutters, woods |
+| Xerolithia | 5.3 km gravel, dry Greek hills | Deep loose stone that holds the wheels, rocks, 29 jumps and crests |
+
+Ice lies only where the road is straight, never in a corner or close before one, and always leaves dry road beside it. The crew announces it (`tools/stage/ice.ts`).
 
 Every stage runs forward and backward, by day or by night. Four sectors, and target times for bronze, silver and gold for each car and direction. Times are kept in the
 browser, separately for each stage, direction and car. A moon marks runs at night. Every finished run is recorded; the best of each list and the last twenty are kept,
@@ -124,8 +129,11 @@ The options have a setting for the speed effects (strong, normal, off). Their st
     python tools/assets/garage.py                                       puts the light together for the game
     npx tsx tools/stage/fast.ts                                         the fast stage (the result is in public/assets/stage)
     npx tsx tools/stage/alps.ts givre                                   a mountain stage, `givre` or `neiges`
+    npx tsx tools/stage/roads.ts kazemori                               one of the later roads: `kazemori`, `xerolithia` or `midvinter`
     npx tsx tools/stage/cards.ts                                        route, heights and target times of all stages, about 15 minutes
-    python tools/assets/alps_ground.py ground                           winter ground, or `sky` for the skies
+    python tools/assets/alps_ground.py ground                           winter ground; `touge` and `hellas` for the other lands, `sky` and `newsky` for the skies
+    python tools/assets/groves.py touge                                 grows the trees of a land: `touge`, `hellas` or `midvinter`. What has to follow stands in the head of that file
+    python tools/assets/signs.py                                        road signs, billboards, arches
     npx tsx tools/assets/licences.ts                                    licence texts for public/licences.txt
 
 ## Putting it online

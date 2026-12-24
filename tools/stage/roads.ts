@@ -67,7 +67,7 @@ const report = (D: StageData): void => { let climb = 0, fall = 0; for (let i = D
 
 if (name === 'midvinter') {
   // ---- Sweden: a road that follows the hills, between two walls of ploughed snow ----
-  const at: [number, number] = [-41300, 27450]; setTerrain(at); const B = buildLayout(5000, Number(process.argv[3] ?? 700), 60000), n = B.x.length, H: number[] = []; for (let j = 0; j < G; j++) for (let i = 0; i < G; i++) H.push(+baseHeight(i * step - WORLD / 2, j * step - WORLD / 2).toFixed(2));
+  const at: [number, number] = [-41300, 27450]; setTerrain(at); const B = buildLayout(5000, Number(process.argv[3] ?? 20000) /* the first ones lie in the summer forest already */, 60000, 1), n = B.x.length, H: number[] = []; for (let j = 0; j < G; j++) for (let i = 0; i < G; i++) H.push(+baseHeight(i * step - WORLD / 2, j * step - WORLD / 2).toFixed(2));
   // The hills on their coarse net are a little off the real ones: the road decides what is right close by
   const Q: Path = { x: B.x, z: B.z, h: B.heading, k: B.curv, bends: [] }, y = Float64Array.from(B.y), W0 = hillsAround(Q, y, 0, [0, 0], 0, 0), sy = (() => { let a = 0, m = 0; for (let i = 0; i < n; i += 4) { a += y[i]; m++; } return a / m; })(); void sy;
   const near = new Float64Array(G * G).fill(1e9); for (let j = 0; j < G; j++) for (let i = 0; i < G; i++) for (let s = 0; s < n; s += 4) near[j * G + i] = Math.min(near[j * G + i], Math.hypot(B.x[s] - i * step + WORLD / 2, B.z[s] - j * step + WORLD / 2)); const hills: Alps['hills'] = { n: G, h: H.map((v, k) => +(v + (W0.h[k] - v) * (1 - sst(20, 75, near[k]))).toFixed(2)), wild: Array.from(near, d => +(0.12 * sst(70, 200, d)).toFixed(3)) };

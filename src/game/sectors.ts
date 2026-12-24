@@ -8,7 +8,7 @@ export interface Saved { best: { total: number; sectors: number[] | null; night?
 /** `gain`: seconds against the best run in this sector, `lead`: since the start. Negative is faster. Null without a best run. */
 export interface Crossing { index: number; time: number; gain: number | null; lead: number | null; fastest: boolean }
 type Store = Pick<Storage, 'getItem' | 'setItem'>;
-const KEY = 'gravel-sectors-1';
+const KEY = 'gravel-sectors-1', /** The only run there was in the version without sectors: the first stage, forward, with number 17. */ FIRST = '4647-5090';
 
 /** What is kept for a run key without opening it, null if there is nothing. */
 export function saved(store: Store | null, id: string): Saved | null { try { return (JSON.parse(store?.getItem(KEY) ?? '{}')[id] as Saved | undefined) ?? null; } catch { return null; } }
@@ -22,7 +22,7 @@ export class Sectors {
   readonly ends: number[]; done: number[] = []; saved: Saved = { best: null, fastest: Array(SECTORS).fill(null) }; /** The run to beat, as it was at the start. */ rival: number[] | null = null; private total = 0;
   constructor(startS: number, finishS: number, private id: string, private store: Store | null) {
     this.ends = Array.from({ length: SECTORS }, (_, i) => startS + (finishS - startS) * (i + 1) / SECTORS);
-    try { const all = JSON.parse(store?.getItem(KEY) ?? '{}'); const old = Number(store?.getItem('gravel-best') ?? 0); if (all[id]) this.saved = all[id]; else if (old > 0 && !id.includes('/')) this.saved.best = { total: old, sectors: null }; /* from the version without sectors */ } catch { /* damaged or blocked storage: start afresh */ }
+    try { const all = JSON.parse(store?.getItem(KEY) ?? '{}'); const old = Number(store?.getItem('gravel-best') ?? 0); if (all[id]) this.saved = all[id]; else if (old > 0 && id === FIRST) this.saved.best = { total: old, sectors: null }; /* from the version without sectors */ } catch { /* damaged or blocked storage: start afresh */ }
     this.rival = this.saved.best?.sectors ?? null;
   }
   private save(): void { try { const all = JSON.parse(this.store?.getItem(KEY) ?? '{}'); all[this.id] = this.saved; this.store?.setItem(KEY, JSON.stringify(all)); } catch { /* private window or full: the times last until the page is closed */ } }

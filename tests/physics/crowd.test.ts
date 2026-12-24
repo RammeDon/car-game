@@ -22,7 +22,8 @@ for (const f of ['stage', 'fast', 'givre', 'neiges', 'kazemori', 'xerolithia', '
     for (let i = 0; i < S.length; i++) for (let k = i + 1; k < S.length; k++) expect(Math.hypot(S[i].x - S[k].x, S[i].z - S[k].z)).toBeGreaterThan(0.6);
   });
   it('are the same every time, and for both directions', () => { const again = new Stage(JSON.parse(readFileSync(`public/assets/stage/${f}.json`, 'utf8'))), c = crowdSpots(again, buildScatter(again), 'many'); expect(c.seats).toEqual(S); void wayOf(stage, 'back').data; expect(crowdSpots(stage, scatter, 'many')).toBe(many); });
-  it('stand behind tape, and nobody lost in front of it', () => { const R = new Room(stage, scatter); for (const g of many.gatherings) for (const t of g.tape) { expect(stage.project(t.x, t.z, p)).toBe(true); const e = p.dist - stage.at(stage.w, p.s) / 2; expect(e).toBeGreaterThan(OPEN - 1.2); expect(R.gap(t.x, t.z)).toBeGreaterThan(0.1); } expect(many.gatherings.filter(g => g.tape.length > 2).length).toBeGreaterThan(12); });
+  it('stand behind tape, and nobody lost in front of it', () => { const R = new Room(stage, scatter); for (const g of many.gatherings) for (const t of g.tape) { expect(stage.project(t.x, t.z, p)).toBe(true); const e = p.dist - stage.at(stage.w, p.s) / 2; expect(e).toBeGreaterThan(OPEN - 1.2); expect(R.gap(t.x, t.z)).toBeGreaterThan(0.1); } expect(many.gatherings.filter(g => g.tape.length > 2).length).toBeGreaterThan(f === 'kazemori' ? 8 : 12); // there the rails do the work of the tape
+    for (const g of many.gatherings) if (g.kind !== 'pair' && g.tape.length < 2) expect(S.slice(g.first, g.first + g.count).filter(q => !R.walled(q.s, g.side, 0) && q.e < OPEN).length).toBe(0); });
 });
 
 describe('what spectators do', () => {

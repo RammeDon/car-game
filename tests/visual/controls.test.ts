@@ -45,7 +45,7 @@ describe('sectors', () => {
     const c = run(new Sectors(45, 4845, 'x', st), [70, 70, 63, 70]); expect(c.end.record).toBe(false); const d = new Sectors(45, 4845, 'x', st); expect(d.saved.best!.sectors!.map(v => +v.toFixed(2))).toEqual([59, 63.5, 64, 65]); expect(d.saved.fastest.map(v => +v!.toFixed(2))).toEqual([59, 62, 63, 65]); expect(new Sectors(45, 4845, 'other stage', st).saved.best).toBeNull();
   });
   it('C9 keeps the best time from the version without sectors, survives damaged or blocked storage', () => {
-    const st = store(); st.setItem('gravel-best', '250.5'); const s = new Sectors(0, 100, 'x', st); expect(s.saved.best).toEqual({ total: 250.5, sectors: null }); const r = run(s, [60, 60, 60, 60]); expect(r.out[0].gain).toBeNull(); expect(r.end).toEqual({ record: true, before: 250.5 });
+    const st = store(); st.setItem('gravel-best', '250.5'); const s = new Sectors(0, 100, '4647-5090', st); expect(new Sectors(0, 100, '727001-5293', st).saved.best).toBeNull(); expect(s.saved.best).toEqual({ total: 250.5, sectors: null }); const r = run(s, [60, 60, 60, 60]); expect(r.out[0].gain).toBeNull(); expect(r.end).toEqual({ record: true, before: 250.5 });
     st.setItem('gravel-sectors-1', '{broken'); expect(new Sectors(0, 100, 'y', st).ends.length).toBe(SECTORS); const no = { getItem: () => { throw new Error('blocked'); }, setItem: () => { throw new Error('blocked'); } }; expect(run(new Sectors(0, 100, 'x', no), [1, 1, 1, 1]).end.record).toBe(true); expect(run(new Sectors(0, 100, 'x', null), [1, 1, 1, 1]).end.record).toBe(true);
   });
 });

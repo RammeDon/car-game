@@ -1,6 +1,7 @@
 /** The three roads after the winter mountain keep what they promise: a pass that goes down through 43 corners, dry hills full of small jumps, a narrow road of nothing but snow. */
 import { beforeEach, describe, expect, it } from 'vitest';
 import { Backward } from '../../src/game/course.ts';
+import type { StageData } from '../../src/game/layout.ts';
 import { buildScatter, STRIDE } from '../../src/game/scatter.ts';
 import type { RoadPoint, Stage } from '../../src/game/stage.ts';
 import { DT, Sim } from '../../src/physics/sim.ts';
@@ -47,3 +48,13 @@ it('L11 no steps in the ground beside any of them, also where two parts of the r
 it('L12 they ask less of the graphics card than the first forest: fewer trees and plants, and no trunk near the road that one could not see coming', () => {
   const count = (n: StageName) => { const st = loadStage(n), s = buildScatter(st); return { st, s, trees: s.trees.length / STRIDE, plants: s.plants.length / STRIDE }; }, F = count('stage'); for (const n of NEW) { const q = count(n), p: RoadPoint = { s: 0, d: 0, i: 0, dist: 0 }; expect(q.trees, n).toBeLessThan(F.trees * 0.7); expect(q.plants, n).toBeLessThan(F.plants * 0.7); expect(q.trees).toBeGreaterThan(20_000); for (let i = 0; i < q.s.trees.length; i += STRIDE) if (q.st.project(q.s.trees[i], q.s.trees[i + 2], p)) expect(p.dist - q.st.at(q.st.w, p.s) / 2).toBeGreaterThan(2.2); }
 }, 60_000);
+it('L13 finds every place of a road where it is, also half way between two metres, so that no wheel and no line of paint jumps', () => {
+  const p: RoadPoint = { s: 0, d: 0, i: 0, dist: 0 }; for (const n of ['stage', 'fast', 'givre', 'neiges', ...NEW] as StageName[]) { const st = loadStage(n); let worst = 0, wide = 0; for (let s = 60; s < st.n - 60; s += 0.25) for (const d of [-2, 0, 2]) { const q = st.place(s, d); st.project(q.x, q.z, p); worst = Math.max(worst, Math.abs(p.s - s)); wide = Math.max(wide, Math.abs(p.d - d)); } expect(worst, n).toBeLessThan(0.05); expect(wide, n).toBeLessThan(0.05); }
+}, 60_000);
+it('L14 no two stages share a road', () => {
+  const R = (['stage', 'fast', 'givre', 'neiges', ...NEW] as StageName[]).map(n => ({ n, d: loadStage(n).data as StageData })), turn = (d: StageData, i: number) => d.curv[i]; expect(new Set(R.map(q => `${q.d.seed}-${q.d.length}`)).size).toBe(R.length);
+  for (const a of R) for (const b of R) if (a.n < b.n) { let same = 0, bent = 0; for (let i = 100; i < 4700; i += 5) if (Math.abs(turn(a.d, i)) > 0.004) { bent++; if (Math.abs(turn(a.d, i) - turn(b.d, i)) < 0.0005) same++; } expect(same / bent, `${a.n} and ${b.n}`).toBeLessThan(0.1); }
+});
+it('L15 the gutter of the pass comes and goes without a step, or a wheel in it would jump', () => {
+  const st = loadStage('kazemori'); for (const [k, sd] of [[0, 1], [1, -1]] as const) { let last = NaN; for (let s = 60; s < st.n - 60; s += 0.25) { const q = st.place(s, sd * (st.at(st.w, s) / 2 + 0.34)), h = st.shape(q.x, q.z) - st.at(st.py, s); if (!Number.isNaN(last)) expect(Math.abs(h - last), `side ${k} at ${s} m`).toBeLessThan(0.035); last = h; } }
+});

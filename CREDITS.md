@@ -94,6 +94,8 @@ repacked by `tools/blender/trees.py`, `tools/blender/props.py`, `tools/blender/c
 | `tree_stump_01`, `tree_stump_02`, `dead_tree_trunk`, `dead_tree_trunk_02`, `dry_branches_medium_01` | Dead wood |
 | `grass_path_3`, `forest_ground_04`, `brown_mud_rocks_01`, `brown_mud_03`, `forrest_ground_01`, `forest_leaves_02` | Ground textures |
 | `asphalt_02`, `snow_02`, `rock_face_03`, `snow_floor`, `withered_grass`, `gravel_floor_02` | Ground of the mountain stages |
+| `asphalt_04`, `concrete_wall_007`, `mossy_rock`, `forest_leaves_03`, `leafy_grass`, `brown_mud_leaves_01` | Ground of the Japanese pass |
+| `dry_ground_rocks`, `gravelly_sand`, `rocky_trail`, `marble_cliff_01`, `rocks_ground_08`, `withered_grass` | Ground of the Greek hills |
 | `stone_wall`, `rock_boulder_dry`, `plaster_stone_wall_02` | Dry-stone walls, their coping, milestones |
 | `rock_face_01`, `rock_face_02`, `mountainside`, `namaqualand_cliff_02`, `coastal_cliff_02` | Shapes of the cliffs beside the mountain roads |
 | `namaqualand_boulder_03`, `namaqualand_boulder_04`, `namaqualand_boulder_06` | Shapes of the boulders |
@@ -102,7 +104,7 @@ repacked by `tools/blender/trees.py`, `tools/blender/props.py`, `tools/blender/c
 | `weathered_planks`, `weathered_brown_planks`, `roof_slates_02`, `green_rough_planks`, `rough_pine_door`, `pine_bark` | Timber, shingles, shutters, doors, firewood |
 | `corrugated_iron`, `plastered_wall_04`, `rusty_metal_02` | Guard rails, lamps, lighting masts |
 | `fir_sapling_medium` | Branches of the larches; their twigs are drawn by `tools/assets/alps.py` |
-| `kloofendal_28d_misty_puresky`, `syferfontein_18d_clear_puresky`, `snow_field_puresky`, `qwantani_night_puresky` | Skies and lighting, by day and at night |
+| `kloofendal_28d_misty_puresky`, `syferfontein_18d_clear_puresky`, `snow_field_puresky`, `qwantani_night_puresky`, `table_mountain_1_puresky`, `kloofendal_48d_partly_cloudy_puresky`, `rosendal_park_sunset_puresky` | Skies and lighting, by day and at night |
 | `roof_09`, `old_planks_02`, `red_brick_03`, `rough_wood`, `concrete_wall_006`, `metal_plate` | Houses, sheds, barriers, billboards and vehicles beside the closed road |
 | `concrete_layers_02`, `concrete`, `concrete_floor_worn_001` | Walls, ceiling and floor of the car park |
 | `metal_tool_chest`, `metal_toolbox`, `boombox`, `plastic_crate_03`, `spray_paint_bottles_02`, `cardboard_box_01`, `trashbag`, `covered_car`, `concrete_road_barrier_02`, `utility_box_01`, `power_box_01`, `korean_fire_extinguisher_01`, `security_camera_01`, `fire_alarm`, `barrel_03`, `metal_trash_can` | Things in the car park |
@@ -171,8 +173,8 @@ The spectators' voices, applause and whistles are cut by `tools/assets/crowdsoun
 
 ## Original work
 
-The twelve cars and their liveries, the four makers with their emblems and stories, road signs, billboards, everything rally people put up beside the road, the graffiti, grass, all stage layouts, physics and the synthesised sounds of engines, turbo, gears, tyres, snow, ice and wind are made for this project.
-The cars are inspired by rally cars of the eighties, nineties and early 2000s and are not copies of real ones. The names of makers, cars, stages, sponsors and drivers are invented.
+The fifteen cars and their liveries, the five makers with their emblems and stories, the trees and plants of the Japanese pass, the Greek hills and the Swedish winter, road signs, billboards, everything rally people put up beside the road, the graffiti, grass, all stage layouts, physics and the synthesised sounds of engines, turbo, gears, tyres, snow, ice and wind are made for this project.
+The cars are inspired by rally cars and American muscle cars of the eighties, nineties and early 2000s and are not copies of real ones. The names of makers, cars, stages, sponsors and drivers are invented.
 
 ## Fonts
 
@@ -181,7 +183,8 @@ The cars are inspired by rally cars of the eighties, nineties and early 2000s an
 | [Saira](https://github.com/Omnibus-Type/Saira) | The Saira Project Authors | SIL Open Font License 1.1 | All text on the screen |
 | [Sedgwick Ave Display](https://github.com/googlefonts/sedgwickave) | The Sedgwick Ave Project Authors | SIL Open Font License 1.1 | The name of the game, handwriting on the screens |
 | [Exo 2](https://github.com/googlefonts/Exo-2.0) | The Exo 2 Project Authors | SIL Open Font License 1.1 | Lettering on the cars |
-| Saira Condensed, Barlow Condensed | Omnibus-Type, The Barlow Project Authors | SIL Open Font License 1.1 | Lettering on the cars |
+| Saira Condensed, Barlow Condensed, Barlow Semi Condensed | Omnibus-Type, The Barlow Project Authors | SIL Open Font License 1.1 | Lettering on the cars and signs |
+| [Noto Sans JP, Noto Sans Greek](https://github.com/notofonts) | The Noto Project Authors | SIL Open Font License 1.1 | Japanese and Greek signs beside the road |
 
 <!-- What follows is not shown in the game. -->
 

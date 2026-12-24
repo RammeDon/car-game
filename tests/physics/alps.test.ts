@@ -1,11 +1,14 @@
 /** The two hill climbs: always uphill, ice only where it does no harm, no steps in the ground, solid edges, and drivable from standstill anywhere. */
+import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import { Backward } from '../../src/game/course.ts';
 import { solidEdges } from '../../src/game/edges.ts';
+import type { StageData } from '../../src/game/layout.ts';
 import type { Stage } from '../../src/game/stage.ts';
 import { DT, Sim } from '../../src/physics/sim.ts';
 import { KIND, makeSample } from '../../src/physics/surface.ts';
 import { CAR_PHYSICS } from '../../src/physics/vehicle.ts';
+import { braking } from '../../tools/stage/ice.ts';
 import { loadStage } from './stagedrive.ts';
 const G = loadStage('givre'), N = loadStage('neiges'), keep: Sim[] = [], ALL: [string, () => Stage][] = [['givre', () => G], ['neiges', () => N]];
 /** loadStage moves the hills under the map: take the one that is about to be used. */
@@ -16,8 +19,11 @@ it('Y1 uphill all the way, 5 km and more than 300 m of climb, and backwards all 
 const bend = (st: Stage, s: number): boolean => { for (let i = Math.max(0, Math.round(s) - 15); i <= Math.min(st.n - 1, s + 15); i++) if (Math.abs(st.kv[i]) > 1 / 450) return true; return false; };
 it('Y2 ice lies in small patches on straight road only, never in a corner nor where one brakes for it, and there is dry road beside each', () => {
   for (const [name] of ALL) { const st = use(name), g = makeSample(), D = st.data; let icy = 0, all = 0; const spots = new Set<number>(); for (let s = D.startS; s < D.finishS; s += 1) { let across = 0, n = 0; const w = st.at(st.w, s) / 2; for (let d = -w + 0.1; d < w; d += 0.35) { const q = st.place(s, d); st.sample(q.x, q.z, g); n++; all++; if (g.kind !== KIND.ice) continue; across++; icy++; expect(bend(st, s), `${name}: ice in a corner at ${s} m`).toBe(false); } if (across) { spots.add(Math.floor(s / 12)); expect(across / n, `${name}: room beside the ice at ${s} m`).toBeLessThan(0.62); } }
-    expect(icy / all, `${name}: little ice`).toBeLessThan(0.03); expect(icy / all, name).toBeGreaterThan(0.004); expect(spots.size, `${name}: in many places`).toBeGreaterThan(18); for (const q of D.notes) if (q.extra === 'ice') { expect(bend(st, q.s) || bend(st, q.s + q.radius)).toBe(false); expect(new Backward(st).data.notes.some(b => b.extra === 'ice' && Math.abs(st.n - 1 - b.s - q.s - q.radius) < 1)).toBe(q.s + q.radius > 95); } }
+    expect(icy / all, `${name}: little ice`).toBeLessThan(0.03); expect(icy / all, name).toBeGreaterThan(0.002); expect(spots.size, `${name}: in many places`).toBeGreaterThan(10); for (const q of D.notes) if (q.extra === 'ice') { expect(bend(st, q.s) || bend(st, q.s + q.radius)).toBe(false); expect(new Backward(st).data.notes.some(b => b.extra === 'ice' && Math.abs(st.n - 1 - b.s - q.s - q.radius) < 1)).toBe(q.s + q.radius > 95); } }
 });
+it('Y7 nobody has to brake on ice, whichever way the stage is driven', async () => {
+  for (const [name] of ALL) { const st = use(name), D = JSON.parse(readFileSync(`public/assets/stage/${name}.json`, 'utf8')) as StageData, hard = await braking(D, ['car17']); expect(hard.reduce((a, b) => a + b, 0), `${name}: metres on which it brakes`).toBeGreaterThan(200); for (const [s, , l] of st.alps!.lumps!) for (let i = Math.ceil(s - l); i <= s + l; i++) expect(hard[i], `${name}: braking on the ice at ${i} m`).toBe(0); }
+}, 90_000);
 it('Y3 Col du Givre is tarmac all the way; Route des Neiges is dry in the valley, has single patches of ice on the way and snow at the top', () => {
   const G2 = share(use('givre'), 0, 1); expect(G2(KIND.asphalt)).toBeGreaterThan(0.96); expect(G2(KIND.snow)).toBe(0); const st = use('neiges'), dry = share(st, 0, 0.19), top = share(st, 0.78, 1), mid = share(st, 0.2, 0.7); expect(dry(KIND.asphalt)).toBe(1); expect(top(KIND.snow)).toBeGreaterThan(0.95); expect(top(KIND.ice)).toBe(0); expect(mid(KIND.asphalt)).toBeGreaterThan(0.95); expect(mid(KIND.ice)).toBeGreaterThan(0);
 });

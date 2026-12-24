@@ -6,7 +6,7 @@ import { attribute, cameraPosition, float, max, mix, normalize, positionWorld, s
 /**
  * Roads and hills of the Japanese pass, the dry Greek hills and the Swedish forest in winter. Each land has two materials that are only made when somebody drives there, and reads the same six layers and the
  * same maps as all others. What the map of the surface says (red, green, blue, alpha) is written in world.worker.ts:
- *   pass    concrete beside the road, road, -, undergrowth
+ *   pass    concrete beside the road, road, marks of tyres on it, undergrowth
  *   Greece  -, road, loose stones, dry grass
  *   Sweden  as on the winter mountain
  */
@@ -39,13 +39,13 @@ export const passHill = (): RoughMaterial => hill(woods);
 
 /** Grey tarmac of a mountain prefecture: one amber line, two white ones, hatched where the bends are wide, damp under the trees, and a gutter of concrete on the side of the slope. */
 export function passRoad(): RoughMaterial {
-  const m = Object.assign(new RoughMaterial(), { glossy: true }), { s, x, d, w, e } = lane(), p = positionWorld.xz, sf = texture(W.surfTex, mapUV(p)).toVar(), nMap = mapNormal(p).toVar(), sky = skyAt(p).toVar(), n1 = noiseAt(vec2(s.mul(0.013), x.mul(0.55))), n2 = noiseAt(vec2(s.mul(0.045), x.mul(1.9))), n3 = noiseAt(p.mul(0.09)), n4 = noiseAt(p.mul(0.011)), fine = noiseAt(p.mul(0.61)), dust = noiseAt(p.mul(2.7));
+  const m = Object.assign(new RoughMaterial(), { glossy: true }), { s, x, d, w, e } = lane(), p = positionWorld.xz, sf = texture(W.surfTex, mapUV(p)).toVar(), nMap = mapNormal(p).toVar(), sky = skyAt(p).toVar(), n1 = noiseAt(vec2(s.mul(0.0095), x.mul(1.30))).toVar(), n2 = noiseAt(vec2(s.mul(0.045), x.mul(1.9))), n3 = noiseAt(p.mul(0.09)), n4 = noiseAt(p.mul(0.011)), fine = noiseAt(p.mul(0.61)), dust = noiseAt(p.mul(2.7));
   const edge = smoothstep(-0.03, 0.05, e.add(n2.w.sub(0.5).mul(0.05))).toVar(), on = edge.oneMinus().toVar(), stone = smoothstep(0.45, 0.55, sf.x).mul(smoothstep(-0.01, 0.03, e)).mul(smoothstep(0.66, 0.62, e)).toVar(), past = edge.mul(stone.oneMinus()).toVar();
   const tar = layer(0, p, 2.2, true, on), con = layer(1, vec2(s, e.mul(1.0).add(0.2)), 2.4, false, stone), le = layer(LEAVES, p, 1.7, false, smoothstep(-0.95, -0.2, e).mul(step(e, 0.70))), beside = where(past.greaterThan(0.004), () => packed(woods(p, nMap, sf, sky, past)), nMap, sf, sky), vg = unpacked(beside);
   const g = (c: number, wd: number): N => x.sub(c).div(wd).pow(2).pow(1.6).negate().exp(), lines = g(0.80, 0.46).add(g(-0.80, 0.46)).clamp(0, 1).toVar(), rel = tar.a.w.div(T_MEAN[0]).toVar();
   // Repairs and cracks of forty years
   const lot = vec2(s.div(9.1), d.div(3.3).add(0.5)).toVar(), id = lot.floor(), f = lot.fract(), mend = step(0.72, noiseAt(id.mul(vec2(0.137, 0.311)).add(0.07)).x).mul(smoothstep(0.01, 0.02, f.x)).mul(smoothstep(0.99, 0.98, f.x)).mul(smoothstep(0.02, 0.04, f.y)).mul(smoothstep(0.98, 0.96, f.y)).toVar(), torn = noiseAt(p.mul(0.23).add(n3.xy.mul(0.10))).y.sub(0.5).abs(), crack = smoothstep(0.0042, 0.0012, torn).mul(smoothstep(0.50, 0.70, n4.z)).mul(mend.oneMinus()).mul(0.75).toVar();
-  const damp = smoothstep(0.66, 1.0, n4.x.mul(0.62).add(n3.y.mul(0.16)).add(smoothstep(0.55, 0.15, sky).mul(0.34))).mul(0.65).mul(on).toVar(), dry = tar.a.xyz.mul(vec3(1.02, 1.0, 0.97)).mul(hollow(rel)).mul(n4.y.mul(0.16).add(1.10)).mul(mix(float(1.05), float(0.86), lines.mul(n2.y.mul(0.15).add(0.80)))).mul(mix(float(1), float(0.66), mend)).mul(crack.oneMinus()).mul(n2.z.mul(0.08).add(0.96));
+  const damp = smoothstep(0.66, 1.0, n4.x.mul(0.62).add(n3.y.mul(0.16)).add(smoothstep(0.55, 0.15, sky).mul(0.34))).mul(0.65).mul(on).toVar(), /* black arcs of rubber, and a glaze where all have braked */ rubber = sf.z.mul(on).mul(smoothstep(0.54, 0.64, n1.x).mul(0.80).add(smoothstep(0.35, 0.75, n1.z).mul(lines).mul(0.30))).toVar(), dry = tar.a.xyz.mul(vec3(0.86, 0.835, 0.79)).mul(mix(float(1), hollow(rel), 0.45)).mul(n4.y.mul(0.16).add(1.0)).mul(rubber.mul(0.62).oneMinus()).mul(mix(float(1.05), float(0.86), lines.mul(n2.y.mul(0.15).add(0.80)))).mul(mix(float(1), float(0.66), mend)).mul(crack.oneMinus()).mul(n2.z.mul(0.08).add(0.96));
   // Paint, worn off where the tyres run
   const wear = smoothstep(0.30, 0.52, dust.x.mul(0.45).add(fine.z.mul(0.30)).add(rel.mul(0.16)).add(n3.w.mul(0.20))).toVar(), wide = smoothstep(3.72, 3.95, w).toVar(), band = w.sub(3.45).mul(0.62).max(0.09), mid = d.abs().toVar(), line = (at: N, half: number): N => smoothstep(half + 0.012, half - 0.012, at.abs());
   const amber = max(line(mid, 0.065).mul(wide.oneMinus()), wide.mul(max(line(mid.sub(band), 0.055), step(mid, band).mul(step(0.62, s.add(mid.mul(1.1)).div(1.5).fract()))))).mul(wear.mul(0.85).add(0.10)).toVar(), white = line(e.add(0.30), 0.070).mul(wear.mul(0.80).add(0.15)).toVar();
@@ -53,7 +53,7 @@ export function passRoad(): RoughMaterial {
   // Leaves the wind has blown against the edge, and into the gutter
   const channel = smoothstep(0.17, 0.10, e.sub(0.34).abs()).toVar(), litter = smoothstep(0.52, 0.72, n3.x.mul(0.5).add(fine.y.mul(0.3)).add(smoothstep(-0.9, -0.05, e).mul(0.28)).add(channel.mul(stone).mul(0.34)).add(le.a.w.sub(0.5).mul(0.25))).mul(smoothstep(-0.95, -0.35, e)).mul(past.oneMinus()).mul(0.9).toVar();
   const conC = con.a.xyz.mul(mix(vec3(1.12), vec3(0.42, 0.46, 0.34), max(smoothstep(0.45, 0.85, n1.y.add(fine.x.mul(0.3))).mul(0.45), channel.mul(0.80)))), c0 = mix(mix(wetC, conC, stone), le.a.xyz.mul(1.25), litter), color = mix(c0, vg.color, past);
-  const nt = nrm(nMap, tar.b, mix(float(0.75), float(0.40), damp).mul(max(amber, white).mul(0.4).oneMinus())), nc = nrm(nMap, con.b, float(0.6)), nl = nrm(nMap, le.b, float(1.0)), normal = normalize(mix(mix(mix(nt, nc, stone), nl, litter), vg.normal, past)), rough = mix(mix(mix(mix(tar.b.z.mul(0.26).add(0.62).sub(lines.mul(0.08)), float(0.30), damp), float(0.80), stone), float(0.78), litter), vg.rough, past);
+  const nt = nrm(nMap, tar.b, mix(float(0.75), float(0.40), damp).mul(max(amber, white).mul(0.4).oneMinus())), nc = nrm(nMap, con.b, float(0.6)), nl = nrm(nMap, le.b, float(1.0)), normal = normalize(mix(mix(mix(nt, nc, stone), nl, litter), vg.normal, past)), rough = mix(mix(mix(mix(tar.b.z.mul(0.26).add(0.62).sub(lines.mul(0.08)).sub(rubber.mul(0.14)), float(0.30), damp), float(0.80), stone), float(0.78), litter), vg.rough, past);
   finish(m, { color, normal, rough, ao: mix(mix(tar.b.w, float(1), stone.mul(0.5)), vg.ao, past), low: mix(mix(rel, float(1), stone), vg.low!, past), sky }, p, carShade(positionWorld), mix(mix(float(0.40).add(damp.mul(0.50)), float(0.3), max(stone, litter)), vg.shine, past)); return m;
 }
 
