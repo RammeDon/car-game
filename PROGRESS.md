@@ -287,3 +287,25 @@ The player liked the engine, the gravel and the handling. To fix: bangs like a b
   comparison then showed 14 to 32 % wrong values. Reason and cure are in the audit; the comparison is now a script.
 - **Balance runs with the wrong pace** looked like two cars that could not stay on the road. The pace had been typed as 1 instead of 0.93.
 - **Not measured:** the game on a real graphics card since the changes. That needs a new benchmark from the player's computer.
+
+
+## Feedback round 9: a ghost of the car, calmer vibration, less ice, three roads, three American cars
+- **A second car on the screen** at certain angles was the shade in the corners between things. Its pattern counted in its own half-size pixels, which only fits as long as the game draws in
+  full size. As soon as the resolution went down to hold the speed, the shade of the car lay a hand's width up and to the left of it, and looked like a reflection.
+- **Vibration by revs** starts at half of the scale and grows steeply: 8 % of it at three quarters of the scale, 36 % at nine tenths, all of it only at the very top.
+- **Ice** covered 38 and 27 % of the two mountain roads, and more than half of their corners. Now four cars drive the dry road both ways first, and ice lies only on straights where none of them brakes: 16 and 12 small patches, half a per cent of the
+  road, never on the way into a corner. The first version kept only 18 m away from corners and left a third of the patches in braking zones. A reviewer drove it and noticed, the test had not.
+- **Kazemori Pass** after Mount Haruna: down all the way, 43 corners, five hairpins in a row, rails wherever the ground falls away, concrete gutters under the slope, convex mirrors, black arcs of rubber.
+- **Xerolithia** after the Acropolis Rally: broken stone that holds little and brakes a lot, washboard before the corners, rock faces and dry-stone walls, 29 jumps and crests.
+- **Midvinter** after Värmland: under five metres of packed snow between banks one can lean on. Its first version was, metre for metre, the road of the first stage with other hills: the search for a road does
+  not look at the hills. Nobody had compared them; now a test does.
+- **Wheels lost the road for a moment**, on every stage since the first: exactly half way between two metres the search for the nearest place went back and forth between them and mixed the two answers. 21 of
+  94,000 look-ups on one run through the forest were a metre off, with phantom steps of up to 30 cm. The drawn road samples exactly there, so its surface was rougher than meant. Found because a white line
+  on tarmac looked wavy. The two recorded runs that guard the physics of number 17 were recorded anew for this.
+- **The crown of the road** changed in one step as soon as a corner began to lean, 2 to 5 cm under the wheels. Smooth now on the mountain and on the new roads. The two forest stages keep it: on gravel it is
+  lost among the stones, and their physics were to stay as they are.
+- **Trees of the new lands** are grown by a script into the places the forest has on the graphics card: other pictures and shapes, no more room. At first their cards were half empty, and leaves cost 2.4
+  times as many pixels as in the forest. Cut to the twig they cost a third less, and look the same.
+- **Harlan** of Bethel Forge, Ohio: a V6, a V8 with a cross-plane crank and one with a flat one, all driven at the rear. In the sound the two V8s differ only by which side fires when, and that is all it takes.
+- **After the ice had gone** the two front-drive cars were 2 % behind their group, because ice had been their strength. A little more grip brought them back; all fifteen are within 1 % again on all seven stages.
+- **Skies of lands one has left**, and shapes of trees, roads and walls of stages before, stayed in memory for good. Now they are let go of.

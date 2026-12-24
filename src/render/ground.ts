@@ -22,11 +22,11 @@ const SEEN = 0.004;
  */
 export function layer(i: number, p: N, scale: number, free: boolean, when?: N): Layer {
   const q = p.mul(1 / scale).toVar(), dx = dFdx(q).toVar(), dy = dFdy(q).toVar(), w = when ?? float(1), s = (tx: THREE.Texture, u: N) => texture(tx, u).depth(i).grad(dx, dy), plain = (): N => vec4(0.5, 0.5, 0.6, 1), close = relief();
-  // Relief fades into its own average, the smallest version of the picture
-  const both = (tx: THREE.Texture, r: N, read: () => N): void => { if (tx !== G.b) { r.assign(read()); return; } If(close.greaterThan(0), () => { r.assign(read()); }); If(close.lessThan(1), () => { r.assign(mix(texture(tx, q).depth(i).level(9), r, close)); }); };
-  if (!free) { const one = (tx: THREE.Texture): N => Fn(() => { const r = plain().toVar(); If(w.greaterThan(SEEN), () => { both(tx, r, () => s(tx, q)); }); return r; })().toVar(); return { a: one(G.a), b: one(G.b) }; }
+  // Both pictures behind one question, so that the noise that moves them is asked once. Relief fades into its own average, the smallest version of the picture
+  const pair = (read: (tx: THREE.Texture) => N): Layer => { const m = Fn(() => { const a = plain().toVar(), b = plain().toVar(); If(w.greaterThan(SEEN), () => { a.assign(read(G.a)); If(close.greaterThan(0), () => { b.assign(read(G.b)); }); If(close.lessThan(1), () => { b.assign(mix(texture(G.b, q).depth(i).level(9), b, close)); }); }); return mat4(a, b, vec4(0), vec4(0)); })().toVar(); return { a: m.element(int(0)), b: m.element(int(1)) }; };
+  if (!free) return pair(tx => s(tx, q));
   const k = noiseAt(p.mul(0.021 + i * 0.0017)).x.mul(9).toVar(), f = fract(k), ia = floor(k), off = (n: N) => vec2(n.mul(3.17).sin(), n.mul(7.31).sin()).mul(0.5).add(n.mul(0.37)), oa = q.add(off(ia)).toVar(), ob = q.add(off(ia.add(1))).toVar(), t = smoothstep(0.25, 0.75, f).toVar();
-  const two = (tx: THREE.Texture): N => Fn(() => { const r = plain().toVar(); If(w.greaterThan(SEEN), () => { both(tx, r, () => { const v = vec4(0).toVar(); If(t.lessThan(0.99), () => { v.addAssign(s(tx, oa).mul(t.oneMinus())); }); If(t.greaterThan(0.01), () => { v.addAssign(s(tx, ob).mul(t)); }); return v.div(t.lessThan(0.99).select(t.oneMinus(), float(0)).add(t.greaterThan(0.01).select(t, float(0)))); }); }); return r; })().toVar(); return { a: two(G.a), b: two(G.b) };
+  return pair(tx => { const v = vec4(0).toVar(); If(t.lessThan(0.99), () => { v.addAssign(s(tx, oa).mul(t.oneMinus())); }); If(t.greaterThan(0.01), () => { v.addAssign(s(tx, ob).mul(t)); }); return v.div(t.lessThan(0.99).select(t.oneMinus(), float(0)).add(t.greaterThan(0.01).select(t, float(0)))); });
 }
 export const lum = (c: N): N => dot(c, vec3(0.299, 0.587, 0.114));
 /** Weight layers by their height so stones stick out of dirt instead of cross-fading. */
@@ -47,7 +47,7 @@ export function finish(m: RoughMaterial, s: Surface, p: N, extraAO: N, shine: N 
 export const nrm = (base: N, d: N, k: N): N => normalize(vec3(base.x.add(d.x.sub(0.5).mul(2).mul(k)), base.y, base.z.sub(d.y.sub(0.5).mul(2).mul(k))));
 
 /** Works something out only where it can be seen at all, otherwise all of it is 0. Up to four parcels of four numbers. Where its share just begins neighbouring points may read a little wrong, but there it counts for nothing yet. `shared`: what others need as well, worked out before in any case. */
-export const where = (seen: N, make: () => N[], ...shared: N[]): N[] => { const m = Fn(() => { for (const q of shared) q.toVar(); const c = [0, 1, 2, 3].map(() => vec4(0).toVar()); If(seen, () => { make().forEach((v, i) => { c[i].assign(v); }); }); return mat4(c[0], c[1], c[2], c[3]); })().toVar(); return [0, 1, 2, 3].map(i => m.element(int(i))); };
+export const where = (seen: N, make: () => N[], ...shared: N[]): N[] => { const first = shared.length ? seen.and(shared.reduce((a: N, q: N) => a.add(vec4(q).x), float(0)).greaterThan(-1e9)) : seen /* a bare toVar() is not written down before the branch; being part of the question is */, m = Fn(() => { const c = [0, 1, 2, 3].map(() => vec4(0).toVar()); If(first, () => { make().forEach((v, i) => { c[i].assign(v); }); }); return mat4(c[0], c[1], c[2], c[3]); })().toVar(); return [0, 1, 2, 3].map(i => m.element(int(i))); };
 
 /** Verge, ditch and forest floor. Shared by the terrain and the edge of the road strip. */
 function wild(p: N, nMap: N, grassW: N, extra?: { stones: N; lane?: N; /** Share of this ground in the picture, 1 if not given. */ share?: N }): { a: N; b: N; rough: N; rel: N } {

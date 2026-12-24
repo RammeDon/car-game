@@ -37,6 +37,14 @@ export function commandList(m: THREE.Mesh, room: number): Commands {
   const o = m as unknown as Commands & { isHerd: boolean }; o.isHerd = true; o.isBatchedMesh = true; o._mergedDrawStarts = new Int32Array(room); o._mergedDrawCounts = new Int32Array(room); o._mergedDrawInstanceCounts = new Int32Array(room); o._mergedDrawCount = 0; o._multiDrawBytesPerElement = 1; o._matricesTexture = { id: 0, version: 0 }; o._indirectTexture = { version: 0 }; o._colorsTexture = null; return o;
 }
 
+/**
+ * Things of the stage before. three.js remembers everything it has ever drawn, with all lists of points, until the thing itself says that it is gone; letting go of the lists alone is not enough.
+ * It must not say so before the next stage has been drawn once: shaders that nobody uses at that moment would be thrown away, and made again.
+ */
+const gone: THREE.Object3D[] = [];
+export function drop(o: THREE.Object3D): void { o.removeFromParent(); o.traverse(q => { (q as THREE.Mesh).geometry?.dispose(); }); gone.push(o); }
+export function forget(): void { for (const o of gone) o.traverse(q => { q.dispatchEvent({ type: 'dispose' } as never); }); gone.length = 0; }
+
 const ROW = 8;
 class Lot { // the copies of one drawable
   readonly mesh: THREE.Mesh; readonly data: Float32Array; private buffer: THREE.InstancedInterleavedBuffer; private lean: THREE.InstancedBufferAttribute | null; private geo = new THREE.InstancedBufferGeometry();
@@ -87,7 +95,7 @@ export class Pieces {
     const o = this.one; let k = 0, tri = 0, first = Infinity, last = 0; for (const p of this.parts) { if (p.ball.center.distanceTo(eye) - p.ball.radius > this.far || view && !view.intersectsSphere(p.ball)) continue; tri += p.count / 3; if (o) { if (k && o._mergedDrawStarts[k - 1] + o._mergedDrawCounts[k - 1] === p.start) o._mergedDrawCounts[k - 1] += p.count; else { o._mergedDrawStarts[k] = p.start; o._mergedDrawCounts[k++] = p.count; } } else { first = Math.min(first, p.start); last = Math.max(last, p.start + p.count); } }
     if (o) o._mergedDrawCount = k; else if (last > first) this.mesh.geometry.setDrawRange(first, last - first); this.mesh.visible = tri > 0; this.triangles = tri;
   }
-  dispose(): void { this.mesh.removeFromParent(); this.mesh.geometry.dispose(); }
+  dispose(): void { drop(this.mesh); }
 }
 /** Something that stands still and throws a shadow. The shadow map is only drawn now and then, for all sides of the car, so it has a list of its own. */
 export class Still {

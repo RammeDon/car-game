@@ -10,7 +10,7 @@ function reflectionMap(sky: SkyInfo, imp: THREE.Texture, land: Land): THREE.Data
   for (const [n, d0, d1] of [[260, 40, 90], [170, 16, 40], [70, 8, 16]]) for (let i = 0; i < n * land.mirror.trees; i++) {
     const az = R() * 2 * Math.PI, dist = d0 + (d1 - d0) * R(), gap = Math.abs(Math.sin(az - Math.PI / 2)) ; // the road runs along the car's Z axis
     if (Math.abs(dist * Math.cos(az)) < 5.5 && gap > 0.2) continue;
-    const row = Math.floor(R() * 6), H = row < 3 ? 15 : 12, top = Math.atan((H - 1) / dist), bot = Math.atan(-1 / dist), y0 = (0.5 - top / Math.PI) * h, y1 = (0.5 - bot / Math.PI) * h, ph = y1 - y0, pw = Math.max(ph * 0.5 , Math.atan(H * 0.25 / dist) / Math.PI * w * 0.5), x = az / (2 * Math.PI) * w, br = 0.20 + 0.30 * dist / 90;
+    const row = land.grove === 'hellas' ? 3 + Math.floor(R() * 12) : Math.floor(R() * 6), H = row < 3 ? 15 : 12, top = Math.atan((H - 1) / dist), bot = Math.atan(-1 / dist), y0 = (0.5 - top / Math.PI) * h, y1 = (0.5 - bot / Math.PI) * h, ph = y1 - y0, pw = Math.max(ph * 0.5 , Math.atan(H * 0.25 / dist) / Math.PI * w * 0.5), x = az / (2 * Math.PI) * w, br = 0.20 + 0.30 * dist / 90;
     g.filter = `brightness(${br})`; for (const o of [-w, 0, w]) g.drawImage(im, Math.floor(R() * 8) * 128, row * 256, 128, 256, x - pw / 2 + o, y0, pw, ph);
   }
   const px = g.getImageData(0, 0, w, h).data, hz = sky.haze;
@@ -22,9 +22,11 @@ function reflectionMap(sky: SkyInfo, imp: THREE.Texture, land: Land): THREE.Data
 }
 
 /** What cars mirror under each sky, worked out once. */
-const known = new Map<SkyInfo, THREE.Texture>();
+const known = new Map<SkyInfo, THREE.RenderTarget>();
+/** Let go of what cars mirrored under a sky that is no longer over any stage. */
+export function dropSky(sky: SkyInfo): void { known.get(sky)?.dispose(); known.delete(sky); }
 /** Another sky or landscape: all cars mirror it from now on. */
 export function surround(renderer: THREE.WebGPURenderer, sky: SkyInfo, imp: THREE.Texture, land: Land): void {
-  let map = known.get(sky); if (!map) { const m = reflectionMap(sky, imp, land); known.set(sky, map = (new THREE.PMREMGenerator(renderer as never) as unknown as { fromEquirectangular(t: THREE.Texture): THREE.RenderTarget }).fromEquirectangular(m).texture); m.dispose(); release(sky); }
+  let made = known.get(sky); if (!made) { const m = reflectionMap(sky, imp, land); known.set(sky, made = (new THREE.PMREMGenerator(renderer as never) as unknown as { fromEquirectangular(t: THREE.Texture): THREE.RenderTarget }).fromEquirectangular(m)); m.dispose(); release(sky); } const map = made.texture;
   if (Surroundings.sky === map) return; Surroundings.sky = map; for (const q of Surroundings.looks) q.value = map;
 }

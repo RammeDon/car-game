@@ -19,13 +19,18 @@ export const glow = common(0);
 /** A thing by its name; one that is made of several materials has a part for each (`house_a`, `house_a__roof` ...). */
 type Things = Map<string, { geometry: THREE.BufferGeometry; material: string }[]>;
 
+/** Pictures of walls, cliffs, houses and rails that a land has any use for: the pass has only feet of lamps, in the winter forest nothing is built. */
+const NEEDS: Record<Stage['land'], string[]> = { forest: [], alps: ['stone', 'rock', 'house', 'metal'], touge: ['stone'], hellas: ['stone', 'rock', 'metal'], midvinter: [] };
+
 /** What stands beside the mountain road: walls, guard rails, rock, houses, lamps. Merged by material and stretch of road, so only what is near is drawn. */
 export class Roadside {
   private things: Things | null = null; private looks: Record<string, THREE.Material> = {}; readonly lamps: Lamp[] = [];
-  async load(): Promise<void> {
-    if (this.things) return; const names = ['stone', 'rock', 'house', 'metal'], [glb, ...maps] = await Promise.all([loadGLB('alps/things.glb'), ...names.flatMap(n => [tex(`alps/${n}.webp`, true), tex(`alps/${n}_n.webp`, false)])]); const T: Record<string, [THREE.Texture, THREE.Texture]> = {}; names.forEach((n, i) => { T[n] = [maps[i * 2] as THREE.Texture, maps[i * 2 + 1] as THREE.Texture]; });
-    this.things = new Map(); for (const [n, m] of glb) { const g = m.geometry; if (!g.attributes.color) g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 4).fill(1), 4)); const k = n.split('__')[0], l = this.things.get(k) ?? []; l.push({ geometry: g, material: (m.material as THREE.Material).name }); this.things.set(k, l); }
-    const look = (map: [THREE.Texture, THREE.Texture] | null, plain: [number, number, number], rough: number, metal = 0, white = 1): THREE.MeshStandardNodeMaterial => {
+  private maps: Record<string, [THREE.Texture, THREE.Texture] | undefined> = {};
+  /** Fetches what this land needs and was not there yet. */
+  async load(land: Stage['land']): Promise<void> {
+    const names = NEEDS[land].filter(n => !this.maps[n]); if (this.things && !names.length) return; const [glb, ...got] = await Promise.all([this.things ? null : loadGLB('alps/things.glb'), ...names.flatMap(n => [tex(`alps/${n}.webp`, true), tex(`alps/${n}_n.webp`, false)])]), T = this.maps; names.forEach((n, i) => { T[n] = [got[i * 2] as THREE.Texture, got[i * 2 + 1] as THREE.Texture]; }); for (const m of Object.values(this.looks)) m.dispose();
+    if (glb) this.things = new Map(); if (glb) for (const [n, m] of glb) { const g = m.geometry; if (!g.attributes.color) g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 4).fill(1), 4)); const k = n.split('__')[0], l = this.things!.get(k) ?? []; l.push({ geometry: g, material: (m.material as THREE.Material).name }); this.things!.set(k, l); }
+    const look = (map: [THREE.Texture, THREE.Texture] | null | undefined, plain: [number, number, number], rough: number, metal = 0, white = 1): THREE.MeshStandardNodeMaterial => {
       const own = map && (map === T.rock || map === T.stone) ? stoneTone : null, m = metal ? new THREE.MeshStandardNodeMaterial() : Object.assign(new RoughMaterial(), { shine: 1 }), P = positionWorld, vc = vertexColor(), c: N = map ? own ? texture(map[0], uv()).xyz.mul(own) : texture(map[0], uv()).xyz : vec3(...plain), nt: N = map ? texture(map[1], uv()) : null, snow = smoothstep(0.45, 0.85, normalWorld.y.add(noiseAt(P.xz.mul(0.7)).x.sub(0.5).mul(0.5))).mul(U.frost.y).mul(white).toVar();
       m.colorNode = vec4(mix(c.mul(noiseAt(P.xz.mul(0.11).add(P.y.mul(0.2))).y.mul(0.3).add(0.85)), vec3(0.76, 0.82, 0.90), snow), 1); m.roughnessNode = mix(nt ? nt.z.mul(0.5).add(0.45) : float(rough), float(0.6), snow); m.metalnessNode = float(metal).mul(snow.oneMinus()); m.aoNode = vc.x.mul(skyAt(P.xz)).mul(U.ambient);
       if (nt) { const d = nt.xy.sub(0.5).mul(2), side = vec3(normalWorldGeometry.z, 0, normalWorldGeometry.x.negate()); m.normalNode = toView(normalWorldGeometry.add(side.mul(d.x.mul(0.8))).add(vec3(0, d.y.mul(0.8), 0))); } return m;

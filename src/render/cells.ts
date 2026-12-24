@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { commandList, commandsAllowed } from './herd.ts';
+import { commandList, commandsAllowed, drop } from './herd.ts';
 
 /** How many hidden copies are rather drawn along than skipped with a command of their own. */
 const BRIDGE = 40;
@@ -40,5 +40,5 @@ export class Cells {
     }
     run(); L._mergedDrawCount = k; this.shown = shown; this.gaps = gaps;
   }
-  dispose(): void { this.mesh.removeFromParent(); this.mesh.geometry.dispose(); }
+  dispose(): void { drop(this.mesh); }
 }

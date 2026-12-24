@@ -46,7 +46,7 @@ Xbox triggers vibrate too where the browser allows it. Firefox has no controller
 
 ## Cars
 
-Twelve cars by four invented makers, in three groups. Within a group all are within 1 % of each other over all stages, and each group is about 3 % faster than the one below.
+Fifteen cars by five invented makers, in three groups. Within a group all are within 1 % of each other over all stages, and each group is about 3 % faster than the one below.
 Makers, emblems, stories and cars are in `src/game/brands.ts` and `src/game/cars.ts`, how the cars drive in `src/physics/fleet.ts`.
 
 | Group | Car | Number | Drive | Engine sits | Engine | |
@@ -55,14 +55,20 @@ Makers, emblems, stories and cars are in `src/game/brands.ts` and `src/game/cars
 | Z | Isegrim Rudel | 30 | rear | front | 2.3 straight four | 303 hp, 1200 kg |
 | Z | Causse Marcassin | 6 | front | front | 1.6 straight four | 219 hp, 1160 kg |
 | Z | Oroshi Nagi | 33 | front | front | 2.0 straight four | 267 hp, 1130 kg |
+| Z | Harlan Copperhead Z | 38 | rear | front | 3.8 V6 | 301 hp, 1430 kg |
 | X | Skarv Kuling | 17 | four wheels | front | 2.0 flat four, turbo | 352 hp, 1390 kg |
 | X | Isegrim Fang | 63 | rear | rear | 3.6 flat six | 388 hp, 1230 kg |
 | X | Causse Ragot | 8 | rear | mid | 1.4 straight four, turbo | 355 hp, 1010 kg |
 | X | Oroshi Nowaki | 12 | four wheels | front | 2.0 straight four, turbo | 363 hp, 1370 kg |
+| X | Harlan Sidewinder X | 57 | rear | front | 5.7 V8, cross-plane crank | 421 hp, 1560 kg |
 | S | Skarv Rev | 2 | four wheels | mid | 2.1 straight four, turbo | 453 hp, 1180 kg |
 | S | Isegrim Heuler | 10 | four wheels | front | 2.1 straight five, turbo | 479 hp, 1230 kg |
 | S | Causse Solitaire | 21 | four wheels | mid | 1.8 straight four, turbo | 445 hp, 1070 kg |
 | S | Oroshi Kogarashi | 3 | four wheels | mid | 1.8 straight four, compressor and turbo | 490 hp, 1060 kg |
+| S | Harlan Diamondback S | 52 | rear | front | 5.2 V8, flat-plane crank | 572 hp, 1480 kg |
+
+The three Harlans are American: wide, heavy, all their pull at the rear wheels, and only as fast as their driver is patient with the throttle. The one with the flat crank fires left and right in turns and
+sings, the other V8 fires two on the same side in a row and rumbles.
 
 ## Workshop
 

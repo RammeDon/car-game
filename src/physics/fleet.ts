@@ -47,7 +47,7 @@ const NAGI: CarPhysics = {
   },
   drive: two([3.35, 2.46, 1.92, 1.55, 1.29, 1.09], 4.95, 520, { preload: 110, power: 0.38, coast: 0.12 }, true, { wheelInertia: 1.05, gearboxInertia: 0.008 }),
   vehicle: chassis({
-    mass: 1130, inertia: [1400, 1420, 400], cgHeight: 0.44, wheelbase: 2.60, frontWeight: 0.63, trackF: 1.60, trackR: 1.57, maxSteer: 0.62, steerRate: 3.2, ackermann: 0.40, grip: 1.02,
+    mass: 1130, inertia: [1400, 1420, 400], cgHeight: 0.44, wheelbase: 2.60, frontWeight: 0.63, trackF: 1.60, trackR: 1.57, maxSteer: 0.62, steerRate: 3.2, ackermann: 0.40, grip: 1.045,
     brakeTorque: 3500, brakeBias: 0.735, handbrakeTorque: 2500, arbF: 6_500, arbR: 19_500, rearGrip: 0.915, frontShare: 1, springs: [0.92, 0.80], dampers: [0.91, 0.81], tyreRadius: 0.312, unsprung: 33, antiRoll: 20_000, dragArea: 0.70, liftF: 0.10, liftR: 0.16,
   }),
 };

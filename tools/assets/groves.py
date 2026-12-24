@@ -123,9 +123,14 @@ class Tree:
         side = np.cross(up, face); s = self.card * grow * r.uniform(.78, 1.22, n)[:, None]
         inner = np.clip(np.linalg.norm(off, axis=1) / (R * .9), 0, 1); shade = np.clip((.30 + .70 * np.clip(far, 0, 1.05) ** 1.7) * (.55 + .45 * inner) * (.78 + .22 * np.clip((C[:, 2] - self.c[2]) / self.ext[2] * .5 + .5, 0, 1)), .10, 1)
         return C, side * s, up * s, unit(out * .8 + face * .35 * np.sign((face * out).sum(1, keepdims=True))), shade, np.clip(far, 0, 1), r.integers(0, 4, n), r.random(n) < .5
+def boxes(sheet):
+    """How far the twig reaches in each of the four pictures of a sheet, in the units of a card (-1 to 1): left, right, bottom, top. What lies outside is empty, and nobody has to look it up."""
+    h = sheet.shape[0] // 2; out = []
+    for k in range(4): y, x = np.nonzero(sheet[k // 2 * h:(k // 2 + 1) * h, k % 2 * h:(k % 2 + 1) * h, 3] > 40); out.append([(x.min() - 8) / h - .5, (x.max() + 9) / h - .5, .5 - (y.max() + 9) / h, .5 - (y.min() - 8) / h])
+    return np.clip(np.array(out) / .488, -1, 1)
 def soup_leaves(T, n, grow):
-    C, X, Y, N, S, F, K, M = T.leaves(n, grow); q = np.array([(-1, -1), (1, -1), (1, 1), (-1, 1)], float); V = C[:, None] + X[:, None] * q[None, :, :1] + Y[:, None] * q[None, :, 1:]; V = V + N[:, None] * (np.array([-.10, -.10, .10, .10])[None, :, None] * np.linalg.norm(X, axis=1)[:, None, None])   # a little hollow, so that no card is a flat board
-    u = np.where(M[:, None], -q[None, :, 0], q[None, :, 0]) * .488 + .5; v = np.broadcast_to(.5 - q[None, :, 1] * .488, u.shape); UV = np.stack([(u + (K % 2)[:, None]) / 2, (v + (K // 2)[:, None]) / 2], -1); hz = np.clip(V[..., 2] / T.H, 0, 1); col = np.stack([np.broadcast_to(S[:, None], hz.shape), np.broadcast_to(np.clip(F, .1, 1)[:, None], hz.shape), hz, np.ones_like(hz)], -1)
+    C, X, Y, N, S, F, K, M = T.leaves(n, grow); b = T.box[K]; x0, x1 = np.where(M, -b[:, 1], b[:, 0]), np.where(M, -b[:, 0], b[:, 1]); qx, qy = np.stack([x0, x1, x1, x0], 1), np.stack([b[:, 2], b[:, 2], b[:, 3], b[:, 3]], 1); V = C[:, None] + X[:, None] * qx[..., None] + Y[:, None] * qy[..., None] + N[:, None] * (.10 * qy * np.linalg.norm(X, axis=1)[:, None])[..., None]
+    u = np.where(M[:, None], -qx, qx) * .488 + .5; v = .5 - qy * .488; UV = np.stack([(u + (K % 2)[:, None]) / 2, (v + (K // 2)[:, None]) / 2], -1); hz = np.clip(V[..., 2] / T.H, 0, 1); col = np.stack([np.broadcast_to(S[:, None], hz.shape), np.broadcast_to(np.clip(F, .1, 1)[:, None], hz.shape), hz, np.ones_like(hz)], -1)
     I = (np.arange(n)[:, None] * 4 + np.array([0, 1, 2, 0, 2, 3])).ravel(); return V.reshape(-1, 3), np.repeat(N, 4, 0), UV.reshape(-1, 2), col.reshape(-1, 4), I
 def soup_wood(T, segs, orders, step=1):
     P, N, U = [], [], []
@@ -215,7 +220,7 @@ if __name__ == '__main__':
     for slot, specs in G['trees'].items():
         meshes = {}
         for l, spec in zip('abc', specs):
-            spec = dict(spec); tw = spec.pop('twig', slot if slot in twigs else 'spruce'); share = spec.pop('cards', 1.0); name = f'{slot}_{l}'; T = Tree(HEIGHT[name], spec.pop('seed', 100 + 7 * KINDS.index(name)), **spec); full = int((4300 if slot != 'spruce' else 2700) * share)
+            spec = dict(spec); tw = spec.pop('twig', slot if slot in twigs else 'spruce'); share = spec.pop('cards', 1.0); name = f'{slot}_{l}'; T = Tree(HEIGHT[name], spec.pop('seed', 100 + 7 * KINDS.index(name)), **spec); T.box = boxes(twigs[tw]); full = int((4300 if slot != 'spruce' else 2700) * share)
             a, n, m = picture(T, twigs[tw], bark, full, 1.0); row = KINDS.index(name); meta[name] = dict(row=row, **{k: float(v) for k, v in m.items()})
             for v in range(8): A[row * 512:(row + 1) * 512, v * 256:(v + 1) * 256] = bleed(a[v]); N[row * 512:(row + 1) * 512, v * 256:(v + 1) * 256] = bleed(n[v])[..., :3]
             if slot == 'pine': continue

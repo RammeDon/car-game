@@ -105,7 +105,7 @@ export const CAR6: CarPhysics = {
   body: { touch: both([[0.7, 0.22, 1.7], [0.7, 0.22, 0.7], [0.7, 0.22, -0.7], [0.7, 0.26, -1.6], [0.48, 0.28, 1.952], [0.881, 0.4, 1.7], [0.5, 0.33, -1.785], [0.884, 0.42, -1.62], [0.818, 0.42, 0.62], [0.823, 0.42, -0.62], [0.68, 0.745, 1.68], [0.735, 0.9, -1.52], [0.47, 1.317, 0.02], [0.5, 1.338, -0.5], [0.48, 1.314, -1.05], [0.5, 1.4, -1.7]], [[0, 0.21, 1.2], [0, 0.21, 0], [0, 0.22, -1.4]]),
     lower: both([[0.66, 0.2, 1.72], [0.66, 0.24, -1.6], [0.52, 0.42, 1.94], [0.56, 0.42, -1.77], [0.86, 0.55, 1.62], [0.86, 0.6, -1.56], [0.66, 0.74, 1.72], [0.7, 0.97, -1.58]]), cabin: both([[0.74, 0.82, 0.8], [0.68, 0.9, -1.55], [0.5, 1.35, 0.03], [0.48, 1.32, -1.32], [0.54, 1.375, -0.5]]) },
   vehicle: {
-    mass: 1160, inertia: [1290, 1250, 385], cgHeight: 0.49, wheelbase: 2.445, frontWeight: 0.625, trackF: 1.48, trackR: 1.48, maxSteer: 0.62, steerRate: 3.3, ackermann: 0.40, grip: 1.03,
+    mass: 1160, inertia: [1290, 1250, 385], cgHeight: 0.49, wheelbase: 2.445, frontWeight: 0.625, trackF: 1.48, trackR: 1.48, maxSteer: 0.62, steerRate: 3.3, ackermann: 0.40, grip: 1.06,
     brakeTorque: 3500, brakeBias: 0.735, handbrakeTorque: 2500, arbF: 6_000, arbR: 21_000, rearGrip: 0.86, frontShare: 1, springs: [0.92, 0.80], dampers: [0.90, 0.80], tyreRadius: 0.305, unsprung: 31, antiRoll: 20_000,
     dragArea: 0.72, liftF: 0.14, liftR: 0.16, centreLock: { power: 0, coast: 0, brake: 0 },
   },
