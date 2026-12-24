@@ -83,7 +83,7 @@ class Game {
     this.ui.show('title', true); this.view = new View(canvas, this.opt); this.view.withGarage = !straight; this.pick(); this.makerLight(this.car.brand); this.hall = await Sim.create(new TestGround(0, 0), { car: carOf(this.choice.car).physics }); this.hall.car.autoShift = false; this.hall.car.reset(0, 0, 0, 0, 0); /* in neutral: with a gear in and the handbrake on, the launch control would hold the revs down */ for (let i = 0; i < 160; i++) { this.hall.car.input.handbrake = this.hall.car.input.clutch = 1; this.hall.step(); } savePose(this.hall, this.hallPrev);
     await this.view.prepare(this.hall.car, (k, v) => { part[k] = v; this.graphics(true); this.ui.progress(Object.entries(w).reduce((a, [n, x]) => a + x * (part[n] ?? 0), 0)); }); addEventListener('resize', () => this.resize()); this.resize();
     if (straight) { await this.build(id); await this.lay(); await this.summon(); this.state = 'ready'; return; }
-    this.view.place('garage'); this.view.garage.show('title', true); for (let i = 0; i < 3; i++) { this.view.hall(this.hall, this.hallPrev, 1, 1 / 60); await frame(); } this.view.garage.wake(); this.state = 'garage'; this.ui.invite(); View.preload(stageOf(id).land === 'alps'); this.ahead(); this.fetch(id).catch(() => undefined);
+    this.view.place('garage'); this.view.garage.show('title', true); for (let i = 0; i < 3; i++) { this.view.hall(this.hall, this.hallPrev, 1, 1 / 60); await frame(); } this.view.garage.wake(); this.state = 'garage'; this.ui.invite(); View.preload(stageOf(id).land); this.ahead(); this.fetch(id).catch(() => undefined);
   }
   /** Start working out a stage, unless that is already going on. Another one is given up. */
   private fetch(id: string, progress: (part: string, v: number) => void = () => undefined): Promise<unknown> {
@@ -92,7 +92,7 @@ class Game {
   private report: (part: string, v: number) => void = () => undefined;
   /** Put a stage up, ready to drive. */
   async build(id: string): Promise<void> {
-    if (this.on === id) return; const part: Record<string, number> = {}, w: Record<string, number> = { stage: 0.45, ground: 0.25, forest: 0.2, physics: 0.1 }, alps = stageOf(id).land === 'alps', names: Record<string, string> = { stage: alps ? 'Raising the mountain' : 'Shaping the hills', ground: alps ? 'Freezing the road' : 'Laying the gravel', forest: alps ? 'Snow on the trees' : 'Planting trees', physics: 'Setting up the suspension' };
+    if (this.on === id) return; const part: Record<string, number> = {}, w: Record<string, number> = { stage: 0.45, ground: 0.25, forest: 0.2, physics: 0.1 }, [hills, road, wood] = { forest: ['Shaping the hills', 'Laying the gravel', 'Planting trees'], alps: ['Raising the mountain', 'Freezing the road', 'Snow on the trees'], touge: ['Folding the pass', 'Painting the line', 'Growing the woods'], hellas: ['Drying the hills', 'Breaking the stones', 'Letting the goats in'], midvinter: ['Shaping the hills', 'Ploughing the road', 'Snow on the trees'] }[stageOf(id).land], names: Record<string, string> = { stage: hills, ground: road, forest: wood, physics: 'Setting up the suspension' };
     const prog = (k: string, v: number) => { part[k] = v; this.ui.progress(Object.entries(w).reduce((a, [n, x]) => a + x * (part[n] ?? 0), 0), names[k]); };
     await this.fetch(id, prog); prog('stage', 1); await frame(); this.stage = new Stage(this.view.world.stage); this.way = wayOf(this.stage, this.choice.dir);
     await this.view.build(this.stage, prog, this.way); this.on = id; this.coming = null; this.laid = '';
@@ -141,7 +141,7 @@ class Game {
   resume(): void { if (this.state === 'paused' && performance.now() - this.lockLost > 400) { this.wake(); this.go(this.before); } }
   /** Back to the start line with a fresh clock. */
   restart(): void {
-    this.wake(); this.curtain(); void this.summon(); this.place(this.way.data.startS, 0); this.recorder.clear(); this.view.effects.clear(); this.view.flames.clear(); this.view.felled.clear(); this.view.crowd.clear(); this.rumble.clear(); this.heat.clear(); this.sim.regrow(); this.time = 0; this.penalty = 0; this.back.cancel(); this.hud.fade(0); this.hud.warn(''); this.hud.message(''); this.warned = false; this.sectors.start(); this.gains = []; this.run = { top: 0, jump: 0, air: 0, trees: 0 }; this.count = 3.999; U.dirt.value = this.stage.alps ? 0.05 : 0.12; U.salt.value = this.stage.alps ? 1 : 0; this.go('countdown');
+    this.wake(); this.curtain(); void this.summon(); this.place(this.way.data.startS, 0); this.recorder.clear(); this.view.effects.clear(); this.view.flames.clear(); this.view.felled.clear(); this.view.crowd.clear(); this.rumble.clear(); this.heat.clear(); this.sim.regrow(); this.time = 0; this.penalty = 0; this.back.cancel(); this.hud.fade(0); this.hud.warn(''); this.hud.message(''); this.warned = false; this.sectors.start(); this.gains = []; this.run = { top: 0, jump: 0, air: 0, trees: 0 }; this.count = 3.999; U.dirt.value = this.paved ? 0.05 : 0.12; U.salt.value = this.stage.land === 'alps' || this.stage.land === 'midvinter' ? 1 : 0; this.go('countdown');
   }
   /** Sound may only start after a button has been pressed. */
   private wake(): void { void this.sound.start(); if (this.sound.ctx) this.music.attach(this.sound.ctx, this.sound.out ?? undefined); }
@@ -169,13 +169,14 @@ class Game {
     if ((v === 'warn') !== this.warned) { this.warned = v === 'warn'; this.hud.warn(this.warned ? 'Back to the road' : ''); }
   }
 
+  /** A road that hardly makes a car dirty: tarmac or snow. */ private get paved(): boolean { return !!this.stage.alps && this.stage.land !== 'hellas'; }
   // ---- Time ----
   step(): void {
     const car = this.sim.car, st = this.state; savePose(this.sim, this.prev);
     if (st === 'demo') this.auto.update(DT); else if (st === 'finished') this.rollOut(car); else { this.control.update(car, this.input.raw, DT); if (st === 'countdown') { car.input.handbrake = 1; car.input.brake = 0; } if (st === 'ready' || st === 'loading') { car.input.throttle = 0; car.input.handbrake = 1; } }
     this.sim.step(); for (const a of car.engine.events.bangs) { this.view.cameras.knock(a * 0.4); this.view.flames.bang(a); } if (car.shiftCount !== this.shifts) { this.shifts = car.shiftCount; this.view.cameras.knock(0.6); } this.rumble.step(this.sim); this.heat.step(car, DT); this.sound.feed.here(this.choice.dir === 'back' ? this.stage.n - 1 - this.s : this.s); this.sound.step(this.sim); if (this.sim.snaps.length) { this.run.trees += this.sim.snaps.length; for (const q of this.sim.snaps) { this.view.snap(q); } this.sim.snaps.length = 0; } this.view.effects.emit(car); const I = this.sim.lastImpact; if (I && I.kind !== 'tree') this.view.effects.scrape(car, I.kind, I.side, I.speed, I.graze); if (st === 'driving') { this.watch(); this.s = this.limits.here; } else if (this.stage.project(car.px, car.pz, this.rp)) this.s = this.rp.s;
     // Dirt builds up with distance, faster through mud
-    const mud = this.way.at(this.way.mud, this.s); U.dirt.value = Math.min(1, U.dirt.value + car.speed * DT * (this.stage.alps ? 0.00006 : 0.00020 + mud * 0.0011)); U.wet.value += ((mud > 0.3 ? 1 : 0) - U.wet.value) * DT * (mud > 0.3 ? 0.8 : 0.03);
+    const mud = this.way.at(this.way.mud, this.s); U.dirt.value = Math.min(1, U.dirt.value + car.speed * DT * (this.paved ? 0.00006 : 0.00020 + mud * 0.0011)); U.wet.value += ((mud > 0.3 ? 1 : 0) - U.wet.value) * DT * (mud > 0.3 ? 0.8 : 0.03);
     if (st === 'countdown') { this.count -= DT; if (this.count <= 0) { this.state = 'driving'; this.hud.flash('Go', '', 0.9); } else this.hud.message(String(Math.ceil(this.count)), this.input.raw.analogue ? 'The throttle sets the revs' : 'Both pedals together hold the best revs'); }
     if (st === 'driving') {
       const R = this.run; R.top = Math.max(R.top, Math.abs(car.speedForward) * 3.6); R.air = car.wheels.some(w => w.contact) || this.back.active ? 0 : R.air + Math.hypot(car.vx, car.vz) * DT; R.jump = Math.max(R.jump, R.air);

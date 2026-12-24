@@ -139,13 +139,14 @@ def soup_wood(T, segs, orders, step=1):
 def glb(path, meshes):
     """meshes: name -> (points, normals, uv, colour, triangles), z up here, y up in the file."""
     B, views, accs, nodes, ms = bytearray(), [], [], [], []
-    def put(a, typ, comp, target, mm=False):
+    def put(a, typ, comp, target, mm=False, unit=False):
         while len(B) % 4: B.append(0)
         raw = a.tobytes(); views.append(dict(buffer=0, byteOffset=len(B), byteLength=len(raw), target=target)); B.extend(raw); q = dict(bufferView=len(views) - 1, componentType=comp, count=len(a) if typ != 'SCALAR' else a.size, type=typ)
+        if unit: q['normalized'] = True
         if mm: q |= dict(min=a.min(0).tolist(), max=a.max(0).tolist())
         accs.append(q); return len(accs) - 1
     for name, (P, N, U, C, I) in meshes.items():
-        t = lambda v: np.stack([v[:, 0], v[:, 2], -v[:, 1]], 1).astype('<f4'); ms.append(dict(name=name, primitives=[dict(attributes=dict(POSITION=put(t(P), 'VEC3', 5126, 34962, True), NORMAL=put(t(N), 'VEC3', 5126, 34962), TEXCOORD_0=put(U.astype('<f4'), 'VEC2', 5126, 34962), COLOR_0=put(C.astype('<f4'), 'VEC4', 5126, 34962)), indices=put(I.astype('<u4'), 'SCALAR', 5125, 34963), material=0)])); nodes.append(dict(name=name, mesh=len(ms) - 1))
+        t = lambda v: np.stack([v[:, 0], v[:, 2], -v[:, 1]], 1).astype('<f4'); ms.append(dict(name=name, primitives=[dict(attributes=dict(POSITION=put(t(P), 'VEC3', 5126, 34962, True), NORMAL=put(t(N), 'VEC3', 5126, 34962), TEXCOORD_0=put(U.astype('<f4'), 'VEC2', 5126, 34962), COLOR_0=put(np.round(np.clip(C, 0, 1) * 65535).astype('<u2'), 'VEC4', 5123, 34962, unit=True)), indices=put(I.astype('<u4'), 'SCALAR', 5125, 34963), material=0)])); nodes.append(dict(name=name, mesh=len(ms) - 1))
     j = json.dumps(dict(asset=dict(version='2.0', generator='groves.py'), scene=0, scenes=[dict(nodes=list(range(len(nodes))))], nodes=nodes, meshes=ms, materials=[dict(name='tree')], accessors=accs, bufferViews=views, buffers=[dict(byteLength=len(B))])).encode(); j += b' ' * (-len(j) % 4); B += b'\0' * (-len(B) % 4)
     open(path, 'wb').write(struct.pack('<4sII', b'glTF', 2, 28 + len(j) + len(B)) + struct.pack('<I4s', len(j), b'JSON') + j + struct.pack('<I4s', len(B), b'BIN\0') + bytes(B))
 

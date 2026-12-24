@@ -30,6 +30,6 @@ function field(side: number, cell: number): [THREE.Mesh, THREE.InstancedBufferGe
     return vec3(xz.x, heightAt(xz).add(0.010), xz.y).add(q.mul(size)).add(vec3(0, size.mul(0.12), 0));
   });
   const m = new RoughMaterial(); m.shine = 1; m.positionNode = place(); const a = h1.mul(6.283), n = normalGeometry, wn = varying(normalize(vec3(n.x.mul(a.cos()).add(n.z.mul(a.sin())), n.y.mul(1.5), n.z.mul(a.cos()).sub(n.x.mul(a.sin()))))), t = varying(h4), v = varying(h2), p = varying(xz);
-  m.colorNode = vec4(mix(vec3(0.085, 0.078, 0.068), vec3(0.235, 0.222, 0.20), v).mul(mix(vec3(1.05, 0.97, 0.86), vec3(0.94, 1.0, 1.05), t)).mul(noiseAt(p.mul(3.1)).x.mul(0.4).add(0.75)), 1); m.normalNode = toView(wn); m.roughnessNode = float(0.9); m.aoNode = wn.y.mul(0.35).add(0.65).mul(skyAt(p));
+  m.colorNode = vec4(mix(vec3(0.085, 0.078, 0.068), vec3(0.235, 0.222, 0.20), v).mul(mix(vec3(1.05, 0.97, 0.86), vec3(0.94, 1.0, 1.05), t)).mul(noiseAt(p.mul(3.1)).x.mul(0.4).add(0.75)).mul(mix(vec3(1), vec3(2.15, 1.85, 1.42), U.parched)), 1); m.normalNode = toView(wn); m.roughnessNode = float(0.9); m.aoNode = wn.y.mul(0.35).add(0.65).mul(skyAt(p));
   const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.receiveShadow = true; return [mesh, g, spots];
 }

@@ -1,8 +1,8 @@
-"""Faces of the road signs and rally boards, and the prints on the billboards. Own drawings in the manner of Swedish and French public roads.
+"""Faces of the road signs and rally boards, and the prints on the billboards. Own drawings in the manner of Swedish, French, Japanese and Greek public roads.
 
     python tools/assets/signs.py [out dir]      writes signs.webp, prints.webp and signs.json (default public/assets/road)
 
-Fonts (SIL Open Font License) from .cache/fonts: Barlow Condensed and Semi Condensed, Saira Condensed. All places and companies are invented.
+Fonts (SIL Open Font License) from .cache/fonts, unpacked from the npm packages of Fontsource: Barlow Condensed and Semi Condensed, Saira Condensed, Exo 2, Noto Sans JP, Noto Sans Greek. All places and companies are invented.
 """
 import json, math, os, sys
 import numpy as np
@@ -10,7 +10,7 @@ from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 from scipy.ndimage import gaussian_filter
 
 TOP = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))); OUT = sys.argv[1] if len(sys.argv) > 1 else f'{TOP}/public/assets/road'
-F = {k: f'{TOP}/.cache/fonts/{v}.ttf' for k, v in dict(road='barlow-semi-condensed-500', roadb='barlow-semi-condensed-700', cond='barlow-condensed-600', heavy='barlow-condensed-800', wide='saira-condensed-latin-800-normal', tusk='exo-2-latin-900-italic').items()}
+F = {k: f'{TOP}/.cache/fonts/{v}.ttf' for k, v in dict(road='barlow-semi-condensed-500', roadb='barlow-semi-condensed-700', cond='barlow-condensed-600', heavy='barlow-condensed-800', wide='saira-condensed-latin-800-normal', tusk='exo-2-latin-900-italic', jp='noto-sans-jp-700', gr='noto-sans-greek-700').items()}
 K = 4  # drawn four times as large and shrunk
 YEL, RED, BLU, BLK, WHI, GRN = (246, 196, 18), (188, 24, 26), (14, 74, 148), (18, 19, 21), (238, 239, 236), (14, 104, 62)
 rng = np.random.default_rng(7)
@@ -127,12 +127,31 @@ def rally(name, t, sub, bg=WHI, fg=BLK, side=0):
     sign(name, 512, 256, 'wide', bg)(draw)
 rally('se_public', 'PUBLIK', 'Följ banden, stå aldrig nedanför vägen', side=1); rally('fr_public', 'PUBLIC', 'Suivez la rubalise', side=1); rally('se_danger', 'FARLIGT OMRÅDE', 'Tillträde förbjudet', RED, WHI); rally('fr_danger', 'ZONE INTERDITE', 'Accès interdit au public', RED, WHI)
 
-W = 2048; atlas = Image.new('RGB', (W, W), (90, 90, 90)); where, x, y = {}, 0, 0
+# ---- Japan: yellow diamonds. They are square plates standing on a corner, so everything on them is drawn turned the other way ----
+AMB, JBL = (250, 192, 8), (22, 74, 156)
+def diamond(name):
+    def deco(fn): f = Face(256, 256, AMB); fn(f); f.im = f.im.rotate(45, resample=Image.BICUBIC, fillcolor=AMB); f.d = ImageDraw.Draw(f.im); f.frame(9, 6, BLK, 14); SIGNS[name] = (f.done(), 'diamond'); return fn
+    return deco
+def jbend(f, side): f.line([(128 + side * -14, 196), (128 + side * -14, 138), (128 + side * -6, 116), (128 + side * 14, 100), (128 + side * 34, 96)], 20, BLK, False); arrow_head(f, 128 + side * 36, 96, 0 if side > 0 else math.pi, 32, BLK)
+diamond('jp_left')(lambda f: jbend(f, -1)); diamond('jp_right')(lambda f: jbend(f, 1)); diamond('jp_bends')(lambda f: (f.line([(118, 200), (118, 176), (146, 156), (146, 136), (112, 114), (112, 88)], 18, BLK), arrow_head(f, 112, 84, -math.pi / 2, 28, BLK))); diamond('jp_rocks')(lambda f: (f.poly([(74, 190), (74, 84), (98, 92), (104, 118), (122, 134), (126, 190)], BLK), [f.disc(x, y, r, BLK) for x, y, r in ((128, 98, 8), (146, 128, 10), (140, 164, 12), (168, 176, 10))]))
+for n in (30, 40): disc(f'jp_{n}', WHI)(lambda f, n=n: f.text(128, 124, str(n), 'roadb', 134, JBL))
+@sign('jp_place1', 512, 256, 'wide', JBL)
+def _(f): f.frame(10, 7, WHI, 18); f.text(256, 100, '風森峠', 'jp', 118, WHI, fit=430); f.text(256, 200, 'Kazemori Pass', 'road', 54, WHI, fit=430)
+@sign('jp_place2', 512, 256, 'wide', JBL)
+def _(f): f.frame(10, 7, WHI, 18); f.text(256, 100, '風森町', 'jp', 118, WHI, fit=430); f.text(256, 200, 'Kazemori Town', 'road', 54, WHI, fit=430)
+@sign('jp_shut', 512, 256, 'wide', WHI)
+def _(f): f.frame(8, 9, RED, 8); f.text(256, 84, '全面通行止', 'jp', 84, RED, fit=460); f.rect(24, 138, 488, 143, RED); f.text(256, 172, '自動車競技開催中', 'jp', 40, BLK, fit=460); f.text(256, 218, 'Road closed for a race', 'cond', 38, BLK, fit=460)
+@sign('gr_place1', 512, 256, 'wide', JBL)
+def _(f): f.frame(10, 7, WHI, 18); f.text(256, 98, 'ΞΕΡΟΛΙΘΙΑ', 'gr', 92, YEL, fit=440); f.text(256, 194, 'XEROLITHIA', 'road', 64, WHI, fit=430)
+@sign('gr_shut', 512, 256, 'wide', YEL)
+def _(f): f.frame(8, 9, BLK, 8); f.text(256, 82, 'ΚΛΕΙΣΤΟΣ', 'gr', 82, BLK, fit=460); f.rect(24, 134, 488, 139, BLK); f.text(256, 174, 'ΑΓΩΝΑΣ', 'gr', 44, RED, fit=460); f.text(256, 218, 'Road closed for a rally', 'cond', 38, BLK, fit=460)
+
+W, TALLS = 2048, 2560; atlas = Image.new('RGB', (W, TALLS), (90, 90, 90)); where, x, y = {}, 0, 0
 for n, (im, shape) in sorted(SIGNS.items(), key=lambda q: -q[1][0].size[0]):
     w, h = im.size
     if x + w > W: x, y = 0, y + 256
-    atlas.paste(aged(im, 1.0, 0.8), (x, y)); where[n] = dict(at=[x / W, y / W, w / W, h / W], shape=shape); x += w
-assert y + 256 <= W, 'too many signs'
+    atlas.paste(aged(im, 1.0, 0.8), (x, y)); where[n] = dict(at=[x / W, y / TALLS, w / W, h / TALLS], shape=shape); x += w
+assert y + 256 <= TALLS, 'too many signs'
 
 # ---- Billboards: 1024 x 512 each ----
 PRINTS = {}
@@ -161,10 +180,10 @@ def _(f): f.poly([(650, 40), (508, 292), (610, 292), (560, 478), (780, 206), (66
 @board('vintersol', (22, 60, 74), (232, 150, 62), 0.0)
 def _(f): f.disc(512, 400, 150, (252, 214, 120)); f.poly([(0, 512), (0, 400), (150, 330), (280, 392), (420, 300), (600, 404), (760, 322), (900, 390), (1024, 340), (1024, 512)], (14, 30, 38)); f.text(512, 122, 'VINTERSOL', 'wide', 170, WHI, fit=880); f.text(512, 462, 'Skidvalla för alla väder', 'cond', 54, WHI)
 @board('grus', (10, 11, 13), (24, 26, 30))
-def _(f): f.rect(0, 0, 26, 512, (220, 42, 34)); f.text(84, 190, 'GRUS SERIEN', 'wide', 170, WHI, 'lm', 860); f.text(88, 318, 'Fyra sträckor. Två riktningar. Ingen reträtt.', 'cond', 58, (180, 186, 194), 'lm', 860); f.text(88, 430, 'SKOGSLANDET   LÅNGÅSEN   COL DU GIVRE   ROUTE DES NEIGES', 'cond', 42, (220, 42, 34), 'lm', 880)
+def _(f): f.rect(0, 0, 26, 512, (220, 42, 34)); f.text(84, 190, 'GRUS SERIEN', 'wide', 170, WHI, 'lm', 860); f.text(88, 318, 'Sju sträckor. Två riktningar. Ingen reträtt.', 'cond', 58, (180, 186, 194), 'lm', 860); f.text(88, 430, 'SKOGSLANDET  LÅNGÅSEN  MIDVINTER  COL DU GIVRE  ROUTE DES NEIGES  KAZEMORI  XEROLITHIA', 'cond', 42, (220, 42, 34), 'lm', 880)
 @board('cote', (238, 236, 228), (214, 210, 198))
 def _(f): f.poly([(560, 512), (700, 260), (760, 320), (872, 120), (1024, 372), (1024, 512)], (40, 62, 96)); f.poly([(872, 120), (828, 198), (862, 190), (884, 214), (918, 196)], WHI); f.text(56, 150, 'COURSE DE CÔTE', 'heavy', 118, (24, 42, 74), 'lm', 760); f.text(58, 268, 'Col du Givre · Route des Neiges', 'cond', 58, (180, 30, 30), 'lm', 620); f.text(58, 430, 'GRUS SERIEN', 'wide', 64, (24, 42, 74), 'lm')
-# ---- The four car makers, see tools/brands ----
+# ---- The five car makers, see tools/brands ----
 EMBLEMS = json.load(open(f'{TOP}/tools/brands/emblems.json'))
 def emblem(f, name, x, y, r, c):
     m = Image.new('L', f.im.size, 0); d = ImageDraw.Draw(m); q = lambda l: [((x + a * r) * K, (y - b * r) * K) for a, b in l]
@@ -183,28 +202,34 @@ def _(f): f.poly([(0, 0), (430, 0), (300, 512), (0, 512)], (12, 13, 15)); emblem
 def _(f): f.poly([(0, 400), (1024, 340), (1024, 512), (0, 512)], (32, 22, 18)); emblem(f, 'causse', 232, 236, 196, (30, 20, 16)); f.text(470, 170, 'CAUSSE', 'tusk', 170, (246, 240, 228), 'lm', 520); f.text(480, 284, 'Petit. Pas gentil.', 'cond', 84, (32, 22, 18), 'lm'); f.text(480, 444, 'Peyrelade, depuis 1956', 'cond', 44, (226, 160, 120), 'lm')
 @board('oroshi', (240, 240, 238), (208, 212, 214), 0.6)
 def _(f): f.poly([(0, 0), (380, 0), (250, 512), (0, 512)], (196, 22, 30)); emblem(f, 'oroshi', 166, 250, 140, WHI); lean(f, 410, 190, 'OROSHI', 'cond', 226, (24, 26, 30), .14); f.text(412, 330, 'Kudari de katsu.', 'cond', 80, (196, 22, 30), 'lm'); f.text(412, 450, 'Kazemori, since 1962', 'cond', 40, (110, 116, 122), 'lm')
+@board('harlan', (252, 186, 22), (232, 146, 8), 0.5)
+def _(f): f.poly([(0, 0), (400, 0), (262, 512), (0, 512)], (20, 19, 18)); emblem(f, 'harlan', 168, 246, 158, (252, 186, 22)); f.text(420, 176, 'HARLAN', 'heavy', 236, (20, 19, 18), 'lm', 560); f.text(424, 316, 'Plenty is a start.', 'cond', 84, (20, 19, 18), 'lm'); f.text(424, 448, 'Bethel Forge, Ohio, since 1946', 'cond', 40, (92, 56, 8), 'lm')
+@board('tofu', (240, 238, 230), (222, 220, 208), 0.4)
+def _(f): f.rect(0, 0, 1024, 26, (20, 22, 26)); f.rect(0, 486, 1024, 512, (20, 22, 26)); f.text(512, 200, '風森とうふ店', 'jp', 168, (20, 22, 26), fit=900); f.text(512, 356, '自家用  朝四時より', 'jp', 58, (20, 22, 26), fit=900); f.text(512, 438, 'Fresh every morning, from over the pass', 'cond', 42, (120, 112, 100), fit=900)
+@board('elies', (74, 92, 40), (128, 142, 62), 0.6)
+def _(f): f.d.ellipse([k * K for k in (700, 120, 900, 392)], fill=(36, 44, 20)); f.d.ellipse([k * K for k in (744, 160, 800, 250)], fill=(150, 166, 92)); f.poly([(806, 120), (900, 30), (990, 40), (900, 110)], (182, 196, 120)); f.text(60, 180, 'ΕΛΙΕΣ', 'gr', 190, (244, 238, 214), 'lm', 590); f.text(64, 322, 'Argolis olive oil', 'cond', 78, (232, 214, 130), 'lm'); f.text(64, 430, 'ΞΕΡΟΛΙΘΙΑ', 'gr', 44, (232, 214, 130), 'lm')
 # ---- What only start and finish have, in a row of its own below the boards: arch (5:1), its legs (2:5), flags (1:4), figures of the clock ----
 EXTRA = {}
-MAKERS = [('skarv', (246, 202, 60)), ('isegrim', (222, 227, 232)), ('causse', (236, 104, 34)), ('oroshi', (222, 40, 44))]
+MAKERS = [('skarv', (246, 202, 60)), ('isegrim', (222, 227, 232)), ('causse', (236, 104, 34)), ('oroshi', (222, 40, 44)), ('harlan', (252, 186, 22))]
 def cloth(name, w, h, bg):
     def deco(fn): f = Face(w, h, bg); fn(f); EXTRA[name] = f.done(); return fn
     return deco
 def across(word, bg, fg):
     def draw(f):
         f.rect(0, 0, 1536, 307, bg); f.poly([(0, 0), (330, 0), (262, 307), (0, 307)], (17, 18, 21)); f.poly([(1536, 0), (1206, 0), (1274, 307), (1536, 307)], (17, 18, 21))
-        for (n, c), (x, y) in zip(MAKERS, ((82, 153), (208, 153), (1330, 153), (1456, 153))): emblem(f, n, x, y, 52, c)
+        for (n, c), (x, y) in zip([MAKERS[i] for i in (0, 1, 4, 2, 3)], ((60, 153), (156, 153), (1284, 153), (1380, 153), (1476, 153))): emblem(f, n, x, y, 42, c)
         f.text(768, 138, word, 'wide', 190, fg, fit=800); f.text(768, 250, 'GRUS SERIEN', 'cond', 40, fg)
     return draw
 cloth('start', 1536, 307, (178, 26, 24))(across('START', (178, 26, 24), (244, 242, 236))); cloth('depart', 1536, 307, (178, 26, 24))(across('DÉPART', (178, 26, 24), (244, 242, 236))); cloth('finish', 1536, 307, (228, 228, 224))(across('MÅL', (228, 228, 224), (20, 21, 24))); cloth('arrivee', 1536, 307, (228, 228, 224))(across('ARRIVÉE', (228, 228, 224), (20, 21, 24)))
 @cloth('leg', 246, 614, (17, 18, 21))
 def _(f):
-    for i, (n, c) in enumerate(MAKERS): emblem(f, n, 123, 100 + i * 138, 54, c)
+    for i, (n, c) in enumerate(MAKERS): emblem(f, n, 123, 68 + i * 120, 48, c)
 def feather(bg, fg, word, sub):
     """A beach flag is read from the foot upwards."""
     def draw(f):
         g = Face(560, 140, bg); g.text(290, 62, word, 'wide', 86, fg, fit=430); g.text(290, 114, sub, 'cond', 30, fg); f.im.paste(g.im.rotate(90, expand=True), (0, 0))
     return draw
-cloth('feather_red', 140, 560, (178, 26, 24))(feather((178, 26, 24), (244, 242, 236), 'GRUS', 'RALLYSERIEN')); cloth('feather_dark', 140, 560, (22, 23, 27))(feather((22, 23, 27), (236, 170, 60), 'GRUS', 'FYRA STRÄCKOR'))
+cloth('feather_red', 140, 560, (178, 26, 24))(feather((178, 26, 24), (244, 242, 236), 'GRUS', 'RALLYSERIEN')); cloth('feather_dark', 140, 560, (22, 23, 27))(feather((22, 23, 27), (236, 170, 60), 'GRUS', 'SJU STRÄCKOR'))
 @cloth('clock', 672, 64, (6, 6, 7))
 def _(f): [f.text(56 + i * 112, 33, t, 'heavy', 58, (255, 255, 255), fit=100) for i, t in enumerate(('0:00', '1', '2', '3', '4', '5'))]
 WHERE = {'start': (0, 0), 'finish': (0, 311), 'arrivee': (0, 622), 'leg': (1542, 0), 'feather_red': (1796, 0), 'feather_dark': (1796, 566), 'depart': (0, 933), 'clock': (0, 1244)}

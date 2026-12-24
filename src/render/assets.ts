@@ -80,6 +80,11 @@ export async function tex(url: string, srgb: boolean, repeat = true, image: 'onc
   t.wrapS = t.wrapT = repeat ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping; t.anisotropy = 8; t.needsUpdate = true; if (image === 'small') t.userData.small = await createImageBitmap(im, 0, 0, im.width, im.height, { ...AS_IT_IS, resizeWidth: im.width / 2, resizeHeight: im.height / 2, resizeQuality: 'medium' });
   letGo(t, im); if (image !== 'raw') await packer?.(t); return t;
 }
+/** Another picture of the same size into a texture that is there already, so that everything that shows it stays as it is. */
+export async function retex(t: THREE.Texture, url: string, small = false): Promise<void> {
+  const im = await imageLoader.loadAsync(BASE + url); if (small) { (t.userData.small as ImageBitmap | undefined)?.close(); t.userData.small = await createImageBitmap(im, 0, 0, im.width, im.height, { ...AS_IT_IS, resizeWidth: im.width / 2, resizeHeight: im.height / 2, resizeQuality: 'medium' }); }
+  const packed = !!t.userData.packed; if (packed) { t.dispose(); /* nothing can be written into a packed one: a new one takes its place */ t.userData.packed = false; } t.image = im; t.name = url; t.needsUpdate = true; letGo(t, im); if (packed) await packer?.(t);
+}
 const AS_IT_IS: ImageBitmapOptions = { premultiplyAlpha: 'none', colorSpaceConversion: 'none' };
 /** Pictures that are not needed for a while. `sleep` gives all their memory back and keeps only the small files as they were downloaded; `wake` unpacks them again, beside the game. */
 export class Album {
@@ -132,8 +137,8 @@ export const loadGLB = async (url: string): Promise<Map<string, THREE.Mesh>> => 
 };
 
 /** Simpler versions of trees and plants: lists of triangles over the points of their models, by name and level. See tools/assets/levels.ts. */
-export async function loadLevels(): Promise<(name: string, level: string) => Uint32Array> {
-  const [r] = await Promise.all([fetch(BASE + 'trees/levels.bin'), MeshoptDecoder.ready]); if (!r.ok) throw new Error(`levels.bin: ${r.status}`); const b = await r.arrayBuffer(), n = new DataView(b).getUint32(0, true), list = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))) as { name: string; level: string; n: number; size: number }[], all = new Map<string, Uint32Array>(); let at = 4 + n;
+export async function loadLevels(file = 'levels.bin'): Promise<(name: string, level: string) => Uint32Array> {
+  const [r] = await Promise.all([fetch(`${BASE}trees/${file}`), MeshoptDecoder.ready]); if (!r.ok) throw new Error(`levels.bin: ${r.status}`); const b = await r.arrayBuffer(), n = new DataView(b).getUint32(0, true), list = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))) as { name: string; level: string; n: number; size: number }[], all = new Map<string, Uint32Array>(); let at = 4 + n;
   for (const q of list) { const a = new Uint32Array(q.n); MeshoptDecoder.decodeIndexBuffer(new Uint8Array(a.buffer), q.n, 4, new Uint8Array(b, at, q.size)); all.set(`${q.name}|${q.level}`, a); at += q.size; } return (name, level) => { const a = all.get(`${name}|${level}`); if (!a) throw new Error(`levels.bin has no ${level} of ${name}`); return a; };
 }
 

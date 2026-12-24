@@ -23,7 +23,7 @@ export const STEEP = Math.tan(25 / 57.2958);
 export const LOW = -1.7, HIGH = 8.5;
 /** Which piles of timber lie in the forest: their middle, and which way they run. The furniture draws them, people keep away. */
 export function piles(stage: Stage): { s: number; side: 1 | -1; x: number; y: number; z: number; yaw: number; n: number }[] {
-  const out: ReturnType<typeof piles> = []; if (stage.alps) return out; const R = rng(stage.data.seed + 77);
+  const out: ReturnType<typeof piles> = []; if (stage.alps && stage.land !== 'midvinter') return out; const R = rng(stage.data.seed + 77);
   for (let k = 0; k < 9; k++) { const s = 330 + k * 520 + R() * 120, side = R() < 0.5 ? 1 : -1, n = 6 + Math.floor(R() * 3); if (s > stage.n - 60) continue; const p = stage.place(s, side * (stage.at(stage.w, s) / 2 + 5.2)); out.push({ s, side, ...p, n }); } return out;
 }
 
