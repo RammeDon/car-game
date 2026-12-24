@@ -61,7 +61,7 @@ const LIST: Entry[] = [
     story: 'One winter somebody in the forge laid a crankshaft down flat, all the throws in one plane, as they do it in Italy, to show the apprentices why nobody does. It ran. It ran to eight thousand two hundred, and the windows in the pattern shop fell out. The old men went outside, stood in the snow and listened, and one of them is supposed to have said that it did not sound like Ohio. Then he asked how soon.', tips: ['Harlan Diamondback: it lives above 5000 rpm. Below that it is only a very strong car.', 'The Diamondback has two driven wheels against four. Win on the brakes and on the straight, not at the exit.', 'Harlan Diamondback: straighten the wheel before you open the throttle. All of it takes longer than you think.'] },
 ];
 /** Cars whose 3D model is there. */
-const BUILT = ['car17', 'car30', 'car6', 'car12', 'car41', 'car3', 'car2', 'car33', 'car10', 'car63', 'car8', 'car21'];
+const BUILT = ['car17', 'car30', 'car6', 'car12', 'car41', 'car3', 'car2', 'car33', 'car10', 'car63', 'car8', 'car21', 'car38', 'car57', 'car52'];
 export const ALL_CARS: CarInfo[] = LIST.map(e => { const brand = brandOf(e.id); return { ...e, name: `${brand.name} ${e.model}`, brand, neon: brand.neon, facts: (FACTS as Record<string, CarFacts>)[e.id], physics: CAR_PHYSICS[e.id] }; });
 /** In the order of the menu: maker by maker, from Group Z to S. */
 export const CARS = ALL_CARS.filter(c => BUILT.includes(c.id));

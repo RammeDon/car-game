@@ -184,6 +184,7 @@ The cars are inspired by rally cars and American muscle cars of the eighties, ni
 | [Sedgwick Ave Display](https://github.com/googlefonts/sedgwickave) | The Sedgwick Ave Project Authors | SIL Open Font License 1.1 | The name of the game, handwriting on the screens |
 | [Exo 2](https://github.com/googlefonts/Exo-2.0) | The Exo 2 Project Authors | SIL Open Font License 1.1 | Lettering on the cars |
 | Saira Condensed, Barlow Condensed, Barlow Semi Condensed | Omnibus-Type, The Barlow Project Authors | SIL Open Font License 1.1 | Lettering on the cars and signs |
+| [Alfa Slab One](https://github.com/googlefonts/alfaslab) | The Alfa Slab Project Authors | SIL Open Font License 1.1 | Lettering of Harlan |
 | [Noto Sans JP, Noto Sans Greek](https://github.com/notofonts) | The Noto Project Authors | SIL Open Font License 1.1 | Japanese and Greek signs beside the road |
 
 <!-- What follows is not shown in the game. -->
