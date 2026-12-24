@@ -14,6 +14,8 @@ seconds, then stands at a few places while one part of the picture after the oth
 graphics card for whole pictures and single passes, time of the processor, draw calls, triangles, memory. Add `&fixed` to switch off dynamic
 resolution, `&webgl` to test the fallback, `&short` to leave out the second part.
 
+What the game costs, what was done about it, and what the picture gained for it: [docs/performance.md](docs/performance.md).
+
 ## Controls
 
 | Keyboard and mouse | Controller (Xbox / PlayStation) | |

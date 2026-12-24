@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { WORLD } from '../game/layout.ts';
+import { noiseAt } from './ground.ts';
 import { heightAt, mapUV, type N, U } from './shared.ts';
 import { LAYER_NEAR, softEdge } from './sky.ts';
 import type { Lamp } from './roadside.ts';
@@ -55,7 +56,7 @@ export class Night {
     const m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }), a = attribute('spot', 'vec4') as N, right = vec3(cameraViewMatrix[0].x, cameraViewMatrix[1].x, cameraViewMatrix[2].x), up = vec3(cameraViewMatrix[0].y, cameraViewMatrix[1].y, cameraViewMatrix[2].y), flood = a.w, far = a.xyz.sub(cameraPosition).length(), size = mix(float(0.9), float(1.6), flood).add(far.mul(0.012)); m.positionNode = a.xyz.add(right.mul(positionGeometry.x).add(up.mul(positionGeometry.y)).mul(size));
     const r = uv().sub(0.5).mul(2).length(), k = r.oneMinus().max(0), c = mix(vec3(...WARM as [number, number, number]), vec3(...COOL as [number, number, number]), varying(flood)); m.colorNode = vec4(c.mul(k.pow(3).mul(0.55).add(k.pow(14).mul(5))), 1); this.halo = new THREE.Mesh(g, m); this.halo.frustumCulled = false; this.halo.renderOrder = 12; this.halos.add(this.halo);
     // The air in front of the lamps: faint, thicker in the mist of the valley
-    const cg = new THREE.CylinderGeometry(0.10, 3.1, 15, 24, 6, true); cg.translate(0, -7.5, 0); cg.rotateX(-Math.PI / 2 - 0.03); const cm = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false }), v = uv().y, near = smoothstep(1.0, 5, positionWorld.sub(cameraPosition).length()); cm.colorNode = vec4(vec3(1, 0.92, 0.80).mul(v.pow(3.2)).mul(U.beam).mul(near).mul(0.030), 1); this.cones = new THREE.Mesh(cg, cm); this.cones.frustumCulled = false; this.cones.renderOrder = 11; this.halos.add(this.cones);
+    const cg = new THREE.CylinderGeometry(0.10, 3.1, 15, 24, 6, true); cg.translate(0, -7.5, 0); cg.rotateX(-Math.PI / 2 - 0.03); const cm = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false }), v = uv().y, near = smoothstep(1.0, 5, positionWorld.sub(cameraPosition).length()); cm.colorNode = vec4(vec3(1, 0.92, 0.80).mul(v.pow(3.2)).mul(U.beam).mul(near).mul(noiseAt(positionWorld.xz.mul(0.09).add(positionWorld.y.mul(0.13)).add(U.time.mul(0.012))).x.mul(1.5).add(0.25)).mul(0.030), 1); /* the lamps show how uneven the mist is */ this.cones = new THREE.Mesh(cg, cm); this.cones.frustumCulled = false; this.cones.renderOrder = 11; this.halos.add(this.cones);
   }
   /** Add to the scene once; `set` then switches between day and night. */
   join(scene: THREE.Scene): void { scene.add(this.head, this.head.target, this.field, this.spill, this.halos); }
