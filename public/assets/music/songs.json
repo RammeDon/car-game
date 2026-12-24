@@ -88,10 +88,10 @@
   "uses": [
    "home"
   ],
-  "changes": "re-encoded, volume adjusted, silence trimmed",
-  "seconds": 142.58,
+  "changes": "re-encoded, volume adjusted, silence trimmed, quiet start shortened",
+  "seconds": 139.22,
   "bpm": 140.0,
-  "lufs": -14.1
+  "lufs": -14.0
  },
  {
   "id": "drown-in-noise",
@@ -136,8 +136,8 @@
   "uses": [
    "home"
   ],
-  "changes": "re-encoded, volume adjusted, silence trimmed",
-  "seconds": 157.54,
+  "changes": "re-encoded, volume adjusted, silence trimmed, quiet start shortened",
+  "seconds": 154.21,
   "bpm": 140.0,
   "lufs": -14.0
  },

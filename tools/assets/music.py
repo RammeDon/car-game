@@ -25,9 +25,9 @@ LICENCES = {'CC0 1.0': 'https://creativecommons.org/publicdomain/zero/1.0/', 'CC
 CHANGES = 're-encoded, volume adjusted, silence trimmed'
 # Seconds. "blue" swells out of nothing for almost four, which after a press on "next" sounds like a fault. "wolf" and "runnin" have an introduction too
 # faint for a car at speed, "broken-hustle" and "night-city" a stretch of hiss. Now the first beat, or the first chord, falls at the end of the crossfade.
-# The techno songs from "branky-beat" on have introductions without a kick, some of them a minute long: they start at the bar where the kick is there
+# The techno songs in the second line have introductions without a full kick, some of them a minute long: they start at the bar where it comes in
 START = {'blue': 2.5, 'wolf': 10.4, 'runnin': 5.5, 'broken-hustle': 2.2, 'night-city': 1.05,
-         'branky-beat': 6.62, 'heat-grind': 21.37, 'xteq-nasrex': 13.53, 'psychout': 27.39, 'irukandji': 103.23}
+         'club-diver': 3.36, 'system-warning': 3.41, 'branky-beat': 6.62, 'heat-grind': 21.37, 'xteq-nasrex': 13.53, 'psychout': 27.39, 'irukandji': 103.23}
 # Seconds in the original: the song jumps from the first figure to the second. Both are the first beat of a bar, whole phrases apart, so the beat runs on.
 # Takes out breaks without a kick and repeats: what is left keeps its force from start to finish, and the download stays small
 CUT = {'kitty-flip': [(163.431, 295.089)], 'tinnitus-dance': [(166.506, 238.507)], 'xteq-nasrex': [(112.297, 246.071)], 'triple-10': [(164.644, 274.358)],
@@ -46,8 +46,8 @@ HOLIZNA = ('The artist gives all music on this page away as public domain and th
 GRUMPLE = 'The artist page says "I make music for fun. Use it for anything you like, I would be honored." Nothing about this artist was found outside the archive.'
 LAVA = ('One of the names of the French musician behind Loyalty Freak Music and Soft and Furious, whose own site has the album as CC0 (https://loyaltyfreakmusic.com/music/la-boum-2020/). The artist page says "I needed Disco Noise, noise which you can dance on. So I made some." '
     'As a composer under French law the artist would like to be named, so the game does. The FAQ on that site warns that strangers have registered this music with Content ID; such claims are false.')
-MACLEOD = ('The composer\'s own site. Its page about licences offers two ways: Creative Commons for nothing, if the music is credited, or a paid licence without a credit; the game takes the first. He asks for the credit "TITLE" Kevin MacLeod (incompetech.com), Licensed under Creative Commons: By Attribution 4.0 License; CREDITS.md and the licence list have it. '
-    'His music is in very many films and games and also on sale at Apple Music. ')
+MACLEOD = ('The composer\'s own site. Its page about licences offers two ways: Creative Commons for nothing, if the music is credited, or a paid licence without a credit; the game takes the first. He asks for a credit with title, name, site and licence, and the game gives it. '
+    'Much of his music is also on sale at Apple Music. ')
 ONMIX = ('Put online by the net label itself (ON-Mix, Sneek, the Netherlands), which has a collection of its own on archive.org; the file names the label as publisher and says "c%s" with no terms beside it, which goes with a Creative Commons licence. Nothing is said about samples, for or against. Nothing about this song was found outside the archive.')
 # id: title, artist, style and scenes, licence, page, file, what was found outside the licence page
 SONGS = {
