@@ -52,3 +52,13 @@ def engine(x, z, across=False):
         q = cat(*q).move(1.300, -.010, 0)
         return (q.rot('z', 90) if across else q).move(x, 0, z)
     add('engine_red', go(rd), 'red'); add('engine_alu', go(al), 'alu'); add('engine_steel', go(st), 'steel'); add('engine_hoses', go(rb), 'black_plastic')
+
+def lampbox(C, xf, zc, r, yc, half, ys, bend=.30):
+    """Lamps in a box of their own on the nose. C: finder of points on the skin; xf, zc: front and middle of the box; yc, half: its middle and half width; ys: the lamps. Its top has to stay 5 degrees below the horizon of the driver. Returns shell, dark parts, mirrors, glass, places of the light."""
+    from bolton import spot
+    e = lambda v, k: np.sign(v) * np.abs(v) ** k; a = np.linspace(0, 2 * math.pi, 57); zt = lambda x: float(C.top(x, max(abs(yc), .02))[0][2]); bow = lambda R: np.stack([R[:, 0] - bend * R[:, 1] ** 2, R[:, 1], R[:, 2]], 1); ring_ = lambda x, w, h, z, k: bow(np.stack([np.full(57, x), yc + e(np.cos(a), k) * w, z + e(np.sin(a), k) * h], 1)); h = r + .007
+    rows = [ring_(xf - .055, half - .008, h, zc, .42), ring_(xf + .012, half - .006, h + .002, zc, .42), ring_(xf + .018, half, h + .008, zc, .42), ring_(xf + .010, half + .006, h + .014, zc, .42), ring_(xf - .040, half + .004, h + .012, zc + .001, .44), ring_(xf - .110, half - .008, h - .002, zc + .002, .48), ring_(xf - .180, half - .030, h * .62, zt(xf - .18) + .014, .55), ring_(xf - .240, half - .060, h * .28, zt(xf - .24) + .008, .6), ring_(xf - .255, half - .075, .006, zt(xf - .255) - .006, .6)]
+    g = grid(np.array(rows)); mid = np.array([xf - .10, yc, zc]); out = fix(Soup(g.P, g.N * np.sign(((g.P - mid) * g.N)[2 * 56 * 3:].sum(-1).mean()), g.U)); b = rows[0]; dark = [fix(Soup(np.stack([np.tile(b.mean(0), (56, 1)), b[:-1], b[1:]], 1), np.tile([1., 0, 0], (56, 3, 1)), np.zeros((56, 3, 2))))]; refl, glass, at = [], [], []
+    for y in ys: x = xf + .006 - bend * y * y; at.append((x + .02, y, zc)); c, q, g = spot(x, y, zc, r, 36); dark.append(c); refl.append(q); glass.append(g)
+    for y in (yc - half * .5, yc + half * .5): dark += [tube([(xf - .05, y, zt(xf - .05) - .005), (xf - .05, y, zc - .05)], .012, 9), box(xf - .05, y, zt(xf - .05) + .006, .060, .034, .010, .003, 1)]
+    return out, dark, refl, glass, at
