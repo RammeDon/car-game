@@ -191,13 +191,13 @@ def bleed(a):
 B = lambda **k: dict(first=.20, crown=(.60, .42), wide=4.6, arms=17, subs=6, card=.60) | k
 GROVES = {
     # Oak and beech with maple between them, thick undergrowth. The conifers in their midst are the firs of the first forest
-    'touge': dict(twigs={'spruce': ('beech', (118, 146, 78), .07), 'larch': ('maple', (142, 164, 74), .08)}, bark=(150, 136, 118), trees={
+    'touge': dict(twigs={'spruce': ('beech', (142, 172, 92), .07), 'larch': ('maple', (168, 188, 92), .08)}, bark=(150, 136, 118), trees={
         'spruce': [B(first=.05, crown=(.50, .50), wide=3.5, thick=.011, arms=14, subs=5, card=.62, spread=(.55, 1.15), bush=True), B(first=.04, crown=(.48, .50), wide=3.7, thick=.010, arms=14, subs=5, card=.64, spread=(.35, 1.1), bush=True), B(first=.03, crown=(.50, .52), wide=2.7, thick=.010, arms=12, subs=4, card=.52, spread=(.4, 1.1), bush=True)],
         'pine': [B(first=.30, crown=(.64, .37), wide=5.0), B(first=.18, crown=(.58, .43), wide=4.6), B(first=.25, crown=(.61, .40), wide=4.9)],
         'tall': [B(first=.34, crown=(.66, .35), wide=4.4, lean=.05), B(first=.24, crown=(.60, .41), wide=4.7, lean=.03), B(first=.20, crown=(.58, .43), wide=3.9)],
         'larch': [B(first=.26, crown=(.62, .39), wide=5.1, spread=(.15, .95), flat=.62), B(first=.20, crown=(.58, .42), wide=5.0, spread=(.10, .95), flat=.62), B(first=.16, crown=(.56, .44), wide=4.3, spread=(.10, .9), flat=.62)]}),
     # Aleppo pines with clouds of long needles, grey olives, dense thorny scrub
-    'hellas': dict(twigs={'spruce': ('oak', (112, 124, 82), .09), 'larch': ('needles', (140, 158, 84), .05)}, bark=(158, 134, 112), trees={
+    'hellas': dict(twigs={'spruce': ('oak', (138, 148, 100), .09), 'larch': ('needles', (158, 174, 98), .05)}, bark=(158, 134, 112), trees={
         'spruce': [B(first=.03, crown=(.46, .50), wide=4.6, thick=.010, arms=15, subs=5, card=.70, spread=(.25, 1.1), bush=True), B(first=.02, crown=(.44, .50), wide=4.4, thick=.010, arms=15, subs=5, card=.70, spread=(.15, 1.0), bush=True), B(first=.02, crown=(.46, .52), wide=3.4, thick=.010, arms=13, subs=4, card=.60, spread=(.2, 1.1), bush=True)],
         'pine': [B(first=.32, crown=(.68, .33), wide=4.6, twig='larch', open_=.4, lean=.07), B(first=.26, crown=(.64, .36), wide=4.3, twig='larch', open_=.4, lean=.09), B(first=.30, crown=(.66, .34), wide=4.6, twig='larch', open_=.4, lean=.06)],
         'tall': [B(first=.14, crown=(.56, .42), wide=6.2, thick=.026, lean=.06, spread=(.25, 1.0)), B(first=.14, crown=(.56, .42), wide=6.0, thick=.028, lean=.08, spread=(.25, 1.0)), B(first=.12, crown=(.55, .44), wide=5.0, thick=.030, lean=.05, spread=(.3, 1.0))],

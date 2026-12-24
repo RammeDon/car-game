@@ -28,7 +28,7 @@ function raster(stage: Stage, r0: number, r1: number): void {
       const k = (r * N + i) * 4; let packed = 0, road = 0, mud = 0, grass = 0.12;
       if (stage.land === 'touge' || stage.land === 'hellas') { // concrete or nothing, road, loose stones, what grows: see newlands.ts
         const pass = stage.land === 'touge'; let e = 40; if (done) e = p.dist - stage.at(stage.w, p.s) / 2; const near = sst(9, 2, e + 2.5 * vnoise(x / 6, z / 6, 62)), rock = done ? stage.edgeRise(p) : 0;
-        S[k] = pass && done && e < 3 && stage.gutter[p.d >= 0 ? 0 : 1][p.i] ? 255 : 0; S[k + 1] = (done ? 1 - sst(-0.10, pass ? 0.22 : 0.5, e + (pass ? 0 : 0.22 * vnoise(x / 1.1, z / 1.1, 61))) : 0) * 255; S[k + 2] = pass ? 0 : sst(-0.4, 0.6, e) * Math.max((1 - sst(1.2, 3.4, e)) * 0.85, rock * (1 - sst(3, 8, e))) * 255; S[k + 3] = (pass ? 0.35 + 0.65 * near : 0.25 + 0.55 * sst(-0.35, 0.35, vnoise(x / 17, z / 17, 63) + 0.4 * vnoise(x / 5, z / 5, 64))) * 255; continue;
+        S[k] = pass && done && e < 3 && stage.gutter[p.d >= 0 ? 0 : 1][p.i] ? 255 : 0; const wall = pass && S[k] ? 0.62 : 0; /* the strip of the road carries the gutter too: the hills keep clear of it */ S[k + 1] = (done ? 1 - sst(-0.10 + wall, (pass ? 0.22 : 0.5) + wall * 1.3, e + (pass ? 0 : 0.22 * vnoise(x / 1.1, z / 1.1, 61))) : 0) * 255; S[k + 2] = pass ? 0 : sst(-0.4, 0.6, e) * Math.max((1 - sst(1.2, 3.4, e)) * 0.85, rock * (1 - sst(3, 8, e))) * 255; S[k + 3] = (pass ? 0.35 + 0.65 * near : 0.25 + 0.55 * sst(-0.35, 0.35, vnoise(x / 17, z / 17, 63) + 0.4 * vnoise(x / 5, z / 5, 64))) * 255; continue;
       }
       if (stage.alps) { // the mountain: ice, tarmac, snow (on the road and beside it), loose stones
         let ice = 0, tar = 0, snow = 0, stones = 0; if (done) {

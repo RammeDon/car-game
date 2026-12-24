@@ -81,7 +81,7 @@ export class Stage implements Ground, Way {
     for (let k = 0; k < sum.length; k++) if (sum[k] > 0) this.around[k] /= sum[k];
     if (A) this.grip = () => this.winter(); this.ice = Float64Array.from(A?.ice ?? none); this.snow = Float64Array.from(A?.snow ?? none); this.rise = [Float64Array.from(A?.rise[0] ?? none), Float64Array.from(A?.rise[1] ?? none)]; this.span = [Float64Array.from(A?.span[0] ?? none), Float64Array.from(A?.span[1] ?? none)]; this.banks = [none, none];
     if (A) { this.lumpAt = new Int16Array(n).fill(-1); (A.lumps ?? []).forEach(([s, , l], k) => this.lumpAt.fill(k, Math.max(0, Math.floor(s - l * 1.35)), Math.min(n, Math.ceil(s + l * 1.35) + 1))); }
-    if (this.land === 'touge') for (const k of [0, 1] as const) this.gutter[k] = Uint8Array.from({ length: n }, (_, i) => A!.edges.some(e => (e.side > 0 ? 0 : 1) === k && e.kind !== 'rock' && i >= e.from && i <= e.to) ? 0 : 1);
+    if (this.land === 'touge') for (const k of [0, 1] as const) this.gutter[k] = Uint8Array.from({ length: n }, (_, i) => A!.edges.some(e => (e.side > 0 ? 0 : 1) === k && e.kind === 'rail' && i >= e.from && i <= e.to) ? 0 : 1);
     if (A) for (const k of [0, 1]) { const b = new Float64Array(n); for (const e of A.edges) if (e.kind === 'bank' && (e.side > 0 ? 0 : 1) === k) for (let i = Math.max(0, Math.round(e.from)); i <= Math.min(n - 1, e.to); i++) b[i] = this.touch.bank[0] + this.touch.bank[1] * vnoise(i / 17, k * 5 + 0.5, 35); this.banks[k as 0 | 1] = this.smooth(b, 3); }
     // Driven line: cut towards the inside of corners, smoothly
     const raw = new Float64Array(n); for (let i = 0; i < n; i++) raw[i] = Math.max(-1, Math.min(1, this.kv[i] * 48)) * (this.w[i] / 2 - 1.75);
