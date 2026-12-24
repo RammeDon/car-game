@@ -35,8 +35,8 @@ def patch_uv(name): y = PATCH[name]; return lambda P, N, U: np.tile([[3825 * PX,
 
 # ---- Outlines on nose and tail, in (way along the plan line, height) ----
 on_nose, on_tail, on_bump, on_bumpR = BODY.nose, BODY.tail, BUMPF.on, BUMPR.on; LP, LTOT = BODY.L, BODY.total
-B0, T0, RISE = .576, .722, .058            # the mask: lower edge, upper edge in the middle, how much the upper edge climbs per metre towards the eyes
-EYE = (.612, .6645, .0800)                 # middle of the round eye and its radius in the mask
+B0, T0, RISE = .574, .722, .060            # the mask: lower edge, upper edge in the middle, how much the upper edge climbs per metre towards the eyes
+EYE = (.636, .6655, .0820)                 # middle of the round eye and its radius in the mask
 upper = lambda a: T0 + RISE * np.minimum(np.abs(a), .64)
 NOSE_P = [(-1, B0), (.770, B0), (.838, .612), (.846, .706), (.812, upper(.8) - .002), (.64, upper(.64)), (-1, T0 - RISE)]; TAIL_P = [(-1, .714), (.838, .714), (.858, .735), (.858, .892), (.835, .905), (-1, .905)]
 f_nose = lambda p, u: when((p[:, 0] > 1.5) & (p[:, 2] < .79), poly_sdf(np.c_[LP(u[:, 0]), p[:, 2]], NOSE_P, .006)); f_tail = lambda p, u: when((p[:, 0] < -1.5) & (p[:, 2] < .99), poly_sdf(np.c_[LTOT - LP(u[:, 0]), p[:, 2]], TAIL_P, .010))
@@ -53,29 +53,31 @@ def flat(poly, c0, c1, bevel=0.):
     """Plate in (a, b) from depth c0 to c1."""
     s = extrude(poly, c0, c1, bevel); return fix(Soup(s.P[..., [0, 2, 1]], s.N[..., [0, 2, 1]], s.U))
 
-def eye(on, a, b, r, yaw, sink=.052):
+def eye(on, a, b, r, yaw, sink=.044):
     """One round eye: a stepped black funnel leads down to the glass; a deep polished bowl with a shielded bulb behind it. All of it looks the way `yaw` says."""
-    c = on(np.array([[a, b, 0.]]))[0]; R = np.radians(yaw); d = np.array([math.cos(R), math.sin(R), 0]); s = np.array([-math.sin(R), math.cos(R), 0]); o = c - d * sink; rl = r - .0075; th = np.linspace(0, 2 * math.pi, 61); mouth = on(np.stack([a + np.cos(th) * r, b + np.sin(th) * r, 0 * th - .0135], 1)); at = lambda q, x: o + d * x + (np.cos(th)[:, None] * s + np.sin(th)[:, None] * np.array([0, 0, 1.])) * q
+    c = on(np.array([[a, b, 0.]]))[0]; R = np.radians(yaw); d = np.array([math.cos(R), math.sin(R), 0]); s = np.array([-math.sin(R), math.cos(R), 0]); o = c - d * sink; rl = r - .0055; th = np.linspace(0, 2 * math.pi, 61); mouth = on(np.stack([a + np.cos(th) * r, b + np.sin(th) * r, 0 * th - .0135], 1)); at = lambda q, x: o + d * x + (np.cos(th)[:, None] * s + np.sin(th)[:, None] * np.array([0, 0, 1.])) * q
     base = at(rl, .004); rows_ = [mouth]
     for k in range(1, 5): f = k / 5; g = mouth * (1 - f) + base * f; m = g.mean(0); rows_ += [g, m + (g - m) * .975 - d * .001]     # little steps against stray light
     rows_.append(base); G = np.stack(rows_, 1); out = []
     for i in range(len(rows_) - 1): q = grid(G[:, i:i + 2]); mid = G[:, i:i + 2].mean((0, 1)); q = Soup(q.P, q.N * np.sign(((mid - q.P) * q.N).sum(-1).mean()), q.U); out.append(fix(q))
+    bezel = tube(on(np.stack([a + np.cos(th[:-1]) * (r + .0004), b + np.sin(th[:-1]) * (r + .0004), 0 * th[:-1] - .0118], 1)), .0026, 8, closed=True)
     turn = lambda q: q.rot('z', yaw).move(*o); bowl = lathe([(r * .13, -.0700), (r * .30, -.0655), (r * .55, -.0500), (r * .78, -.0270), (rl - .0045, -.001)], 48).flip().rot('z', -90); rim = lathe([(rl - .0050, -.002), (rl - .0045, .0045), (rl - .0015, .0062), (rl + .0008, .0040), (rl + .0008, -.002)], 48).rot('z', -90)
     bulb = ball(-.040, 0, 0, .0200, 16, 10); hood = cat(lathe([(0, -.0130), (.0135, -.0142), (.0185, -.0200), (.0195, -.0300), (.0188, -.0300), (.0172, -.0205), (0, -.0150)], 22).rot('z', -90), lathe([(.012, -.0690), (.0225, -.0640), (.0235, -.0560), (.0180, -.0540)], 22).rot('z', -90), *[tube([(-.018, .0185 * math.cos(q), .0185 * math.sin(q)), (-.058, .0215 * math.cos(q), .0215 * math.sin(q))], .0016, 5) for q in (.5, 2.6, 4.71)])
     q = fluted(-rl + .005, rl - .005, -rl + .005, rl - .005, 0, .0125, .20, 17); q = q.split(lambda p, u: np.hypot(p[:, 0], p[:, 1]) - rl + .0050)[0]; k = 1.5; P = np.stack([q.P[..., 2] + .0125 - k * (q.P[..., 0] ** 2 + q.P[..., 1] ** 2), q.P[..., 0], q.P[..., 1]], -1); w = smooth(rl * .30, rl * .42, np.hypot(q.P[..., 0], q.P[..., 1])); N = np.stack([q.N[..., 2], q.N[..., 0] * w + 2 * k * q.P[..., 0], q.N[..., 1] + 2 * k * q.P[..., 1]], -1); glass = fix(Soup(P, N / np.linalg.norm(N, axis=-1, keepdims=True), q.U))
-    return cat(*out), turn(cat(bowl, rim, hood)), turn(bulb), turn(glass), o + d * .03
+    return cat(*out), cat(turn(cat(bowl, rim, hood)), bezel), turn(bulb), turn(glass), o + d * .03
 
+def eye_front(): return eye(on_nose, *EYE, 5.0)[4]
 def nose():
     """The mask: dark from corner to corner, five slats that climb towards the brows, the wolf in the middle, one round eye on each side, amber at the ends."""
-    a, b, r = EYE; n = 5; zl = [(B0 + .0145 + f * (T0 - .0100 - B0 - .0145), f * RISE) for f in np.linspace(0, 1, n)]; GE = .500
-    add('nose_slats', cat(*[slats(on_nose, 0, GE, (z,), .028, .0088, .005, -.006, .045, k) for z, k in zl]).both(), 'black_gloss'); mesh = meshflat([(0, B0), (GE, B0), (GE, .755), (0, .755)], .0125, .0016); add('nose_mesh', bend(mesh.split(lambda p, u: p[:, 1] - upper(p[:, 0]) + .002)[0], lambda q: on_nose(q + [0, 0, -.034])).both(), 'steel')
-    ribs_ = [boxb(on_nose, q, .650, -.028, .004, .140, .012) for q in (.125, .250, .375)]; add('nose_core', cat(bend(plate(0, .520, B0 - .004, .762, -.042, 24, 3), on_nose), bend(plate(.745, .855, B0 - .004, .775, -.032, 12, 3), on_nose), *ribs_).both(), 'black_plastic')
+    a, b, r = EYE; n = 5; zl = [(B0 + .0145 + f * (T0 - .0100 - B0 - .0145), f * RISE) for f in np.linspace(0, 1, n)]; GE = .524
+    add('nose_slats', cat(*[slats(on_nose, 0, GE, (z,), .028, .0088, .005, -.006, .045, k) for z, k in zl]).both(), 'black_gloss'); mesh = meshflat([(0, B0), (GE, B0), (GE, .757), (0, .757)], .0125, .0016); add('nose_mesh', bend(mesh.split(lambda p, u: p[:, 1] - upper(p[:, 0]) + .002)[0], lambda q: on_nose(q + [0, 0, -.034])).both(), 'steel')
+    ribs_ = [boxb(on_nose, q, .650, -.028, .004, .140, .012) for q in (.125, .250, .375)]; add('nose_core', cat(bend(plate(0, .545, B0 - .004, .766, -.042, 24, 3), on_nose), bend(plate(.765, .855, B0 - .004, .775, -.032, 12, 3), on_nose), *ribs_).both(), 'black_plastic')
     # Lamp housing with the round hole, a frame along its edges, and the lid that cuts the eye off at the top: this is where the frown sits
-    face = plate(GE, .742, B0, .765, -.0135, 60, 46, lambda q: np.hypot(q[:, 0] - a, q[:, 1] - b) - r); face = face.split(lambda p, u: p[:, 1] - upper(p[:, 0]) + .001)[0]; frame = [slats(on_nose, GE, .744, (B0 + .0022,), .018, .0046, 0, -.0005, .04), boxb(on_nose, GE + .002, .652, -.010, .0050, .160, .020, .0015), boxb(on_nose, .7425, .660, -.010, .0050, .166, .020, .0015)]
-    lid = flat([(GE, upper(GE) - .0235), (.742, upper(.742) - .0070), (.742, upper(.742) + .001), (GE, upper(GE) + .001)], -.030, .0050, .0016); A, B = lid.split(lambda p, u: p[:, 0] - .56); C, D = B.split(lambda p, u: p[:, 0] - .65); funnel, chrome, bulb, glass, at = eye(on_nose, a, b, r, 5.0)
+    face = plate(GE, .768, B0, .768, -.0135, 60, 46, lambda q: np.hypot(q[:, 0] - a, q[:, 1] - b) - r); face = face.split(lambda p, u: p[:, 1] - upper(p[:, 0]) + .001)[0]; frame = [slats(on_nose, GE, .770, (B0 + .0022,), .018, .0046, 0, -.0005, .04), boxb(on_nose, GE + .002, .652, -.010, .0050, .160, .020, .0015), boxb(on_nose, .7685, .660, -.010, .0050, .166, .020, .0015)]
+    lid = flat([(GE, upper(GE) - .0235), (.768, upper(.768) - .0060), (.768, upper(.768) + .001), (GE, upper(GE) + .001)], -.030, .0050, .0016); A, B = lid.split(lambda p, u: p[:, 0] - .61); C, D = B.split(lambda p, u: p[:, 0] - .69); funnel, chrome, bulb, glass, at = eye(on_nose, a, b, r, 5.0)
     add('head_house', cat(bend(face, on_nose), *frame, funnel).both(), 'lamp_black'); add('head_lid', cat(*[bend(q, on_nose) for q in (A, C, D)]).both(), 'black_gloss'); add('head_reflector', chrome.both(), 'chrome'); add('head_bulb', bulb.both(), 'emit_head'); add('head_lens', glass.both(), 'lens')
     # Amber corner lamp with ribs
-    a0 = .7505; hi_ = lambda q: upper(q) - .0050; end = lambda z: np.interp(z, [B0, .612, .700, .765], [.782, .8330, .8400, .815]); q = plate(0, 1, 0, 1, -.0030, 16, 9); P = q.P.copy(); z = B0 + .003 + P[..., 1] * (hi_(.79) - B0 - .003); P[..., 0], P[..., 1] = a0 + P[..., 0] * (end(z) - a0), z; amber = bend(Soup(P, q.N, q.U), on_nose); ribs3 = [bend(box((a0 + end(z)) / 2, z, -.0014, end(z) - a0, .0016, .0032), on_nose) for z in np.linspace(B0 + .026, hi_(.79) - .022, 6)]; add('head_indicator', cat(amber, wall(amber.edges(), along=.014), *ribs3).both(), 'lens_orange')
+    a0 = .7765; hi_ = lambda q: upper(q) - .0050; end = lambda z: np.interp(z, [B0, .612, .700, .765], [.782, .8330, .8400, .815]); q = plate(0, 1, 0, 1, -.0030, 16, 9); P = q.P.copy(); z = B0 + .003 + P[..., 1] * (hi_(.79) - B0 - .003); P[..., 0], P[..., 1] = a0 + P[..., 0] * (end(z) - a0), z; amber = bend(Soup(P, q.N, q.U), on_nose); ribs3 = [bend(box((a0 + end(z)) / 2, z, -.0014, end(z) - a0, .0016, .0032), on_nose) for z in np.linspace(B0 + .026, hi_(.79) - .022, 6)]; add('head_indicator', cat(amber, wall(amber.edges(), along=.014), *ribs3).both(), 'lens_orange')
     # The badge on its own dark shield
     sh = rounded([(-.056, .586), (.056, .586), (.060, .640), (.060, upper(.06) - .004), (-.060, upper(.06) - .004), (-.060, .640)], [.02, .02, .01, .008, .008, .01], 5); add('nose_shield', bend(flat(sh, -.030, .0010, .0020), on_nose), 'black_gloss'); e = I.emblem(.096, .0032, .0007); c = on_nose(np.array([[0, .6500, .0008]]))[0]; up = on_nose(np.array([[0, .70, .0008]]))[0] - on_nose(np.array([[0, .60, .0008]]))[0]; add('badge_nose', I.place(e, c, np.cross([0, 1, 0], up) * -1 if np.cross([0, 1, 0], up)[0] < 0 else np.cross([0, 1, 0], up), up), 'alu')
     return at
@@ -161,10 +163,10 @@ def glasshouse():
 def louvres(A, soup, sg):
     """Slots through the outer face of an arch beside the wheel, sg = -1 behind it, 1 in front of it. Gives the soup and what is dark in them."""
     dark = []; O, G = A.path(400); k = (G[:, 0] - A.cx) * sg > .3; gx = lambda z: np.interp(z, *[q[np.argsort(G[k][:, 1])] for q in (G[k][:, 1], G[k][:, 0])]); k2 = (O[:, 0] - A.cx) * sg > .2; ox = lambda z: np.interp(z, *[q[np.argsort(O[k2][:, 1])] for q in (O[k2][:, 1], O[k2][:, 0])])
-    for z in np.arange(.292, .700, .0580):
-        z1 = z + .026; a0, a1, b0, b1 = ox(z) + sg * .030, ox(z1) + sg * .030, gx(z) - sg * .036, gx(z1) - sg * .036
-        if (b0 - a0) * sg < .030: continue
-        poly = rounded([(a0, z), (b0, z), (b1, z1), (a1, z1)], .006, 4); f = lambda p, u: when(p[:, 1] > .84, poly_sdf(xz(p), poly)); hole, soup, w = opening(soup, f, vec=(sg * .004, -.022, .004)); dark += [hole.move(sg * .004, -.022, .004), w]
+    for z in np.arange(.286, .740, .0560):
+        z1 = z + .030; a0, a1, b0, b1 = ox(z) + sg * .019, ox(z1) + sg * .019, gx(z) - sg * .030, gx(z1) - sg * .030
+        if (b0 - a0) * sg < .034 or z1 > .745: continue
+        poly = rounded([(a0, z), (b0, z + .010), (b1, z1 + .010), (a1, z1)], .006, 4); hole, soup, w = punch(soup, poly, xz, lambda m: m[:, 1] > .84, vec=(sg * .004, -.022, .004)); dark += [hole.move(sg * .004, -.022, .004), w]
     return soup, dark
 
 def build():
@@ -191,6 +193,6 @@ def fasten(lines):
     """Screws in the flanges of arches and sills, every ten centimetres."""
     out = []
     for q in lines:
-        p = even(q, .098); p = p[1:-1]
+        p = even(q, .098); p = [c for c in p[1:-1] if not (c[0] > WB and c[2] < .640) and not (c[0] < -WB and c[2] < .745)]
         for c in p: e = .004; n = np.array([-(sidey(c[0] + e, c[2]) - sidey(c[0] - e, c[2])) / (2 * e), 1, -(sidey(c[0], c[2] + e) - sidey(c[0], c[2] - e)) / (2 * e)]); out.append(turnto(BOLT, n).move(*c))
     add('arch_screws', cat(*out).both(), 'steel')

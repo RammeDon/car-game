@@ -147,6 +147,17 @@ def panel(rest, f, depth=.013):
 def opening(rest, f, lip=.02, vec=None):
     """Cut a hole and turn the edge in. Returns the removed patch, the rest and the edge."""
     a, rest = rest.split(f); return a, rest, wall(inner(near(rest.edges(), f)), vec=vec, along=lip)
+def punch(soup, poly, proj=xz, where=None, vec=None, lip=.02):
+    """Hole with the exact shape of a small convex outline, however large the triangles are: the surface is first cut along every edge of it. Returns the removed patch, the rest and the turned-in edge."""
+    q = np.asarray(poly, float); m = q.mean(0); lo, hi = q.min(0) - .002, q.max(0) + .002; T = proj(soup.P.reshape(-1, 3)).reshape(-1, 3, 2); k = ((T.min(1) < hi) & (T.max(1) > lo)).all(1)
+    if where is not None: k &= where(soup.P.mean(1))
+    a, far = Soup(soup.P[k], soup.N[k], soup.U[k]), Soup(soup.P[~k], soup.N[~k], soup.U[~k]); ed = [(u, v) for u, v in zip(q, np.roll(q, -1, 0)) if np.hypot(*(v - u)) > 1e-6]
+    def side(u, v): d = v - u; n = np.array([d[1], -d[0]]) / np.hypot(*d); return u, n * np.sign((u - m) @ n + 1e-15)
+    ed = [side(u, v) for u, v in ed]
+    for u, n in ed: x, y = a.split(lambda p, uv: (proj(p) - u) @ n); a = x + y
+    c = proj(a.P.mean(1)); inside = np.max([(c - u) @ n for u, n in ed], 0) < 0; hole, rest = Soup(a.P[inside], a.N[inside], a.U[inside]), Soup(a.P[~inside], a.N[~inside], a.U[~inside])
+    if not len(hole): return hole, soup, hole
+    return hole, far + rest, wall(hole.flip().edges(), vec=vec, along=-lip).flip() if vec is None else wall(tuple(w[:, ::-1] for w in hole.edges()), vec=vec)
 def outward(s, c, sg=1):
     """Turn a skin so that it faces away from the point c (or towards it with sg = -1)."""
     k = np.sign((s.N.mean(1) * (s.P.mean(1) - np.array(c, float))).sum(-1).mean()) * sg; return fix(Soup(s.P, s.N * k, s.U))
