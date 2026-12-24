@@ -17,9 +17,9 @@ export function readGlb(file: string): Part[] {
   return out;
 }
 
-/** Which moving thing a part hangs on, and which list it goes to. */
+/** Which moving thing a part hangs on, and which list it goes to. A car's own material wins over the shared one of the same name. */
 function place(p: Part, own: Set<string>): { bone: number; mat: number; list: 0 | 1 | 2; flags: number }[] {
-  let m = p.name.startsWith('exhaust') ? 'pipe' : p.name === 'disc' ? 'disc' : p.material; const glass = GLASS.has(m), wheel = isWheel(p.name); if (wheel && (own.has(m) || m === 'rubber' || m === 'gold')) m = m === 'rubber' ? 'tyre' : `${m}_w`; const mat = MATERIALS.indexOf(m) >= 0 ? MATERIALS.indexOf(m) : -1; if (mat < 0 && !own.has(m.replace(/_w$/, ''))) throw new Error(`${p.name}: unknown material ${p.material}`);
+  let m = p.name.startsWith('exhaust') ? 'pipe' : p.name === 'disc' ? 'disc' : p.material; const glass = GLASS.has(m), wheel = isWheel(p.name); if (wheel && (own.has(m) || m === 'rubber' || m === 'gold')) m = m === 'rubber' ? 'tyre' : `${m}_w`; const mine = own.has(m.replace(/_w$/, '')), mat = mine ? -1 : MATERIALS.indexOf(m); if (mat < 0 && !mine) throw new Error(`${p.name}: unknown material ${p.material}`);
   const slot = mat >= 0 ? mat : MATERIALS.length + 2 * [...own].sort().indexOf(m.replace(/_w$/, '')) + (m.endsWith('_w') ? 1 : 0), inside = INSIDE.has(p.name), flags = (inside ? FLAG.inside : 0) | (!glass && !m.startsWith('lens') && !isSteer(p.name) && !isArm(p.name) && (!inside || SHADOW.has(p.material)) ? FLAG.shadow : 0) | (isGhost(p.name, p.material) ? FLAG.ghost : 0), list = glass ? 2 : DOUBLE.has(m) || DOUBLE.has(p.material) ? 1 : 0;
   if (isArm(p.name)) { const k = ['arm_upper', 'arm_fore', 'glove'].indexOf(p.name); return [0, 1].map(s => ({ bone: BONE.arms + s * 3 + k, mat: slot, list, flags })); }
   return [{ bone: wheel ? (SPIN.has(p.name) ? BONE.spin : BONE.hub) : isSteer(p.name) ? BONE.steer : isHead(p.name) ? BONE.head : BONE.body, mat: slot, list, flags }];
