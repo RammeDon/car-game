@@ -9,8 +9,10 @@ Open http://localhost:5173. Needs a recent Chrome or Edge. It uses WebGPU and fa
 
 ## Benchmark
 
-Open http://localhost:5173/?bench in a full-screen 1920x1080 window and leave it alone for 100 seconds. The car drives itself and the
-browser saves `benchmark.json`. Add `&fixed` to switch off dynamic resolution, `&webgl` to test the fallback.
+Open http://localhost:5173/?bench&stage=fast in a full-screen window and leave it in front for about three minutes. The car drives itself for 100
+seconds, then stands at a few places while one part of the picture after the other is left out. The browser saves `benchmark.json`: time of the
+graphics card for whole pictures and single passes, time of the processor, draw calls, triangles, memory. Add `&fixed` to switch off dynamic
+resolution, `&webgl` to test the fallback, `&short` to leave out the second part.
 
 ## Controls
 
@@ -20,7 +22,8 @@ browser saves `benchmark.json`. Add `&fixed` to switch off dynamic resolution, `
 | Space | A / Cross | Handbrake |
 | N, B, M | D-pad right, left, down | Next song, song before, music on or off |
 | Left Shift or E | B / Circle, or RB / R1 | Gear up |
-| Left Ctrl or Q | X / Square, or LB / L1 | Gear down |
+| Left Ctrl or Q | X / Square | Gear down |
+| X | LB / L1 | Clutch, on or off |
 | Mouse | Right stick | Look around |
 | C | Y / Triangle | Camera |
 | L | D-pad up | Lamps |
@@ -30,6 +33,7 @@ browser saves `benchmark.json`. Add `&fixed` to switch off dynamic resolution, `
 | H, G | | Driving help, gearbox |
 | F, I | | Full screen, frame rate |
 
+On the start line the throttle sets the revs, a green arc at the rev counter shows the best ones. On the keyboard both pedals together hold them.
 Triggers work like pedals: half the way is half the pull or half the braking. Two arcs at the rev counter show both.
 Other controllers use the same places. The controls screen has a drawing for each make. Every menu works with controller, keyboard and mouse.
 
@@ -40,11 +44,30 @@ Xbox triggers vibrate too where the browser allows it. Firefox has no controller
 
 ## Cars
 
-| | Drive | Engine | |
-|---|---|---|---|
-| Number 17 | Four wheels | 2.0 turbo boxer, 352 hp | Punch out of every corner, slides on all four |
-| Number 30 | Rear | 2.3 straight four, 303 hp at 7500 rpm | The throttle steers the tail |
-| Number 6 | Front | 1.6 straight four, 219 hp at 9000 rpm | Light, pulls wide on power, turns in when you lift |
+Twelve cars by four invented makers, in three groups. Within a group all are within 1 % of each other over all stages, and each group is about 3 % faster than the one below.
+Makers, emblems, stories and cars are in `src/game/brands.ts` and `src/game/cars.ts`, how the cars drive in `src/physics/fleet.ts`.
+
+| Group | Car | Number | Drive | Engine sits | Engine | |
+|---|---|---|---|---|---|---|
+| Z | Skarv Fyr | 41 | rear | front | 2.3 straight four, turbo | 285 hp, 1290 kg |
+| Z | Isegrim Rudel | 30 | rear | front | 2.3 straight four | 303 hp, 1200 kg |
+| Z | Causse Marcassin | 6 | front | front | 1.6 straight four | 219 hp, 1160 kg |
+| Z | Oroshi Nagi | 33 | front | front | 2.0 straight four | 267 hp, 1130 kg |
+| X | Skarv Kuling | 17 | four wheels | front | 2.0 flat four, turbo | 352 hp, 1390 kg |
+| X | Isegrim Fang | 63 | rear | rear | 3.6 flat six | 388 hp, 1230 kg |
+| X | Causse Ragot | 8 | rear | mid | 1.4 straight four, turbo | 355 hp, 1010 kg |
+| X | Oroshi Nowaki | 12 | four wheels | front | 2.0 straight four, turbo | 363 hp, 1370 kg |
+| S | Skarv Rev | 2 | four wheels | mid | 2.1 straight four, turbo | 453 hp, 1180 kg |
+| S | Isegrim Heuler | 10 | four wheels | front | 2.1 straight five, turbo | 479 hp, 1230 kg |
+| S | Causse Solitaire | 21 | four wheels | mid | 1.8 straight four, turbo | 445 hp, 1070 kg |
+| S | Oroshi Kogarashi | 3 | four wheels | mid | 1.8 straight four, compressor and turbo | 490 hp, 1060 kg |
+
+## Workshop
+
+Every car can be set up, about as deep as in the street racing games of the 2000s: tyre pressure, all gears, boost, engine, springs, dampers, anti-roll bars,
+wheel tilt, ride height, differentials, brakes and steering. Every change has a price. A test track in the background drives the car with the real physics after
+every change and shows what it gained and lost against the factory. Five setups are ready, twenty per car can be saved under own names. They live in the browser, each
+complete with an id of its own (`src/game/setups.ts`), so that a database can take them over later. Times driven with an own setup carry a small wrench.
 
 ## Stages
 
@@ -62,22 +85,30 @@ The options have a setting for the speed effects (strong, normal, off). Their st
 
 ## Checks
 
-    npm test                                                            physics, stage drives, sound, dynamic resolution
+    npm test                                                            physics, stage drives, sound, frame pacing
     npm run build && npx vite preview --port 4173                       needed for the checks below
-    npx tsx tests/visual/play.ts                                        plays the game with real key presses (add the address and `menu`, `drive`, `pad`, `limits`, `fast`, `round` or `setup` for one part)
+    npx tsx tests/visual/play.ts                                        plays the game with real key presses (add the address and `menu`, `drive`, `pad`, `limits`, `fast`, `round`, `setup`, `shop` or `reach` for one part)
     npx tsx tests/visual/screens.ts                                     pictures of every screen (add names for single ones)
     npx tsx tests/visual/smoothing.ts                                   is the moving car as smooth as the parked one
     npx tsx tests/visual/shots.ts --taa sweeper                         a picture from a fixed place
     npx tsx tests/visual/mix.ts out                                     the game's sound in many scenes as WAV files
     npx tsx tests/visual/music.ts                                       the soundtrack in a real browser: playing, crossfades, memory (needs no build)
     python tools/assets/music.py check                                  loudness, peaks and tags of the songs
+    npx tsx tests/visual/carchange.ts                                   how long a car change takes and how long the picture stands still
     npx tsx tests/visual/finale.ts                                      pictures of the slow motion after the finish
     npx tsx tests/visual/tour.ts                                        twelve pictures along the stage
+    npx tsx tests/visual/weight.ts "stage=givre&car=car41"               how much is downloaded and how much memory a stage takes
+    npx tsx tests/visual/hitches.ts "stage=forest&car=car12"             script time of every picture along a stage, and the slowest ones
+    npx tsx tests/visual/parcels.ts                                     is the picture the same when all its passes are sent together. After every update of three.js
 
 ## Building the parts again
 
     npx tsx tools/assets/fetch.ts                                       source models and materials (CC0) into .cache
-    python tools/blender/car_export.py                                  number 17; the others: tools/blender/car30/export.py, car6/export.py
+    python tools/blender/car_export.py                                  number 17; the others: tools/blender/<car>/export.py, their pictures: livery.py beside it
+    npx tsx tools/car/pack.ts car12                                     packs a car for the game, then `npx tsx tools/car/bodies.ts` for its shape in the physics
+    npx tsx tools/car/facts.ts                                          the figures on the car screen, measured in the simulation
+    npx tsx tools/stage/balance.ts                                      every car on every stage, both ways: how even the groups are
+    npx tsx tools/assets/squeeze.ts <file.glb>                          packs trees, props and roadside models for the download, once after building them
     python tools/assets/alps.py                                         mountain textures, then tools/blender/alps.py, then `alps.py pack`
     python tools/assets/peaks.py                                        the mountains on the horizon
     python tools/blender/carpark.py bake model                          the car park, then its light: see the head of that file
@@ -90,13 +121,13 @@ The options have a setting for the speed effects (strong, normal, off). Their st
 
 ## Putting it online
 
-`npm run build` writes the whole game into `dist`, about 240 MB. A first visit loads about 90 MB: 45 MB until the car park stands, the rest while the player looks around. Songs follow
-one at a time, about 4 MB each, the mountains (30 to 40 MB) and the other cars (10 MB each) when they are chosen. The browser keeps them for the next visit. It is a static site, any host will do. 100 GB of traffic a month are about 800 first visits.
+`npm run build` writes the whole game into `dist`, about 260 MB. A first visit loads about 80 MB: the car park first, the materials of the forest while the player looks around. The first stage adds about 20 MB. Songs follow
+one at a time, about 4 MB each, the mountains (about 60 MB) and the other cars (2.5 MB each) when they are chosen. The browser keeps them for the next visit. It is a static site, any host will do. 100 GB of traffic a month are about 900 first visits.
 
 - **Cloudflare Pages:** `npx wrangler pages deploy dist`. Free plan: no file above 25 MB, which holds here.
 - **Vercel:** connect the repository, build command `npm run build`, output `dist`. An upload by command line stops at 100 MB on the free plan, and that plan is
   for non-commercial use only. With advertising, donations or sales you need the paid one.
 
-Keep the credits screen and `licences.txt`: the songs under CC BY 4.0 may be used for free, also commercially, but only with their authors named.
+Keep the credits screen and `licences.txt`: the songs under CC BY may be used for free, also commercially, but only with their authors named.
 
 [PLAN.md](PLAN.md) has the goals, [PROGRESS.md](PROGRESS.md) the log, [CREDITS.md](CREDITS.md) the sources and licences.

@@ -251,3 +251,39 @@ The player liked the engine, the gravel and the handling. To fix: bangs like a b
 - **Drawing load** against round 5: forest the same (3.30 instead of 3.29 M triangles), mountains about half of that (1.6 to 1.8 M). Graphics memory for textures 1.31 GB in the forest
   (was 1.26), 1.42 on the mountains, about 0.3 GB less at night.
 - **No recordings** of the two new engines were found that may be used, not even for measuring. They are built from theory: firing order, pipe lengths, revs.
+
+
+## Feedback round 7: driving feel, tuning, living roadside, sharper picture, twelve cars
+- **The benchmark never measured the graphics card.** three.js had removed the call it used and returned nothing. It now times whole pictures and single passes, then leaves out one
+  part of the picture after the other.
+- **What the player's PC showed** (RTX 3060 Ti, Ryzen, two screens): the processor needs 8.6 ms per picture and sets the pace. The graphics card is as fast at half the resolution.
+  And the picture was enlarged twice on the 1440p screen, from 1478 pixels to 1920 by the game and to 2560 by the browser: a third of the pixels. So: fewer draw calls first, then
+  real resolution.
+- **Engine at the start line:** the limiter dropped every ignition, which left the engine 11 dB below the shots from the exhaust. Now it drops about every second one and is 16 dB above them.
+- **Launch revs did not matter at first,** because the automatic clutch waited for good revs whatever the driver did. Now it closes at once, and wheels that spin far too fast dig in.
+- **Engine braking** is about twice as strong off the throttle. The automatic uses it: from 120 km/h at 40 % pedal the car stops 17 m sooner. It gives way before the driven wheels lock.
+- **Number 17's automatic** keeps its gear longer, like the others. Its frantic shifting had worked like a hidden traction control, so it slides more on full throttle than before.
+- **Number 30 on ice** got into trouble at three of four speeds in a simulated descent, also before this round. The help now catches its tail earlier and brings the throttle in with care.
+- **Gear change:** the old sound was three low tones, a bonk. Now two clicks from recordings of a real gear lever and of rifle bolts, at the moments when lever and gear really move.
+- **Menus:** left and right changed values and up and down never left their column, so half of the options could not be reached with a controller. A test now walks to every button.
+- **Tuning:** the figures beside the sliders are measured, not made up. A worker drives the car round a test track after every change, which takes about a second.
+- **Car change:** every car brought about 40 materials, and the browser translated them anew each time while the picture stood still. Now all cars share three materials that read their
+  colours from a table, and wheels, hands and steering wheel are moved by the graphics card. On the test machine the longest standstill fell from 4 to 10 seconds to that of an ordinary
+  picture. The files shrank from 9.6 to 2 MB, are unpacked beside the game, and the cars next to the chosen one are fetched ahead. Draw calls in the car park: 46 instead of 218.
+- **Lost dirt:** after the change the cars were spotless. They had been made before the noise picture that shapes the dirt. Only the comparison with the old pictures showed it.
+- **The car under trees** now really gets darker. The value that should do it had no effect in three.js, found by the audit.
+- **Car change, second try:** it still took seconds on the player's computer. The cause was not the car but the queue: everything a new car needs went to the card in one lump. Now it is handed
+  over in portions between pictures, small lists first, and the neon signs of all makers are ready from the start. A loading sign shows when something is still on its way.
+- **Vibration** follows the revs now: almost nothing when rolling, strong in the top tenth, hardest on landings, and growing with the angle of a slide.
+- **Music:** thirteen hard techno songs came in, the slow driving songs went out. One was dropped again because its origin could not be proved. A slider makes the music louder while driving only.
+- **Roadside:** closed junctions with marshals, barriers and side roads, signs, billboards of the makers, parked cars, tents, arches over start and finish with a clock that counts down. Spectators
+  stand where people would stand: outside of corners, behind tapes, at junctions. They turn their heads after the car, cheer, film and step back. Everybody can be switched off.
+- **Groups:** the first balance had group S only 1 % ahead of X, because the simulated driver did not use its grip. Now the four cars of each group are within 1.0, 0.7 and 0.5 % over all eight
+  ways, with about 3.5 % between the groups. 96 drives, everybody home.
+- **Nine new cars** from four makers, each built by script like the first three. What went wrong most often: roofs that folded over at the pillars, tyres through the wings at full bump, lamp boxes
+  in the driver's view, crews that all wore the blue of number 17 because shared colours won over a car's own.
+- **Audit** of the whole game: [docs/audit.md](docs/audit.md), with what was measured, what studios do, plan, review, results and what was left out. Main memory on a stage 624 to 187 MB.
+- **A check that proved nothing:** sending all passes of a picture together gave equal pictures at the first try, because in those pictures nothing had been collected yet. The direct
+  comparison then showed 14 to 32 % wrong values. Reason and cure are in the audit; the comparison is now a script.
+- **Balance runs with the wrong pace** looked like two cars that could not stay on the road. The pace had been typed as 1 instead of 0.93.
+- **Not measured:** the game on a real graphics card since the changes. That needs a new benchmark from the player's computer.

@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
-import { Fn, float, fract, min, mix, positionWorld, screenCoordinate, shadow, smoothstep, step, texture, uniform, vec2, vec4 } from './tsl.ts';
-import { type N, U } from './shared.ts';
+import { Fn, If, float, fract, min, mix, positionWorld, screenCoordinate, shadow, smoothstep, step, texture, vec2, vec4 } from './tsl.ts';
+import { common, type N, U } from './shared.ts';
 
 class LwLight extends THREE.Object3D { target = new THREE.Object3D(); shadow!: THREE.DirectionalLightShadow; castShadow = true; }
 
@@ -8,9 +8,11 @@ class LwLight extends THREE.Object3D { target = new THREE.Object3D(); shadow!: T
  * Soft shadow edge from six samples. The pattern turns every frame: three.js keeps it fixed to the screen, and as the car also
  * stands still on the screen, its paint would carry the same speckle for as long as you drive.
  */
+/** Width of the soft edge as a share of the map, which may change its size. */
+const widths = new WeakMap<object, N>(), softness = (s: THREE.DirectionalLightShadow): N => { let u = widths.get(s); if (!u) widths.set(s, u = common(s.radius / s.mapSize.x)); return u; };
 const softEdge = Fn(({ depthTexture, shadowCoord, shadow: s }: { depthTexture: THREE.DepthTexture; shadowCoord: N; shadow: THREE.DirectionalLightShadow }) => {
-  const spin = fract(fract(screenCoordinate.x.mul(0.06711056).add(screenCoordinate.y.mul(0.00583715))).mul(52.9829189).add(U.time.mul(37.08))).mul(6.28319).toVar(), r = s.radius / s.mapSize.x; let sum: N = float(0);
-  for (let i = 0; i < 6; i++) { const a = spin.add(i * 2.39996), d = Math.sqrt((i + 0.5) / 6) * r; sum = sum.add(texture(depthTexture, shadowCoord.xy.add(vec2(a.cos(), a.sin()).mul(d))).compare(shadowCoord.z)); }
+  const spin = fract(fract(screenCoordinate.x.mul(0.06711056).add(screenCoordinate.y.mul(0.00583715))).mul(52.9829189).add(U.time.mul(37.08))).mul(6.28319).toVar(), r = softness(s); let sum: N = float(0);
+  for (let i = 0; i < 6; i++) { const a = spin.add(i * 2.39996), d = r.mul(Math.sqrt((i + 0.5) / 6)); sum = sum.add(texture(depthTexture, shadowCoord.xy.add(vec2(a.cos(), a.sin()).mul(d))).compare(shadowCoord.z)); }
   return sum.div(6);
 });
 
@@ -25,7 +27,7 @@ export const LAYER_CAR = 2, LAYER_NEAR = 3, LAYER_FAR = 4;
  */
 export class StageShadowNode extends (THREE as unknown as { ShadowBaseNode: new (l: THREE.Light) => any }).ShadowBaseNode {
   private maps: { light: LwLight; node: N; half: number }[] = [];
-  private centre = uniform(new THREE.Vector3());
+  private centre = common(new THREE.Vector3());
   readonly nearHalf = 46;
   private last = new THREE.Vector3(1e9, 0, 0);
   constructor(private sun: THREE.DirectionalLight, private dir: THREE.Vector3, sizes: { car: number; near: number; far: number }) {
@@ -36,8 +38,9 @@ export class StageShadowNode extends (THREE as unknown as { ShadowBaseNode: new 
       this.maps.push({ light: l, node: null, half }); return l;
     };
     mk(3.6, sizes.car, LAYER_CAR, -0.0016, 0.034, 24, 1.6); mk(this.nearHalf, sizes.near, LAYER_NEAR, -0.0011, 0.05, 260, 4.5); mk(1000, sizes.far, LAYER_FAR, -0.0010, 0.25, 2600, 1.2);
-    this.maps[0].light.shadow.autoUpdate = true;
   }
+  /** Other sizes for the maps, drawn afresh with the next picture. */
+  resize(sizes: { car: number; near: number; far: number }): void { [sizes.car, sizes.near, sizes.far].forEach((n, i) => { const s = this.maps[i].light.shadow; if (s.mapSize.x === n) return; s.mapSize.set(n, n); softness(s).value = s.radius / n; s.needsUpdate = true; }); this.renew(); }
   /** Fit the big map to a stage and draw it afresh. */
   cover(box: THREE.Box3): void {
     const c = box.getCenter(new THREE.Vector3()), sz = box.getSize(new THREE.Vector3()), m = this.maps[2], s = m.light.shadow, cam = s.camera; m.half = Math.max(sz.x, sz.z) / 2 + 40; cam.left = cam.bottom = -m.half; cam.right = cam.top = m.half; cam.updateProjectionMatrix(); this.place(2, c, 1300); s.needsUpdate = true; this.last.set(1e9, 0, 0);
@@ -48,24 +51,24 @@ export class StageShadowNode extends (THREE as unknown as { ShadowBaseNode: new 
   }
   /** Follow the car. Returns true when the near map was moved and its casters need refreshing. */
   follow(car: THREE.Vector3, ahead: THREE.Vector3): boolean {
-    this.place(0, car, 12);
+    this.place(0, car, 12); this.maps[0].light.shadow.needsUpdate = true; // once per picture: the mirrors make do with the one before
     const c = car.clone().addScaledVector(ahead, 14);
     if (c.distanceTo(this.last) < 7) return false;
     this.last.copy(c); this.centre.value.copy(c); this.place(1, c, 130); this.maps[1].light.shadow.needsUpdate = true; return true;
   }
   get nearCentre(): THREE.Vector3 { return this.last; }
-  /** Share of sunlight reaching a point in the air, 0 or 1 softened by the map filter. Usable once the maps have been drawn. */
-  airLight(p: N): N {
-    const at = (i: number, bias: number) => { const s = this.maps[i].light.shadow, c = uniform(s.matrix).mul(vec4(p, 1)); return { uv: vec2(c.x, c.y.oneMinus()), z: c.z.sub(bias), map: (s.map as unknown as { depthTexture: THREE.DepthTexture }).depthTexture }; };
-    const a = at(1, 0.002), b = at(2, 0.0012), near = texture(a.map, a.uv).compare(a.z), far = texture(b.map, b.uv).compare(b.z); return mix(near, far, step(this.nearHalf * 0.85, p.sub(this.centre).length()));
-  }
+  /** Draw the map around the car afresh at the next chance. */
+  renew(): void { this.last.set(1e9, 0, 0); }
+  /** Share of sunlight reaching a point in the air, 0 or 1 softened by the map filter. The map of the whole forest is fine enough for that. Usable once it has been drawn. */
+  airLight(p: N): N { const s = this.maps[2].light.shadow, c = common(s.matrix).mul(vec4(p, 1)); return texture((s.map as unknown as { depthTexture: THREE.DepthTexture }).depthTexture, vec2(c.x, c.y.oneMinus())).compare(c.z.sub(0.0012)); }
   setup(builder: N): N {
-    if (this.maps[0].node === null) for (const m of this.maps) m.node = (shadow as N)(m.light, m.light.shadow);
+    if (this.maps[0].node === null) for (const m of this.maps) { const n = m.node = (shadow as N)(m.light, m.light.shadow), make = n.setupRenderTarget.bind(n); /* 16 bits are 4 cm of depth in the map of the whole forest and 4 mm around the car: half the memory, nothing to see */ n.setupRenderTarget = (...a: unknown[]) => { const r = make(...a); r.depthTexture.type = THREE.UnsignedShortType; return r; }; }
     const [car, near, far] = this.maps.map(m => m.node);
     return Fn((b: N) => {
       this.setupShadowPosition(b);
-      const d = positionWorld.sub(this.centre).length(), t = smoothstep(this.nearHalf * 0.70, this.nearHalf * 0.92, d);
-      return min(car, mix(near, far, t));
+      // Only the map that counts at this place is read, both only in the narrow ring where one passes into the other
+      const t = smoothstep(this.nearHalf * 0.70, this.nearHalf * 0.92, positionWorld.sub(this.centre).length()).toVar(), lit = float(1).toVar();
+      If(t.lessThan(1), () => { lit.assign(near); }); If(t.greaterThan(0), () => { lit.assign(mix(lit, far, t)); }); return min(car, lit);
     })();
   }
   updateBefore(): void {

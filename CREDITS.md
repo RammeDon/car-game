@@ -11,13 +11,21 @@ need no credit and get one all the same.
 | 256x Oversampling | sdacfn | Techno | Home | 127 | 4:03 | CC0 1.0 |
 | Blue | Of Far Different Nature | Techno | Home | 128 | 2:54 | CC BY 4.0 |
 | String Theory | Andre Jetson | Techno | Home, Finish | 125 | 4:16 | CC BY 4.0 |
+| Club Diver | Kevin MacLeod | Techno | Home | 140 | 2:19 | CC BY 4.0 |
+| Drown in noise | Dancefloor is Lava | Techno | Home, Finish | 140 | 3:04 | CC0 1.0 |
+| system warning | wekont | Techno | Home | 140 | 2:28 | CC BY 4.0 |
+| Irukandji | Woopekken on Babbochjas | Techno | Home | 130 | 3:27 | CC BY 3.0 |
 | Storm Chase | Grumplefunk | Techno | Driving | 164 | 4:43 | CC BY 4.0 |
 | Dreique Le Mar | Grumplefunk | Techno | Driving, Finish | 148 | 4:06 | CC BY 4.0 |
 | Pressurized | Grumplefunk | Techno | Driving | 164 | 5:05 | CC BY 4.0 |
-| Rumbling Roof | Soft and Furious | Techno | Driving | 135 | 5:00 | CC0 1.0 |
-| Beachclub | Michett | Techno | Driving | 130 | 3:11 | CC BY 4.0 |
-| Another Step Back | Of Far Different Nature | Techno | Driving, Finish | 169 | 3:03 | CC BY 4.0 |
-| Crypt | Of Far Different Nature | Techno | Driving | 180 | 3:27 | CC BY 4.0 |
+| Cyborg Ninja | Kevin MacLeod | Techno | Driving | 160 | 3:00 | CC BY 4.0 |
+| Blown Away | Kevin MacLeod | Techno | Driving | 170 | 3:34 | CC BY 4.0 |
+| Kitty Flip | Grumplefunk | Techno | Driving | 175 | 3:11 | CC BY 4.0 |
+| Branky Beat | Grumplefunk | Techno | Driving | 144 | 3:21 | CC BY 4.0 |
+| Tinnitus Dance | Dancefloor is Lava | Techno | Driving | 160 | 3:27 | CC0 1.0 |
+| Heat Grind | TeknoAXE | Techno | Driving, Finish | 180 | 2:53 | CC BY 4.0 |
+| Xteq Nasrex | Sentna | Techno | Driving | 144 | 2:55 | CC BY 3.0 |
+| Triple 10 (Mr.Devo!'s hit it hard mix) | Ekim | Techno | Driving | 140 | 3:34 | CC BY 3.0 |
 | Night City | JMHBM | Hip-hop | Home | 90 | 2:39 | CC BY 4.0 |
 | Heavyweights | JMHBM | Hip-hop | Home | 91 | 3:19 | CC BY 4.0 |
 | Unrighteous | JMHBM | Hip-hop | Home, Finish | 85 | 2:29 | CC BY 4.0 |
@@ -33,13 +41,21 @@ need no credit and get one all the same.
 - "256x Oversampling" by sdacfn, licence [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/), from [Free Music Archive](https://freemusicarchive.org/music/sdacfn/single/256x-oversampling/). Changes: re-encoded, volume adjusted, silence trimmed.
 - "Blue" from the album Escape by Of Far Different Nature, licence [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), from [archive.org](https://archive.org/details/ofdn-escape). Changes: re-encoded, volume adjusted, silence trimmed, quiet start shortened.
 - "String Theory" by Andre Jetson, licence [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), from [Free Music Archive](https://freemusicarchive.org/music/Andre_Jetson/single/Andre_Jetson_-_String_Theory/). Changes: re-encoded, volume adjusted, silence trimmed.
+- "Club Diver" by Kevin MacLeod (incompetech.com), licence [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), from [incompetech.com](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1200020). Changes: re-encoded, volume adjusted, silence trimmed, quiet start shortened, end shortened.
+- "Drown in noise" from the album La Boum 2020 by Dancefloor is Lava, licence [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/), from [Free Music Archive](https://freemusicarchive.org/music/Dancefloor_is_Lava/La_Boum_2020/Dancefloor_is_Lava_-_La_Boum_2020_-_04_Drown_in_noise/). Changes: re-encoded, volume adjusted, silence trimmed.
+- "system warning" by wekont, licence [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), from [Free Music Archive](https://freemusicarchive.org/music/wekont/single/system-warning/). Changes: re-encoded, volume adjusted, silence trimmed, quiet start shortened, end shortened.
+- "Irukandji" from the album Ban this (a retrospective) by Woopekken on Babbochjas, licence [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), from [archive.org](https://archive.org/details/onmp180). Changes: re-encoded, volume adjusted, silence trimmed, quiet start shortened, a middle part cut out.
 - "Storm Chase" by Grumplefunk, licence [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), from [Free Music Archive](https://freemusicarchive.org/music/grumplefunk/single/storm-chase/). Changes: re-encoded, volume adjusted, silence trimmed.
 - "Dreique Le Mar" by Grumplefunk, licence [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), from [Free Music Archive](https://freemusicarchive.org/music/grumplefunk/single/dreique-le-mar/). Changes: re-encoded, volume adjusted, silence trimmed.
 - "Pressurized" by Grumplefunk, licence [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), from [Free Music Archive](https://freemusicarchive.org/music/grumplefunk/single/pressurized/). Changes: re-encoded, volume adjusted, silence trimmed.
-- "Rumbling Roof" by Soft and Furious, licence [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/), from [Free Music Archive](https://freemusicarchive.org/music/Soft_and_Furious/Dancing_in_the_closet/Soft_and_Furious_-_Dancing_in_the_closet_-_01_Rumbling_Roof/). Changes: re-encoded, volume adjusted, silence trimmed.
-- "Beachclub" by Michett, licence [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), from [Free Music Archive](https://freemusicarchive.org/music/Michett/single/Beachclub/). Changes: re-encoded, volume adjusted, silence trimmed.
-- "Another Step Back" by Of Far Different Nature, licence [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), from [archive.org](https://archive.org/details/another-step-back). Changes: re-encoded, volume adjusted, silence trimmed.
-- "Crypt" by Of Far Different Nature, licence [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), from [archive.org](https://archive.org/details/another-step-back). Changes: re-encoded, volume adjusted, silence trimmed.
+- "Cyborg Ninja" by Kevin MacLeod (incompetech.com), licence [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), from [incompetech.com](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1600008). Changes: re-encoded, volume adjusted, silence trimmed.
+- "Blown Away" by Kevin MacLeod (incompetech.com), licence [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), from [incompetech.com](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1200100). Changes: re-encoded, volume adjusted, silence trimmed, end shortened.
+- "Kitty Flip" by Grumplefunk, licence [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), from [Free Music Archive](https://freemusicarchive.org/music/grumplefunk/single/kitty-flip/). Changes: re-encoded, volume adjusted, silence trimmed, a middle part cut out.
+- "Branky Beat" by Grumplefunk, licence [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), from [Free Music Archive](https://freemusicarchive.org/music/grumplefunk/single/branky-beat/). Changes: re-encoded, volume adjusted, silence trimmed, quiet start shortened, end shortened.
+- "Tinnitus Dance" from the album La Boum 2020 by Dancefloor is Lava, licence [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/), from [Free Music Archive](https://freemusicarchive.org/music/Dancefloor_is_Lava/La_Boum_2020/Dancefloor_is_Lava_-_La_Boum_2020_-_03_Tinnitus_Dance/). Changes: re-encoded, volume adjusted, silence trimmed, a middle part cut out.
+- "Heat Grind" by TeknoAXE, licence [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), from [teknoaxe.com](https://teknoaxe.com/Link_Code_3.php?q=1743). Changes: re-encoded, volume adjusted, silence trimmed, quiet start shortened, end shortened.
+- "Xteq Nasrex" from the album Tech Nald by Sentna, licence [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), from [archive.org](https://archive.org/details/PSTRO2). Changes: re-encoded, volume adjusted, silence trimmed, quiet start shortened, a middle part cut out, end shortened.
+- "Triple 10 (Mr.Devo!'s hit it hard mix)" from the album Triple 10-The Battle by Ekim, licence [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), from [archive.org](https://archive.org/details/onmp201). Changes: re-encoded, volume adjusted, silence trimmed, a middle part cut out, end shortened.
 - "Night City" by JMHBM (Johnathon M. Horner, Beat Mekanik), licence [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), from [Free Music Archive](https://freemusicarchive.org/music/beat-mekanik/single/night-city/). Changes: re-encoded, volume adjusted, silence trimmed, quiet start shortened.
 - "Heavyweights" by JMHBM (Johnathon M. Horner, Beat Mekanik), licence [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), from [Free Music Archive](https://freemusicarchive.org/music/beat-mekanik/single/heavyweights/). Changes: re-encoded, volume adjusted, silence trimmed.
 - "Unrighteous" by JMHBM (Johnathon M. Horner, Beat Mekanik), licence [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), from [Free Music Archive](https://freemusicarchive.org/music/beat-mekanik/single/unrighteous/). Changes: re-encoded, volume adjusted, silence trimmed.
@@ -60,6 +76,8 @@ None of the artists has anything to do with this game or has endorsed it.
 |---|---|---|---|
 | three.js | three.js authors | MIT | Rendering |
 | Rapier | Dimforge | Apache-2.0 | Rigid bodies and collision |
+| meshoptimizer | Arseny Kapoulkine | MIT | Unpacking the cars |
+| [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) | Copyright (c) 2020 Microsoft | MIT | The spectators: bodies, clothes and movements, reduced, dressed for the weather and repacked by `tools/assets/people.py` |
 | Blender (`bpy`) | Blender Foundation | GPL-2.0-or-later | Building models offline, not shipped |
 
 ## Assets
@@ -85,17 +103,19 @@ repacked by `tools/blender/trees.py`, `tools/blender/props.py`, `tools/blender/c
 | `corrugated_iron`, `plastered_wall_04`, `rusty_metal_02` | Guard rails, lamps, lighting masts |
 | `fir_sapling_medium` | Branches of the larches; their twigs are drawn by `tools/assets/alps.py` |
 | `kloofendal_28d_misty_puresky`, `syferfontein_18d_clear_puresky`, `snow_field_puresky`, `qwantani_night_puresky` | Skies and lighting, by day and at night |
+| `roof_09`, `old_planks_02`, `red_brick_03`, `rough_wood`, `concrete_wall_006`, `metal_plate` | Houses, sheds, barriers, billboards and vehicles beside the closed road |
 | `concrete_layers_02`, `concrete`, `concrete_floor_worn_001` | Walls, ceiling and floor of the car park |
 | `metal_tool_chest`, `metal_toolbox`, `boombox`, `plastic_crate_03`, `spray_paint_bottles_02`, `cardboard_box_01`, `trashbag`, `covered_car`, `concrete_road_barrier_02`, `utility_box_01`, `power_box_01`, `korean_fire_extinguisher_01`, `security_camera_01`, `fire_alarm`, `barrel_03`, `metal_trash_can` | Things in the car park |
 
 ## Sounds
 
-Bangs and collisions are cut and layered from these recordings by `tools/assets/sounds.py` and `tools/assets/crashes.py`. All are CC0, checked on each
+Bangs, collisions and gear changes are cut and layered from these recordings by `tools/assets/sounds.py` and `tools/assets/crashes.py`. All are CC0, checked on each
 recording's own page. Buckling sheet metal, part of the groans and part of the scraping are put together from hundreds of small pieces of them.
 
 | Recording | By | Used for |
 |---|---|---|
 | [The Free Firearm Sound Library](https://archive.org/details/the-free-firearm-sound-effects-library-by-still-north-media): Mossberg, Model 12, Nova, Mosin Nagant, Tikka, CD | Still North Media | Exhaust bangs |
+| SSE Library, University of Southern California: [car gear shift lever](https://archive.org/details/SSE_Library_VEHICLES), [rifle bolts and levers](https://archive.org/details/SSE_Library_GUNS) | USC, SSE Library | Gear changes |
 | Freesound [475221](https://freesound.org/s/475221/), [476121](https://freesound.org/s/476121/) | Sheyvan | Sheet metal |
 | Freesound [569406](https://freesound.org/s/569406/), [569407](https://freesound.org/s/569407/), [569408](https://freesound.org/s/569408/), [569409](https://freesound.org/s/569409/), [569411](https://freesound.org/s/569411/), [569413](https://freesound.org/s/569413/) | Sheyvan | Weight |
 | Freesound [569470](https://freesound.org/s/569470/), [569474](https://freesound.org/s/569474/), [569482](https://freesound.org/s/569482/), [569485](https://freesound.org/s/569485/), [830873](https://freesound.org/s/830873/) | Sheyvan | Leaves and needles |
@@ -147,10 +167,12 @@ recording's own page. Buckling sheet metal, part of the groans and part of the s
 | Freesound [185596](https://freesound.org/s/185596/) | qubodup | Loose metal parts |
 
 
+The spectators' voices, applause and whistles are cut by `tools/assets/crowdsounds.py` from [The Designer's Choice UCS Collection](https://archive.org/details/Designers-Choice-Collection-Crowds) by Nicholas A. Judy (CC0). The air horn is made by the script.
+
 ## Original work
 
-The three cars and their liveries, the graffiti, grass, all stage layouts, physics and the synthesised sounds of engines, turbo, gears, tyres, snow, ice and wind are made for this project.
-The cars are inspired by rally cars of the eighties, nineties and early 2000s and are not copies of real ones. Stage and sponsor names are invented.
+The twelve cars and their liveries, the four makers with their emblems and stories, road signs, billboards, everything rally people put up beside the road, the graffiti, grass, all stage layouts, physics and the synthesised sounds of engines, turbo, gears, tyres, snow, ice and wind are made for this project.
+The cars are inspired by rally cars of the eighties, nineties and early 2000s and are not copies of real ones. The names of makers, cars, stages, sponsors and drivers are invented.
 
 ## Fonts
 

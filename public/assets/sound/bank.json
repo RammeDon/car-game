@@ -182,5 +182,21 @@
 "rattle3.flac",
 "rattle4.flac",
 "rattle5.flac"
+],
+"lever": [
+"lever0.flac",
+"lever1.flac",
+"lever2.flac",
+"lever3.flac",
+"lever4.flac",
+"lever5.flac"
+],
+"dog": [
+"dog0.flac",
+"dog1.flac",
+"dog2.flac",
+"dog3.flac",
+"dog4.flac",
+"dog5.flac"
 ]
 }

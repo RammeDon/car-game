@@ -1,15 +1,17 @@
 """Number 6, cockpit: flat flocked dashboard with a carbon switch panel, digital display behind the wheel, tall sequential lever, cage,
-seats and crew. Seats, belts, crew and steering wheel come from number 17 and are only moved."""
+seats. Seats and steering wheel come from number 17 and are only moved, the people come from crew.py."""
 import math
 import numpy as np
 from carlib import *
 import car_interior as CI
+import crew, crewstyle
 from car_parts import ball
 import body as B
+import causse
 import shape as S
 from body import PANES, f_door, near, xz, when
 from parts import bar, tilt
-from thin import add
+from thin import add, lighter, plain
 
 DY = .360                                    # middle of the seats, left and right of the car's middle
 WHEEL = (.335, .880, .380)                   # steering wheel: x forward, height, tilt in radians
@@ -27,11 +29,11 @@ def lining():
     s = S.sheet((), coarse=.09, size=.03, tol=.003, turn=14)
     up, low = s.split(lambda p, u: 16.7 - u[:, 1]); up, _ = up.split(lambda p, u: .915 - p[:, 2])
     for f, w in PANES.values(): _, up = up.split(lambda p, u, f=f: f(p) + .006)
-    inn = up.offset(-.017).flip(); e = near(up.edges(), lambda p: np.minimum.reduce([np.abs(f(p) + .006) for f, _ in PANES.values()]), .012); add('lining', cat(inn, wall((e[0] - e[1] * .006, e[1], e[2]), along=.011)).both(), 'lining')
+    inn = up.offset(-.017).flip(); e = near(up.edges(), lambda p: np.minimum.reduce([np.abs(f(p) + .006) for f, _ in PANES.values()]), .012); add('lining', plain(cat(inn, wall((e[0] - e[1] * .006, e[1], e[2]), along=.011))).both(), 'lining')
     # Doors: carbon skins with a stiffening bead, map pocket, pull strap and an opener; bare trim behind the doors
     d, _ = low.split(lambda p, u: when(p[:, 1] > .42, np.maximum(poly_sdf(xz(p), [(.64, .30), (.64, .868), (-.50, .905), (-.50, .30)], .02), u[:, 1] - 13))); q, _ = low.split(lambda p, u: when(p[:, 1] > .42, np.maximum(np.maximum(p[:, 0] + .505, -1.525 - p[:, 0]), np.maximum(np.maximum(.30 - p[:, 2], S.ARCH[1][2] + .066 - np.hypot(p[:, 0] - S.ARCH[1][0], p[:, 2] - S.ARCH[1][1])), u[:, 1] - 14.5))))
     bead = lambda P: .012 * smooth(.012, .0, np.abs(poly_sdf(P[:, [0, 2]], [(.52, .42), (.52, .80), (-.40, .84), (-.40, .42)], .05))); c = d.offset(-.048).flip(); P = c.P.reshape(-1, 3).copy(); P[:, 1] -= bead(P); c = Soup(P, c.N, c.U)
-    pocket = cat(bar([(.40, .745, .52), (.10, .742, .515), (-.20, .745, .52)], .0045, .010, .7, 10, up=(0, 1, 0)), bar([(.40, .765, .40), (.40, .748, .45), (.40, .745, .52)], .006, .006, .8, 8), bar([(-.20, .765, .40), (-.20, .748, .45), (-.20, .745, .52)], .006, .006, .8, 8)); add('door_cards', cat(c, pocket, box(.10, .758, .46, .60, .004, .115, .001)).both(), 'carbon')
+    pocket = cat(bar([(.40, .745, .52), (.10, .742, .515), (-.20, .745, .52)], .0045, .010, .7, 10, up=(0, 1, 0)), bar([(.40, .765, .40), (.40, .748, .45), (.40, .745, .52)], .006, .006, .8, 8), bar([(-.20, .765, .40), (-.20, .748, .45), (-.20, .745, .52)], .006, .006, .8, 8)); add('door_cards', cat(lighter(c, None, 5, .0005, 2), pocket, box(.10, .758, .46, .60, .004, .115, .001)).both(), 'carbon')
     # Flocked shelf under all the windows, from the doors round to the tailgate; it hides the back of the outer skin
     fold = lambda x: float(np.interp(-x, -S.GB[:, 0], S.GB[:, 2])); rows = [[side(x, fold(x) + .030, .0175), side(x, fold(x) + .010, .026), roof(x, .735 - .010 * (x < -.9), .033), side(x, fold(x) - .055, .040), side(x, fold(x) - .105, .050), side(x, fold(x) - .150, .056)] for x in np.linspace(.600, -1.340, 40)]
     G = [np.array(r) for r in rows]
@@ -46,7 +48,7 @@ def dash():
     yy = np.linspace(-.700, .700, 41); front = np.array([B.skin().front(y, .985)[0][0] - .014 for y in yy]); prof = [(1., .938), (.62, .946), (.18, .948), (.05, .944), (0, .930), (-.004, .912), (.02, .870), (.055, .822), (.12, .792), (.42, .770), (.62, .700), (.66, .560)]
     pr = curve(np.c_[np.array(prof), np.zeros(len(prof))], 44)[:, :2]; P = np.array([[(.452 + (f - .452) * (max(k, 0)) + min(k, 0) * .5 + .030 * (abs(y) / .70) ** 3, y, z) for k, z in pr] for y, f in zip(yy, front)]); g = grid(P); mid = np.array([.60, 0, .80]); sg = np.sign(((g.P - mid) * g.N)[..., [0, 2]].sum(-1).mean()); top = fix(Soup(g.P, g.N * sg, g.U))
     # Hood over the driver's display, open towards the driver
-    a = np.linspace(0, math.pi, 23); e = lambda c, k: np.sign(c) * np.abs(c) ** k; arcY, arcZ = e(np.cos(a), .45) * .128, e(np.sin(a), .55) * .096; rows = [np.stack([np.full(23, x), DY + arcY * w, .925 + arcZ * h + dz], 1) for x, w, h, dz in ((.431, .975, .955, 0), (.424, 1, 1, .002), (.436, 1.03, 1.03, .001), (.490, 1.03, 1.02, 0), (.570, 1.0, .80, 0), (.650, .92, .20, 0))]; h = grid(np.array(rows)); c = np.array([0, DY, .92]); s = np.sign(((h.P - c) * h.N)[..., 1:].sum(-1).mean()); hood = fix(Soup(h.P, h.N * s, h.U)); inner = np.array([np.stack([np.full(23, x), DY + arcY * .955, .925 + arcZ * .935], 1) for x in (.431, .490)]); ig = grid(inner); ig = fix(Soup(ig.P, -ig.N * np.sign(((ig.P - c) * ig.N)[..., 1:].sum(-1).mean()), ig.U)); lu = np.linspace(0, 7, 24); lp = np.stack([Q(lu, np.full(24, 17.0), .008), Q(lu, np.full(24, 16.6), .012), Q(lu, np.full(24, 16.6), .012) + [-.040, 0, -.032]], 1); lg = grid(lp); lip = fix(Soup(lg.P, lg.N * np.sign(((np.array([-.2, 0, 1.2]) - lg.P) * lg.N).sum(-1).mean()), lg.U)).both(); add('dash', cat(top, hood, ig, lip), 'dash')
+    a = np.linspace(0, math.pi, 23); e = lambda c, k: np.sign(c) * np.abs(c) ** k; arcY, arcZ = e(np.cos(a), .45) * .128, e(np.sin(a), .55) * .096; rows = [np.stack([np.full(23, x), DY + arcY * w, .925 + arcZ * h + dz], 1) for x, w, h, dz in ((.431, .975, .955, 0), (.424, 1, 1, .002), (.436, 1.03, 1.03, .001), (.490, 1.03, 1.02, 0), (.570, 1.0, .80, 0), (.650, .92, .20, 0))]; h = grid(np.array(rows)); c = np.array([0, DY, .92]); s = np.sign(((h.P - c) * h.N)[..., 1:].sum(-1).mean()); hood = fix(Soup(h.P, h.N * s, h.U)); inner = np.array([np.stack([np.full(23, x), DY + arcY * .955, .925 + arcZ * .935], 1) for x in (.431, .490)]); ig = grid(inner); ig = fix(Soup(ig.P, -ig.N * np.sign(((ig.P - c) * ig.N)[..., 1:].sum(-1).mean()), ig.U)); lu = np.linspace(0, 7, 24); lp = np.stack([Q(lu, np.full(24, 17.0), .008), Q(lu, np.full(24, 16.6), .012), Q(lu, np.full(24, 16.6), .012) + [-.040, 0, -.032]], 1); lg = grid(lp); lip = fix(Soup(lg.P, lg.N * np.sign(((np.array([-.2, 0, 1.2]) - lg.P) * lg.N).sum(-1).mean()), lg.U)).both(); add('dash', lighter(cat(top, hood, ig, lip), None, 5, .0004, 2), 'dash')
     # Display: the game draws gear, speed and revs on it
     z0, z1, xg, w = .9180, .9900, .464, .156; add('gauge_face', fix(grid(np.array([[[xg - .010, DY + w / 2, z0], [xg + .004, DY + w / 2, z1]], [[xg - .010, DY - w / 2, z0], [xg + .004, DY - w / 2, z1]]]), np.tile([-.985, 0, .17], (2, 2, 1)), np.array([[[0, 0], [0, 1]], [[1, 0], [1, 1]]], float))), 'gauge')
     bz = [box(.464, DY, .9130, .018, .186, .009, .003), box(.470, DY, .9955, .018, .186, .009, .003), box(.467, DY + .0845, .954, .018, .009, .098, .003), box(.467, DY - .0845, .954, .018, .009, .098, .003), box(.480, DY, .954, .010, .184, .100, .002)]
@@ -91,12 +93,11 @@ def rear(trim):
     R = S.RW; ty = lathe([(.1880, .0880), (.2060, .0962), (.2400, .0988), (.2700, .0980), (.2890, .0880), (.3010, .0700), (.3010, -.0700), (.2890, -.0880), (.2400, -.0988), (.1880, -.0880)], 44).rot('x', 90); at = lambda q: q.rot('y', -8).move(-1.175, .02, .690); add('spare_tyre', at(ty), 'rubber'); from bpy import data
     rim = cat(lathe([(.2030, .0900), (.1890, .0790), (.1800, .0420), (.1800, -.0500)], 40, inward=True), *[bar(np.array([[math.sin(a) * r, .060 + .012 * r / .19, math.cos(a) * r] for r in (.03, .08, .13, .19)]), .012, .010, .5, 10) for k in range(5) for a in (math.radians(72 * k) - .16, math.radians(72 * k) + .16)], lathe([(0, .068), (.050, .066), (.062, .058), (.064, .040)], 28)).rot('x', 90); add('spare_rim', at(rim), 'rim_white')
     strap = lambda q: bar(curve(q, 20), .021, .0012, .7, 8, up=(0, 0, 1)); add('spare_straps', cat(strap([(-.86, .02, .585), (-.90, .02, .755), (-1.00, .02, .795), (-1.18, .02, .800), (-1.36, .02, .845), (-1.47, .02, .820), (-1.50, .02, .62)])), 'harness')
-    add('tub', cat(trim.both(), box(-.10, 0, .245, 1.94, 1.46, .02), box(.880, 0, .560, .03, 1.30, .62), box(-1.180, 0, .560, .82, 1.36, .05, .012), box(-.790, 0, .410, .04, 1.40, .32), box(-1.535, 0, .630, .03, 1.42, .60)), 'lining')
+    add('tub', cat(plain(trim).both(), *[box(-.475, y, .245, 1.19, .618, .02) for y in (-.421, .421)], box(.495, 0, .245, .75, 1.46, .02), *[box(-.02, y, .262, 1.46, .090, .010) for y in (-.765, .765)], box(.880, 0, .560, .03, 1.30, .62), box(-1.180, 0, .560, .82, 1.36, .05, .012), box(-.790, 0, .441, .04, 1.40, .258), *[box(-.790, y, .280, .04, .56, .07) for y in (-.42, .42)], box(-1.535, 0, .630, .03, 1.42, .60)), 'lining')
 
 def build():
-    trim = lining(); dash(); CI.steering(); cage(); rear(trim); sh, ins, rl, bl = [], [], [], []
-    for s in (1, -1): a, b, c = CI.seat(s); sh.append(a); ins.append(b); rl.append(c); bl.append(CI.belts(s)); CI.crew(s)
-    add('seat_shell', cat(*sh), 'carbon'); add('seat_pad', cat(*ins), 'fabric'); add('seat_rails', cat(*rl), 'alu'); add('belts', cat(*bl), 'harness')
+    trim = lining(); dash(); CI.steering(causse.hub()); CI.arms(); cage(); rear(trim); sh, ins, rl = zip(*[CI.seat(s) for s in (1, -1)])
+    add('seat_shell', cat(*sh), 'carbon'); add('seat_pad', cat(*ins), 'fabric'); add('seat_rails', cat(*rl), 'alu'); crew.build(add, DY, atlas=crewstyle.ATLAS['6'], shell=sh[0])
     preview()
 
 def preview():

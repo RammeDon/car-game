@@ -27,6 +27,7 @@ const grazing = (v: number[], x: number, y: number, z: number): number => { cons
  * The physics world: one car and static obstacles. The ground is not in Rapier: wheels and bodywork both
  * test against the exact ground function, so nothing can hit a bump that is not there.
  */
+let started: Promise<void> | null = null;
 export class Sim {
   world: RAPIER.World;
   car: Vehicle;
@@ -48,7 +49,7 @@ export class Sim {
   }
 
   static async create(ground: Ground, opts: { obstacles?: Obstacle[]; car?: CarPhysics } = {}): Promise<Sim> {
-    await RAPIER.init();
+    await (started ??= RAPIER.init()); // once: it unpacks a megabyte of code each time
     return new Sim(ground, opts);
   }
 
@@ -59,7 +60,7 @@ export class Sim {
     const body = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setGravityScale(0).setCanSleep(false).setCcdEnabled(true)
       .setAdditionalMassProperties(p.mass, { x: 0, y: 0, z: 0 }, { x: p.inertia[0], y: p.inertia[1], z: p.inertia[2] }, { x: 0, y: 0, z: 0, w: 1 }));
     // Chassis shape relative to the centre of gravity
-    const g = p.cgHeight, cz = (p.wheelbase * (1 - p.frontWeight)) - p.wheelbase / 2;
+    const g = p.cgHeight - (p.ride ?? 0), cz = (p.wheelbase * (1 - p.frontWeight)) - p.wheelbase / 2;
     const hull = (pts: number[][], fr: number) => {
       const a = new Float32Array(pts.flatMap(([x, y, z]) => [x, y - g, z + cz]));
       const d = RAPIER.ColliderDesc.convexHull(a)!.setDensity(0).setFriction(fr).setRestitution(0.05).setFrictionCombineRule(RAPIER.CoefficientCombineRule.Min);

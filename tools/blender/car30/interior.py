@@ -1,9 +1,10 @@
 """Number 30, cockpit: flat black dashboard of its time with round dials, open cage, bare painted metal, plain door cards.
-Seats, belts, crew, steering wheel and arms are the ones of number 17, moved to this car."""
+Seats, steering wheel and arms are the ones of number 17, moved to this car; the people come from crew.py."""
 from body import *
 from parts import fix_up, ring
 from data import DX, DZ
 import car_interior as C17
+import carlib, crew, crewstyle
 DY = .37; tubes = C17.tubes
 def moved(name, soup, mat, uv=None, **k): return add(name, soup.move(DX, 0, DZ), mat, uv, **k)
 def dial_uv(cx, cy, r): return lambda P, N, U: np.stack([(cx + U[:, 0] * r) * PX, 1 - (cy - U[:, 1] * r) * PX], 1)
@@ -13,7 +14,7 @@ def lining():
     # Inner skins of pillars, roof and doors from the same surfaces as the outside
     g = fix(green_sheet(2.0))
     for f, wd in ((f_wind, .001), (f_rear, .001), (f_gF, .001), (f_gR, .001)): _, g = g.split(lambda p, u: f(p, u) + wd)
-    _, g = g.split(lambda p, u: p[:, 2] - top(p[:, 0], p[:, 1]) + .004); add('lining', g.offset(-.016).flip().both(), 'shell')
+    _, g = g.split(lambda p, u: p[:, 2] - top(p[:, 0], p[:, 1]) + .004); add('lining', lighter(g.offset(-.016).flip(), None, 5, .0005, 2).both(), 'shell')
     x = np.linspace(.50, -1.42, 20); y = plan(GB, np.linspace(4.2, 10.6, 80))[0]; yy = np.interp(-x, -y[:, 0], y[:, 1]); z = top(x, yy)
     # Door card: a plain flat sheet with a pull strap, a pocket and a row of screws; bare painted metal around it
     b = fix(body_sheet(2.4)); door, _ = b.split(lambda p, u: when(p[:, 1] > .45, np.maximum(poly_sdf(xz(p), [(.74, .24), (.74, .935), (-1.36, .935), (-1.36, .24)]), p[:, 2] - CREASE(p[:, 0]) - .028))); _, door = door.split(lambda p, u: when(p[:, 0] < -.4, f_open(AR, .115)(p))); shell = door.offset(-.050).flip()
@@ -21,7 +22,7 @@ def lining():
     e = card.edges(); add('door_cards', cat(card, wall(e, vec=(0, .012, 0))).both(), 'dash')
     shelf = grid(np.stack([np.stack([x, yy - .006, z + .004], 1), np.stack([x, np.interp(x, [-1.42, -1.2, .5], [.60, .69, .705]), z - .001], 1)], 1)); cap = fix_up(shelf); lip = wall(near(cap.edges(), lambda p, u: np.abs(p[:, 1] - np.interp(p[:, 0], [-1.42, -1.2, .5], [.60, .69, .705])) + 0), vec=(0, .012, -.055)); lip = fix(Soup(lip.P, lip.N * np.sign(-lip.N[..., 1:2]), lip.U)); add('sills_top', cat(cap, lip, box(.565, .700, .845, .250, .055, .130, .006)).both(), 'dash')
     scr = [lathe([(0, .0035), (.0045, .003), (.006, 0)], 8).scale(1, -1, 1).move(a, float(sidey(a, c)) - .0645, c) for a, c in [(q, .875) for q in np.linspace(.58, -.43, 6)] + [(q, .38) for q in np.linspace(.58, -.43, 6)] + [(.59, .62), (-.44, .62)]]; add('door_bits', cat(*scr, tube(curve([(.14, .745, .720), (.10, .715, .735), (-.02, .712, .738), (-.06, .745, .722)], 18), .0095, 8), box(.45, .742, .800, .085, .022, .024, .006), lathe([(0, .030), (.024, .028), (.028, .020), (.028, 0)], 18).scale(1, -1, 1).move(-.22, .752, .60)).both(), 'alu')
-    pock = [box(.28, .722, .455, .34, .010, .13, .004), box(.28, .737, .392, .34, .030, .008, .002)]; strap = box(-.21, .735, .47, .30, .012, .035, .005); add('door_pocket', cat(*pock).both(), 'carbon'); add('door_strap', strap.both(), 'harness'); add('door_shell', shell.both(), 'shell')
+    pock = [box(.28, .722, .455, .34, .010, .13, .004), box(.28, .737, .392, .34, .030, .008, .002)]; strap = box(-.21, .735, .47, .30, .012, .035, .005); add('door_pocket', cat(*pock).both(), 'carbon'); add('door_strap', strap.both(), 'harness'); add('door_shell', lighter(shell, None, 5, .0005, 2).both(), 'shell')
 
 def dash():
     """A straight slab from door to door with a square hood over the driver's dials, everything sharp and black."""
@@ -57,7 +58,7 @@ def dash():
     # Shift lever with a boot plate, hydraulic hand brake, pedals, floor
     lev = cat(tube(curve([(.060, .055, .47), (.085, .060, .66), (.115, .085, .815)], 16), .0085, 10), tube(curve([(-.05, -.030, .44), (.00, -.010, .60), (.110, .015, .800)], 16), .0110, 10), box(.055, .05, .492, .17, .15, .006, .002), box(-.03, -.03, .485, .12, .04, .05, .006)); add('levers', lev, 'alu'); add('knobs', cat(ball(.118, .087, .832, .0265, 18, 12), tube([(.078, .008, .735), (.116, .0165, .815)], .0165, 12), lathe([(0, .06), (.018, .058), (.030, .035), (.038, .012), (.046, 0)], 20).rot('x', 90).move(.062, .056, .494)), 'rubber')
     ped = [box(.735, DY + y, .385, .014, .058, .080, .004) for y in (.095, 0)] + [box(.735, DY - .10, .365, .014, .050, .150, .004)] + [tube([(.748, DY + y, .40), (.775, DY + y, .56)], .008, 6) for y in (.095, 0, -.10)]; add('pedals', cat(*ped, box(.52, DY, .262, .40, .46, .006, .002), box(.64, -DY, .30, .012, .44, .14, .003).rot('y', 0)), 'alu')
-    add('tub', cat(box(-.03, 0, .245, 1.62, 1.50, .02), box(-1.08, 0, .245, .52, .82, .02), box(-.25, 0, .31, 1.6, .24, .16, .04), box(.80, 0, .56, .03, 1.44, .64), box(-1.36, 0, .62, .04, .82, .74), box(-1.36, 0, .87, .04, 1.24, .14), *[box(.77, s * .735, .56, .10, .03, .66) for s in (1, -1)], box(-1.12, 0, .44, .46, .82, .36, .05), box(-.835, 0, .53, .02, 1.42, .55), box(-1.12, 0, .800, .60, 1.36, .012, .003)), 'shell')
+    add('tub', cat(*[box(-.355, y, .245, .97, .638, .02) for y in (-.431, .431)], box(.455, 0, .245, .65, 1.50, .02), *[box(-1.08, y, .245, .52, w, .02) for y, w in ((-.215, .39), (.325, .17))], box(-.25, 0, .360, 1.6, .25, .06, .02), *[box(-.25, y, .285, 1.6, .012, .10) for y in (-.119, .119)], box(.80, 0, .56, .03, 1.44, .64), box(-1.36, 0, .660, .04, .82, .66), box(-1.36, 0, .87, .04, 1.24, .14), *[box(.77, s * .735, .56, .10, .03, .66) for s in (1, -1)], box(-1.12, 0, .4745, .46, .82, .291, .05), *[box(-.897, y, .290, .012, w, .10) for y, w in ((-.215, .39), (.325, .17))], box(-.835, 0, .53, .02, 1.42, .55), box(-1.12, 0, .800, .60, 1.36, .012, .003)), 'shell')
     add('int_mirror_body', cat(box(.095, 0, 1.238, .020, .230, .054, .008, 3), tube([(.10, 0, 1.255), (.115, 0, 1.318)], .006, 6)), 'black_plastic'); add('int_mirror', box(.0835, 0, 1.238, .002, .214, .042, .0008), 'mirror')
 
 def cage():
@@ -73,8 +74,6 @@ def cage():
     add('cage', cat(*[tube(q, .0200, 10) for q in st], *[tube(curve(q, 40), .0200, 10) for q in bent], *gus, *feet), 'cage'); add('cage_pads', cat(*pads), 'fabric')
 
 def build():
-    lining(); dash(); cage(); C17.add = add; C17.steering(); C17.add = moved; sh, ins, rl, bl = [], [], [], []
-    def crew_add(name, soup, mat, uv=None, **k): return (add if name in ('arm_upper', 'arm_fore', 'glove') else moved)(name, soup, mat, uv, **k)
-    C17.add = crew_add
-    for s in (1, -1): a, b, c = C17.seat(s); sh.append(a); ins.append(b); rl.append(c); bl.append(C17.belts(s)); C17.crew(s)
-    moved('seat_shell', cat(*sh), 'carbon'); moved('seat_pad', cat(*ins), 'fabric'); moved('seat_rails', cat(*rl), 'alu'); moved('belts', cat(*bl), 'harness')
+    lining(); dash(); cage(); wolf = I.place(I.emblem(.0440, .0022, .0005), (.0390, 0, .001), (-1, 0, 0)); C17.add = lambda n, s, m, *a, **k: add(n, cat(s, wolf), 'alu', *a, **k) if n == 'steer_buttons' else add(n, s, m, *a, **k); C17.steering(); C17.add = add; C17.arms();     # the wolf sits on the hub, between the keys
+    sh, ins, rl = zip(*[C17.seat(s) for s in (1, -1)])
+    moved('seat_shell', cat(*sh), 'carbon'); moved('seat_pad', cat(*ins), 'fabric'); moved('seat_rails', cat(*rl), 'alu'); crew.build(carlib.add, DY, (DX, 0, DZ), crewstyle.ATLAS['30'], sh[0].move(DX, 0, DZ))

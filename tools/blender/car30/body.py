@@ -1,5 +1,14 @@
 """Number 30, outside skin: panels with real gaps, blistered arches, bumpers, slatted nose and tail panels, lamps, glass."""
 from shape import *
+from exhaust import System, notched
+from thin import lighter, plain
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'car10'))
+import isegrim as I; from foldkit import eye, framed   # what the cars of the maker have in common
+
+# Twin pipes under the left end of the rear bumper, which has an arch cut into its lower edge for them
+EX = System(tips=[(-2.178, .487, .336), (-2.178, .403, .336)], r=.0355, slash=0, gap=.0185, collar=.0, can=((-2.035, .445, .344), (-1.745, .372, .338), (.112, .070)),
+            run=[(-1.660, .272, .306), (-1.560, .195, .274), (-1.400, .166, .262), (-1.120, .150, .262), (-.930, .060, .262), (-.780, .005, .262), (-.400, 0, .262), (.100, 0, .262)], flange_at=.38,
+            hang=[((-1.985, .340, .330), .437), ((-1.150, .155, .292), .328)], shields=((.10, .30), (.42, .99)), ring=.070)
 
 # ---- Livery atlas: 850 pixels per metre on every side of the car ----
 S0 = 850 / 4096; PX = 1 / 4096
@@ -161,19 +170,28 @@ def fluted(a0, a1, b0, b1, c, pitch=.0105, amp=.32, nb=2):
     n = int((a1 - a0) / pitch * 4) + 1; a = np.linspace(a0, a1, n); b = np.linspace(b0, b1, nb); A, B = np.meshgrid(a, b, indexing='ij'); N = np.stack([np.tile((amp * np.sin((a - a0) / pitch * 2 * math.pi))[:, None], (1, nb)), 0 * A, 1 + 0 * A], -1); N /= np.linalg.norm(N, axis=-1, keepdims=True); return fix(grid(np.stack([A, B, np.full(A.shape, c)], -1), N))
 
 def nose():
-    """Full-width dark panel: slats in the middle, a rectangular double lamp and an amber corner on each side."""
-    B0, B1 = .5475, .6905; zs = np.linspace(B0 + .018, B1 - .013, 5); add('nose_slats', slats(on_nose, 0, .410, zs, .026, .0095, .005, -.006).both(), 'black_gloss')
-    ribsv = [boxb(on_nose, a, .619, -.026, .004, .140, .012) for a in (.0, .1367, .2733)]; core = cat(bend(plate(0, .420, B0 - .004, B1 + .004, -.034, 24, 2), on_nose), bend(plate(.745, .822, B0 - .004, B1 + .004, -.030, 12, 2), on_nose)); mesh = honeyflat([(0, B0), (.41, B0), (.41, B1), (0, B1)], .0125, .0016); add('nose_core', cat(core, *ribsv).both(), 'black_plastic'); add('nose_mesh', bend(mesh, lambda q: on_nose(q + [0, 0, -.030])).both(), 'steel')
-    # Lamp unit: black frame, two square reflectors, a hooded bulb in each
-    cells = [(.500, .619, .068, .0575), (.6585, .619, .0755, .0575)]; hole = lambda q: np.min([np.power(np.abs((q[:, 0] - a) / ha) ** 5 + np.abs((q[:, 1] - b) / hb) ** 5, .2) - 1 for a, b, ha, hb in cells], 0) * .06
-    face = bend(plate(.416, .747, B0, B1, -.016, 64, 26, hole), on_nose); bars = [slats(on_nose, .416, .748, (B0 + .0025, B1 - .0025), .018, .005, 0, -.0005, .04), boxb(on_nose, .4185, .619, -.010, .006, .143, .018, .0015), boxb(on_nose, .7470, .619, -.010, .006, .143, .018, .0015)]
-    ref = [bend(dish(a, b, ha, hb, .062, -.017, hole=.20), on_nose) for a, b, ha, hb in cells]; ring = [bend(rim(a, b, ha, hb, -.020, -.0125, t=.0028), on_nose) for a, b, ha, hb in cells]; bulb, hood = [], []
-    for a, b, ha, hb in cells: c = on_nose(np.array([[a, b, -.062]]))[0]; d = on_nose(np.array([[a, b, 0.]]))[0] - c; d /= np.linalg.norm(d); yaw = math.degrees(math.atan2(d[1], d[0])); bulb.append(ball(0, 0, 0, .0205, 16, 10).move(*(c + d * .016))); hood.append(cat(lathe([(0, .0385), (.0125, .0375), (.0165, .031), (.0175, .021), (.0168, .021), (.0155, .030), (0, .0365)], 18).rot('z', yaw - 90), lathe([(.015, -.012), (.0215, -.010), (.0225, .002)], 18).rot('z', yaw - 90)).move(*c))
-    add('head_reflector', cat(*ref, *ring).both(), 'chrome'); add('head_bulb', cat(*bulb).both(), 'emit_head'); add('head_hood', cat(*hood).both(), 'chrome'); add('head_house', cat(face, *bars).both(), 'lamp_black')
-    add('head_lens', bend(fluted(.419, .7445, B0 + .003, B1 - .003, -.0035), on_nose).both(), 'lens')
+    """Full-width dark panel: slats in the middle, a lamp with two round eyes and an amber corner on each side."""
+    B0, B1 = .5475, .6905; zs = np.linspace(B0 + .018, B1 - .013, 5); add('nose_slats', slats(on_nose, 0, .410, zs, .026, .0095, .005, -.011).both(), 'black_gloss')
+    ribsv = [boxb(on_nose, a, .619, -.026, .004, .140, .012) for a in (.0, .1367, .2733)]; core = cat(bend(plate(0, .420, B0 - .004, B1 + .004, -.046, 24, 2), on_nose), bend(plate(.745, .822, B0 - .004, B1 + .004, -.030, 12, 2), on_nose)); mesh = honeyflat([(0, B0), (.41, B0), (.41, B1), (0, B1)], .0125, .0016); add('nose_core', cat(core, *ribsv).both(), 'black_plastic'); add('nose_mesh', bend(mesh, lambda q: on_nose(q + [0, 0, -.038])).both(), 'black_plastic')
+    # Lamp unit behind one flat glass: a big round eye outside, a smaller one beside it, both deep in a black face
+    face, ref, bulb = [], [], []
+    for a, r, a0, a1 in ((.5050, .0450, .4160, .5735), (.6620, .0655, .5735, .7470)):
+        m = .619; n = on_nose(np.array([[a, m, 0.]]))[0] - on_nose(np.array([[a, m, -.05]]))[0]; funnel, chrome, b, _, _ = eye(on_nose, a, m, r, math.degrees(math.atan2(n[1], n[0])), .032); face += [bend(framed([(a0, B0), (a1, B0), (a1, B1), (a0, B1)], a, m, r, -.0135, 56), on_nose), funnel]; ref.append(chrome); bulb.append(b)
+    bars = [slats(on_nose, .416, .748, (B0 + .0025, B1 - .0025), .018, .005, 0, -.0005, .04), boxb(on_nose, .4185, .619, -.010, .006, .143, .018, .0015), boxb(on_nose, .7470, .619, -.010, .006, .143, .018, .0015)]
+    add('head_reflector', cat(*ref).both(), 'chrome'); add('head_bulb', cat(*bulb).both(), 'emit_head'); add('head_house', cat(*face, *bars).both(), 'lamp_black')
+    add('head_lens', bend(fluted(.419, .7445, B0 + .003, B1 - .003, -.0035, .0105, .11), on_nose).both(), 'lens')
     # Amber corner lamp, slanted like the end of the panel
     end = lambda b: .816 - .038 * (b - .546) / .146 - .0035; q = plate(.7525, .816, B0 + .002, B1 - .002, -.003, 22, 6); P = q.P.copy(); f = (P[..., 0] - .7525) / (.816 - .7525); P[..., 0] = .7525 + f * (end(P[..., 1]) - .7525); amber = bend(Soup(P, q.N, q.U), on_nose); e = amber.edges(); add('head_indicator', cat(amber, wall(e, along=.014)).both(), 'lens_orange')
     ribs3 = [bend(box((.7525 + end(b)) / 2, b, -.0015, end(b) - .7525, .0016, .003), on_nose) for b in np.linspace(B0 + .022, B1 - .022, 5)]; add('corner_ribs', cat(*ribs3).both(), 'lens_orange')
+
+def badges():
+    """The wolf on a dark shield in the middle of mask and boot, maker and model in raised letters beside the one behind."""
+    for nm, on, z, h, sg in (('nose', on_nose, .619, .064, 1), ('tail', on_tail, .9205, .040, -1)):
+        k = h / .064; sh = rounded([(-.050 * k, z - .062 * k), (.050 * k, z - .062 * k), (.062 * k, z), (.062 * k, z + h), (-.062 * k, z + h), (-.062 * k, z)], [.020 * k, .020 * k, .010, .006, .006, .010], 5); add(nm + '_shield', bend(I.raised([[sh]], -.012 if sg > 0 else -.004, .0022, .0014), on), 'black_gloss')
+        q = on(np.array([[0, z - .02, .0020], [0, z + .02, .0020]])); up = q[1] - q[0]; n = np.cross(up, [0, 1, 0]); add('badge_' + nm, I.place(I.emblem(.098 * k, .0032, .0007), q.mean(0) + [0, 0, .002 * k], n * np.sign(n[0]) * sg, up), 'alu')
+    out = []
+    for t, a in (('ISEGRIM', .560), ('RUDEL', -.560)): g, w = I.letters(t, .0380, .0034, .0006, track=18); out.append(bend(fix(Soup(g.P * [-1, 1, 1] + np.array([a, .9205, 0]), g.N * [-1, 1, 1], g.U)), on_tail))
+    add('name_plate', cat(*out), 'black_gloss')
 
 def honeyflat(poly, cell, bar):
     """Fine square mesh, flat in (a, b, 0)."""
@@ -208,7 +226,7 @@ def bumpers():
     # Black lip under the dam
     lip, f = f.split(lambda p, u: p[:, 2] - .2285); dark.append(lip.split(f_open(AF))[1]); prof = [(.050, .229, 0), (-.010, .2285, .003), (-.016, .224, .003), (-.014, .2175, .003), (.055, .2125, 0)]; dark.append(outward(skin(bump_pt(BPF, prof), dense(BPF, [(0, 3, .04), (3, 7.6, .02)]), rows([1, 1, 1, 1], [2, 2, 2])), (1.2, 0, .222)).split(lambda p, u: f_open(AF, .012)(p * [1, 1, 0] + [0, 0, .3]))[1])
     r = outward(skin(bump_pt(BPR, BUMPR), dense(BPR, [(0, 3, .030), (3, 6, .020), (6, 9, .022)]), rows([1, 1, 4, 4, 1, 1], [3, 3, 3, 3, 2])), (-1.2, 0, .45))
-    VAL = rounded([(-1, .20), (.560, .20), (.535, .392), (-1, .392)], .02); g = lambda p, u: when(p[:, 0] < -1.9, poly_sdf(np.c_[_br(u[:, 0]), p[:, 2]], VAL)); a, r, w = opening(r, g, vec=(.030, 0, 0)); dark += [w, a.move(.030)]
+    VAL = rounded([(-1, .20), (.560, .20), (.535, .392), (-1, .392)], .02); g = lambda p, u: when(p[:, 0] < -1.9, poly_sdf(np.c_[_br(u[:, 0]), p[:, 2]], VAL)); a, r, w = opening(r, g, vec=(.030, 0, 0)); a = a.move(.030); EX.around(a.both()); dark += [w, a, a.move(.004).flip()]
     out = []
     for q, A in ((f, AF), (r, AR)): g = f_open(A); _, q, w = opening(q, g, vec=(0, -A['lip'], 0)); big_ = f_open(A, .040 if A is AF else .075); _, q = q.split(lambda p, u: np.max([big_(p), p[:, 1] - (FLANK - A['lip']), (.505 if A is AF else .585) - p[:, 2]], 0)); out += [q, w]
     add('bumpers', cat(*out).both(), 'paint', round_uv)
@@ -250,7 +268,7 @@ def glasshouse():
     for nm, f, wd in (('wind', f_wind, .020), ('rearw', f_rear, .022), ('sideF', f_gF, .010), ('sideR', f_gR, .012)):
         a, g = g.split(f); lp, ln, cl = chain(near(g.edges(), f)); q = lp + ln * .0008; q = slim(even(np.vstack([q, q[:1]]) if cl else q, .010)); lines[nm] = (q[:-1] if cl else q, cl); c, b = a.split(lambda p, u: f(p, u) + wd); gl[nm] = c.offset(-.0030); black += [b.offset(-.0030), wall(inner(near(g.edges(), f)), along=.0175)]
     bp, g = g.split(lambda p, u: when((p[:, 1] > .5) & (p[:, 2] > .955), poly_sdf(xz(p), [(-.488, .90), (-.574, .90), (-.580, 1.311), (-.494, 1.311)]))); black.append(bp.offset(-.0015))
-    add('pillars', g.both(), 'paint', green_uv)
+    add('pillars', lighter(g.both(), green_uv), 'paint')
     for k, v in gl.items(): add('glass_' + k, v.both(), 'glass_front' if k == 'wind' else 'glass')
     # Rubber round every pane, gutter along the roof
     for nm in ('sideF', 'sideR'): q, cl = lines[nm]; seal.append(tube(q, .0050, 6, closed=cl).both())
@@ -266,9 +284,9 @@ def build():
         _, body = body.split(f_blister(A)); b, O = blister(A); side.append(b); e = b.edges(); zz = A['z0'] if A is AF else A['z1']; k = (np.abs(e[0][..., 2] - zz) < 1e-4).all(1); side.append(wall((e[0][k], e[1][k], e[2][k]), along=.030)); Oh = arch_path({**A, 'z0': .275 if A is AF else .206, 'z1': .206 if A is AF else .365})[0]; O = np.c_[Oh[:, 0], flank(*Oh.T), Oh[:, 1]]; c0 = np.array([A['cx'], 0, A['zc']]); e = O - [0, A['lip'], 0]; gr = np.where(e[:, 2] > A['zc'], .046 if A is AF else .080, .020 + 0 * e[:, 0]); d = (e - c0) * [1, 0, 1]; d /= np.linalg.norm(d, axis=1, keepdims=True); h1 = e + d * (.012 if A is AF else gr[:, None] * .72); h1[:, 1] = .842; h = e + d * gr[:, None]; h[:, 1] = .785; ins = h.copy(); ins[:, 1] = .43; lo = ins.copy(); lo[:, 2] = np.minimum(lo[:, 2], .21); hub = c0 + [0, .62, 0]
         dark += [outward(grid(np.stack([e, h1], 1)), (0, .5, 0), -1) , outward(grid(np.stack([h1, h], 1)), hub, -1), outward(grid(np.stack([h, ins], 1)), hub, -1), fix(grid(np.stack([ins, lo], 1), np.tile([0, 1.0, 0], (len(e), 2, 1)))), tube(slim(O + [0, -.0015, 0]), .0042, 6)]
     side.append(sills()); dark += bumpers() + [box(1.662, .775, .2210, .016, .170, .0165), box(-1.636, .775, .3230, .016, .150, .0120)]
-    a, body, w = opening(body, f_nose, .036); gloss.append(w); a, body, w = opening(body, f_tail, .038); gloss.append(w); nose(); tail()
+    a, body, w = opening(body, f_nose, .036); gloss.append(w); a, body, w = opening(body, f_tail, .038); gloss.append(w); nose(); tail(); badges()
     _, body = body.split(lambda p, u: f_bonnet(p, u) - GAP); paint.append(wall(inner(near(body.edges(), lambda p, u: f_bonnet(p, u) - GAP)), along=.016)); a, body, w = opening(body, f_cowl, vec=(0, 0, -.012)); dark += [w, a.move(0, 0, -.012)]
     bonnet()
     for f in (f_door, f_boot): a, body = panel(body, f); paint.append(a)
     paint.append(body); whole = cat(*paint).both(); a, whole = panel(whole, f_fuel); add('body', whole + a, 'paint', body_uv); add('blisters', cat(*side).both(), 'paint', sgn_side_uv)
-    black = glasshouse(); add('surrounds', cat(*black, *gloss).both(), 'black_gloss'); add('dark', cat(*dark, *BACKING).both(), 'black_plastic'); return OBJ
+    black = glasshouse(); add('surrounds', lighter(cat(*black, *gloss), None, 4, .0003, 1.2).both(), 'black_gloss'); add('dark', plain(EX.pierce(cat(*dark, *BACKING).both())), 'black_plastic'); return OBJ

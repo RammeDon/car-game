@@ -30,7 +30,7 @@ if 'trees' in what:
     save(A, 'trees/imp.webp', 90); save(N.convert('RGB'), 'trees/imp_n.webp', 90); json.dump(meta, open(O + 'trees/imp.json', 'w'))
 if 'props' in what:
     shutil.copy(B + 'props/props.glb', O + 'props/props.glb')
-    for k, src in (('rock1', 'rock_moss_set_01'), ('rock2', 'rock_moss_set_02'), ('boulder', 'boulder_01'), ('stump1', 'tree_stump_01'), ('stump2', 'tree_stump_02'), ('log1', 'dead_tree_trunk'), ('log2', 'dead_tree_trunk_02'), ('branch', 'dry_branches_medium_01'), ('fern', 'fern_02'), ('shrub', 'shrub_02')):
+    for k, src in (('rock1', 'rock_moss_set_01'), ('rock2', 'rock_moss_set_02'), ('stump1', 'tree_stump_01'), ('stump2', 'tree_stump_02'), ('log1', 'dead_tree_trunk'), ('log2', 'dead_tree_trunk_02'), ('branch', 'dry_branches_medium_01'), ('fern', 'fern_02'), ('shrub', 'shrub_02')):
         t = S + f'model/{src}/textures/{src}_'; z = 512 if k in ('branch', 'stump1', 'stump2', 'log1') else 1024
         for sfx, o in (('diff', ''), ('nor_gl', '_n')): save(Image.open(t + sfx + '_1k.jpg').convert('RGB').resize((z, z), Image.LANCZOS), f'props/{k}{o}.jpg')
     A = Image.new('RGBA', (2048, 1024)); N = Image.new('RGBA', (2048, 1024))
