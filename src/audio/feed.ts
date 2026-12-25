@@ -4,7 +4,8 @@ import { FEEL, rush } from '../game/speedfeel.ts';
 import type { HitKind } from './bank.ts';
 import type { Passing } from './passing.ts';
 import type { Place } from './place.ts';
-import type { SoundEvent, SoundState } from './synth.ts';
+import type { SoundEvent } from './synth.ts';
+import type { DriveFrame } from './drive.ts';
 
 /** Short events for the recorded clips. `at` is the time inside the current frame, so quick shots keep their rhythm. */
 export type ClipEvent = { at: number } & ({ type: 'bang'; amount: number } | { type: 'shift'; up: boolean; /** Seconds until the gear is in. */ gap: number } | { type: 'hit'; kind: HitKind; speed: number; side: number; graze?: number; pace?: number; on?: 'tar' | 'snow' });
@@ -44,11 +45,11 @@ export class SoundFeed {
       else if (h.done && h.age > (k === 'bottom' ? 0.16 : 0.28 + 0.4 * Math.max(0, w - 0.5))) this.hits.delete(k);
     }
   }
-  state(sim: Sim, inside: boolean): Partial<SoundState> {
+  state(sim: Sim, inside: boolean): Partial<DriveFrame> {
     const k = rush(sim.car.speed, this.level); if (this.passing && k > 0) this.passing.update(sim.car);
-    const c = sim.car, w = c.wheels, d = c.drive, con = w.filter(q => q.contact).length / 4, g = w.reduce((a, q) => a + q.ground.loose, 0) / 4, wet = w.filter(q => q.ground.kind === 2).length / 4, bump = w.reduce((a, q) => a + Math.abs(q.compVel), 0) / 4;
+    const c = sim.car, w = c.wheels, d = c.drive, con = w.filter(q => q.contact).length / 4, g = w.reduce((a, q) => a + q.ground.loose, 0) / 4, bump = w.reduce((a, q) => a + Math.abs(q.compVel), 0) / 4;
     const on = (kind: number) => w.filter(q => q.contact && q.ground.kind === kind).length / 4;
-    return { tar: on(KIND.asphalt), ice: on(KIND.ice), snow: on(KIND.snow) + on(KIND.deep), echo: this.echo, rpm: c.engine.rpm, load: c.engine.load, throttle: c.input.throttle, boost: c.engine.boost, turbo: c.engine.spin, cut: c.engine.limiting && c.shiftTimer <= 0 ? 0.45 : c.engine.cut ? 1 : 0, shaft: d.inputSpeed() / Math.max(1, Math.abs(d.ratio()) || 1) * 4.44, torque: d.clutchTorque / (0.78125 * c.engine.p.peak), ratio: Math.abs(d.ratio()) / 4.44, speed: c.speed, slipL: (w[0].force.slipSpeed + w[2].force.slipSpeed) / 2, slipR: (w[1].force.slipSpeed + w[3].force.slipSpeed) / 2, loose: g, wet, contact: con, rough: Math.min(1, bump * 1.4), inside: inside ? 1 : 0, gale: FEEL.wind * k, passL: (this.passing?.left ?? 0) * FEEL.pass * k, passR: (this.passing?.right ?? 0) * FEEL.pass * k };
+    return { verge: on(KIND.grass) + on(KIND.forest), tar: on(KIND.asphalt) + on(KIND.tarmac), ice: on(KIND.ice), snow: on(KIND.snow) + on(KIND.deep), echo: this.echo, rpm: c.engine.rpm, load: c.engine.load, throttle: c.input.throttle, boost: c.engine.boost, turbo: c.engine.spin, cut: c.engine.limiting && c.shiftTimer <= 0 ? 0.45 : c.engine.cut ? 1 : 0, shaft: d.inputSpeed() / Math.max(1, Math.abs(d.ratio()) || 1) * 4.44, torque: d.clutchTorque / (0.78125 * c.engine.p.peak), ratio: Math.abs(d.ratio()) / 4.44, speed: c.speed, slipL: (w[0].force.slipSpeed + w[2].force.slipSpeed) / 2, slipR: (w[1].force.slipSpeed + w[3].force.slipSpeed) / 2, loose: g, wet: on(KIND.mud), contact: con, rough: Math.min(1, bump * 1.4), inside: inside ? 1 : 0, gale: FEEL.wind * k, passL: (this.passing?.left ?? 0) * FEEL.pass * k, passR: (this.passing?.right ?? 0) * FEEL.pass * k };
   }
   take(): { synth: SoundEvent[]; clips: ClipEvent[] } { const r = { synth: this.events, clips: this.clips }; this.events = []; this.clips = []; this.n = 0; return r; }
 }

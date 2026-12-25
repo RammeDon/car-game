@@ -7,6 +7,8 @@ A rally in the browser: fifteen cars, seven stages in both directions, by day an
 
 Open http://localhost:5173. Needs a recent Chrome or Edge. It uses WebGPU and falls back to WebGL2.
 
+See the [sound inventory](docs/audio.md) for the engine, road, menu and spectator effects and their playback checks.
+
 ## Benchmark
 
 Open http://localhost:5173/?bench&stage=fast in a full-screen window and leave it in front for about three minutes. The car drives itself for 100

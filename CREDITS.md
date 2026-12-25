@@ -111,7 +111,10 @@ repacked by `tools/blender/trees.py`, `tools/blender/props.py`, `tools/blender/c
 
 ## Sounds
 
-Bangs, collisions and gear changes are cut and layered from these recordings by `tools/assets/sounds.py` and `tools/assets/crashes.py`. All are CC0, checked on each
+OpenAI Sound generated the dashboard switches, engine and drivetrain layers, air and road textures,
+additional exhaust and collision material, and spectator effects. See the [sound inventory](docs/audio.md) for the edits and playback paths.
+
+The base layers for bangs, collisions and gear changes were cut from these recordings by `tools/assets/sounds.py` and `tools/assets/crashes.py`. All are CC0, checked on each
 recording's own page. Buckling sheet metal, part of the groans and part of the scraping are put together from hundreds of small pieces of them.
 
 | Recording | By | Used for |
@@ -169,7 +172,7 @@ recording's own page. Buckling sheet metal, part of the groans and part of the s
 | Freesound [185596](https://freesound.org/s/185596/) | qubodup | Loose metal parts |
 
 
-The spectators' voices, applause and whistles are cut by `tools/assets/crowdsounds.py` from [The Designer's Choice UCS Collection](https://archive.org/details/Designers-Choice-Collection-Crowds) by Nicholas A. Judy (CC0). The air horn is made by the script.
+The base crowd beds and some of the individual voices were cut by `tools/assets/crowdsounds.py` from [The Designer's Choice UCS Collection](https://archive.org/details/Designers-Choice-Collection-Crowds) by Nicholas A. Judy (CC0). The current air horns and whistles use generated takes.
 
 ## Original work
 
