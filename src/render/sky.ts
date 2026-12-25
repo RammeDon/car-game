@@ -13,7 +13,7 @@ class LwLight extends THREE.Object3D { target = new THREE.Object3D(); shadow!: T
  * stands still on the screen, its paint would carry the same speckle for as long as you drive.
  */
 /** Width of the soft edge as a share of the map, which may change its size. */
-const widths = new WeakMap<object, N>(), softness = (s: THREE.DirectionalLightShadow): N => { let u = widths.get(s); if (!u) widths.set(s, u = common(s.radius / s.mapSize.x)); return u; };
+const widths = new WeakMap<object, N>(); export const softness = (s: THREE.LightShadow): N => { let u = widths.get(s); if (!u) widths.set(s, u = common(s.radius / s.mapSize.x)); return u; };
 const spun = (): N => { const a = fract(fract(screenCoordinate.x.mul(0.06711056).add(screenCoordinate.y.mul(0.00583715))).mul(52.9829189).add(U.time.mul(37.08))).mul(6.28319).toVar(); return vec2(a.cos(), a.sin()).toVar(); };
 /** The turn of this pixel, shared by all maps it asks, for every shader that is being put together. */ const turns = new WeakMap<object, N>();
 export const softEdge = Fn(({ depthTexture, shadowCoord, shadow: s }: { depthTexture: THREE.DepthTexture; shadowCoord: N; shadow: THREE.DirectionalLightShadow }, b: { material: { leafy?: boolean } }) => {
@@ -35,7 +35,7 @@ export const LAYER_CAR = 2, LAYER_NEAR = 3, LAYER_FAR = 4;
 export class StageShadowNode extends (THREE as unknown as { ShadowBaseNode: new (l: THREE.Light) => any }).ShadowBaseNode {
   private maps: { light: LwLight; node: N; half: number }[] = [];
   private centre = common(new THREE.Vector3());
-  readonly nearHalf = 46;
+  /** Half the side of the sharp map, metres. */ private nearHalf = 46; private nearU = common(46); private soft = 4.5;
   private last = new THREE.Vector3(1e9, 0, 0);
   constructor(private sun: THREE.DirectionalLight, private dir: THREE.Vector3, sizes: { car: number; near: number; far: number }) {
     super(sun);
@@ -48,8 +48,10 @@ export class StageShadowNode extends (THREE as unknown as { ShadowBaseNode: new 
   }
   /** Other sizes for the maps, drawn afresh with the next picture. */
   resize(sizes: { car: number; near: number; far: number }): void { [sizes.car, sizes.near, sizes.far].forEach((n, i) => { const s = this.maps[i].light.shadow; if (s.mapSize.x === n) return; s.mapSize.set(n, n); softness(s).value = s.radius / n; s.needsUpdate = true; }); this.renew(); }
-  /** Width of the soft edge near the car. */
-  soften(radius: number): void { const s = this.maps[1].light.shadow; s.radius = radius; softness(s).value = radius / s.mapSize.x; }
+  /** Width of the soft edge near the car. It stays the same on the ground, however far the map reaches. */
+  soften(radius: number): void { this.soft = radius; const s = this.maps[1].light.shadow; s.radius = radius * 46 / this.nearHalf; softness(s).value = s.radius / s.mapSize.x; }
+  /** How far the sharp shadows reach, metres to each side. */
+  reach(half: number): void { if (half === this.nearHalf) return; this.nearHalf = this.maps[1].half = half; this.nearU.value = half; const c = this.maps[1].light.shadow.camera; c.left = c.bottom = -half; c.right = c.top = half; c.updateProjectionMatrix(); this.soften(this.soft); this.renew(); }
   /** Fit the big map to a stage and draw it afresh. */
   cover(box: THREE.Box3): void {
     const c = box.getCenter(new THREE.Vector3()), sz = box.getSize(new THREE.Vector3()), m = this.maps[2], s = m.light.shadow, cam = s.camera; m.half = Math.max(sz.x, sz.z) / 2 + 40; cam.left = cam.bottom = -m.half; cam.right = cam.top = m.half; cam.updateProjectionMatrix(); this.place(2, c, 1300); s.needsUpdate = true; this.last.set(1e9, 0, 0);
@@ -85,7 +87,7 @@ export class StageShadowNode extends (THREE as unknown as { ShadowBaseNode: new 
       // What faces away from the sun is dark without asking a map. Elsewhere only the map that counts at this place is read, two only in the narrow ring where one passes into the other. The car's own is part of the near one
       const lit = float(1).toVar(), high = facingOf(b).dot(U.sunDir).toVar(); If(high.greaterThan(0), () => {
         turns.set(b, spun());
-        const t = smoothstep(this.nearHalf * 0.70, this.nearHalf * 0.92, positionWorld.sub(this.centre).length()).toVar();
+        const t = smoothstep(this.nearU.mul(0.70), this.nearU.mul(0.92), positionWorld.sub(this.centre).length()).toVar();
         If(t.lessThan(1), () => { lit.assign(near); If(lit.greaterThan(0), () => { lit.assign(min(lit, car)); }); }); If(t.greaterThan(0), () => { lit.assign(mix(lit, share ?? far, t)); }); }); /* a flat sun leaves the hollows between stones dark */ if (low) lit.mulAssign(high.mul(1.4).add(low.mul(0.85)).sub(0.28).clamp(0, 1)); return lit;
     })();
   }

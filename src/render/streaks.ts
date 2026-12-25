@@ -12,6 +12,7 @@ export class Streaks {
   readonly group = new THREE.Group(); private ribbon: THREE.Mesh; private pos: Float32Array; private lamps: THREE.Vector3[] = []; private past: { p: THREE.Vector3[] }[] = []; private power = uniform(0); private hot = uniform(0);
   private specks: THREE.Mesh; private corner = uniform(new THREE.Vector3()); private rel = uniform(new THREE.Vector3(0, 0, 1)); private show = uniform(0); /** Snowfall, 0-1, and how far wind and weight have carried everything in the air so far. */ private fall = uniform(0); private drift = uniform(new THREE.Vector3()); snow = 0; private eye = new THREE.Vector3(); private v = new THREE.Vector3(); warm = false;
 
+  /** Share of the specks and flakes that is drawn. */ set many(v: number) { this.some = Math.round(SPECKS * v); (this.specks.geometry as THREE.InstancedBufferGeometry).instanceCount = Math.max(1, this.some); } private some = SPECKS;
   /** Rear lamps of the car on show. Up to four leave a trail. */
   setLamps(l: THREE.Vector3[]): void { this.lamps = l.slice(0, LAMPS); this.past.length = 0; this.pos.fill(0); }
   constructor() {
@@ -48,6 +49,6 @@ export class Streaks {
       }); this.ribbon.geometry.attributes.position.needsUpdate = true; }
     // Specks stretch along the camera's own movement
     const e = cam.position, move = this.v.subVectors(e, this.eye).divideScalar(Math.max(dt, 1e-3)); if (move.length() < 90) this.rel.value.lerp(move, Math.min(1, dt * 20)); this.eye.copy(e); const z = cam.matrixWorld.elements, fx = -z[8], fz = -z[10], fl = Math.hypot(fx, fz) || 1;
-    this.corner.value.set(e.x + fx / fl * 13 - BOX[0] / 2, e.y - 2.6, e.z + fz / fl * 13 - BOX[2] / 2); this.fall.value += (this.snow - this.fall.value) * Math.min(1, dt * 0.7); const f = this.fall.value; this.drift.value.x += (0.55 + 0.4 * f) * dt; this.drift.value.y += (0.05 - 1.5 * f) * dt; this.drift.value.z += (0.35 + 0.3 * f) * dt; this.show.value = Math.max(FEEL.specks * amount * (1 - f), f * 0.8); this.specks.visible = this.show.value > 0.004 || this.warm;
+    this.corner.value.set(e.x + fx / fl * 13 - BOX[0] / 2, e.y - 2.6, e.z + fz / fl * 13 - BOX[2] / 2); this.fall.value += (this.snow - this.fall.value) * Math.min(1, dt * 0.7); const f = this.fall.value; this.drift.value.x += (0.55 + 0.4 * f) * dt; this.drift.value.y += (0.05 - 1.5 * f) * dt; this.drift.value.z += (0.35 + 0.3 * f) * dt; this.show.value = Math.max(FEEL.specks * amount * (1 - f), f * 0.8); this.specks.visible = this.show.value > 0.004 && this.some > 0 || this.warm;
   }
 }

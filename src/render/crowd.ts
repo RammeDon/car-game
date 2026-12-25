@@ -63,6 +63,7 @@ export class Crowd {
   /** Per person: mesh, size, girth, colours, first rows of the movements. */ private who = new Uint8Array(0); private size = new Float32Array(0); private paint = new Float32Array(0); private glow = new Float32Array(0); private from = new Float32Array(0); private flag: string[] = []; private fires: number[][] = []; private lit = new Float32Array(0); private things: { x: number; y: number; z: number; yaw: number; id: number; seat: number }[] = []; private rows = new Float32Array(0); private led = new Uint8Array(0);
   private frustum = new THREE.Frustum(); private m4 = new THREE.Matrix4(); private ball = new THREE.Sphere(new THREE.Vector3(), 1.3); private car = { x: 0, z: 0, vx: 0, vz: 0 }; private strain = 1; private ground: (x: number, z: number) => number = () => 0;
 
+  /** From how far away people are fully modelled, against 1. */ detail = 1;
   /** The files, once, when the first stage with spectators is put up. */
   load(): Promise<void> { return this.loading ??= this.fetch(); }
   private async fetch(): Promise<void> {
@@ -116,7 +117,7 @@ export class Crowd {
       const fire = normalize(vec3(vMix.w.sin(), 0.55, vMix.w.cos())), warm = vec3(1, 0.10, 0.035).mul(vMix.y.mul(5.5)).mul(up.dot(fire).mul(0.5).add(0.5).pow(1.8)).mul(open), lifted = base.mul(0.8).add(0.018), shine = is(SLOT.glow).select(1, 0); const snow = U.haze.mul(U.frost.y.min(1)).mul(up.y.oneMinus().mul(0.19)).mul(open.mul(0.5).add(0.5)).mul(sky); m.emissiveNode = base.mul(snow).add(lifted.mul(warm)).add(c.xyz.mul(shine).mul(U.beam.greaterThan(0).select(1.4, 0.5)));
       m.maskNode = fade.greaterThan(0).select(dither().lessThan(fade), dither().greaterThanEqual(fade.negate())).and(is(SLOT.hair).not().or(own.greaterThan(0.36))); return m;
     };
-    const most = this.people.most, G = this.group; this.low = [new Batch(look(3), most[0] * 3, 60), new Batch(look(2), most[1] * 3, 160), new Batch(look(2), most[2] * 3, 620)]; for (const b of this.low) G.add(b.mesh);
+    const most = this.people.most, G = this.group; this.low = [new Batch(look(3), most[0] * 3, 120), new Batch(look(2), most[1] * 3, 260), new Batch(look(2), most[2] * 3, 620)]; for (const b of this.low) G.add(b.mesh);
     const sm = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide }); sm.positionNode = body(2, true); this.shade = new Batch(sm, most[2] * 3, 200); this.shade.mesh.layers.set(LAYER_NEAR); this.shade.mesh.castShadow = true; this.shade.mesh.receiveShadow = false; G.add(this.shade.mesh);
     this.seen = new Batch(this.low[2].mesh.material as THREE.Material, most[2] * 3, 200); this.seen.mesh.layers.set(LAYER_MIRROR); G.add(this.seen.mesh);
     // The dark place under everybody's feet
@@ -159,7 +160,7 @@ export class Crowd {
   /** One picture. `moved`: the map of near shadows is about to be drawn again. `high`: lines of the picture as it is drawn. */
   update(dt: number, cam: THREE.PerspectiveCamera, v: Pick<Vehicle, 'px' | 'pz' | 'vx' | 'vz'>, night: boolean, moved: boolean, high: number, mirror = false): void {
     const L = this.life; if (!L) return; const t0 = performance.now(), C = this.car; C.x = v.px; C.z = v.pz; C.vx = v.vx; C.vz = v.vz; L.step(dt, C); const { x: ex, y: ey, z: ez } = cam.position, S = L.seats, [fine, middle, small] = this.low, F = this.frustum, B = this.ball, warm = this.warm > 0; if (warm) this.warm--;
-    this.m4.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); F.setFromProjectionMatrix(this.m4, cam.coordinateSystem); const scale = 1.8 * cam.projectionMatrix.elements[5] * high / 2, f0 = FINE * this.strain, f1 = MIDDLE * this.strain; fine.count = middle.count = small.count = this.seen.count = 0; if (moved) this.shade.count = 0; let blobs = 0, lights = 0, hands = 0; const O = this.blobData.array as Float32Array, Q = this.spots.array as Float32Array, people = this.people.people, mine = people.length;
+    this.m4.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); F.setFromProjectionMatrix(this.m4, cam.coordinateSystem); const scale = 1.8 * cam.projectionMatrix.elements[5] * high / 2, f0 = FINE * this.strain / this.detail, f1 = MIDDLE * this.strain / this.detail; fine.count = middle.count = small.count = this.seen.count = 0; if (moved) this.shade.count = 0; let blobs = 0, lights = 0, hands = 0; const O = this.blobData.array as Float32Array, Q = this.spots.array as Float32Array, people = this.people.people, mine = people.length;
     if (night) for (let g = 0; g < this.lit.length; g++) { let on = 0; for (const f of this.fires[g]) if (MOVES[L.now[f]] === 'swing') on = 1; this.lit[g] += (on - this.lit[g]) * Math.min(1, dt * 3); }
     for (let i = 0; i < L.n; i++) {
       const s = S[i], x = s.x + L.ox[i], z = s.z + L.oz[i], dx = x - ex, dz = z - ez, dy = s.y + 1 - ey, d = Math.sqrt(dx * dx + dz * dz + dy * dy), who = this.who[i], sex = people[who].sex;
@@ -176,7 +177,7 @@ export class Crowd {
       }
     }
     for (const q of this.things) { const dx = q.x - ex, dz = q.z - ez, d = Math.sqrt(dx * dx + dz * dz), px = scale / Math.max(1, d); if (px < HANDS || q.id < 0) continue; B.center.set(q.x, q.y + 0.4, q.z); if (!F.intersectsSphere(B)) continue; const at = small.count, sex = people[this.who[q.seat]].sex; this.write(small, q.seat, this.first[2][q.id], 1, sex); if (small.count === at) continue; const D = small.data, o = at * FLOATS; D[o] = q.x; D[o + 1] = q.y; D[o + 2] = q.z; D[o + 4] = Math.cos(q.yaw); D[o + 5] = Math.sin(q.yaw); D[o + 6] = 0; hands++; }
-    const T = this.people.most, tri = fine.count * T[0] + middle.count * T[1] + small.count * T[2]; this.strain = tri > BUDGET ? Math.min(3, this.strain * 1.04) : tri < BUDGET * 0.8 ? Math.max(1, this.strain * 0.99) : this.strain;
+    const T = this.people.most, tri = fine.count * T[0] + middle.count * T[1] + small.count * T[2]; const most = BUDGET * Math.max(1, this.detail); this.strain = tri > most ? Math.min(3, this.strain * 1.04) : tri < most * 0.8 ? Math.max(1, this.strain * 0.99) : this.strain;
     fine.end(warm); middle.end(warm); small.end(warm); this.seen.end(warm); if (moved || warm) this.shade.end(warm); this.show(this.blobs, this.blobData, blobs, warm); this.show(this.sprites, this.spots, lights, warm);
     const W = this.stats; W.fine = fine.count; W.middle = middle.count; W.small = small.count - hands; W.things = hands; W.triangles = tri; W.ms += (performance.now() - t0 - W.ms) * 0.05;
   }

@@ -316,3 +316,12 @@ The player liked the engine, the gravel and the handling. To fix: bangs like a b
 - **Pictures for judging** are better taken with WebGPU, although it is slow without a graphics card. The way through WebGL shows steps in the shade on the car that the other one does not have.
 - **Not measured:** the game on a real graphics card and with a real controller. The vibration was only checked as numbers.
 
+
+## Graphics that fit the computer
+- **What was asked:** look at the hardware, measure it, keep the pace while driving without anybody noticing, and give players control over everything, without taking anything from the picture there was.
+- **High and Ultra are untouched:** 106 to 108 dB alike on four places, same draw commands, same triangles. Above them there is now Extreme, below them real savings: Low asks for 42 % of the work.
+- **Automatic** measures three times: the car park behind the title, the road behind the first loading screen, and every drive. The benchmark can be run from the page at any time.
+- **Adaptive graphics** gives way in a fixed order (a little resolution, an even slower beat, far detail, the rest of the resolution) and takes it back the other way round. It only changes numbers, so nothing is translated or loaded while driving.
+- **By hand stays by hand.** 46 settings on six pages, with a mark on what the player has set, what it costs, and the road behind the page while a run is paused.
+- **A second reader** found twelve mistakes in the first version, five of them serious. All are mended, see docs/graphics.md.
+- **Not measured:** any of it on a real graphics card.

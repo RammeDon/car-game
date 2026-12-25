@@ -9,7 +9,13 @@ Open http://localhost:5173. Needs a recent Chrome or Edge. It uses WebGPU and fa
 
 See the [sound inventory](docs/audio.md) for the engine, road, menu and spectator effects and their playback checks.
 
-## Benchmark
+## Graphics
+
+On the first visit the game looks at the computer, measures it for a moment behind the title and picks the best picture it can hold; the first drive in each landscape checks that on the road itself. While driving, adaptive
+graphics keeps the pace even: a little less resolution, then an even slower beat, then less detail far away, and all of it back as soon as there is room. Options, Graphics has 46 settings on six pages, five qualities, the
+benchmark, and what each setting costs. What a player sets by hand nobody else changes. How it works: [docs/graphics.md](docs/graphics.md).
+
+## The long benchmark
 
 Open http://localhost:5173/?bench&stage=fast in a full-screen window and leave it in front for about three minutes. The car drives itself for 100
 seconds, then stands at a few places while one part of the picture after the other is left out. The browser saves `benchmark.json`: time of the
@@ -35,7 +41,7 @@ What the game costs, what was done about it, and what the picture gained for it:
 | P or Esc | Menu / Options | Pause |
 | T | | Ghost: off, this car, any car |
 | H, G | | Driving help, gearbox |
-| F, I | | Full screen, frame rate |
+| F, I | | Full screen, performance (off, frame rate, everything) |
 
 On the start line the throttle sets the revs, a green arc at the rev counter shows the best ones. On the keyboard both pedals together hold them.
 Triggers work like pedals: half the way is half the pull or half the braking. Two arcs at the rev counter show both.
@@ -115,6 +121,8 @@ The options have a setting for the speed effects (strong, normal, off). Their st
     npx tsx tests/visual/weight.ts "stage=givre&car=car41"               how much is downloaded and how much memory a stage takes
     npx tsx tests/visual/tour-lands.ts                                  through all landscapes in one session and back: errors, and memory that stays behind
     npx tsx tests/visual/hitches.ts "stage=forest&car=car12"             script time of every picture along a stage, and the slowest ones
+    npx tsx tests/visual/graphics.ts                                    first visit, graphics pages, adaptive graphics and benchmark (add the address and `first`, `page`, `adapt` or `bench` for one part)
+    npx tsx tests/visual/prices.ts                                      what every graphics setting costs on the software card
     npx tsx tests/visual/passes.ts "stage=forest&car=car12" --at 1480    what every pass of a picture costs on the software card, and how many triangles and draw commands it takes
     npx tsx tests/visual/page.ts                                        what clock, dial and bars cost the page around the picture
     npx tsx tests/visual/twins.ts a b                                   how alike two folders of pictures are

@@ -14,6 +14,7 @@ export class Cameras {
   get cockpit(): boolean { return this.mode === 'cockpit' && !this.shot; }
   /** Strength of the speed effects, 0..1, and how much of it the current speed calls for. */
   level = 1; amount = 0; private surge = 0; private lean = 0; private punch = 0; private buzz = 0;
+  /** Degrees added to every lens, but for the cameraman's beside the road. */ wide = 0;
   /** Looking around, radians: to the right and up. */
   lookYaw = 0; lookPitch = 0; private climb = 0;
   mode: CameraMode = 'chase'; private dir = new THREE.Vector3(0, 0, 1); private pos = new THREE.Vector3(); private look = new THREE.Vector3(); private fov = 58; private head = new THREE.Vector3(); private roll = 0; private init = false; private side = new THREE.Vector3(1e9, 0, 0); private kick = 0; private t = 0;
@@ -51,6 +52,6 @@ export class Cameras {
       const w = car.wheels, on = w.filter(q => q.contact).length / 4; this.buzz += (on * (0.45 + Math.min(1, w.reduce((a, q) => a + Math.abs(q.compVel), 0) * 0.30)) - this.buzz) * ease(9); const t = this.t, a = FEEL.shake * k * this.buzz * (this.mode === 'chase' ? 1 : 0.8), b = FEEL.sway * k;
       c.rotateX(a * (Math.sin(t * 41) + 0.7 * Math.sin(t * 67 + 1) + 0.4 * Math.sin(t * 103 + 2)) / 1.4 + b * 0.5 * Math.sin(t * 2.3) + FEEL.nod * k * this.punch); c.rotateY(a * 0.7 * (Math.sin(t * 37 + 3) + 0.7 * Math.sin(t * 59)) / 1.3 + b * Math.sin(t * 1.7 + 1)); c.rotateZ(this.lean + a * 0.6 * Math.sin(t * 47 + 2));
     }
-    this.fov += (fov - this.fov) * (this.init ? 1 - Math.exp(-dt * 6) : 1); c.fov = this.fov; c.near = near; c.updateProjectionMatrix(); c.updateMatrixWorld(true); this.init = true;
+    if (this.mode !== 'trackside') fov += this.wide; this.fov += (fov - this.fov) * (this.init ? 1 - Math.exp(-dt * 6) : 1); c.fov = this.fov; c.near = near; c.updateProjectionMatrix(); c.updateMatrixWorld(true); this.init = true;
   }
 }

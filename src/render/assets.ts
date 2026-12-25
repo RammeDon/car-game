@@ -74,16 +74,38 @@ export async function packOn(r: THREE.WebGPURenderer | null): Promise<Press | nu
 const imageLoader = new THREE.ImageBitmapLoader(); imageLoader.setOptions({ imageOrientation: 'none', premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
 /** As soon as the graphics card has the unpacked picture it is let go. All of them together would be half a gigabyte. */
 const letGo = (t: THREE.Texture, im: ImageBitmap): void => { t.onUpdate = () => { t.image = { width: im.width, height: im.height } as never; im.close(); }; };
+/**
+ * How fine the pictures are and how sharp they stay at a flat angle, from the graphics page. Every picture that was loaded here is remembered, as long as somebody still shows it, so that both can change
+ * while the game runs: `finer` fetches them again from the browser's cache, one after the other, and writes them into the textures that are there.
+ */
+let size = 1, filter = 8, owner: THREE.WebGPURenderer | null = null; const shown = new Set<WeakRef<THREE.Texture>>();
+const remember = <T extends THREE.Texture>(t: T, share = 1): T => { shown.add(new WeakRef(t)); t.userData.filter = share; t.anisotropy = Math.max(1, filter * share); return t; };
+const alive = (): THREE.Texture[] => { const out: THREE.Texture[] = []; for (const r of shown) { const t = r.deref(); if (t) out.push(t); else shown.delete(r); } return out; };
+/** A picture at the size that is wanted now. Small ones stay as they are. */
+const sized = async (im: ImageBitmap, k = size): Promise<ImageBitmap> => { const w = Math.round(im.width * k), h = Math.round(im.height * k); if (k >= 1 || Math.min(w, h) < 128) return im; const less = await createImageBitmap(im, 0, 0, im.width, im.height, { ...AS_IT_IS, resizeWidth: w, resizeHeight: h, resizeQuality: 'medium' }); im.close(); return less; };
+/** For pictures that are loaded from now on: size against the files, and anisotropy. */
+export function pictures(r: THREE.WebGPURenderer, k: number, aniso: number): void { owner = r; size = k; filter = aniso; }
+/** Another anisotropy for everything on show. three.js looks at that only when a picture is new, so the renderer is told directly: nothing is sent to the card again. */
+export function sharpen(aniso: number): void {
+  if (aniso === filter) return; filter = aniso; const R = owner as unknown as { _textures?: { get(t: THREE.Texture): { version?: number } }; backend: { gl?: WebGL2RenderingContext; state?: { bindTexture(type: number, t: WebGLTexture): void; unbindTexture(): void }; capabilities?: { getMaxAnisotropy(): number }; get(t: THREE.Texture): { textureGPU?: WebGLTexture; glTextureType?: number } } } | null, gl = R?.backend.gl, ext = gl?.getExtension('EXT_texture_filter_anisotropic');
+  for (const t of alive()) { t.anisotropy = Math.max(1, aniso * (t.userData.filter as number ?? 1)); const d = R?._textures?.get(t); if (!d || d.version !== t.version || !t.version) continue; /* it is on its way to the card and takes the new value along */ if (gl) { const q = R!.backend.get(t); if (ext && q.textureGPU && q.glTextureType) { R!.backend.state!.bindTexture(q.glTextureType, q.textureGPU); gl.texParameterf(q.glTextureType, ext.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(t.anisotropy, R!.backend.capabilities!.getMaxAnisotropy())); R!.backend.state!.unbindTexture(); } } else { (t as unknown as { version: number }).version++; d.version = t.version; } }
+}
+/** Another size for everything on show. Takes a moment, and the game goes on meanwhile. A later wish ends an earlier one. */
+export async function finer(k: number, next: () => Promise<unknown>): Promise<void> {
+  if (k === size) return; size = k; for (const t of alive()) { if (size !== k) return; const url = t.userData.url as string | undefined; if (!url || t.userData.size === k) continue; try { const im = await sized(await imageLoader.loadAsync(BASE + url), k); if (size !== k || t.userData.url !== url) { im.close(); continue; } await swap(t, im); t.userData.size = k; } catch (e) { console.warn('A picture could not be loaded at another size', url, e); } await next(); }
+}
+/** Another image into a texture, of any size. */
+async function swap(t: THREE.Texture, im: ImageBitmap): Promise<void> { const packed = !!t.userData.packed; t.dispose(); /* nothing can be written into one that is packed or of another size: a new one takes its place */ t.userData.packed = false; t.image = im; t.needsUpdate = true; letGo(t, im); if (packed) await packer?.(t); }
 /** `image`: `small` keeps a copy half as wide and high in `userData.small` for whoever reads it later; `raw` is not packed, for soft light and relief that would suffer. */
 export async function tex(url: string, srgb: boolean, repeat = true, image: 'once' | 'small' | 'raw' = 'once'): Promise<THREE.Texture> {
-  const im = await imageLoader.loadAsync(BASE + url), t = new THREE.Texture(im); t.name = url; t.flipY = false; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
-  t.wrapS = t.wrapT = repeat ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping; t.anisotropy = 8; t.needsUpdate = true; if (image === 'small') t.userData.small = await createImageBitmap(im, 0, 0, im.width, im.height, { ...AS_IT_IS, resizeWidth: im.width / 2, resizeHeight: im.height / 2, resizeQuality: 'medium' });
+  const at = size, whole = await imageLoader.loadAsync(BASE + url), half = image === 'small' ? await createImageBitmap(whole, 0, 0, whole.width, whole.height, { ...AS_IT_IS, resizeWidth: whole.width / 2, resizeHeight: whole.height / 2, resizeQuality: 'medium' }) : null, im = await sized(whole, at), t = new THREE.Texture(im); t.name = url; if (half) t.userData.small = half; t.userData.url = url; t.userData.size = at; t.flipY = false; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+  t.wrapS = t.wrapT = repeat ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping; remember(t); t.needsUpdate = true;
   letGo(t, im); if (image !== 'raw') await packer?.(t); return t;
 }
 /** Another picture of the same size into a texture that is there already, so that everything that shows it stays as it is. */
 export async function retex(t: THREE.Texture, url: string, small = false): Promise<void> {
-  const im = await imageLoader.loadAsync(BASE + url); if (small) { (t.userData.small as ImageBitmap | undefined)?.close(); t.userData.small = await createImageBitmap(im, 0, 0, im.width, im.height, { ...AS_IT_IS, resizeWidth: im.width / 2, resizeHeight: im.height / 2, resizeQuality: 'medium' }); }
-  const packed = !!t.userData.packed; if (packed) { t.dispose(); /* nothing can be written into a packed one: a new one takes its place */ t.userData.packed = false; } t.image = im; t.name = url; t.needsUpdate = true; letGo(t, im); if (packed) await packer?.(t);
+  const at = size; let im = await imageLoader.loadAsync(BASE + url); if (small) { (t.userData.small as ImageBitmap | undefined)?.close(); t.userData.small = await createImageBitmap(im, 0, 0, im.width, im.height, { ...AS_IT_IS, resizeWidth: im.width / 2, resizeHeight: im.height / 2, resizeQuality: 'medium' }); }
+  im = await sized(im, at); t.name = url; t.userData.url = url; if (t.userData.packed || t.userData.size !== at || at < 1) { t.userData.size = at; await swap(t, im); return; } t.image = im; t.needsUpdate = true; letGo(t, im);
 }
 const AS_IT_IS: ImageBitmapOptions = { premultiplyAlpha: 'none', colorSpaceConversion: 'none' };
 /** Pictures that are not needed for a while. `sleep` gives all their memory back and keeps only the small files as they were downloaded; `wake` unpacks them again, beside the game. */
@@ -108,14 +130,14 @@ export interface GroundTextures { a: THREE.DataArrayTexture; b: THREE.DataArrayT
 /** `into`: write another landscape into the textures that are already there. */
 export async function loadGround(size: number, progress: Progress, layers: string[], into?: GroundTextures): Promise<GroundTextures> {
   const n = layers.length, [A, B] = await unpacked({ size, ground: layers }, v => progress('ground', v)); if (into) { (into.a.image as { data: unknown }).data = A; (into.b.image as { data: unknown }).data = B; }
-  if (into) { if (into.a.userData.packed) into.a.dispose(); /* nothing can be written into a packed one: a new one takes its place */ into.a.needsUpdate = into.b.needsUpdate = true; await packer?.(into.a); return into; }
-  const mk = (d: Uint8Array, srgb: boolean, name: string) => { const t = new THREE.DataArrayTexture(d as never, size, size, n); t.name = name; t.format = THREE.RGBAFormat; t.type = THREE.UnsignedByteType; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; return once(t); };
-  const a = mk(A, true, 'ground-a'); await packer?.(a); return { a, /* relief, roughness and shade have nothing to do with each other and would lose too much */ b: Object.assign(mk(B, false, 'ground-b'), { anisotropy: 4 }) };
+  if (into) { const other = (into.a.image as { width: number }).width !== size; if (other) { for (const t of [into.a, into.b]) { t.dispose(); const im = t.image as { width: number; height: number }; im.width = im.height = size; } } if (into.a.userData.packed) into.a.dispose(); /* nothing can be written into a packed one: a new one takes its place */ into.a.needsUpdate = into.b.needsUpdate = true; await packer?.(into.a); return into; }
+  const mk = (d: Uint8Array, srgb: boolean, name: string) => { const t = new THREE.DataArrayTexture(d as never, size, size, n); t.name = name; t.format = THREE.RGBAFormat; t.type = THREE.UnsignedByteType; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; remember(t, name === 'ground-b' ? 0.5 : 1); t.needsUpdate = true; return once(t); };
+  const a = mk(A, true, 'ground-a'); await packer?.(a); return { a, /* relief, roughness and shade have nothing to do with each other and would lose too much */ b: mk(B, false, 'ground-b') };
 }
 
 /** Several colour pictures as layers of one texture, all brought to the same size. */
 export async function stack(files: string[], size: number, name: string): Promise<THREE.DataArrayTexture> {
-  const [all] = await unpacked({ size, stack: files }), t = new THREE.DataArrayTexture(all as never, size, size, files.length); t.name = name; t.format = THREE.RGBAFormat; t.type = THREE.UnsignedByteType; t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; once(t); await packer?.(t); return t;
+  const [all] = await unpacked({ size, stack: files }), t = new THREE.DataArrayTexture(all as never, size, size, files.length); t.name = name; t.format = THREE.RGBAFormat; t.type = THREE.UnsignedByteType; t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; remember(t); t.needsUpdate = true; once(t); await packer?.(t); return t;
 }
 
 /** Tiling noise: four independent octave mixes. */

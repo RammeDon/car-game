@@ -1,5 +1,6 @@
 import { CARS } from '../cars.ts';
 import { PRESET_SETTINGS } from '../aids.ts';
+import { HIGH, LEVELS, lookKeys, LOOKS, type Preset, PRESETS } from '../graphics.ts';
 
 /** One line on the options screen. A `bar` runs from `least` or 0 to `most` or 1. */
 export interface Setting { key: string; name: string; start: string; options?: [value: string, name: string][]; bar?: boolean; /** End of the bar, 1 if not given. */ most?: number; least?: number; /** What it does and what it costs. */ say?: string }
@@ -11,55 +12,73 @@ export const GROUPS: { name: string; list: Setting[] }[] = [
     { key: 'aidLimit', name: 'Steering limit', start: '1', options: [['0', 'Off'], ['0.4', 'Little'], ['0.75', 'Some'], ['1', 'Full']] }, { key: 'aidBrake', name: 'Anti-lock brakes', start: '1', options: [['0', 'Off'], ['0.5', 'Some'], ['1', 'On']] }, { key: 'aidTraction', name: 'Traction control', start: '0', options: [['0', 'Off'], ['0.5', 'Some'], ['1', 'Full']] },
     { key: 'rumble', name: 'Vibration', start: '1', bar: true, most: 1.5 },
   ] },
-  { name: 'Picture', list: [{ key: 'full', name: 'Full screen', start: '0', options: on }, { key: 'quality', name: 'Graphics', start: 'high', options: [['low', 'Low'], ['medium', 'Medium'], ['high', 'High'], ['ultra', 'Ultra'], ['custom', 'Custom']] }, { key: 'feel', name: 'Speed effects', start: 'strong', options: [['off', 'Off'], ['normal', 'Normal'], ['strong', 'Strong']] }] },
+  { name: 'Picture', list: [LOOKS.get('full')!, LOOKS.get('quality')!, LOOKS.get('feel')!] },
   { name: 'Sound', list: [{ key: 'volume', name: 'Car and world', start: '0.8', bar: true }, { key: 'music', name: 'Music volume', start: '0.8', bar: true }, { key: 'style', name: 'Soundtrack', start: 'mix', options: [['techno', 'Techno'], ['hiphop', 'Hip-hop'], ['mix', 'Mix']] }, { key: 'musicDrive', name: 'Music while driving', start: '1.25', bar: true, most: 2 }] },
 ];
-/** The page behind "Graphics". Everything here takes effect at once. */
-export const GRAPHICS: { name: string; list: Setting[] }[] = [
-  { name: 'Speed', list: [
-    { key: 'gCard', name: 'Limit for the graphics card', start: '0.70', bar: true, least: 0.4, say: 'How much of its time the graphics card may work. Above the limit the resolution goes down a little, then the frame rate. Less means a cooler and quieter PC.' },
-    { key: 'gBeat', name: 'Frame rate', start: '1', options: [['1', 'As the screen'], ['2', 'Half of it'], ['3', 'A third']], say: 'Pictures always come in step with the screen, because an even pace looks smoother than a high but uneven one.' },
-    { key: 'gMost', name: 'Resolution', start: '1', options: [['0.5', '50 %'], ['0.67', '67 %'], ['0.8', '80 %'], ['1', '100 %']], say: 'Share of the pixels of your screen, along each side. 100 % is the sharpest.' },
-    { key: 'gAuto', name: 'Adjust resolution', start: '1', options: on, say: 'Lowers the resolution a little where a stretch of road is hard to draw, and brings it back afterwards.' },
-  ] },
-  { name: 'Lens', list: [
-    { key: 'gSharp', name: 'Sharpness', start: '0.55', bar: true, say: 'Brings out fine detail such as branches, gravel and writing.' }, { key: 'gGrain', name: 'Film grain', start: '0', bar: true, say: 'A matter of taste. At 0 the picture is clean.' }, { key: 'gSmear', name: 'Motion blur', start: '1', options: [['0', 'Off'], ['0.5', 'Little'], ['1', 'Normal']], say: 'Softens what rushes past, as a film camera does.' },
-  ] },
-  { name: 'World', list: [
-    { key: 'gShadow', name: 'Shadows', start: '2', options: [['0', 'Low'], ['1', 'Medium'], ['2', 'High'], ['3', 'Ultra']], say: 'How sharp shadows are, near and far.' }, { key: 'gForest', name: 'Trees and plants', start: '1', options: [['0.6', 'Low'], ['0.8', 'Medium'], ['1', 'High'], ['1.4', 'Ultra']], say: 'Up to which distance trees and undergrowth are drawn in full.' },
-    { key: 'gCrowd', name: 'Spectators', start: 'many', options: [['off', 'Off'], ['few', 'Few'], ['many', 'Many']], say: 'People beside the road: none, about 90 or about 320 on each stage.' }, { key: 'gMirror', name: 'Mirrors', start: '1', options: on, say: 'The view back in the cockpit. The road behind is drawn a second time for it.' }, { key: 'gTouch', name: 'Contact shading', start: '1', options: on, say: 'Soft shade where things touch: under the car, at the foot of trees and stones, between the grass.' }, { key: 'gBeams', name: 'Sunbeams', start: '1', options: on, say: 'Light that falls through the trees into the mist.' },
-  ] },
-];
-const LOOK = GRAPHICS.flatMap(g => g.list);
-/** What each quality stands for. The limit for the graphics card is the player's own and in none of them. */
-const QUALITY: Record<string, Record<string, string>> = {
-  low: { gBeat: '1', gMost: '0.67', gAuto: '1', gSharp: '0.55', gGrain: '0', gSmear: '0', gShadow: '0', gForest: '0.6', gCrowd: 'few', gMirror: '0', gTouch: '0', gBeams: '0' }, medium: { gBeat: '1', gMost: '0.8', gAuto: '1', gSharp: '0.55', gGrain: '0', gSmear: '1', gShadow: '1', gForest: '0.8', gCrowd: 'few', gMirror: '1', gTouch: '1', gBeams: '1' },
-  high: { gBeat: '1', gMost: '1', gAuto: '1', gSharp: '0.55', gGrain: '0', gSmear: '1', gShadow: '2', gForest: '1', gCrowd: 'many', gMirror: '1', gTouch: '1', gBeams: '1' }, ultra: { gBeat: '1', gMost: '1', gAuto: '1', gSharp: '0.55', gGrain: '0', gSmear: '1', gShadow: '3', gForest: '1.4', gCrowd: 'many', gMirror: '1', gTouch: '1', gBeams: '1' },
-};
 /** Chosen on the way to a stage, kept like everything else. */
 const HIDDEN: Setting[] = [{ key: 'dir', name: 'Direction', start: 'forward', options: [['forward', 'Forward'], ['back', 'Backward']] }, { key: 'car', name: 'Car', start: 'car17', options: CARS.map(c => [c.id, c.name] as [string, string]) }, { key: 'night', name: 'Time of day', start: '0', options: [['0', 'Day'], ['1', 'Night']] }];
-export const ALL = [...GROUPS.flatMap(g => g.list), ...LOOK, ...HIDDEN];
+export const ALL: Setting[] = [...new Set([...GROUPS.flatMap(g => g.list), ...LOOKS.values(), ...HIDDEN])];
 export const HELP_TEXT: Record<string, string> = {
   full: 'Tidy and safe. The car catches every slide by itself.', slides: 'Half steering is clean cornering, full steering throws the car into a slide and holds it there. Let go to straighten up.',
   off: 'Nothing steers or brakes for you. Full stick is just past the best grip, and in a slide there is always enough opposite lock.', custom: 'Your own mix of the settings below.',
 };
 
-/** What the player has chosen, kept in the browser. */
+/** Rules that say what the automatic may do. "Recommended" brings them back as well. */
+const RULES = ['gAdapt', 'gAim', 'gBeat', 'gCard', 'gAuto', 'gLeast'], number = (l: string): boolean => LOOKS.has(l) && l !== 'full';
+/**
+ * What the player has chosen, kept in the browser.
+ *
+ * Graphics: `gHand` lists the settings the player has set by hand. The automatic fills in all the others and never one of these; adaptive graphics leaves them alone, too. Choosing a
+ * quality is a choice about the whole page, so it empties the list, but nothing is lost: a mix of one's own is kept in `gOwn` and comes back with "Custom", what was set by hand under "Automatic" in `gKept` and comes back with that. `gLevel`: what the benchmark found.
+ */
 export class Settings {
-  readonly v: Record<string, string> = {};
+  readonly v: Record<string, string> = {}; /** Settings of a version without an automatic were found: they stay as they are until the player says otherwise. */ readonly from: 'new' | 'before' | 'known';
   constructor(private store: Pick<Storage, 'getItem' | 'setItem'> | null, private changed: (key: string, value: string) => void) {
     try { Object.assign(this.v, JSON.parse(store?.getItem('gravel-settings') ?? '{}')); } catch { /* unreadable: start with the standard ones */ }
     // From the version with one steering help per device
-    const v = this.v; if (!v.help) { const old = v.assistKeys ?? v.assistPad2, pad = v.assistPad2 ?? old; v.help = old === '0' || pad === '0' ? 'off' : 'full'; } delete v.assistKeys; delete v.assistPad2; if (v.help !== 'custom') Object.assign(v, PRESET_SETTINGS[v.help] ?? PRESET_SETTINGS.full); if (v.musicDrive === '1') delete v.musicDrive; /* used to be on or off */ v.quality ??= 'high'; if (v.quality !== 'custom') Object.assign(v, QUALITY[v.quality] ?? QUALITY[v.quality = 'high']); for (const s of ALL) v[s.key] ??= s.start;
+    const v = this.v; if (!v.help) { const old = v.assistKeys ?? v.assistPad2, pad = v.assistPad2 ?? old; v.help = old === '0' || pad === '0' ? 'off' : 'full'; } delete v.assistKeys; delete v.assistPad2; if (v.help !== 'custom') Object.assign(v, PRESET_SETTINGS[v.help] ?? PRESET_SETTINGS.full); if (v.musicDrive === '1') delete v.musicDrive; /* used to be on or off */
+    this.from = v.gLevel !== undefined ? 'known' : v.quality ? 'before' : 'new';
+    if (this.from === 'before') { v.gAdapt = '0'; /* nobody has asked them yet */ if (v.quality === 'custom') v.gHand = lookKeys.filter(k => v[k] !== undefined && v[k] !== LOOKS.get(k)!.start).join(); }
+    for (const [k, l] of LOOKS) if (v[k] !== undefined && (l.bar ? !(Number(v[k]) >= (l.least ?? 0) && Number(v[k]) <= (l.most ?? 1)) : !l.options!.some(o => o[0] === v[k]))) delete v[k]; // from another version, or damaged
+    v.quality ??= 'auto'; v.gLevel = String(Math.max(0, Math.min(LEVELS.length - 1, Math.round(Number(v.gLevel ?? HIGH)) || 0))); v.gHand ??= ''; v.gOwn ??= ''; v.gKept ??= ''; v.gHeld ??= ''; for (const s of ALL) v[s.key] ??= s.start; this.fill();
   }
-  /** Choosing a preset fills in the single aids; touching one of those finds the preset that fits, or calls it custom. */
+  /** Set by hand, and therefore nobody else's business. */
+  get hand(): Set<string> { return new Set(this.v.gHand ? this.v.gHand.split(',') : []); }
+  /** What the player has set by hand, with its values. */
+  get own(): Record<string, string> { return Object.fromEntries([...this.hand].map(k => [k, this.v[k]])); }
+  /** The values the chosen quality stands for, null for a mix of one's own. */
+  private get base(): Record<string, string> | null { const q = this.v.quality; return q === 'auto' ? LEVELS[Number(this.v.gLevel)].set : PRESETS[q as Preset] ?? null; }
+  /** Brings everything that is not set by hand to where the quality wants it. Returns what has changed. */
+  private fill(): string[] { const b = this.base, v = this.v, hand = this.hand, out: string[] = []; if (b) for (const [k, x] of Object.entries(b)) if (!hand.has(k) && v[k] !== x) { v[k] = x; out.push(k); } return out; }
+  /** What stands there now is worth keeping if there is anything of the player's own in it. `whole`: under the automatic as well as a mix, because it is about to be cleared for good. */
+  private keep(whole = false): void { const v = this.v; if (v.quality === 'auto') v.gKept = v.gHand ? JSON.stringify(this.own) : ''; if (v.quality === 'custom' || whole && v.gHand) v.gOwn = JSON.stringify({ hand: v.gHand, held: v.gHeld, set: Object.fromEntries(lookKeys.map(k => [k, v[k]])) }); if (whole) v.gKept = ''; }
+  /** Dynamic resolution was only switched off for the sake of a resolution picked by hand. That is over. */
+  private loosen(): string[] { const v = this.v; if (v.gHeld !== '1' || this.hand.has('gMost')) return []; v.gHeld = ''; v.gAuto = '1'; return ['gAuto']; }
+  private save(tell: string[]): void { try { this.store?.setItem('gravel-settings', JSON.stringify(this.v)); } catch { /* settings last until the page is closed */ } for (const k of new Set(tell)) this.changed(k, this.v[k]); }
+  /** Set by the player. Choosing a preset fills in the single aids; touching one of those finds the preset that fits, or calls it custom. The same goes for the graphics, except that the automatic stays on for the rest. */
   set(key: string, value: string): void {
-    const v = this.v, tell = [key]; v[key] = value; if (key === 'help' && value !== 'custom') for (const [a, x] of Object.entries(PRESET_SETTINGS[value])) { v[a] = x; tell.push(a); }
+    const v = this.v, tell = [key]; if (key === 'quality') { this.quality(value); return; } const was = v[key]; v[key] = value; if (key === 'help' && value !== 'custom') for (const [a, x] of Object.entries(PRESET_SETTINGS[value])) { v[a] = x; tell.push(a); }
     if (key.startsWith('aid')) { v.help = Object.keys(PRESET_SETTINGS).find(p => Object.entries(PRESET_SETTINGS[p]).every(([a, x]) => v[a] === x)) ?? 'custom'; tell.push('help'); }
-    if (key === 'quality' && QUALITY[value]) for (const [a, x] of Object.entries(QUALITY[value])) { v[a] = x; tell.push(a); }
-    if (key in QUALITY.high) { v.quality = Object.keys(QUALITY).find(p => Object.entries(QUALITY[p]).every(([a, x]) => Number.isNaN(Number(x)) ? v[a] === x : Number(v[a]) === Number(x))) ?? 'custom'; tell.push('quality'); }
-    try { this.store?.setItem('gravel-settings', JSON.stringify(v)); } catch { /* settings last until the page is closed */ } for (const k of tell) this.changed(k, v[k]);
+    if (LOOKS.get(key)?.kind === 'look') {
+      v.gHand = [...this.hand.add(key)].join(); if (v.quality !== 'auto') { v.quality = Object.keys(PRESETS).find(p => Object.entries(PRESETS[p as Preset]).every(([a, x]) => v[a] === x)) ?? 'custom'; tell.push('quality'); }
+      // Who picks a resolution wants to see it. The switch stands right below and says so
+      if (key === 'gMost' && was !== value && v.gAuto === '1') { v.gAuto = '0'; v.gHeld = '1'; tell.push('gAuto'); }
+    } else if (key === 'gAuto') v.gHeld = '';
+    this.save(tell);
   }
-  /** One step up or down. Lists go round, except that nobody steps into "Custom". */
-  move(s: Setting, d: number): void { if (s.bar) { this.set(s.key, Math.max(s.least ?? 0, Math.min(s.most ?? 1, Number(this.v[s.key]) + d * 0.05)).toFixed(2)); return; } const l = s.options!.map(o => o[0]).filter(o => o !== 'custom'), i = l.indexOf(this.v[s.key]); this.set(s.key, l[(i + d + l.length) % l.length]); }
+  private quality(q: string): void {
+    const v = this.v, tell = ['quality']; if (q === v.quality) return; const read = <T>(t: string): T | null => { try { return JSON.parse(t) as T; } catch { return null; /* there is none */ } }, own = read<{ hand: string; held?: string; set: Record<string, string> }>(v.gOwn); this.keep();
+    const take = (set: Record<string, string>): string[] => { const known = Object.keys(set).filter(k => LOOKS.get(k)?.kind === 'look' && LOOKS.get(k)!.options!.some(o => o[0] === set[k])); for (const k of known) if (v[k] !== set[k]) { v[k] = set[k]; tell.push(k); } return known; }; v.quality = q;
+    if (q === 'custom') { if (own) { v.gHand = own.hand; take(own.set); if (own.held === '1' && v.gAuto === '1') { v.gAuto = '0'; v.gHeld = '1'; tell.push('gAuto'); } } } else { v.gHand = q === 'auto' ? take(read<Record<string, string>>(v.gKept) ?? {}).join() : ''; tell.push(...this.fill()); } this.save([...tell, ...this.loosen()]);
+  }
+  /** Give a single setting back to the quality that is chosen. */
+  release(key: string): void { const v = this.v, hand = this.hand; if (!hand.delete(key)) return; v.gHand = [...hand].join(); this.save([key, ...this.fill(), ...this.loosen()]); }
+  /** The benchmark has found this level. Only the automatic takes it over, and only for what is not set by hand. Returns whether the picture changes. */
+  advise(level: number): boolean { const v = this.v; v.gLevel = String(level); const out = v.quality === 'auto' ? this.fill() : []; this.save(['gLevel', ...out]); return out.length > 0; }
+  /** Everything as the benchmark recommends it. Sharpness, brightness and other matters of taste stay. */
+  recommended(): void { const v = this.v, tell = ['quality', ...RULES]; this.keep(true); v.quality = 'auto'; v.gHand = v.gHeld = ''; for (const k of RULES) v[k] = LOOKS.get(k)!.start; tell.push(...this.fill()); this.save(tell); }
+  /** All graphics pages as on the first day. */
+  defaults(): void { const v = this.v; this.keep(true); v.gHand = v.gHeld = ''; const all = [...LOOKS.keys()].filter(number); for (const k of all) v[k] = LOOKS.get(k)!.start; this.fill(); this.save(all); }
+  /** One step up or down. Lists go round, except that nobody steps into "Custom", unless there is a mix of one's own to go back to. */
+  move(s: Setting, d: number): void { if (s.bar) { this.set(s.key, Math.max(s.least ?? 0, Math.min(s.most ?? 1, Number(this.v[s.key]) + d * 0.05)).toFixed(2)); return; } const l = s.options!.map(o => o[0]).filter(o => o !== 'custom' || s.key === 'quality' && (this.v.gOwn || this.v.quality === 'custom')), i = l.indexOf(this.v[s.key]); this.set(s.key, l[(i + d + l.length) % l.length]); }
 }

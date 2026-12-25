@@ -13,7 +13,7 @@ export const noiseAt = (p: N): N => texture(noise, p);
 
 export interface Layer { a: N; b: N }
 /** How much of the relief is worth looking up: beyond some forty metres, further through a long lens, a pixel covers so many bumps that only their average is left, and that can be had for next to nothing. */
-const relief = (): N => smoothstep(50, 36, positionWorld.sub(cameraPosition).length().mul(U.lens)).toVar();
+const relief = (): N => smoothstep(50, 36, positionWorld.sub(cameraPosition).length().mul(U.lens).div(U.relief)).toVar();
 /** Below this weight a layer cannot be seen. */
 const SEEN = 0.004;
 /**
@@ -68,7 +68,8 @@ const verge = (road: N): N => smoothstep(0.0, 0.7, road).mul(0.5);
 /** Rings of terrain around the camera, finer near it. Vertices read the height map. Every quarter of a ring is a copy: where it lies, and how large its cells are. */
 export class Terrain {
   readonly group = new THREE.Group(); private herd: Herd; private rows: Float32Array; private rings: { cell: number; qx: number; qz: number; shape: number }[] = []; private box = new THREE.Box3(); private forest: RoughMaterial; /** Where a corner of the net lies: for every material that is laid over the hills. */ private corner: (rocky: boolean) => N; /** Lowest and highest ground, to skip what is out of view. */ private low = -70; private high = 80; private sum = -1;
-  constructor(levels = 8, private half = 64) {
+  /** Cells of 25 cm around the camera, or twice as large and one ring less. */ private net = 1; set fine(on: boolean) { const n = on ? 1 : 2; if (n !== this.net) { this.net = n; this.sum = -1; } }
+  constructor(private levels = 8, private half = 64) {
     const m = this.forest = new RoughMaterial(), at = (): N => attribute('ia', 'vec4');
     const wp = (rocky: boolean): N => Fn(() => {
       const g = positionGeometry.toVar(), d = max(g.x.abs(), g.z.abs()).div(half), t = smoothstep(0.72, 0.94, d), odd = fract(vec2(g.x, g.z).mul(0.5)).mul(2), q = vec2(g.x, g.z).sub(odd.mul(t).mul(vec2(g.x, g.z).sign())).toVar(), cell = at().w;
@@ -96,7 +97,7 @@ export class Terrain {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(Float32Array.from(pts), 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(pts.length).map((_, i) => i % 3 === 1 ? 1 : 0), 3)); g.setIndex(idx); return g;
   }
   update(cam: THREE.Vector3, view: THREE.Frustum): void {
-    const h = this.half, R = this.rows, seen: number[] = []; let sum = 7; this.rings.forEach(({ cell, qx, qz }, i) => { const s = cell * 2, x = Math.round(cam.x / s) * s, z = Math.round(cam.z / s) * s; this.box.min.set(x + (qx - 1) * h * cell, this.low, z + (qz - 1) * h * cell); this.box.max.set(x + qx * h * cell, this.high, z + qz * h * cell); if (!view.intersectsBox(this.box)) return; seen.push(i); R[i * 8] = x; R[i * 8 + 2] = z; R[i * 8 + 3] = cell; sum = (sum * 31 + i * 7919 + x * 13 + z * 101) % 1e12; });
+    const h = this.half, R = this.rows, seen: number[] = []; let sum = 7; const net = this.net, last = 0.25 * 2 ** (this.levels - 1); this.rings.forEach(({ cell: c, qx, qz }, i) => { if (net > 1 && c === last) return; const cell = c * net, s = cell * 2, x = Math.round(cam.x / s) * s, z = Math.round(cam.z / s) * s; this.box.min.set(x + (qx - 1) * h * cell, this.low, z + (qz - 1) * h * cell); this.box.max.set(x + qx * h * cell, this.high, z + qz * h * cell); if (!view.intersectsBox(this.box)) return; seen.push(i); R[i * 8] = x; R[i * 8 + 2] = z; R[i * 8 + 3] = cell; sum = (sum * 31 + i * 7919 + x * 13 + z * 101) % 1e12; });
     if (sum === this.sum) return; this.sum = sum; this.herd.begin(R); for (const i of seen) this.herd.push(this.rings[i].shape, i); this.herd.end();
   }
 }

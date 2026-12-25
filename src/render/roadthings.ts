@@ -73,8 +73,9 @@ export class RoadThings {
   update(eye: THREE.Vector3, view: THREE.Frustum | null): void {
     this.pick(eye); this.hide(view);
   }
+  /** How far things are shown, against 1. */ private far = 1; set reach(v: number) { if (Math.abs(v - this.far) < 0.02) return; this.far = v; this.eye.set(1e9, 0, 0); }
   private pick(eye: THREE.Vector3): void {
-    if (this.eye.distanceToSquared(eye) < 9) return; this.eye.copy(eye); for (const c of this.copies) { const d = (c.x - eye.x) ** 2 + (c.y - eye.y) ** 2 + (c.z - eye.z) ** 2, l = d < c.near2 ? 0 : d < c.far2 ? 1 : -1; if (l === c.level) continue; for (const a of c.at) { const g = l === 0 ? a.near : a.far, on = l >= 0 && g >= 0; if (on) a.batch.setGeometryIdAt(a.id, g); a.batch.setVisibleAt(a.id, on); if (on !== a.on) { a.on = on; a.batch.userData.shown += on ? 1 : -1; } } c.level = l; }
+    if (this.eye.distanceToSquared(eye) < 9) return; this.eye.copy(eye); const k = this.far * this.far; for (const c of this.copies) { const d = (c.x - eye.x) ** 2 + (c.y - eye.y) ** 2 + (c.z - eye.z) ** 2, l = d < c.near2 * k ? 0 : d < c.far2 * k ? 1 : -1; if (l === c.level) continue; for (const a of c.at) { const g = l === 0 ? a.near : a.far, on = l >= 0 && g >= 0; if (on) a.batch.setGeometryIdAt(a.id, g); a.batch.setVisibleAt(a.id, on); if (on !== a.on) { a.on = on; a.batch.userData.shown += on ? 1 : -1; } } c.level = l; }
   }
   private loading = false; /** While true everything is drawn, so that all drawing programs are ready before the first picture. */ set warm(on: boolean) { this.loading = on; this.hide(null); }
   private ball = new THREE.Sphere();

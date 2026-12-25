@@ -23,6 +23,8 @@ export class Mirror {
   private cam = new THREE.PerspectiveCamera(2 * Math.atan(TAN * H / W) * 180 / Math.PI, W / H, 0.4, 4000); private vp = new THREE.Matrix4(); private frustum = new THREE.Frustum(); private turn = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), 0);
   constructor(private renderer: THREE.WebGPURenderer) { this.cam.layers.set(LAYER_MIRROR); this.cam.setViewOffset(W, H, VIEW.x, VIEW.y, VIEW.w, VIEW.h); }
   set enabled(v: boolean) { on.value = v ? 1 : 0; }
+  /** Size of the picture, 1 = as the glasses can show it on a usual screen. */
+  set size(k: number) { const w = Math.round(VIEW.w * k), h = Math.round(VIEW.h * k); if (w > 0 && picture.width !== w) picture.setSize(w, h); }
   static show(...list: THREE.Object3D[]): void { for (const o of list) o.traverse(q => q.layers.enable(LAYER_MIRROR)); }
   /** `prepare` sets up what is visible from the given camera. */
   render(scene: THREE.Scene, p: THREE.Vector3, q: THREE.Quaternion, prepare: (eye: THREE.Vector3, view: THREE.Frustum) => void): void {

@@ -44,11 +44,11 @@ export class CarModel {
   }
   /** Car origin: on the ground, midway between the axles. The physics origin is the centre of gravity. A setup may lift or lower the body. */
   fit(p: VehicleParams): void { this.body.position.set(0, (p.ride ?? 0) - p.cgHeight, p.wheelbase * (1 - p.frontWeight) - p.wheelbase / 2); }
-  /** Which of the three versions is shown: 0 all of it. */ level = 0;
+  /** Which of the three versions is shown: 0 all of it. */ level = 0; /** How many pixels a surface may be off before a finer version is shown, and whether the cabin is shown in full from inside. */ fault = 0.6; cabin = true;
   /** The simplest version that cannot be told from the full one: what tools/car/lod.ts moved must stay below 0.6 of a pixel. `pixels`: how many a metre has at one metre from the lens. */
   detail(eye: THREE.Vector3, pixels: number): void {
     const p = this.s.copy(eye).applyMatrix4(U.carInv.value), S = this.shape, d = Math.hypot(Math.max(0, Math.abs(p.x) - S.width / 2), Math.max(0, p.y - S.height, -p.y), Math.max(0, Math.abs(p.z) - S.length / 2)), off = (l: number) => OFF[l] * pixels / Math.max(0.05, d) * (this.level > l ? 0.9 : 1); /* a little slower back than forth, so that it does not flutter */
-    this.use(this.inside ? 0 : off(1) < 0.6 ? 2 : off(0) < 0.6 ? 1 : 0);
+    this.use(this.inside ? this.cabin ? 0 : 1 : off(1) < this.fault ? 2 : off(0) < this.fault ? 1 : 0);
   }
   use(level: number): void { if (level === this.level || !this.set) return; this.level = level; [this.meshes.front.geometry, this.meshes.both.geometry] = this.set.levels[level]; }
   setView(inside: boolean): void { if (inside !== this.inside) { this.inside = inside; this.bones.hide(BONE.head, inside); this.gaugeClock = 0; } }
