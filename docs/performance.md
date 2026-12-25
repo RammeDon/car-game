@@ -340,3 +340,65 @@ reach 95 either:
 
 What the fifth found missing (dust, loose stones, tufts like litter) was mended afterwards and not graded again.
 
+
+## 9. Trees that keep still
+
+A player on the mountain stages: "the trees would constantly flicker and change colour as you were driving past them". `tests/visual/flicker.ts` was written to see that in numbers: it knows which tree stands at every pixel, and compares each
+tree with itself. Figures are steps of lightness and colour (CIE Lab): 1 can just be seen, 3 is plain.
+
+### What it was, largest first
+
+| | Cause | Cure |
+|---|---|---|
+| 1 | At 40 to 45 m a tree turns from a model into its picture, and the two did not take the light alike. On the pass pictures were 1.7 times as bright in the sun, because they knew nothing of the shade in their own crown. In the Alps they were half as bright, up to seven times darker against the sun, one half of every crown black, and brown where the model was white | Both ask for their shadow in front of the crown and get the shade of their own leaves from the way these face (`own` in `RoughMaterial`). Snow and the light of the sky are brought together the same way. Fitted tree by tree, alone in front of the sky, from four sides of the sun, then checked on the road |
+| 2 | The sharp shadow map is drawn again every nine metres. The ring in which it passes into the large one was counted from the middle of the map and jumped along, three times a second at 100 km/h, and trees at 27 m changed between a leafy shadow and that of a card. On the road whole patches of sun came and went | Counted from a point that glides along with the car. Leafy shadows reach 34 m, further than where they count |
+| 3 | A picture shows one of eight sides, and changed it at once. 3 to 5 for a usual tree, 24 for single ones, several times while one drives past | The next side takes over pixel by pixel over 15 degrees. The outline of the card holds both for that while |
+| 4 | At 16 and 28 m a tree gets fewer twigs, and got them from one picture to the next, right beside the car | Both shapes stand there for two metres, and one takes over pixel by pixel |
+| 5 | Needles got thinner with distance, as the cut-off took more from a twig than the gaps in it | Cut-offs spread so that as much is left of a twig as its needles cover |
+
+### What came out
+
+| | Kazemori | Givre | Neiges | Forest | Xerolithia | Midvinter |
+|---|---|---|---|---|---|---|
+| Model into picture, before | 13.4 | 13.1 | 13.6 | 9.7 | 7.8 | 11.2 |
+| after | 7.5 | 7.5 | 3.9 | 4.4 | 3.4 | 8.6 |
+| Step of the shadow map on trees, before | 0.77 | 0.62 | 0.22 | 0.33 | 0.30 | 0.51 |
+| after | 0.09 | 0.11 | 0.05 | 0.12 | 0.03 | 0.16 |
+| On the ground, before | 2.26 | 0.44 | 0.18 | 1.07 | 0.17 | 0.43 |
+| after | 0.21 | 0.07 | 0.09 | 0.72 | 0.06 | 0.33 |
+| On the drive, before | 1.16 | 2.50 | 2.14 | | | |
+| after | 0.93 | 1.72 | 1.19 | | | |
+| Where no tree changes at all | 0.83 | 1.58 to 1.92 | 0.95 to 1.55 | | | |
+| Worst fiftieth on the drive, before | 4.7 | 7.5 | 5.5 | | | |
+| after | 3.3 | 4.5 | 2.9 | | | |
+| Where no tree changes at all | 3.6 to 3.8 | 3.6 to 5.6 | 3.0 to 3.1 | | | |
+
+The drive cannot come to nothing. Trees pass behind each other and behind rails and posts, and a needle is finer than a pixel. How much that is was measured in two ways: every tree keeps the shape, the picture and the side it has at the start
+(`--still`), and models all the way without any pictures. The drive now lies at the lower of the two or a little above: 12 % on the pass, 9 % on Givre, 25 % on Neiges. The shadow map and the shapes at 16 and 28 m add nothing to it any more. What is left
+on Neiges is the slow change from a model into its picture (held still, the figure falls to 1.03) and from side to side (1.08). The trees of the worst fiftieth are small ones, mostly under 500 pixels, half hidden behind a rail or another tree; none of
+them jumps. WebGPU gives the same as WebGL2: 0.94 and 3.2 on Kazemori.
+
+By the light of the lamps models and pictures lie 2.1 apart on Kazemori and 3.2 on Givre, before 5.4 and 7.5 (`--night`).
+
+### What it was not
+
+Adaptive graphics glides, and its budget for near trees is never reached on these stages (0.14 of 2.35 million triangles on the pass). Eyes getting used to the light move by 0.02 stops a second in the middle and 0.14 at most places. The values
+packed into the number of a tree are only taken apart at its corners.
+
+### What it costs
+
+On the software card (WebGPU, 960 x 540, Kazemori, high), old and new in two windows that took turns picture by picture, so that a slower minute of the machine counts for both:
+
+| | Before | After | |
+|---|---|---|---|
+| 600 m | 3,338 ms | 3,521 ms | 5.5 % more |
+| 1500 m | 6,008 ms | 6,240 ms | 3.9 % more |
+| Every nine metres, when the shadow map is drawn again, 600 m | 4,332 ms | 4,766 ms | 0.4 % more, spread over the 19 pictures in between at 100 km/h |
+| Triangles, 600 m / 1500 m, in a picture with the shadow map | 1.10 / 1.93 million | 1.17 / 1.98 million | |
+| Draw commands | 172 / 257 | 184 / 263 | |
+
+A first version cost 15 to 18 %. Nearly all of it was twigs beside the car: leafy trees kept all their cards beyond 28 m (4 %), and near trees stood there in two shapes for six metres of road (7 %). They lose a third of their cards again, but over
+two metres instead of at once, and a shape that has gone or not yet come is taken out before its pixels are asked for. What was given up for that: the crowns of the pass are a little thinner between 30 and 45 m than their pictures, which costs 0.2 in the
+first line of the table above.
+
+There was no real graphics card on the machine this was made on: nobody has seen yet what it costs there, nor how it looks at 1440 lines in motion.
