@@ -9,3 +9,7 @@ export const MEDALS = ['bronze', 'silver', 'gold'] as const;
 export const goals = (c: Card, dir: string, car: string): number[] => c.medals[`${dir}/${carOf(car).group}`];
 /** The best medal a time earns, or null. */
 export const medal = (goal: number[], time: number): typeof MEDALS[number] | null => time <= 0 ? null : time <= goal[2] ? 'gold' : time <= goal[1] ? 'silver' : time <= goal[0] ? 'bronze' : null;
+/** The times to beat on the two tarmac stages until every car got street tyres for them. */
+const BEFORE: Record<string, Card['medals']> = {givre: {'forward/Z': [273, 242, 221], 'forward/X': [265, 234, 214], 'forward/S': [256, 226, 206], 'back/Z': [278, 242, 219], 'back/X': [272, 237, 214], 'back/S': [265, 230, 207]}, kazemori: {'forward/Z': [284, 247, 223], 'forward/X': [279, 243, 219], 'forward/S': [272, 236, 212], 'back/Z': [284, 250, 226], 'back/X': [276, 242, 220], 'back/S': [267, 234, 212]}};
+/** The medal of a run in the lists. One from before knows nothing of tyres: it keeps what it has won then. */
+export const won = (c: Card, dir: string, car: string, run: { total: number; tyres?: string }): typeof MEDALS[number] | null => medal(run.tyres ? goals(c, dir, car) : BEFORE[c.id]?.[`${dir}/${carOf(car).group}`] ?? goals(c, dir, car), run.total);

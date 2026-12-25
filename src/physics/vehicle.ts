@@ -4,7 +4,7 @@ import { Drivetrain, type DrivetrainParams, FRONT_DRIVE, RALLY_DRIVETRAIN, REAR_
 import { BOXER, Engine, type EngineParams, HOWLER, revsFor, SCREAMER } from './engine.ts';
 import { type CornerParams, strutForce } from './suspension.ts';
 import { type Ground, type GroundSample, KIND, makeSample, SURFACES } from './surface.ts';
-import { GRAVEL_TYRE, onStreet, type TyreForce, type TyreParams, type TyreState, tyreForce } from './tyre.ts';
+import { GRAVEL_TYRE, onStreet, pressed, type TyreForce, type TyreParams, type TyreState, tyreForce } from './tyre.ts';
 
 /**
  * Axes: +Z forward, +Y up, +X to the car's left. Wheels: 0 FL, 1 FR, 2 RL, 3 RR.
@@ -150,7 +150,12 @@ export class Vehicle {
   constructor(public body: RAPIER.RigidBody | null, public ground: Ground, readonly spec: CarPhysics = CAR17) {
     const p = this.p = { ...spec.vehicle, centreLock: { ...spec.vehicle.centreLock } }; this.engine = new Engine(spec.engine); this.drive = new Drivetrain({ ...spec.drive, frontShare: p.frontShare }); this.hull = spec.body.touch; this.tyre = { ...GRAVEL_TYRE, radius: p.tyreRadius, ...(p.grip ? { grip: p.grip } : {}) }; this.rearTyre = { ...this.tyre, grip: p.rearGrip * (p.grip ?? 1) }; const ride = p.ride ?? 0;
     if (p.press || p.tilt) for (const [t, i] of [[this.tyre, 0], [this.rearTyre, 1]] as const) { const n = p.press?.[i] ?? 0, k = p.tilt?.[i] ?? 0; t.press = n; t.kz *= 1 + 0.018 * n; t.relaxLat *= 1 - 0.022 * n; t.relaxLong *= 1 - 0.015 * n; t.lat = 1 - 0.9 * k; t.long = 1 + 1.15 * k; } // a tilt below zero leans the wheel in
-    if (p.street) for (const t of [this.tyre, this.rearTyre]) { t.relaxLat *= 0.72; t.relaxLong *= 0.85; t.kz *= 1.06; t.fz0 = p.mass * G / 4; t.loadSens = 0.13; } // low, stiff flanks answer at once; soft rubber gains less from load, measured against the own weight, so that a light or a tall car slides before it tips
+    if (p.street) { // low, stiff flanks answer at once. Soft rubber gains less from load, the less the taller and lighter the car stands on it: it slides before it tips, also when the workshop has raised it
+      const T = SURFACES[KIND.asphalt], [f, r] = [this.tyre, this.rearTyre].map(t => t.grip * (t.press ? pressed(t.press, T) : 1) * (t.lat ?? 1)), hold = T.mu * T.street * (f * p.frontWeight + r * (1 - p.frontWeight)), wide = (p.trackF + p.trackR) / 2;
+      // How far the body leans over in such a corner takes some of the width away, more of it while it swings
+      const lean = p.mass * G * hold * (p.cgHeight - 0.1) / (wide * wide * ((36_000 * p.springs[0] + 32_000 * p.springs[1]) / 2 + p.arbF + p.arbR)), stands = wide / 2 / p.cgHeight - 1.6 * lean;
+      for (const t of [this.tyre, this.rearTyre]) { t.relaxLat *= 0.72; t.relaxLong *= 0.85; t.kz *= 1.06; t.fz0 = p.mass * G / 4; t.loadSens = Math.max(0.13, 1 - 0.90 * stands / hold); }
+    }
     const a = p.wheelbase * (1 - p.frontWeight), b = p.wheelbase * p.frontWeight;
     const unsprung = p.unsprung;
     const corner = (front: boolean, left: boolean): CornerParams => {

@@ -7,7 +7,7 @@ export const RATE = 20;
 const CHANNELS = { x: 500, y: 500, z: 500, qx: 16384, qy: 16384, qz: 16384, qw: 16384, s: 100, steer: 1000, c0: 1000, c1: 1000, c2: 1000, c3: 1000, throttle: 100, brake: 100, handbrake: 1, rpm: 0.2, gear: 1, kmh: 10, penalty: 1 } as const;
 export type Channel = keyof typeof CHANNELS;
 const NAMES = Object.keys(CHANNELS) as Channel[];
-export interface RunInfo extends Choice { /** See run.ts. */ key: string; total: number; penalty: number; sectors: number[]; at: number; version: 1; /** What the car was set to, if not from the factory. */ setup?: { name: string; tune: Record<string, number> } }
+export interface RunInfo extends Choice { /** See run.ts. */ key: string; total: number; penalty: number; sectors: number[]; at: number; version: 1; /** What the car was set to, if not as it usually comes to this road. */ setup?: { name: string; tune: Record<string, number> } }
 /** A finished run: what it was, and its recording. */
 export interface Run { info: RunInfo; n: number; data: Record<Channel, Float32Array> }
 

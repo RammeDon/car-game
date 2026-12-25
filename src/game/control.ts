@@ -76,6 +76,8 @@ export class Control {
       const sure = raw.analogue ? 1.9 : 1, quick = T.quick * (sure + yank), swing = T.swing * (raw.analogue ? 3.2 : 1 + 1.5 * yank) * dt; /* a key is all or nothing, a full stick is meant */ this.aim += Math.max(-swing, Math.min(swing, wish - this.aim)); const spinUp = Math.max(-quick, Math.min(quick, T.reach * (slide - this.aim)));
       const path = (car.accelLat * Math.cos(slide) - car.accelLong * Math.sin(slide)) / Math.max(4, v), servo = T.follow * slide + T.turn * (path - car.yawRate + spinUp) + grip * (1 - Math.min(1, Math.abs(slide) / 0.3)) * (1 - big);
       want = (servo * fade + base * (1 - fade)) * A.counter / max + this.range(car, u, v, kGrip, peak) / max * (1 - A.counter);
+      // The hands above only know the angle they want. On tarmac front wheels that are turned further than their grip reaches just plough on
+      if (paved) { const way = Math.atan2(car.speedLeft + car.yawRate * L * (1 - car.p.frontWeight), Math.max(1, car.speedForward)), far = 1.5 * peak; want += (Math.max(way - far, Math.min(way + far, want * max)) / max - want) * paved * fade; }
     } else {
       // The corner request fades as the slide grows past the allowed angle, so holding the key never forces a spin
       const over = Math.min(1, Math.abs(excess) / 0.45) * A.counter, hands = (excess + (slide - excess) * T.hold - (car.yawRate - kappa * v) * T.damp) * fade * A.counter;

@@ -22,7 +22,7 @@ export class Heat {
     for (let i = 0; i < 4; i++) { const torque = i < 2 ? b * p.brakeBias * 0.5 : b * (1 - p.brakeBias) * 0.5 + car.input.handbrake * p.handbrakeTorque * 0.5, T = this.disc[i], away = (CALM + WIND * v) * (T - AIR) + 5.0e-9 * ((T + 273) ** 4 - (AIR + 273) ** 4) * 0.09; this.disc[i] = Math.min(980, T + (Math.min(torque * Math.abs(car.drive.w[i]), 90_000) - away) * dt / STORE); }
     // The tailpipe only follows after many seconds of full power: one straight does not do it, a long climb flat out does. Between bends it cools again. An engine held against its limiter burns fuel in the pipe and heats it further
     if (this.of !== e.p) { this.of = e.p; this.most = Math.max(...e.p.torque.map((t, i) => t * e.p.rpm[i])); }
-    const power = Math.min(1, Math.max(0, e.load) * e.p.peak * e.rpm / this.most), want = 150 + 850 * power ** 1.25 + (e.cut && car.input.throttle > 0.5 ? 220 : 0) - Math.min(90, v * 1.4); this.pipe += (want - this.pipe) * Math.min(1, dt / (want > this.pipe ? SOAK : COOL));
+    const power = Math.min(1, 1.12 * Math.max(0, e.load) * e.p.peak * e.rpm / this.most) /* at top speed the wind holds some engines below their best revs, and that is flat out, too */, want = 150 + 850 * power ** 1.25 + (e.cut && car.input.throttle > 0.5 ? 220 : 0) - Math.min(90, v * 1.4); this.pipe += (want - this.pipe) * Math.min(1, dt / (want > this.pipe ? SOAK : COOL));
   }
 }
 /** Brightness of glowing metal, 0-1, for a temperature: of a disc, and of the tailpipe. */

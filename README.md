@@ -85,6 +85,10 @@ wheel tilt, ride height, differentials, brakes and steering. Every change has a 
 every change and shows what it gained and lost against the factory. Five setups are ready, twenty per car can be saved under own names. They live in the browser, each
 complete with an id of its own (`src/game/setups.ts`), so that a database can take them over later. Times driven with an own setup carry a small wrench.
 
+**Tyres.** Every car has rally tyres and street tyres. Street tyres hold a quarter more on tarmac and answer at once, and are lost on gravel, snow and ice. On the tarmac stages, Col du Givre and Kazemori Pass, every car
+stands on them by itself, with the ready setup for tarmac: low, stiff, short gears. Everywhere else it comes as it was built. Tyres and setup can be changed on the way to the start line (Race, stage) or in the workshop,
+and what a player chooses is kept for tarmac and for loose roads separately. Which road counts as which stands in `src/game/stages.ts`, what the tyres do in `src/physics/tyre.ts` and in the column `street` of `surface.ts`.
+
 ## Stages
 
 | | | |
@@ -92,9 +96,9 @@ complete with an id of its own (`src/game/setups.ts`), so that a database can ta
 | Skogslandet | 5 km gravel, forest | Twisty, crests, small trees |
 | Långåsen | 5.6 km gravel, forest | Long straights, six jumps |
 | Midvinter | 5.2 km snow, forest | Under five metres wide between high banks, everything white |
-| Col du Givre | 5.1 km uphill, 361 m of climb | Tarmac with small patches of ice on the straights |
-| Route des Neiges | 4.8 km uphill | Tarmac with a few patches of ice at the bottom, snow at the top |
-| Kazemori Pass | 5.2 km downhill, 331 m of fall | Japanese mountain road: dry tarmac, 43 corners, five hairpins in a row, rails, concrete gutters, woods |
+| Col du Givre | 5.1 km uphill, 361 m of climb | Tarmac with small patches of ice on the straights. Street tyres |
+| Route des Neiges | 4.8 km uphill | Tarmac with a few patches of ice at the bottom, snow at the top. Rally tyres are about 4 % faster over the whole of it |
+| Kazemori Pass | 5.2 km downhill, 331 m of fall | Japanese mountain road: dry tarmac, 43 corners, five hairpins in a row, rails, concrete gutters, woods. Street tyres |
 | Xerolithia | 5.3 km gravel, dry Greek hills | Deep loose stone that holds the wheels, rocks, 29 jumps and crests |
 
 Ice lies only where the road is straight, never in a corner or close before one, and always leaves dry road beside it. The crew announces it (`tools/stage/ice.ts`).
@@ -139,7 +143,7 @@ The options have a setting for the speed effects (strong, normal, off). Their st
     npx tsx tools/assets/levels.ts                                      simpler shapes of trees and plants, after every change to their models
     python tools/assets/hulls.py                                        outlines of the pictures of distant trees, after every change to them
     npx tsx tools/car/facts.ts                                          the figures on the car screen, measured in the simulation
-    npx tsx tools/stage/balance.ts                                      every car on every stage, both ways: how even the groups are
+    npx tsx tools/stage/balance.ts                                      every car on every stage, both ways, with its usual tyres and setup: how even the groups are
     npx tsx tools/assets/squeeze.ts <file.glb>                          packs trees, props and roadside models for the download, once after building them
     python tools/assets/alps.py                                         mountain textures, then tools/blender/alps.py, then `alps.py pack`
     python tools/assets/peaks.py                                        the mountains on the horizon, or `touge` and `hellas` for those of the other lands

@@ -1,7 +1,7 @@
 /** Four sectors, their times, and the best run so far, kept in the browser. */
 export const SECTORS = 4;
 /** One finished run in the list of a stage. `at`: when, in milliseconds. */
-export interface Entry { total: number; night: boolean; at: number; penalty: number; /** Name of the player's own setup, if it was one. */ setup?: string }
+export interface Entry { total: number; night: boolean; at: number; penalty: number; /** Name of the player's own setup, if it was one. */ setup?: string; /** Missing in runs from before there was a choice: rally tyres. */ tyres?: 'rally' | 'street' }
 /** How many runs a list holds. */
 export const LISTED = 10;
 export interface Saved { best: { total: number; sectors: number[] | null; night?: boolean } | null; /** The best runs, fastest first. */ runs?: Entry[]; /** Fastest time ever driven in each sector. */ fastest: (number | null)[] }
@@ -34,7 +34,7 @@ export class Sectors {
     return { index: i, time: t, gain: r ? t - r[i] : null, lead: r ? time - r.slice(0, i + 1).reduce((a, b) => a + b, 0) : null, fastest };
   }
   /** The stage is over: keep it if it is the best. Returns the previous best total, or null. */
-  finish(total: number, how: { night: boolean; at: number; penalty: number; setup?: string } = { night: false, at: 0, penalty: 0 }): { record: boolean; before: number | null } {
+  finish(total: number, how: Omit<Entry, 'total'> = { night: false, at: 0, penalty: 0 }): { record: boolean; before: number | null } {
     const before = this.saved.best?.total ?? null, record = before === null || total < before; if (this.done.length === SECTORS) { this.saved.runs = [...listed(this.saved), { total, ...how }].sort((a, b) => a.total - b.total).slice(0, LISTED); if (record) this.saved.best = { total, sectors: [...this.done], ...(how.night ? { night: true } : {}) }; this.save(); } return { record, before };
   }
 }

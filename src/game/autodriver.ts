@@ -14,7 +14,7 @@ export class AutoDriver {
 
   private trim = 0; constructor(private stage: Way, private car: Vehicle, public pace = 1) {
     const n = stage.n, v = this.target = new Float32Array(n);
-    const hold = car.p.grip ?? 1, /* softer, wider tyres: later on the brakes, faster round the bend */ aLat = 7.6 * pace * hold, aBrake = 6.2 * pace * hold, aAcc = 6.5, winter = stage.grip ? smoothed(stage.grip(car.p.street)) : null; // on the mountain: grip along the line against dry tarmac
+    const hold = (car.p.grip ?? 1) * (car.p.street && !stage.grip ? 0.78 : 1) /* on loose stones with the wrong tyres */, /* softer, wider tyres: later on the brakes, faster round the bend */ aLat = 7.6 * pace * hold, aBrake = 6.2 * pace * hold, aAcc = 6.5, winter = stage.grip ? smoothed(stage.grip(car.p.street)) : null; // on the mountain: grip along the line against dry tarmac
     for (let i = 0; i < n; i++) {
       let k = 0; for (let j = -3; j <= 3; j++) k = Math.max(k, Math.abs(stage.kv[Math.max(0, Math.min(n - 1, i + j))]));
       // Line cutting opens the corner a little

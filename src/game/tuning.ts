@@ -67,7 +67,7 @@ function engine(E: EngineParams, v: (k: string) => number): EngineParams {
   const boost = E.press ? v('boost') : 0, band = v('band'), mid = E.limiter * 0.62; let { torque, press } = E;
   if (boost) { const on = (r: number) => lim((r - 2200) / 1800, 0, 1); torque = torque.map((t, i) => t * (1 + 0.014 * boost * on(E.rpm[i]))); press = press!.map((p, i) => 1 + (p - 1) * (1 + 0.022 * boost * on(E.rpm[i]))); }
   if (band) torque = torque.map((t, i) => t * (1 + 0.0145 * band * lim((E.rpm[i] - mid) / mid, -0.8, 0.6) * (E.rpm[i] > mid ? 1 : 1.25)));
-  return { ...E, torque, press, peak: E.peak * (1 + 0.010 * boost), spool: 1 + 0.045 * boost, pedal: v('pedal') ? 2 ** (-0.075 * v('pedal')) : undefined, braking: 1 + 0.075 * v('braking') };
+  return { ...E, launch: E.launch * (v('tyres') ? 1.2 : 1) /* more grip wants more revs, or the engine drowns */, torque, press, peak: E.peak * (1 + 0.010 * boost), spool: 1 + 0.045 * boost, pedal: v('pedal') ? 2 ** (-0.075 * v('pedal')) : undefined, braking: 1 + 0.075 * v('braking') };
 }
 /** The car with everything set as asked. From the factory if nothing is. */
 export function tuned(car: CarPhysics, tune: Tune): CarPhysics {

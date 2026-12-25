@@ -326,3 +326,18 @@ The player liked the engine, the gravel and the handling. To fix: bangs like a b
 - **A second reader** found twelve mistakes in the first version, five of them serious. All are mended, see docs/graphics.md.
 - **Not measured:** any of it on a real graphics card.
 - **Trees without needles at night:** on WebGPU the near spruces and larches stood there as bare trunks in every landscape, because their material had one parcel too many for the card. Found by a complaint in the log, now with a test that counts.
+
+## Feedback round 10: tarmac, a cool exhaust, a box on the loading screen
+- **"Rally cars are very slidey on tarmac"** had two causes, and tyres were only one of them. The hands of the driving help gave the front wheels 18 degrees of extra lock at full stick, wherever the car was. On gravel that does no
+  harm. On tarmac the tyre is best at 7 degrees, so at full stick it stood at three times that and ploughed on. Now a full stick asks for just past the best angle, and half a stick is half a corner, with "Full" and with "Slides". With the same rally tyres, the front wheels
+  of a simulated player on Kazemori slide during 0 instead of 4 to 11 % of the corners. On loose ground nothing has changed, number to number.
+- **Street tyres** hold a quarter more on tarmac, answer in two thirds of the way and let go little by little. On gravel and snow they hold a fifth to two fifths less. The first version tipped five cars over: with that much grip a light, tall
+  car lifts its inner wheels before it slides. Their rubber now gains less from load, measured against the car's own weight, its height and how far it leans, and all fifteen slide first, whatever the stick or the workshop does. That is a test.
+- **A setup for each kind of road.** The game picks tyres and setup for the road, the player may think otherwise, and both choices are kept side by side. Who had chosen the tarmac setup for all roads finds it on the tarmac roads now,
+  not under street tyres in the gravel. Route des Neiges stays with rally tyres: timed with four cars both ways, street tyres win below and lose more in the snow above, about 4 % over the whole stage. Only number 52 comes out even.
+- All fifteen cars are 9 to 15 % faster on both tarmac stages, number 52, which used to spin there, even more, and they are still within 1 % of each other in their groups over all stages. Medal times there were driven anew, about 20 s shorter. Medals won before stay: every run now remembers its tyres, and one that does not is judged by the old times.
+- The simulated drivers had to learn the new tyres: they turned in as early as for gravel and hit the inner rail.
+- **The exhaust** began to glow after 4 s in first gear and then shone for 41 to 99 % of a run, mostly more than 75. Measured over 16 drives it now stays dark in ordinary ones, shows a dull red at the end of a long climb at gold pace, and a clear glow only after half a minute flat out.
+- **The empty box** that sometimes stood on the loading screen was the light that passes between two screens. It shared the class `go` with the Start button, took over its frame and its padding, and shrank to 112 pixels. It
+  flashed by at every change of screen; while a stage loaded it stood still. It is a light across the whole screen again, and none passes before loading.
+- **A second reader** of the same AI found twelve mistakes in the first version of all this: a raised car could still tip over, "Slides" ploughed on as before, one car started worse on street tyres because its engine drowned, the test track of the workshop stayed on the ground of the stage before. All are mended, most of them with a test.
