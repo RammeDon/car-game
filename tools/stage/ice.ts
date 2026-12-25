@@ -1,5 +1,5 @@
 /**
- * Where ice lies on the two winter mountains: single small patches, and only on straight road. Nobody has to turn or to brake for a corner on them, whichever way the stage is
+ * Where ice lies on the winter mountains: single small patches, and only on straight road. Nobody has to turn or to brake for a corner on them, whichever way the stage is
  * driven: four cars drive the dry road both ways first, and where one of them brakes there is none. There is always dry road beside them. Called by alps.ts for a new mountain; on its
  * own it changes nothing but the ice of the stages that are there.
  *
@@ -20,6 +20,13 @@ const PLANS: Record<string, { seed: number; share: (u: number) => number; most: 
   givre: { seed: 5017, share: () => 0.95, most: () => 3, until: 1 },
   // None in the valley, more with every hairpin
   neiges: { seed: 9017, share: u => u < 0.2 ? 0 : 1, most: u => u < 0.4 ? 3 : 6, until: 0.70 },
+  lacets: { seed: 41017, share: () => 0.95, most: () => 3, until: 1 },
+  // The last kilometre is steep and full of corners: dry
+  combe: { seed: 43017, share: u => u < 0.80 ? 0.9 : 0, most: () => 4, until: 1 },
+  gorges: { seed: 45017, share: () => 0.9, most: () => 3, until: 1 },
+  colblanc: { seed: 47017, share: u => u < 0.05 ? 0 : 1, most: () => 5, until: 0.255 },
+  glacier: { seed: 49017, share: u => u < 0.45 ? 0 : u < 0.85 ? 1 : 0, most: u => u < 0.62 ? 6 : 3, until: 1 },
+  refuge: { seed: 51017, share: () => 0, most: () => 0, until: 0 },
 };
 /** Who tries the brakes: slow and fast, light and heavy, driven in front and behind. */
 const CREW = ['car30', 'car17', 'car57', 'car2'];
@@ -40,7 +47,7 @@ export function straights(D: Pick<StageData, 'curv' | 'startS' | 'finishS'>, no?
 export async function icing(D: StageData, name: string): Promise<void> {
   const no = await braking(D), A = D.alps as Alps, P = PLANS[name], R = rng(P.seed), n = D.x.length, lumps: [number, number, number, number][] = [], ice = new Array<number>(n).fill(0), notes: Note[] = D.notes.filter(q => q.extra !== 'ice').map(q => { const o = { ...q } as Note & { ice?: number }; delete o.ice; /* from before, when corners had ice */ return o; }); let side = 1;
   for (const [from, to] of straights(D, no)) {
-    const u = ((from + to) / 2 - D.startS) / (D.finishS - D.startS); if (u > P.until || R() > P.share(u)) continue; let s = from, left = P.most(u); const first = lumps.length;
+    const u = ((from + to) / 2 - D.startS) / (D.finishS - D.startS); if (u > P.until || R() >= P.share(u)) continue; let s = from, left = P.most(u); const first = lumps.length;
     while (left-- > 0) {
       const l = Math.min((to - from) / 2.7, 2.4 + 2.2 * R()), w = 0.80 + 0.70 * R(), at = s + l * 1.35 + (first === lumps.length ? 0 : 5 + 6 * R()); if (at + l * 1.35 > to + 0.01) break;
       // On one side of the road, then on the other: two metres and more stay dry beside every patch

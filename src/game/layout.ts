@@ -70,10 +70,14 @@ export function baseHeight(x: number, z: number): number {
 }
 
 interface Element { len: number; k: number; angle: number }
+/** What tells one road through the forest from another. Everything left out is as on the first stage. */
+export interface Style {
+  /** How often each kind of corner comes: hairpin, 2, 3, 4, 5, 6. */ mix?: [number, number, number, number, number, number]; /** How often a straight is short (under 28 m) or medium (up to 110 m); the others are long. */ straights?: [short: number, medium: number];
+  /** How many of the straight crests are jumps. */ jumps?: number; /** Metres the road is wider. */ wider?: number; /** Mud, times as much. */ mud?: number; /** What a fast bend is worth when the best of forty roads is picked. */ fast?: number;
+}
+const MIX: NonNullable<Style['mix']> = [0.10, 0.14, 0.18, 0.20, 0.20, 0.18];
 
-
-
-function tryLayout(seed: number, target: number): { x: Float64Array; z: Float64Array; heading: Float64Array; curv: Float64Array; els: { s: number; e: Element }[]; n: number } | null {
+function tryLayout(seed: number, target: number, style: Style): { x: Float64Array; z: Float64Array; heading: Float64Array; curv: Float64Array; els: { s: number; e: Element }[]; n: number } | null {
   const R = rng(seed), els: Element[] = []; let total = 0, last = 0;
   const lim = WORLD / 2 - 130;
   const X = new Float64Array(target + 400), Z = new Float64Array(target + 400), H = new Float64Array(target + 400), K = new Float64Array(target + 400);
@@ -93,10 +97,10 @@ function tryLayout(seed: number, target: number): { x: Float64Array; z: Float64A
     }
     return true;
   };
-  if (!put(70, 0, 0)) return null;
+  if (!put(70, 0, 0)) return null; const upto = (style.mix ?? MIX).map((_, i, l) => +l.slice(0, i + 1).reduce((a, b) => a + b, 0).toFixed(6)), [near, mid] = style.straights ?? [0.30, 0.75];
   while (n < target) {
     // Corner vocabulary, grade 6 = nearly flat out, 0 = hairpin
-    const r = R(); const grade = r < 0.10 ? 0 : r < 0.24 ? 2 : r < 0.42 ? 3 : r < 0.62 ? 4 : r < 0.82 ? 5 : 6;
+    const r = R(); let g = 0; for (let sum = upto[0]; g < 5 && r >= sum; sum = upto[g]) g++; const grade = g && g + 1;
     const radius = [14, 0, 30, 48, 78, 125, 210][grade] * (0.88 + R() * 0.28);
     let ang = [2.7, 0, 1.35, 1.1, 0.85, 0.62, 0.42][grade] * (0.72 + R() * 0.6);
     // Steer back towards free space near the borders
@@ -106,7 +110,7 @@ function tryLayout(seed: number, target: number): { x: Float64Array; z: Float64A
     last = dir;
     const k = dir / radius, tr = Math.min(38, Math.max(9, radius * 0.38));
     const arc = Math.max(4, ang * radius - tr);
-    let straight = R() < 0.30 ? 6 + R() * 22 : R() < 0.75 ? 35 + R() * 75 : 120 + R() * 130;
+    let straight = R() < near ? 6 + R() * 22 : R() < mid ? 35 + R() * 75 : 120 + R() * 130;
     if (grade === 0) straight = Math.max(straight, 60);
     if (!put(Math.round(straight), 0, 0)) return null;
     const s0 = n; list.push({ s: s0, e: { len: 0, k, angle: ang * dir } });
@@ -129,14 +133,14 @@ export function smooth(a: Float64Array, n: number, w: number, passes = 2): Float
 
 /** Search seeds for a layout with a good mix of corners, then cut it into the terrain. */
 /** `hairs`: how many hairpins one would like. */
-export function buildLayout(target = 4900, from = 1, tries = 60000, hairs = 3): StageData {
+export function buildLayout(target = 4900, from = 1, tries = 60000, hairs = 3, style: Style = {}): StageData {
   let best: { L: NonNullable<ReturnType<typeof tryLayout>>; score: number; seed: number } | null = null; let found = 0;
   for (let seed = from; seed < from + tries && found < 40; seed++) {
-    const L = tryLayout(seed, target); if (!L) continue; found++;
+    const L = tryLayout(seed, target, style); if (!L) continue; found++;
     let hair = 0, fast = 0, flips = 0; let pd = 0, relief = 0;
     for (const { e } of L.els) { const r = 1 / Math.abs(e.k); if (r < 20) hair++; if (r > 100) fast++; const d = Math.sign(e.k); if (d !== pd) flips++; pd = d; }
     for (let i = 60; i < L.n; i += 60) relief += Math.abs(baseHeight(L.x[i], L.z[i]) - baseHeight(L.x[i - 60], L.z[i - 60]));
-    const score = -Math.abs(hair - hairs) * 4 + Math.min(fast, 12) + flips * 0.6 - Math.abs(relief / 80 - 3.2) * 2;
+    const score = -Math.abs(hair - hairs) * 4 + Math.min(fast, 12) * (style.fast ?? 1) + flips * 0.6 - Math.abs(relief / 80 - 3.2) * 2;
     if (!best || score > best.score) best = { L, score, seed };
   }
   if (!best) throw new Error('no layout found');
@@ -149,20 +153,20 @@ export function buildLayout(target = 4900, from = 1, tries = 60000, hairs = 3): 
   // Crests, dips and one proper jump on the straighter parts
   const notes: Note[] = L.els.map(({ s, e }) => { const r = 1 / Math.abs(e.k); return { s, dir: Math.sign(e.k) as 1 | -1, grade: r < 20 ? 0 : r < 38 ? 2 : r < 62 ? 3 : r < 100 ? 4 : r < 165 ? 5 : 6, angle: Math.abs(e.angle) * 57.3, radius: r }; });
   const straightness = (i: number, w: number) => { let m = 0; for (let k = Math.max(0, i - w); k < Math.min(n, i + w); k++) m = Math.max(m, Math.abs(L.curv[k])); return m; };
-  let lastCrest = 150, jump = false;
+  let lastCrest = 150, jumps = 0;
   for (let i = 220; i < n - 250; i += 5) {
     if (i - lastCrest < 260 || straightness(i, 42) > 0.006) continue;
-    const isJump = !jump && i > n * 0.42, hgt = isJump ? 1.25 : 0.55 + R() * 0.5, up = isJump ? 17 : 24, down = isJump ? 34 : 30;
+    const isJump = jumps < (style.jumps ?? 1) && i > n * (style.jumps ? 0.15 : 0.42), hgt = isJump ? 1.25 : 0.55 + R() * 0.5, up = isJump ? 17 : 24, down = isJump ? 34 : 30;
     for (let k = -up; k <= down; k++) { const t = k < 0 ? 1 + k / up : 1 - k / down; y[i + k] += hgt * t * t * (3 - 2 * t); }
-    notes.push({ s: i, dir: 0, grade: 6, angle: 0, radius: 0, extra: isJump ? 'jump' : 'crest' }); lastCrest = i; if (isJump) jump = true;
+    notes.push({ s: i, dir: 0, grade: 6, angle: 0, radius: 0, extra: isJump ? 'jump' : 'crest' }); lastCrest = i; if (isJump) jumps++;
   }
   notes.sort((a, b) => a.s - b.s);
   // Width: narrower on straights, wider in tight corners. Mud in the hollows.
   const width: number[] = [], mud: number[] = []; const ks = smooth(Float64Array.from(L.curv.subarray(0, n), Math.abs), n, 12, 2), ylow = smooth(y, n, 60, 2);
   for (let i = 0; i < n; i++) {
-    width.push(5.6 + Math.min(2.4, ks[i] * 40) + 0.45 * vnoise(i / 70, 0.5, 11));
+    width.push(5.6 + (style.wider ?? 0) + Math.min(2.4, ks[i] * 40) + 0.45 * vnoise(i / 70, 0.5, 11));
     const hollow = Math.max(0, Math.min(1, (ylow[i] - y[i] - 0.15) / 0.8)), patch = Math.max(0, Math.min(1, (vnoise(i / 45, 3.5, 12) - 0.05) * 3));
-    mud.push(Math.max(0, Math.min(1, hollow * 1.2 * patch + Math.max(0, vnoise(i / 90, 8.5, 13) - 0.55) * 2.2)));
+    mud.push(Math.max(0, Math.min(1, (hollow * 1.2 * patch + Math.max(0, vnoise(i / 90, 8.5, 13) - 0.55) * 2.2) * (style.mud ?? 1))));
   }
   const f = (a: ArrayLike<number>, d: number) => Array.from({ length: n }, (_, i) => +a[i].toFixed(d));
   return { seed, length: n - 1, x: f(L.x, 4), z: f(L.z, 4), y: f(y, 4), heading: f(L.heading, 6), curv: f(L.curv, 7), width: f(width, 3), mud: f(mud, 3), notes, startS: 45, finishS: n - 75 };
