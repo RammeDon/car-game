@@ -33,8 +33,8 @@ export const STAGES: StageInfo[] = [
 
   { id: 'lacets', file: 'lacets.json', name: 'Les Lacets', short: 'Uphill, eleven hairpins', about: 'Laced up like a boot: eleven hairpins in four kilometres. First gear, second gear, and again.', land: 'alps', road: 'tarmac' },
   { id: 'gorges', file: 'gorges.json', name: 'Gorges Bleues', short: 'Flowing, beside the drop', about: 'Along the gorge. Hardly any hairpins, one bend flows into the next, and on one side there is a wall and on the other there is nothing.', land: 'alps', road: 'tarmac' },
-  { id: 'combe', file: 'combe.json', name: 'Descente de la Combe', short: 'Downhill into the village', about: 'Down from the pass, 370 metres of fall, and a finish between the houses. The brakes have the hardest day of all.', land: 'alps', road: 'tarmac' },
-  { id: 'givre', file: 'givre.json', name: 'Col du Givre', short: 'Uphill, a little ice', about: 'A hill climb on winter tarmac, 365 metres up. The corners are dry. On the straights lie single patches of ice, and there is always room beside them.', land: 'alps', road: 'tarmac' },
+  { id: 'combe', file: 'combe.json', name: 'Descente de la Combe', short: 'Downhill into the village', about: 'Down from the pass, 360 metres of fall, and a finish between the houses. The brakes have the hardest day of all.', land: 'alps', road: 'tarmac' },
+  { id: 'givre', file: 'givre.json', name: 'Col du Givre', short: 'Uphill, a little ice', about: 'A hill climb on winter tarmac, 360 metres up. The corners are dry. On the straights lie single patches of ice, and there is always room beside them.', land: 'alps', road: 'tarmac' },
 
   { id: 'glacier', file: 'glacier.json', name: 'Sous le Glacier', short: 'Downhill, snow to tarmac', about: 'It begins in deep snow and ends on dry road, and all of it goes downhill. Rally tyres: they have to live through both.', land: 'alps' },
   { id: 'colblanc', file: 'colblanc.json', name: 'Col Blanc', short: 'Uphill, mostly snow', about: 'The snow begins behind the last houses and does not end any more. Whoever is fast here was patient below.', land: 'alps' },

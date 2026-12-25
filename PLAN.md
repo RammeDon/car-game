@@ -136,3 +136,15 @@ Measured the way the player drives: controller, every aid off (`tests/physics/bi
 | Z1-Z4 | Finish | eleven camera shots, never the same twice in a row, none with something in the way, the car never reaches the end of the road |
 | | Night | black but for stars, own lamps and lamps by the road; brakes and exhaust glow with heat |
 | | Downloads | first visit stays near 100 MB; stages, cars and songs load when they are needed; no file above 25 MB |
+
+## Added with the championship
+
+| | What | Goal |
+|---|---|---|
+| R1, R2 | Roads | 28, four to a weekend, no two alike, each keeps what its line on the screen says |
+| R3, R4 | Ground of the new roads | no steps, no seam above 5 cm, nothing on the road, no more trees and plants than on the roads of old |
+| R5 | Every new road, both ways | home without being sent back, with number 17 and with number 52 |
+| K1-K5 | Field | nineteen others in cars of one group, easy, medium and hard as they say, on every road and in every group; several champions over the years |
+| K6-K11 | Season | everything adds up, the others never react to the player, fresh starts counted right |
+| K12-K15 | Keeping it | goes on exactly where it was; damage costs what is damaged and nothing else |
+| | Cost | nothing per picture for the rivals; a new road asks the graphics card for no more than the old ones of its landscape |

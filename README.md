@@ -1,6 +1,6 @@
 # GRUS
 
-A rally in the browser: fifteen cars, seven stages in both directions, by day and by night, and the ghost of your best run. "Grus" is Swedish for gravel.
+A rally in the browser: a championship of seven rallies against nineteen rivals, fifteen cars by five makers, 28 stages in both directions, by day and by night, and the ghost of your best run. "Grus" is Swedish for gravel.
 
     npm install
     npm run dev
@@ -8,6 +8,13 @@ A rally in the browser: fifteen cars, seven stages in both directions, by day an
 Open http://localhost:5173. Needs a recent Chrome or Edge. It uses WebGPU and falls back to WebGL2.
 
 See the [sound inventory](docs/audio.md) for the engine, road, menu and spectator effects and their playback checks.
+
+## Career and single stages
+
+**Career:** sign for one of five makers, pick a class and a difficulty, and drive seven rallies of four stages against four other teams and your own team-mates, twenty drivers in cars of the same class. The four times of a weekend are added up, the first ten get points, the five
+quickest on the last stage a few more. The season is kept in the browser. Rules, and where the rivals' times come from: [docs/career.md](docs/career.md).
+
+**Single stage:** any road, any car, both ways, day or night, alone against medals and your own ghost, or against the same nineteen rivals on easy, medium or hard.
 
 ## Graphics
 
@@ -91,15 +98,17 @@ and what a player chooses is kept for tarmac and for loose roads separately. Whi
 
 ## Stages
 
-| | | |
+Seven rallies, each through a landscape of its own, four roads each. Names, order and texts are in `src/game/stages.ts`.
+
+| Rally | Roads (km) | |
 |---|---|---|
-| Skogslandet | 5 km gravel, forest | Twisty, crests, small trees |
-| Långåsen | 5.6 km gravel, forest | Long straights, six jumps |
-| Midvinter | 5.2 km snow, forest | Under five metres wide between high banks, everything white |
-| Col du Givre | 5.1 km uphill, 361 m of climb | Tarmac with small patches of ice on the straights. Street tyres |
-| Route des Neiges | 4.8 km uphill | Tarmac with a few patches of ice at the bottom, snow at the top. Rally tyres are about 4 % faster over the whole of it |
-| Kazemori Pass | 5.2 km downhill, 331 m of fall | Japanese mountain road: dry tarmac, 43 corners, five hairpins in a row, rails, concrete gutters, woods. Street tyres |
-| Xerolithia | 5.3 km gravel, dry Greek hills | Deep loose stone that holds the wheels, rocks, 29 jumps and crests |
+| Skogslandet, Sweden | Kvarnbäcken 4.1, Älgpasset 5.9, Svartmossen 5.2, Skogslandet 5.0 | Narrow gravel in the forest: hairpins, crests, mud |
+| Xerolithia, Greece | Lithari 5.1, Kakovouni 4.3, Meltemi 6.3, Xerolithia 5.3 | Deep loose stone that holds the wheels, rocks, small jumps |
+| Långåsen, Sweden | Flygrakan 5.7, Storsvängen 5.1, Sju Backar 5.6, Långåsen 5.5 | Fast gravel, long straights, jumps up to 60 m |
+| Kazemori, Japan | Yonaki 4.5, Takigawa 5.8, Tengu Line 5.5, Kazemori Pass 5.2 | Dry tarmac on a mountain pass, rails, concrete gutters, rows of hairpins |
+| Givre, France | Les Lacets 4.1, Gorges Bleues 5.9, Descente de la Combe 5.6, Col du Givre 5.1 | Winter tarmac with small patches of ice on the straights |
+| Neiges, France | Sous le Glacier 4.9, Col Blanc 4.7, Le Refuge 4.4, Route des Neiges 4.8 | Tarmac below, deep snow above |
+| Midvinter, Sweden | Isälven 4.6, Vargspåret 5.3, Norrskenet 6.0, Midvinter 5.2 | Snow between high banks, under five metres wide |
 
 Ice lies only where the road is straight, never in a corner or close before one, and always leaves dry road beside it. The crew announces it (`tools/stage/ice.ts`).
 
@@ -112,7 +121,7 @@ The options have a setting for the speed effects (strong, normal, off). Their st
 
     npm test                                                            physics, stage drives, sound, frame pacing
     npm run build && npx vite preview --port 4173                       needed for the checks below
-    npx tsx tests/visual/play.ts                                        plays the game with real key presses (add the address and `menu`, `drive`, `pad`, `limits`, `fast`, `round`, `setup`, `tyres`, `shop` or `reach` for one part)
+    npx tsx tests/visual/play.ts                                        plays the game with real key presses (add the address and `menu`, `career`, `team`, `drive`, `pad`, `limits`, `fast`, `round`, `setup`, `tyres`, `shop` or `reach` for one part)
     npx tsx tests/visual/screens.ts                                     pictures of every screen (add names for single ones)
     npx tsx tests/visual/smoothing.ts                                   is the moving car as smooth as the parked one
     npx tsx tests/visual/shots.ts --taa sweeper                         a picture from a fixed place
@@ -149,10 +158,12 @@ The options have a setting for the speed effects (strong, normal, off). Their st
     python tools/assets/peaks.py                                        the mountains on the horizon, or `touge` and `hellas` for those of the other lands
     python tools/blender/carpark.py bake model                          the car park, then its light: see the head of that file
     python tools/assets/garage.py                                       puts the light together for the game
-    npx tsx tools/stage/fast.ts                                         the fast stage (the result is in public/assets/stage)
-    npx tsx tools/stage/alps.ts givre                                   a mountain stage, `givre` or `neiges`
-    npx tsx tools/stage/roads.ts kazemori                               one of the later roads: `kazemori`, `xerolithia` or `midvinter`
-    npx tsx tools/stage/cards.ts                                        route, heights and target times of all stages, about 15 minutes
+    npx tsx tools/stage/build.ts kvarn                                  a road of Rally Skogslandet (the results are in public/assets/stage; without a name each tool lists what it knows)
+    npx tsx tools/stage/fast.ts flygrakan                               a road of Rally Långåsen
+    npx tsx tools/stage/alps.ts lacets                                  a road of the two French rallies
+    npx tsx tools/stage/roads.ts tengu                                  a road in Japan, Greece or the Swedish winter
+    npx tsx tools/stage/cards.ts                                        route, heights and target times of all stages, about 40 minutes, after balance.ts
+    npx tsx tools/stage/pars.ts                                         what the rivals' times rest on, after balance.ts
     python tools/assets/alps_ground.py ground                           winter ground; `touge` and `hellas` for the other lands, `sky` and `newsky` for the skies
     python tools/assets/groves.py touge                                 grows the trees of a land: `touge`, `hellas` or `midvinter`. What has to follow stands in the head of that file
     python tools/assets/signs.py                                        road signs, billboards, arches
