@@ -378,7 +378,7 @@ The drive cannot come to nothing. Trees pass behind each other and behind rails 
 on Neiges is the slow change from a model into its picture (held still, the figure falls to 1.03) and from side to side (1.08). The trees of the worst fiftieth are small ones, mostly under 500 pixels, half hidden behind a rail or another tree; none of
 them jumps. WebGPU gives the same as WebGL2: 0.94 and 3.2 on Kazemori.
 
-By the light of the lamps models and pictures lie 1.6 apart on Kazemori and 4.0 on Givre, before 2.9 and 6.7.
+By the light of the lamps models and pictures lie 2.1 apart on Kazemori and 3.2 on Givre, before 5.4 and 7.5 (`--night`).
 
 ### What it was not
 
