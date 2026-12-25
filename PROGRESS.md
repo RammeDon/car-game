@@ -325,3 +325,4 @@ The player liked the engine, the gravel and the handling. To fix: bangs like a b
 - **By hand stays by hand.** 46 settings on six pages, with a mark on what the player has set, what it costs, and the road behind the page while a run is paused.
 - **A second reader** found twelve mistakes in the first version, five of them serious. All are mended, see docs/graphics.md.
 - **Not measured:** any of it on a real graphics card.
+- **Trees without needles at night:** on WebGPU the near spruces and larches stood there as bare trunks in every landscape, because their material had one parcel too many for the card. Found by a complaint in the log, now with a test that counts.

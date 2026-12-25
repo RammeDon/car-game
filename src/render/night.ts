@@ -4,7 +4,7 @@ import { noiseAt } from './ground.ts';
 import { heightAt, mapUV, type N, U } from './shared.ts';
 import { LAYER_NEAR, softEdge, softness } from './sky.ts';
 import type { Lamp } from './roadside.ts';
-import { attribute, cameraPosition, cameraViewMatrix, float, Fn, If, mix, normalize, positionGeometry, positionWorld, smoothstep, texture, uv, varying, vec3, vec4 } from './tsl.ts';
+import { attribute, cameraPosition, cameraViewMatrix, float, Fn, If, lightViewPosition, mix, normalize, positionGeometry, positionWorld, smoothstep, texture, uv, varying, vec3, vec4 } from './tsl.ts';
 
 const WARM = [1.0, 0.63, 0.30], COOL = [0.92, 0.96, 1.0], SIZE = 1024, REACH: Record<Lamp['kind'], number> = { street: 21, flood: 40 };
 /** All lamps beside the road as one light: a map says for every two metres how bright it is, from where, and how warm. However many lamps there are, it costs one look into the map. */
@@ -30,7 +30,10 @@ class SpillNode extends Analytic {
  */
 class Head extends THREE.SpotLight {}
 const Spot = (THREE as unknown as { SpotLightNode: new (l: THREE.Light) => { setupDirect(b: unknown): { lightColor: N; lightDirection: N } } }).SpotLightNode;
-class HeadNode extends Spot { setupDirect(b: unknown): { lightColor: N; lightDirection: N } { const d = super.setupDirect(b), up = cameraViewMatrix.mul(vec4(0, 1, 0, 0)).xyz; d.lightDirection = normalize(d.lightDirection.add(up.mul(0.22))); return d; } }
+class HeadNode extends Spot {
+  /** From the place in the world, which every material hands over anyway. three.js would send the place before the camera as well, and needles are full: a card promises 16 parcels from corner to pixel, and that was the 17th. */
+  getLightVector(): N { return lightViewPosition((this as unknown as { light: THREE.Light }).light).sub(cameraViewMatrix.mul(vec4(positionWorld, 1)).xyz); }
+  setupDirect(b: unknown): { lightColor: N; lightDirection: N } { const d = super.setupDirect(b), up = cameraViewMatrix.mul(vec4(0, 1, 0, 0)).xyz; d.lightDirection = normalize(d.lightDirection.add(up.mul(0.22))); return d; } }
 let known = false;
 
 /** The beam of a rally car's lamps as a picture: a long narrow core, a wide spread to the sides, less light the closer the road is, almost none above the trees. */

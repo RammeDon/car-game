@@ -123,6 +123,7 @@ The options have a setting for the speed effects (strong, normal, off). Their st
     npx tsx tests/visual/hitches.ts "stage=forest&car=car12"             script time of every picture along a stage, and the slowest ones
     npx tsx tests/visual/graphics.ts                                    first visit, graphics pages, adaptive graphics and benchmark (add the address and `first`, `page`, `adapt` or `bench` for one part)
     npx tsx tests/visual/prices.ts                                      what every graphics setting costs on the software card
+    npx tsx tests/visual/varyings.ts                                    does every material fit into what WebGPU promises, in all landscapes by day and night. After every change to a material (add an address and stages for a part)
     npx tsx tests/visual/passes.ts "stage=forest&car=car12" --at 1480    what every pass of a picture costs on the software card, and how many triangles and draw commands it takes
     npx tsx tests/visual/page.ts                                        what clock, dial and bars cost the page around the picture
     npx tsx tests/visual/twins.ts a b                                   how alike two folders of pictures are

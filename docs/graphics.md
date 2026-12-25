@@ -95,7 +95,8 @@ In the address: `&look=low` (or another quality) shows that quality whatever has
 | The level that had been tried was not always the one worked out on the next visit | What is kept leads back to exactly that level (B6) |
 | Stepping from Automatic to another quality and back lost what had been set by hand | Kept, and brought back |
 
-Not part of this, and there before: at night on WebGPU the browser refuses two materials, because they hand 17 parcels from corner to pixel where 16 are allowed (`stage=givre&night=1`). It should be looked at.
+Not part of this, and there before: at night on WebGPU the spruces and larches near the road had no needles. Their material handed 17 parcels from corner to pixel where a card promises 16, so the browser refused to draw it. The 17th was only there
+for the car's lamps, which now get by with what is handed over anyway. `tests/visual/varyings.ts` counts them in every landscape, by day and by night: the needles stand at exactly 16.
 
 ## 7. What could not be checked here
 
