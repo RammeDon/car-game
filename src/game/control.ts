@@ -9,6 +9,9 @@ export interface RawInput {
   analogue: boolean; steer: number; throttle: number; brake: number;
 }
 
+/** Slip a tyre needs for a share `q` of its grip, against its best angle: little for half of it. The last part goes to `most`. */
+const slipFor = (q: number, most: number): number => Math.tan(Math.asin(0.96 * q) / 1.257) / 3.0 + (most - 0.55) * q ** 6;
+
 /**
  * Turns keys or a pad into steering like a driver's hands do. The player asks for a corner
  * (how hard to turn), the hands find the wheel angle: the angle the corner needs at this speed, plus
@@ -24,14 +27,14 @@ export class Control {
   foot = 1;
   aids: Aids = { ...PRESETS.full }; private ease = 1; private aim = 0; private mu = 1; private slick = 1; private free = 0;
   /** Extra lock per m/s2, how firmly a slide within the allowed angle is held, yaw damping, and the cornering the tyres can give. */
-  tune = { lock: 0.024, hold: 0.30, damp: 0.08, grip: 10.6, /** Without a steering limit: how far past the tyre's best angle the full stick goes. */ past: 1.5, /** Slides: share of the travel direction the wheels follow, how hard they turn the car, how quickly the angle is reached. */ follow: 0.60, turn: 0.42, reach: 3.6, /** Limits: rad/s of extra turning, rad/s of change in the wanted angle. */ quick: 1.0, swing: 1.2, /** How fast a held key winds the steering on, per second. */ keys: 2.7, /** How much slower that gets from 100 to 160 km/h. */ fast: 0.55 };
+  tune = { lock: 0.024, /** The same on tarmac, at full stick, as a share of the tyre's best angle. */ crisp: 0.8, hold: 0.30, damp: 0.08, grip: 10.6, /** Without a steering limit: how far past the tyre's best angle the full stick goes. */ past: 1.5, /** Slides: share of the travel direction the wheels follow, how hard they turn the car, how quickly the angle is reached. */ follow: 0.60, turn: 0.42, reach: 3.6, /** Limits: rad/s of extra turning, rad/s of change in the wanted angle. */ quick: 1.0, swing: 1.2, /** How fast a held key winds the steering on, per second. */ keys: 2.7, /** How much slower that gets from 100 to 160 km/h. */ fast: 0.55 };
   /**
    * Wheel angle for the hands alone, no help: nothing asked, nothing turned. Half the stick gives half the cornering force at any speed, as
    * a tyre needs far less than half its angle for that; the last part goes just past the best grip. When the car slides, the side it slides
    * to opens up as far as the slide goes, so there is always enough opposite lock to catch it.
    */
   private range(car: Vehicle, u: number, v: number, kGrip: number, peak: number): number {
-    const max = car.p.maxSteer, q = Math.abs(u), slide = v > 3 ? car.driftAngle : 0, need = Math.tan(Math.asin(0.96 * q) / 1.257) / 3.0, slip = need + (this.tune.past - 0.55) * q ** 6, corner = Math.atan(car.p.wheelbase * kGrip * q) + Math.atan(peak * slip), open = Math.max(0, slide * Math.sign(u)) * 1.25;
+    const max = car.p.maxSteer, q = Math.abs(u), slide = v > 3 ? car.driftAngle : 0, slip = slipFor(q, this.tune.past), corner = Math.atan(car.p.wheelbase * kGrip * q) + Math.atan(peak * slip), open = Math.max(0, slide * Math.sign(u)) * 1.25;
     // Walking pace: simply full lock
     const slow = Math.max(0, Math.min(1, (7 - v) / 4)); return Math.sign(u) * Math.min(max, corner * (1 - slow) + q * max * slow + open * q);
   }
@@ -62,7 +65,8 @@ export class Control {
     // Caster pulls the front wheels towards the direction of travel in any car. Steering into the corner holds a slide against that pull, up to the allowed angle.
     const wary = car.p.frontShare === 0 ? A.brake * Math.min(1, Math.max(0, 0.55 - this.slick) * 6) : 0, /* on ice a driven tail cannot be fetched back from far out: catch it earlier */ allowed = -u * A.angle * (1 - 0.65 * wary), slide = car.driftAngle, into = slide * allowed > 0;
     const excess = into ? Math.sign(slide) * Math.max(0, Math.abs(slide) - Math.abs(allowed)) : slide;
-    const grip = Math.atan(L * kappa) + T.lock * kappa * v * v, base = grip * A.limit + this.range(car, u, v, kGrip, peak) * (1 - A.limit); let want: number;
+    // Extra lock makes the front tyres slip as far as they need to hold. On loose ground much of it does no harm, on tarmac rubber gives most at a few degrees and then lets go: a full stick asks for just past that, half a stick for much less
+    const paved = Math.max(0, Math.min(1, (this.mu - 1.02) / 0.15)), loose = T.lock * kappa * v * v, extra = paved ? loose + (Math.sign(u) * peak * slipFor(Math.min(1, Math.abs(kappa / kGrip)), T.crisp) - loose) * paved : loose, grip = Math.atan(L * kappa) + extra, base = grip * A.limit + this.range(car, u, v, kGrip, peak) * (1 - A.limit); let want: number;
     if (A.angle > 0.4 && A.counter > 0) {
       // Slides: up to half the request is clean cornering, beyond that it asks for a slide angle, a little less at high speed. The hands turn
       // the car into the corner until the angle is there and hold it there; letting go of the wheel asks for zero and straightens the car.
@@ -87,7 +91,7 @@ export class Control {
     // or the rear locks and comes round. Each wheel counts by the load it carries: in a corner the light inner one locks early and says
     // nothing about how hard the car can still brake.
     const axle = (a: number): number => { let q = 0, n = 1; for (let k = a; k < a + 2; k++) { const w = car.wheels[k]; q += (1 - Math.max(0, car.drive.w[k]) * car.tyre.radius / Math.max(1, Math.abs(car.speedForward))) * w.fz; n += w.fz; } return q / n; };
-    const turn = Math.min(1, Math.abs(u)), slideNow = Math.min(1, Math.max(0, Math.abs(car.driftAngle) - 0.10) / 0.25), slip = Math.max(axle(0), axle(2)), best = (0.19 - 0.05 * turn) * (1 - 0.8 * slideNow);
+    const turn = Math.min(1, Math.abs(u)), slideNow = Math.min(1, Math.max(0, Math.abs(car.driftAngle) - 0.10) / 0.25), slip = Math.max(axle(0), axle(2)), best = (0.19 - 0.06 * paved /* tarmac holds best at less */ - 0.05 * turn) * (1 - 0.8 * slideNow);
     if (v > 3) this.foot = Math.max(0.40 - 0.35 * slideNow, Math.min(1, this.foot + Math.max(-12, Math.min(5, (best - slip) * 40)) * dt * A.brake)); else this.foot = Math.min(1, this.foot + 4 * dt);
     if (this.brake < 0.05 || A.brake === 0) this.foot = 1;
     // Throttle foot: a little wheelspin is quick on gravel, a lot only digs. On ice even a careful foot is too much for driven wheels: with

@@ -14,7 +14,7 @@ export class AutoDriver {
 
   private trim = 0; constructor(private stage: Way, private car: Vehicle, public pace = 1) {
     const n = stage.n, v = this.target = new Float32Array(n);
-    const hold = car.p.grip ?? 1, /* softer, wider tyres: later on the brakes, faster round the bend */ aLat = 7.6 * pace * hold, aBrake = 6.2 * pace * hold, aAcc = 6.5, winter = stage.grip ? smoothed(stage.grip()) : null; // on the mountain: grip along the line against dry tarmac
+    const hold = car.p.grip ?? 1, /* softer, wider tyres: later on the brakes, faster round the bend */ aLat = 7.6 * pace * hold, aBrake = 6.2 * pace * hold, aAcc = 6.5, winter = stage.grip ? smoothed(stage.grip(car.p.street)) : null; // on the mountain: grip along the line against dry tarmac
     for (let i = 0; i < n; i++) {
       let k = 0; for (let j = -3; j <= 3; j++) k = Math.max(k, Math.abs(stage.kv[Math.max(0, Math.min(n - 1, i + j))]));
       // Line cutting opens the corner a little
@@ -38,14 +38,14 @@ export class AutoDriver {
     this.s = p.s; this.offRoad = Math.max(0, p.dist - st.at(st.w, p.s) / 2);
     const speed = c.speed, L = c.p.wheelbase;
     // Path direction and curvature a little ahead, to allow for steering and tyre delay
-    const sA = Math.min(st.n - 2, p.s + 1.5 + speed * 0.20), sK = Math.min(st.n - 2, p.s + 2 + speed * 0.24);
+    const soon = c.p.street ? 0.1 : 1 /* street tyres answer sooner */, sA = Math.min(st.n - 2, p.s + 1.5 + speed * 0.20 * soon), sK = Math.min(st.n - 2, p.s + 2 + speed * 0.24 * soon);
     const slope = (st.at(st.line, sA + 1) - st.at(st.line, sA - 1)) / 2;
     const path = st.at(st.hd, sA) + slope, kappa = st.at(st.kv, sK);
     const vel = speed > 2 ? Math.atan2(c.vx, c.vz) : c.yaw;
     const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
     const eHead = wrap(path - vel), eLat = st.at(st.line, p.s) - p.d;
     // Extra lock to generate slip at the front as cornering load rises
-    const ff = Math.atan(L * kappa) + 0.013 * (this.stage.grip ? Math.min(1, (c.wheels[0].ground.latPeak + c.wheels[1].ground.latPeak) / 2 / SURFACES[0].latPeak) : 1) * kappa * speed * speed; // tarmac needs less of it
+    const ff = Math.atan(L * kappa) + 0.013 * (this.stage.grip ? Math.min(1, (c.wheels[0].ground.latPeak + c.wheels[1].ground.latPeak) / 2 / SURFACES[0].latPeak) * (c.p.street ? 0.7 : 1) : 1) * kappa * speed * speed; // tarmac needs less of it
     // Between walls it learns from staying off the line: number 6 turns in more than it is asked to when it rolls into a bend
     const firm = this.stage.grip ? Math.max(0, Math.min(1, (Math.min(c.wheels[0].ground.mu, c.wheels[1].ground.mu, c.wheels[2].ground.mu, c.wheels[3].ground.mu) - 0.7) * 3)) : 0; // on ice every correction is one too many
     this.trim = Math.max(-0.14, Math.min(0.14, this.trim * (1 - dt * (0.8 + 5 * (1 - firm))) + eLat * dt * 0.08 * firm));
@@ -73,7 +73,7 @@ function aim(st: Way, c: Vehicle, s: number, lead: number): number {
   const tx = st.at(st.px, sT) + Math.cos(yaw) * off - c.px - c.vx * lead, tz = st.at(st.pz, sT) - Math.sin(yaw) * off - c.pz - c.vz * lead;
   const turning = c.speed > 4 ? (c.accelLat * Math.cos(c.driftAngle) - c.accelLong * Math.sin(c.driftAngle)) / c.speed : 0, vel = (c.speed > 2 ? Math.atan2(c.vx, c.vz) : c.yaw) + Math.max(-0.12, Math.min(0.12, turning * lead)), e = Math.atan2(tx, tz) - vel;
   // On the winter mountain a person asks for more when the tyres give less
-  let hold = 1; if (st.grip) { let m = 0, k = 0; for (const w of c.wheels) if (w.contact) { m += w.ground.mu; k++; } if (k) hold = Math.min(1.1, m / k / 0.96); }
+  let hold = 1; if (st.grip) { let m = 0, k = 0; for (const w of c.wheels) if (w.contact) { m += w.ground.mu; k++; } if (k) hold = Math.min(c.p.street ? 1.35 : 1.1, m / k / 0.96); }
   return 2 * Math.sin(Math.atan2(Math.sin(e), Math.cos(e))) / Math.hypot(tx, tz) * v * v / (9.4 * hold);
 }
 

@@ -1,4 +1,4 @@
-import type { GroundSample } from './surface.ts';
+import { type GroundSample, KIND, SURFACES } from './surface.ts';
 
 /**
  * Gravel tyre: combined slip with relaxation length, load sensitivity and
@@ -26,6 +26,16 @@ export interface TyreParams {
 /** What `n` steps of pressure do to the grip on this ground. */
 export function pressed(n: number, g: Pick<GroundSample, 'mu' | 'loose'>): number {
   const t = Math.max(0, Math.min(1, (g.mu - 0.82) / 0.2)), hard = (-0.35 - 0.65 * g.loose) * (1 - t) + (1 - 2.4 * g.loose) * t; return 1 + 0.0040 * n * hard - 0.00015 * n * n;
+}
+
+/** Where street tyres stand on tarmac, 0-1, for the shape of their grip. */
+const PAVED = SURFACES[KIND.asphalt].street;
+/**
+ * The same ground under street tyres. On tarmac they hold more, hold it at a smaller angle, and let go little by little: rubber that lies flat does not walk on its blocks as a rally tyre does.
+ * On everything loose, on snow and on ice there is only less of everything. Changes the sample, so that hands, feet, simulated drivers and sound all meet the ground as this car does.
+ */
+export function onStreet(g: GroundSample): void {
+  const t = Math.max(0, Math.min(1, (g.street - 1) / (PAVED - 1))); g.mu *= g.street; g.latPeak *= 1 - 0.14 * t; g.longPeak *= 1 - 0.06 * t; g.residual += (0.90 - g.residual) * t; g.bite += (1.04 - g.bite) * t; g.plow *= 0.8;
 }
 
 export const GRAVEL_TYRE: TyreParams = {

@@ -43,7 +43,7 @@ export class CarModel {
     this.set = s; for (const k of ['front', 'both', 'glass', 'shadow'] as const) this.meshes[k].geometry = s[k]; this.level = 0; this.values.wear(s.pack, s.shape, s.livery); this.fresh = true; this.root.visible = true; this.fit(p); this.bones.hide(BONE.body, false); this.bones.hide(BONE.head, this.inside);
   }
   /** Car origin: on the ground, midway between the axles. The physics origin is the centre of gravity. A setup may lift or lower the body. */
-  fit(p: VehicleParams): void { this.body.position.set(0, (p.ride ?? 0) - p.cgHeight, p.wheelbase * (1 - p.frontWeight) - p.wheelbase / 2); }
+  fit(p: VehicleParams): void { this.values.shod.value.x = p.street ? 1 : 0; this.body.position.set(0, (p.ride ?? 0) - p.cgHeight, p.wheelbase * (1 - p.frontWeight) - p.wheelbase / 2); }
   /** Which of the three versions is shown: 0 all of it. */ level = 0; /** How many pixels a surface may be off before a finer version is shown, and whether the cabin is shown in full from inside. */ fault = 0.6; cabin = true;
   /** The simplest version that cannot be told from the full one: what tools/car/lod.ts moved must stay below 0.6 of a pixel. `pixels`: how many a metre has at one metre from the lens. */
   detail(eye: THREE.Vector3, pixels: number): void {

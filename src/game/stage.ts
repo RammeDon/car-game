@@ -8,7 +8,7 @@ export interface Way {
   /** Per metre: place, heading, curvature (positive turns left), width, mud, driven line and banking. */
   readonly px: ArrayLike<number>; readonly py: ArrayLike<number>; readonly pz: ArrayLike<number>; readonly hd: ArrayLike<number>; readonly kv: ArrayLike<number>; readonly w: ArrayLike<number>; readonly mud: ArrayLike<number>; readonly line: ArrayLike<number>;
   at(a: ArrayLike<number>, s: number): number; project(x: number, z: number, out: RoadPoint): boolean; place(s: number, d: number): { x: number; z: number; yaw: number; y: number }; shape(x: number, z: number): number;
-  /** Grip along the driven line against dry tarmac, missing in the forests. */ grip?(): Float32Array;
+  /** Grip along the driven line against dry tarmac under rally tyres, missing in the forests. `street`: with street tyres. */ grip?(street?: boolean): Float32Array;
 }
 
 export interface RoadPoint { s: number; d: number; i: number; dist: number }
@@ -79,7 +79,7 @@ export class Stage implements Ground, Way {
       }
     }
     for (let k = 0; k < sum.length; k++) if (sum[k] > 0) this.around[k] /= sum[k];
-    if (A) this.grip = () => this.winter(); this.ice = Float64Array.from(A?.ice ?? none); this.snow = Float64Array.from(A?.snow ?? none); this.rise = [Float64Array.from(A?.rise[0] ?? none), Float64Array.from(A?.rise[1] ?? none)]; this.span = [Float64Array.from(A?.span[0] ?? none), Float64Array.from(A?.span[1] ?? none)]; this.banks = [none, none];
+    if (A) this.grip = street => this.winter(street); this.ice = Float64Array.from(A?.ice ?? none); this.snow = Float64Array.from(A?.snow ?? none); this.rise = [Float64Array.from(A?.rise[0] ?? none), Float64Array.from(A?.rise[1] ?? none)]; this.span = [Float64Array.from(A?.span[0] ?? none), Float64Array.from(A?.span[1] ?? none)]; this.banks = [none, none];
     if (A) { this.lumpAt = new Int16Array(n).fill(-1); (A.lumps ?? []).forEach(([s, , l], k) => this.lumpAt.fill(k, Math.max(0, Math.floor(s - l * 1.35)), Math.min(n, Math.ceil(s + l * 1.35) + 1))); }
     if (this.land === 'touge') for (const k of [0, 1] as const) this.gutter[k] = Float32Array.from({ length: n }, (_, i) => { let far = 9; for (const e of A!.edges) if ((e.side > 0 ? 0 : 1) === k && e.kind === 'rail') far = Math.min(far, Math.max(0, e.from - i, i - e.to)); return sstep(0, 4, far); }); // it rises to the road over a few metres before a rail, a wheel in it must not hit a step
     if (A) for (const k of [0, 1]) { const b = new Float64Array(n); for (const e of A.edges) if (e.kind === 'bank' && (e.side > 0 ? 0 : 1) === k) for (let i = Math.max(0, Math.round(e.from)); i <= Math.min(n - 1, e.to); i++) b[i] = this.touch.bank[0] + this.touch.bank[1] * vnoise(i / 17, k * 5 + 0.5, 35); this.banks[k as 0 | 1] = this.smooth(b, 3); }
@@ -89,8 +89,8 @@ export class Stage implements Ground, Way {
     if (!A) { this.lanes = findLanes(this, (x, z) => this.shape(x, z)); this.side = new LaneMap(this.lanes); }
   }
   /** Grip along the driven line against dry tarmac, for the simulated drivers: the worse of the two wheel lines. */
-  grip?(): Float32Array;
-  private winter(): Float32Array { const g = new Float32Array(this.n).fill(1), q = makeSample(), dry = SURFACES[KIND.asphalt].mu; for (let i = 2; i < this.n - 2; i++) { let m = 9; for (const o of [-0.75, 0.75]) { const c = this.place(i, this.line[i] + o); if (!this.project(c.x, c.z, this.tmp)) continue; this.feel(this.tmp, c.x, c.z, q); m = Math.min(m, q.mu); } g[i] = Math.min(1, m / dry); } return g; }
+  grip?(street?: boolean): Float32Array;
+  private winter(street = false): Float32Array { const g = new Float32Array(this.n).fill(1), q = makeSample(), dry = SURFACES[KIND.asphalt].mu; for (let i = 2; i < this.n - 2; i++) { let m = 9; for (const o of [-0.75, 0.75]) { const c = this.place(i, this.line[i] + o); if (!this.project(c.x, c.z, this.tmp)) continue; this.feel(this.tmp, c.x, c.z, q); m = Math.min(m, q.mu * (street ? q.street : 1)); } g[i] = Math.min(street ? 9 : 1, m / dry); } return g; }
   private smooth(a: ArrayLike<number>, w: number): Float64Array {
     let s = Float64Array.from(a);
     for (let p = 0; p < 3; p++) { const o = new Float64Array(s.length); for (let i = 0; i < s.length; i++) { let q = 0, c = 0; for (let k = -w; k <= w; k++) if (s[i + k] !== undefined) { q += s[i + k]; c++; } o[i] = q / c; } s = o; }
@@ -235,7 +235,7 @@ export class Stage implements Ground, Way {
     if (p.dist < w + 0.2) {
       const t = 1 - this.packed(p);
       mixSurface(out, 0, 1, t);
-      if (md > 0.02) { const m = SURFACES[2]; const u = Math.min(1, md); out.mu += (m.mu - out.mu) * u; out.plow += (m.plow - out.plow) * u; out.bite += (m.bite - out.bite) * u; out.roll += (m.roll - out.roll) * u; out.loose += (m.loose - out.loose) * u; out.latPeak += (m.latPeak - out.latPeak) * u; out.longPeak += (m.longPeak - out.longPeak) * u; if (u > 0.5) out.kind = 2; }
+      if (md > 0.02) { const m = SURFACES[2]; const u = Math.min(1, md); out.mu += (m.mu - out.mu) * u; out.plow += (m.plow - out.plow) * u; out.bite += (m.bite - out.bite) * u; out.roll += (m.roll - out.roll) * u; out.loose += (m.loose - out.loose) * u; out.street += (m.street - out.street) * u; out.latPeak += (m.latPeak - out.latPeak) * u; out.longPeak += (m.longPeak - out.longPeak) * u; if (u > 0.5) out.kind = 2; }
     } else { const g = this.side ? this.gravel(x, z) : 0; if (g > 0.3) mixSurface(out, 0, 1, 0.6); else mixSurface(out, 3, 4, sstep(w + 2.5, w + 6, p.dist)); }
   }
   /** 1 on the swept wheel lines, 0 on loose stone. */

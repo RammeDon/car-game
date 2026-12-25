@@ -4,7 +4,7 @@ import type { CarPhysics } from '../physics/vehicle.ts';
 /** Every setting in steps from -10 to 10, 0 is how the car leaves the factory. Settings that are 0 can be missing. */
 export type Tune = Record<string, number>;
 export const STEPS = 10;
-export interface Slider { key: string; name: string; /** What the two ends mean. */ low: string; high: string; /** What it does and what it costs. */ say: string; /** Only for cars that have such a part. */ has?: (c: CarPhysics) => boolean; /** The figure it stands for in this car. */ show?: (c: CarPhysics) => string }
+export interface Slider { key: string; name: string; /** What the two ends mean. */ low: string; high: string; /** What it does and what it costs. */ say: string; /** Only for cars that have such a part. */ has?: (c: CarPhysics) => boolean; /** The figure it stands for in this car. */ show?: (c: CarPhysics) => string; /** Not a scale but one of these, the factory's first. */ pick?: string[] }
 export interface Tab { id: string; name: string; list: Slider[] }
 const turbo = (c: CarPhysics) => c.engine.press !== null, awd = (c: CarPhysics) => c.vehicle.frontShare > 0 && c.vehicle.frontShare < 1, front = (c: CarPhysics) => c.vehicle.frontShare > 0, rear = (c: CarPhysics) => c.vehicle.frontShare < 1;
 const pct = (v: number): string => `${Math.round(v * 100)} %`, gearName = (i: number) => ['1st', '2nd', '3rd', '4th', '5th', '6th'][i];
@@ -13,6 +13,7 @@ export const speedIn = (c: CarPhysics, g: number): number => c.engine.limiter * 
 
 export const TABS: Tab[] = [
   { id: 'tyres', name: 'Tyres', list: [
+    { key: 'tyres', name: 'Tyres', low: 'Rally', high: 'Street', pick: ['Rally', 'Street'], say: 'Rally tyres have deep blocks that bite into gravel, snow and earth. On tarmac the blocks bend and slide. Street tyres lie flat and come with larger brakes: a quarter more grip on tarmac, and they answer at once. On anything loose they are lost.' },
     { key: 'pressF', name: 'Pressure front', low: 'Low', high: 'High', say: 'High pressure grips and answers better on tarmac and swept gravel. Low pressure holds better on loose gravel, snow and ice, but the car reacts later.', show: c => `${(1.9 + 0.05 * (c.vehicle.press?.[0] ?? 0)).toFixed(2)} bar` },
     { key: 'pressR', name: 'Pressure rear', low: 'Low', high: 'High', say: 'The same at the back. A rear axle that grips less than the front one makes the tail come round sooner.', show: c => `${(1.9 + 0.05 * (c.vehicle.press?.[1] ?? 0)).toFixed(2)} bar` },
   ] },
@@ -56,8 +57,10 @@ export const SLIDERS = TABS.flatMap(t => t.list);
 /** What can be set on this car. */
 export const tabsFor = (c: CarPhysics): Tab[] => TABS.map(t => ({ ...t, list: t.list.filter(s => !s.has || s.has(c)) })).filter(t => t.list.length);
 const lim = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
+/** How far a setting goes. */
+export const ends = (s: Slider): [number, number] => s.pick ? [0, s.pick.length - 1] : [-STEPS, STEPS];
 /** Only known settings, whole steps, within the limits, nothing that is 0. For everything that comes out of a store. */
-export function clean(t: unknown): Tune { const o: Tune = {}; if (t && typeof t === 'object') for (const s of SLIDERS) { const v = Math.round(Number((t as Tune)[s.key])); if (Number.isFinite(v) && v !== 0) o[s.key] = lim(v, -STEPS, STEPS); } return o; }
+export function clean(t: unknown): Tune { const o: Tune = {}; if (t && typeof t === 'object') for (const s of SLIDERS) { const v = Math.round(Number((t as Tune)[s.key])), k = lim(v, ...ends(s)); if (Number.isFinite(v) && k !== 0) o[s.key] = k; } return o; }
 export const same = (a: Tune, b: Tune): boolean => SLIDERS.every(s => (a[s.key] ?? 0) === (b[s.key] ?? 0));
 
 function engine(E: EngineParams, v: (k: string) => number): EngineParams {
@@ -68,14 +71,14 @@ function engine(E: EngineParams, v: (k: string) => number): EngineParams {
 }
 /** The car with everything set as asked. From the factory if nothing is. */
 export function tuned(car: CarPhysics, tune: Tune): CarPhysics {
-  if (!SLIDERS.some(s => tune[s.key])) return car; const v = (k: string): number => { const s = SLIDERS.find(q => q.key === k)!; return s.has && !s.has(car) ? 0 : lim(tune[k] ?? 0, -STEPS, STEPS); }, P = car.vehicle, D = car.drive;
+  if (!SLIDERS.some(s => tune[s.key])) return car; const v = (k: string): number => { const s = SLIDERS.find(q => q.key === k)!; return s.has && !s.has(car) ? 0 : lim(tune[k] ?? 0, ...ends(s)); }, P = car.vehicle, D = car.drive;
   const share = awd(car) ? lim(P.frontShare + 0.022 * v('split'), 0.25, 0.75) : P.frontShare, lsd = (l: typeof D.frontLsd, a: number, b = a) => ({ preload: l.preload * (1 + 0.06 * a), power: Math.min(0.95, l.power * (1 + 0.075 * a)), coast: Math.min(0.9, l.coast * (1 + 0.085 * b)) }), ride = 0.003 * v('ride');
   return {
     ...car, engine: engine(car.engine, v),
     drive: { ...D, final: D.final * (1 - 0.022 * v('final')), gears: D.gears.map((g, i) => g * (1 - 0.013 * v(`gear${i + 1}`))), frontShare: share, frontLsd: lsd(D.frontLsd, v('lockF')), rearLsd: lsd(D.rearLsd, v('lockR'), v('coastR')) },
     vehicle: {
-      ...P, frontShare: share, ride, cgHeight: P.cgHeight + ride, press: [v('pressF'), v('pressR')], tilt: [-0.004 * v('tiltF'), -0.004 * v('tiltR')], springs: [P.springs[0] * 2 ** (0.07 * v('springF')), P.springs[1] * 2 ** (0.07 * v('springR'))], dampers: [P.dampers[0] * 2 ** (0.075 * v('dampF')), P.dampers[1] * 2 ** (0.075 * v('dampR'))],
-      arbF: P.arbF * 2 ** (0.12 * v('barF')), arbR: P.arbR * 2 ** (0.12 * v('barR')), brakeTorque: P.brakeTorque * (1 + 0.03 * v('brake')), brakeBias: lim(P.brakeBias + 0.012 * v('bias'), 0.45, 0.88), handbrakeTorque: P.handbrakeTorque * (1 + 0.05 * v('hand')), maxSteer: P.maxSteer + 0.018 * v('lock'), steerRate: P.steerRate * (1 + 0.05 * v('quick')),
+      ...P, frontShare: share, ...(v('tyres') ? { street: true } : {}), ride, cgHeight: P.cgHeight + ride, press: [v('pressF'), v('pressR')], tilt: [-0.004 * v('tiltF'), -0.004 * v('tiltR')], springs: [P.springs[0] * 2 ** (0.07 * v('springF')), P.springs[1] * 2 ** (0.07 * v('springR'))], dampers: [P.dampers[0] * 2 ** (0.075 * v('dampF')), P.dampers[1] * 2 ** (0.075 * v('dampR'))],
+      arbF: P.arbF * 2 ** (0.12 * v('barF')), arbR: P.arbR * 2 ** (0.12 * v('barR')), brakeTorque: P.brakeTorque * (1 + 0.03 * v('brake')) * (v('tyres') ? 1.16 : 1) /* the larger brakes that go with them, or the grip could not be used */, brakeBias: lim(P.brakeBias + 0.012 * v('bias'), 0.45, 0.88), handbrakeTorque: P.handbrakeTorque * (1 + 0.05 * v('hand')), maxSteer: P.maxSteer + 0.018 * v('lock'), steerRate: P.steerRate * (1 + 0.05 * v('quick')),
       centreLock: { ...P.centreLock, power: lim(P.centreLock.power * (1 + 0.1 * v('centre')), 0, 1), coast: lim(P.centreLock.coast * (1 + 0.1 * v('centre')), 0, 1) },
     },
   };
@@ -84,7 +87,7 @@ export function tuned(car: CarPhysics, tune: Tune): CarPhysics {
 /** Setups that come with every car: a sound start for each kind of road. */
 export const READY: { id: string; name: string; about: string; tune: Tune }[] = [
   { id: 'factory', name: 'Factory', about: 'As it was built. Good everywhere, best nowhere.', tune: {} },
-  { id: 'tarmac', name: 'Tarmac', about: 'Low, stiff, high pressure. For dry mountain roads.', tune: { pressF: 7, pressR: 6, ride: -7, springF: 5, springR: 5, dampF: 4, dampR: 4, barF: 3, barR: 4, tiltF: 5, tiltR: 3, brake: 6, final: 2, centre: -4, lockR: -1, quick: 2 } },
+  { id: 'tarmac', name: 'Tarmac', about: 'Street tyres, low, stiff, high pressure. For dry mountain roads.', tune: { pressF: 7, pressR: 6, ride: -7, springF: 5, springR: 5, dampF: 4, dampR: 4, barF: 3, barR: 4, tiltF: 5, tiltR: 3, brake: 2, final: -2, centre: -4, lockR: -1, quick: 2, tyres: 1 } },
   { id: 'gravel', name: 'Gravel', about: 'Higher and softer, soaks up ruts and jumps.', tune: { pressF: -4, pressR: -4, ride: 5, springF: -3, springR: -3, dampF: -1, dampR: -2, barF: -2, barR: -1, centre: 3, lockR: 3, final: -2 } },
   { id: 'ice', name: 'Ice', about: 'Soft and gentle, nothing that surprises.', tune: { pressF: -7, pressR: -8, springF: -4, springR: -5, dampF: -3, dampR: -4, barF: -2, barR: -5, pedal: -7, braking: -6, brake: -4, bias: -1, boost: -5, band: -4, centre: 5, lockF: 2, lockR: -2, tiltF: -3, tiltR: -3 } },
   { id: 'drift', name: 'Drift', about: 'The tail leads. Slower, and much more fun.', tune: { pressF: 2, pressR: 7, springR: 5, barF: -4, barR: 6, dampR: 3, lockR: 8, coastR: -5, split: -8, bias: -5, hand: 7, lock: 9, quick: 6, pedal: 4, final: -5, boost: 4, tiltR: -5 } },

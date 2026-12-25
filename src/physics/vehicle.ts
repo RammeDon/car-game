@@ -4,7 +4,7 @@ import { Drivetrain, type DrivetrainParams, FRONT_DRIVE, RALLY_DRIVETRAIN, REAR_
 import { BOXER, Engine, type EngineParams, HOWLER, revsFor, SCREAMER } from './engine.ts';
 import { type CornerParams, strutForce } from './suspension.ts';
 import { type Ground, type GroundSample, KIND, makeSample, SURFACES } from './surface.ts';
-import { GRAVEL_TYRE, type TyreForce, type TyreParams, type TyreState, tyreForce } from './tyre.ts';
+import { GRAVEL_TYRE, onStreet, type TyreForce, type TyreParams, type TyreState, tyreForce } from './tyre.ts';
 
 /**
  * Axes: +Z forward, +Y up, +X to the car's left. Wheels: 0 FL, 1 FR, 2 RL, 3 RR.
@@ -38,7 +38,7 @@ export interface VehicleParams {
   frontShare: number;
   dragArea: number; liftF: number; liftR: number;
   centreLock: { power: number; coast: number; brake: number };
-  /** Set in the workshop, all missing in a car from the factory: ride height (m more or less), steps of tyre pressure and radians of wheel tilt, front and rear. */ ride?: number; press?: [number, number]; tilt?: [number, number];
+  /** Set in the workshop, all missing in a car from the factory: ride height (m more or less), steps of tyre pressure and radians of wheel tilt, front and rear. */ ride?: number; press?: [number, number]; tilt?: [number, number]; /** Street tyres instead of rally tyres. */ street?: boolean;
 }
 
 export const RALLY_CAR: VehicleParams = {
@@ -150,6 +150,7 @@ export class Vehicle {
   constructor(public body: RAPIER.RigidBody | null, public ground: Ground, readonly spec: CarPhysics = CAR17) {
     const p = this.p = { ...spec.vehicle, centreLock: { ...spec.vehicle.centreLock } }; this.engine = new Engine(spec.engine); this.drive = new Drivetrain({ ...spec.drive, frontShare: p.frontShare }); this.hull = spec.body.touch; this.tyre = { ...GRAVEL_TYRE, radius: p.tyreRadius, ...(p.grip ? { grip: p.grip } : {}) }; this.rearTyre = { ...this.tyre, grip: p.rearGrip * (p.grip ?? 1) }; const ride = p.ride ?? 0;
     if (p.press || p.tilt) for (const [t, i] of [[this.tyre, 0], [this.rearTyre, 1]] as const) { const n = p.press?.[i] ?? 0, k = p.tilt?.[i] ?? 0; t.press = n; t.kz *= 1 + 0.018 * n; t.relaxLat *= 1 - 0.022 * n; t.relaxLong *= 1 - 0.015 * n; t.lat = 1 - 0.9 * k; t.long = 1 + 1.15 * k; } // a tilt below zero leans the wheel in
+    if (p.street) for (const t of [this.tyre, this.rearTyre]) { t.relaxLat *= 0.72; t.relaxLong *= 0.85; t.kz *= 1.06; t.fz0 = p.mass * G / 4; t.loadSens = 0.13; } // low, stiff flanks answer at once; soft rubber gains less from load, measured against the own weight, so that a light or a tall car slides before it tips
     const a = p.wheelbase * (1 - p.frontWeight), b = p.wheelbase * p.frontWeight;
     const unsprung = p.unsprung;
     const corner = (front: boolean, left: boolean): CornerParams => {
@@ -368,7 +369,7 @@ export class Vehicle {
       let fz = 0, nx = 0, ny = 1, nz = 0;
       const g = w.ground;
       // Slope and surface change little within a few centimetres; only the height is needed every substep
-      if (fresh) this.ground.sample(hx + dx * off * 0.7, hz + dz * off * 0.7, g, true);
+      if (fresh) { this.ground.sample(hx + dx * off * 0.7, hz + dz * off * 0.7, g, true); if (p.street) onStreet(g); }
       nx = g.nx; ny = g.ny; nz = g.nz;
       if (off !== 0) { // tilt the contact normal towards the hub for steps
         const tlt = -off / R * 0.35; nx += dx * tlt; nz += dz * tlt;

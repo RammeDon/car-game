@@ -5,8 +5,9 @@ import type { CarPhysics } from '../../physics/vehicle.ts';
 import { curves } from './art.ts';
 
 /** One line of the workshop: the scale has its zero in the middle, that is the factory. */
-export const tuneRow = (s: Slider): string => `<div class="row tuner" data-k="tune ${s.key}" tabindex="-1"><b>${s.name}<small class="fig"></small></b><span><i></i><u class="mid"><s><em></em><q></q></s><small class="ends"><span>${s.low}</span><span>${s.high}</span></small></u><i></i></span></div>`;
+export const tuneRow = (s: Slider): string => s.pick ? `<div class="row tuner" data-k="tune ${s.key}" tabindex="-1"><b>${s.name}</b><span><i></i><u></u><i></i></span></div>` : `<div class="row tuner" data-k="tune ${s.key}" tabindex="-1"><b>${s.name}<small class="fig"></small></b><span><i></i><u class="mid"><s><em></em><q></q></s><small class="ends"><span>${s.low}</span><span>${s.high}</span></small></u><i></i></span></div>`;
 export function setTuneRow(e: HTMLElement, s: Slider, v: number, car: CarPhysics): void {
+  if (s.pick) { e.querySelector('u')!.textContent = s.pick[v]; e.classList.toggle('moved', v !== 0); return; }
   const k = v / STEPS * 50, em = e.querySelector<HTMLElement>('em')!, q = e.querySelector<HTMLElement>('q')!; em.style.left = `${Math.min(50, 50 + k)}%`; em.style.width = `${Math.abs(k)}%`; q.style.left = `${50 + k}%`; e.querySelector('.fig')!.textContent = s.show?.(car) ?? (v > 0 ? `+${v}` : v < 0 ? `−${-v}` : 'Factory'); e.classList.toggle('moved', v !== 0);
 }
 export const tabOf = (car: CarPhysics, id: string) => { const l = tabsFor(car); return l.find(t => t.id === id) ?? l[0]; };
@@ -30,10 +31,12 @@ export function bench(now: Measured | null, base: Measured | null, busy: boolean
   return `<table class="bench${busy ? ' busy' : ''}">${LINES.filter(l => now[l.key]).map(l => { const a = now[l.key], b = base[l.key], d = a - b, small = Math.abs(d) < l.least; if (l.ends) { const x = (v: number) => (50 + Math.max(-1, Math.min(1, v)) * 48).toFixed(1); return `<tr><td>${l.name}</td><td colspan="2"><div class="lean"><s><q class="was" style="left:${x(b)}%"></q><q style="left:${x(a)}%"></q></s><small><span>${l.ends[0]}</span><span>${l.ends[1]}</span></small></div></td></tr>`; } return `<tr><td>${l.name}</td><td>${a.toFixed(l.digits)}<small> ${l.unit}</small></td><td class="${small ? 'soft' : (d < 0) === !!l.less ? 'gain' : 'loss'}">${small ? 'same' : `${d < 0 ? '−' : '+'}${Math.abs(d).toFixed(l.digits)}`}</td></tr>`; }).join('')}</table>`;
 }
 
+/** How far a setting is from the factory's, 0-1. */
+const far = (s: Slider, t: Tune): number => s.pick ? 1 : Math.abs(t[s.key]) / STEPS;
 /** What is different from the factory, in words, for the list of setups. */
-export const changes = (t: Tune, car: CarPhysics): string => { const l = SLIDERS.filter(s => t[s.key] && (!s.has || s.has(car))).sort((a, b) => Math.abs(t[b.key]) - Math.abs(t[a.key])); return l.length ? l.slice(0, 7).map(s => `<li><span>${s.name}</span><b>${t[s.key] > 0 ? s.high : s.low}</b><em style="width:${Math.abs(t[s.key]) / STEPS * 100}%"></em></li>`).join('') + (l.length > 7 ? `<li class="soft">and ${l.length - 7} more</li>` : '') : '<li class="soft">Everything as it left the factory.</li>'; };
+export const changes = (t: Tune, car: CarPhysics): string => { const l = SLIDERS.filter(s => t[s.key] && (!s.has || s.has(car))).sort((a, b) => far(b, t) - far(a, t)); return l.length ? l.slice(0, 7).map(s => `<li><span>${s.name}</span><b>${t[s.key] > 0 ? s.high : s.low}</b><em style="width:${far(s, t) * 100}%"></em></li>`).join('') + (l.length > 7 ? `<li class="soft">and ${l.length - 7} more</li>` : '') : '<li class="soft">Everything as it left the factory.</li>'; };
 export const aboutSetup = (S: Setups, car: string, id: string, base: CarPhysics): string => { const r = READY.find(q => q.id === id), o = S.own(car).find(q => q.id === id), t = r?.tune ?? o?.tune ?? {}; return `<h2>${r?.name ?? o?.name ?? ''}</h2><p class="soft">${r?.about ?? (o?.changed ? `Saved on ${new Date(o.changed).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })}.` : '')}</p><ul class="diff">${changes(t, base)}</ul>`; };
-export const setupName = (n: Chosen): string => n.open && n.id === 'factory' ? 'Not saved yet' : n.name;
+export const setupName = (n: Chosen): string => n.open && n.id === 'factory' && n.name.endsWith('changed') ? 'Not saved yet' : n.name;
 
 /** Letters for a name, so that a controller can write as well. */
 export const LETTERS = ['1234567890', 'QWERTYUIOP', 'ASDFGHJKLÅ', 'ZXCVBNMÄÖ-'];
