@@ -27,7 +27,7 @@ export class Control {
   foot = 1;
   aids: Aids = { ...PRESETS.full }; private ease = 1; private aim = 0; private mu = 1; private slick = 1; private free = 0;
   /** Extra lock per m/s2, how firmly a slide within the allowed angle is held, yaw damping, and the cornering the tyres can give. */
-  tune = { lock: 0.024, /** The same on tarmac, at full stick, as a share of the tyre's best angle. */ crisp: 0.8, hold: 0.30, damp: 0.08, grip: 10.6, /** Without a steering limit: how far past the tyre's best angle the full stick goes. */ past: 1.5, /** Slides: share of the travel direction the wheels follow, how hard they turn the car, how quickly the angle is reached. */ follow: 0.60, turn: 0.42, reach: 3.6, /** Limits: rad/s of extra turning, rad/s of change in the wanted angle. */ quick: 1.0, swing: 1.2, /** How fast a held key winds the steering on, per second. */ keys: 2.7, /** How much slower that gets from 100 to 160 km/h. */ fast: 0.55 };
+  tune = { lock: 0.024, /** The same on tarmac, at full stick, as a share of the tyre's best angle. */ crisp: 0.8, hold: 0.30, damp: 0.08, grip: 10.6, /** Without a steering limit: how far past the tyre's best angle the full stick goes. */ past: 1.5, /** Slides: share of the travel direction the wheels follow, how hard they turn the car, how quickly the angle is reached. */ follow: 0.60, turn: 0.42, reach: 3.6, /** Limits: rad/s of extra turning, rad/s of change in the wanted angle. */ quick: 1.0, swing: 1.2, /** How fast a held key winds the steering on, per second. */ keys: 2.7, /** How much slower that gets from 100 to 160 km/h. */ fast: 0.55, /** Keys in a hairpin on tarmac: how fast the steering winds on, off and back alike, and how much of the throttle the foot keeps out of the bend. */ even: 3.5, foot: 0.8 };
   /**
    * Wheel angle for the hands alone, no help: nothing asked, nothing turned. Half the stick gives half the cornering force at any speed, as
    * a tyre needs far less than half its angle for that; the last part goes just past the best grip. When the car slides, the side it slides
@@ -42,6 +42,8 @@ export class Control {
   handsFor(car: Vehicle, angle: number): number {
     let mu = 0, peak = 0, n = 0; for (const w of car.wheels) if (w.contact) { mu += w.ground.mu / 0.96; peak += w.ground.latPeak; n++; } const v = Math.max(0.1, car.speed), k = this.tune.grip * (n ? mu / n : 1) / (v * v), sg = Math.sign(angle) || 1; let lo = 0, hi = 1; for (let i = 0; i < 12; i++) { const m = (lo + hi) / 2; if (Math.abs(this.range(car, sg * m, v, k, n ? peak / n : 0.15)) < Math.abs(angle)) lo = m; else hi = m; } return sg * hi ** (1 / this.expo);
   }
+  /** 1 on tarmac, 0 on loose ground. */
+  private get paved(): number { return Math.max(0, Math.min(1, (this.mu - 1.02) / 0.15)); }
   /** Curve of the stick around the middle. Without a steering limit the force is already even, so it needs less of it. */
   private get expo(): number { return 1.12 + 0.23 * this.aids.limit; }
   update(car: Vehicle, raw: RawInput, dt: number): void {
@@ -52,8 +54,8 @@ export class Control {
       this.intent += Math.max(-st, Math.min(st, u - this.intent));
     } else {
       // A tap is a small correction, holding builds to full. Reversing is quicker than winding on.
-      const reversing = key !== 0 && Math.sign(key) !== Math.sign(this.intent);
-      const st = (key === 0 ? 4.2 : reversing ? 6.5 : T0.keys) * dt * (key === 0 ? 1 : 1 - T0.fast * Math.max(0, Math.min(1, (v - 27) / 17))) * (1 - 0.35 * (1 - this.aids.limit) * Math.min(1, v / 35)); // a key is all or nothing: gentler the faster the car goes, and with unlimited lock
+      const reversing = key !== 0 && Math.sign(key) !== Math.sign(this.intent), rate = key === 0 ? 4.2 : reversing ? 6.5 : T0.keys, tight = this.paved * Math.max(0, Math.min(1, (26 - v) / 8)); // tarmac follows at once: in a hairpin a key let go would straighten the car before anyone can press it again
+      const st = (rate + (T0.even - rate) * tight) * dt * (key === 0 ? 1 : 1 - T0.fast * Math.max(0, Math.min(1, (v - 27) / 17))) * (1 - 0.35 * (1 - this.aids.limit) * Math.min(1, v / 35)); // a key is all or nothing: gentler the faster the car goes, and with unlimited lock
       this.intent += Math.max(-st, Math.min(st, key - this.intent));
     }
     const u = this.intent, A = this.aids, T = this.tune;
@@ -66,7 +68,7 @@ export class Control {
     const wary = car.p.frontShare === 0 ? A.brake * Math.min(1, Math.max(0, 0.55 - this.slick) * 6) : 0, /* on ice a driven tail cannot be fetched back from far out: catch it earlier */ allowed = -u * A.angle * (1 - 0.65 * wary), slide = car.driftAngle, into = slide * allowed > 0;
     const excess = into ? Math.sign(slide) * Math.max(0, Math.abs(slide) - Math.abs(allowed)) : slide;
     // Extra lock makes the front tyres slip as far as they need to hold. On loose ground much of it does no harm, on tarmac rubber gives most at a few degrees and then lets go: a full stick asks for just past that, half a stick for much less
-    const paved = Math.max(0, Math.min(1, (this.mu - 1.02) / 0.15)), loose = T.lock * kappa * v * v, extra = paved ? loose + (Math.sign(u) * peak * slipFor(Math.min(1, Math.abs(kappa / kGrip)), T.crisp) - loose) * paved : loose, grip = Math.atan(L * kappa) + extra, base = grip * A.limit + this.range(car, u, v, kGrip, peak) * (1 - A.limit); let want: number;
+    const paved = this.paved, loose = T.lock * kappa * v * v, extra = paved ? loose + (Math.sign(u) * peak * slipFor(Math.min(1, Math.abs(kappa / kGrip)), T.crisp) - loose) * paved : loose, grip = Math.atan(L * kappa) + extra, base = grip * A.limit + this.range(car, u, v, kGrip, peak) * (1 - A.limit); let want: number;
     if (A.angle > 0.4 && A.counter > 0) {
       // Slides: up to half the request is clean cornering, beyond that it asks for a slide angle, a little less at high speed. The hands turn
       // the car into the corner until the angle is there and hold it there; letting go of the wheel asks for zero and straightens the car.
@@ -87,7 +89,9 @@ export class Control {
     const step = 5.2 * dt; this.steer += Math.max(-step, Math.min(step, want - this.steer));
     const tgtT = raw.analogue ? raw.throttle : raw.up, tgtB = raw.analogue ? raw.brake : raw.down;
     const ramp = (cur: number, t: number, up: number, dn: number) => cur + Math.max(-dn * dt, Math.min(up * dt, t - cur));
-    this.throttle = raw.analogue ? tgtT : ramp(this.throttle, tgtT, 6, 12);
+    // Full throttle in a hairpin on tarmac is 15 km/h more in half a second, too much for a key that knows only all or nothing: the foot gives as much as the bend leaves over. Whoever wants to slide or no help keeps all of it
+    const bend = raw.analogue || A.angle > 0.4 ? 0 : A.limit * paved * Math.min(1, Math.abs(kappa) * v * v / 8) * Math.max(0, Math.min(1, (22 - v) / 8));
+    this.throttle = raw.analogue ? tgtT : ramp(this.throttle, tgtT * (1 - T.foot * bend), 6, 12);
     this.brake = raw.analogue ? tgtB : ramp(this.brake, tgtB, 4.5, 12);
     // Brake foot: hold both axles near their best grip, lighter while cornering so the car still steers, and lighter again once it slides,
     // or the rear locks and comes round. Each wheel counts by the load it carries: in a corner the light inner one locks early and says
@@ -107,7 +111,7 @@ export class Control {
     // Reverse: brake pedal at standstill selects reverse, as players expect with an automatic gearbox
     if (car.autoShift) {
       const f = car.speedForward;
-      if (car.gear > 0 && f < 0.6 && this.brake > 0.5 && this.throttle < 0.1) { while (car.targetGear > -1 && car.shiftTimer <= 0) car.shift(-1); }
+      if (car.gear > 0 && f < 0.6 && this.brake > 0.5 && this.throttle < 0.1) car.shift(-1); // one step at a time: with wheels that spin the gearbox refuses, and is asked again when they have slowed down
       else if (car.gear === -1 && this.throttle > 0.3 && f > -1.5) { car.shift(1); }
       else if (car.gear === 0) car.shift(this.brake > 0.5 ? -1 : 1);
       if (car.gear === -1) { i.throttle = this.brake; i.brake = this.throttle; return; }

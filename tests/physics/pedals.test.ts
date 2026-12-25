@@ -31,4 +31,9 @@ describe('pedals', () => {
   it('P5 the automatic gearbox holds a steady speed with a light foot, without hunting between gears', async () => {
     const s = await Sim.create(new TestGround(0, 0)); keep.push(s); const c = s.car, k = new Control(); k.aids = { ...PRESETS.off }; c.reset(0, 0, 0, 16, 2); for (let i = 0; i < 6 / DT; i++) { k.update(c, raw(0.3, 0), DT); s.step(); } const n = c.shiftCount; for (let i = 0; i < 6 / DT; i++) { k.update(c, raw(0.3, 0), DT); s.step(); } expect(c.shiftCount - n).toBeLessThan(3); expect(c.speed).toBeGreaterThan(16);
   });
+  it('P6 braking against a rail with the wheels still spinning does not stop the game, and finds reverse once they have slowed down', async () => {
+    const s = await Sim.create(new TestGround(0, 0)); keep.push(s); const c = s.car, k = new Control(); c.reset(0, 0, 0, 0, 2); for (let i = 0; i < 4; i++) c.drive.w[i] = 75; /* first gear would tear the engine apart */
+    let asked = 0; const shift = c.shift.bind(c); c.shift = d => { if (++asked > 1000) throw new Error('asks for a lower gear for ever'); shift(d); };
+    for (let i = 0; i < 2 / DT; i++) { asked = 0; k.update(c, raw(0, 1), DT); s.step(); } expect(c.gear).toBe(-1);
+  });
 });
