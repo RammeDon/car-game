@@ -1,3 +1,4 @@
+import { nth } from './career/field.ts';
 import { CARS, type CarInfo } from './cars.ts';
 import { Dial, FACES } from './dial.ts';
 import type { Note } from './layout.ts';
@@ -15,7 +16,7 @@ const CSS = `
 .gap{position:absolute;left:15.2rem;top:1.75rem;font-size:2.4rem;font-weight:600}.fps{position:absolute;right:2.2rem;top:1.6rem;font:500 .875rem ui-monospace,monospace;text-align:right;white-space:pre;opacity:.85}.assist{position:absolute;left:2.2rem;bottom:2.5rem;font-size:1.25rem;font-stretch:72%;opacity:.75;line-height:1.45}
 .prog b{position:absolute;top:-4px;width:1px;height:.6rem;background:rgba(236,239,241,.7)}
 .secs{position:absolute;left:2.2rem;top:10.1rem;display:grid;grid-template-columns:auto auto auto;gap:3px .9rem;font-size:1.35rem;line-height:1.2}.secs div{display:contents}.secs span{opacity:.7}.secs .done span,.secs .now span{opacity:1}.secs .now span:first-child{color:var(--neon);filter:brightness(1.35);opacity:1}
-.cross{position:absolute;top:17%;left:0;right:0;text-align:center;font-size:1.8rem;font-weight:550}.cross b{display:block;font-size:4.2rem;font-weight:600;font-stretch:50%;line-height:1}.gain,.secs .gain{color:#6fe39a}.loss,.secs .loss{color:#ff7d66}`;
+.cross{position:absolute;top:17%;left:0;right:0;text-align:center;font-size:1.8rem;font-weight:550}.cross b{display:block;font-size:4.2rem;font-weight:600;font-stretch:50%;line-height:1}.place{position:absolute;left:2.2rem;top:16.6rem;font-size:2.9rem;font-weight:600;font-stretch:50%;line-height:1}.place small{font-size:1.35rem;font-weight:500;font-stretch:68%;opacity:.85;margin-left:.5rem}.place:empty{display:none}.gain,.secs .gain{color:#6fe39a}.loss,.secs .loss{color:#ff7d66}`;
 
 const arrow = (n: Note): string => {
   if (n.extra === 'ice') return `<svg viewBox="0 0 64 64" fill="none" stroke="#a9e4ff" stroke-width="5" stroke-linecap="round">${[0, 60, 120].map(a => `<path transform="rotate(${a} 32 34)" d="M32 10V58M25 16l7 7 7-7M25 52l7-7 7 7"/>`).join('')}</svg>`;
@@ -30,7 +31,7 @@ export class Hud {
   private q = <T extends HTMLElement>(s: string) => document.querySelector<T>(s)!; private noteKey = ''; private secKey = '';
   constructor() {
     const st = document.createElement('style'); st.textContent = CSS; document.head.append(st);
-    document.body.insertAdjacentHTML('beforeend', `<div class="fade"></div><div class="hud" hidden><div class="time"><b>0:00.00</b><small></small><small class="pen"></small></div><div class="gap"></div><div class="secs"></div><div class="notes"></div><div class="dialbox"></div><div class="prog"><i></i>${[1, 2, 3].map(k => `<b style="left:${k * 25}%"></b>`).join('')}</div><div class="msg"></div><div class="cross"></div><div class="warn"></div><div class="fps"></div><div class="assist"></div></div>`); this.car(CARS[0]);
+    document.body.insertAdjacentHTML('beforeend', `<div class="fade"></div><div class="hud" hidden><div class="time"><b>0:00.00</b><small></small><small class="pen"></small></div><div class="gap"></div><div class="secs"></div><div class="place"></div><div class="notes"></div><div class="dialbox"></div><div class="prog"><i></i>${[1, 2, 3].map(k => `<b style="left:${k * 25}%"></b>`).join('')}</div><div class="msg"></div><div class="cross"></div><div class="warn"></div><div class="fps"></div><div class="assist"></div></div>`); this.car(CARS[0]);
   }
   dial!: Dial; private shown = ''; /** Seconds until the words are looked at again: thirty times a second is faster than anybody reads. */ private wait = 0; private far = -1; private said: Record<string, string> = {}; private spans: Element[] = []; private spots: Record<string, Element> = {};
   /** Write something only if it is new. */
@@ -48,6 +49,10 @@ export class Hud {
   crossing(c: Crossing): void {
     const e = this.q('.cross'), k = ++this.crossId, cls = (v: number | null) => v === null ? '' : v < 0 ? 'gain' : 'loss'; e.innerHTML = `Sector ${c.index + 1}<b class="${cls(c.gain)}">${c.gain === null ? clock(c.time) : signed(c.gain)}</b>${c.lead !== null && c.index > 0 ? `<span class="${cls(c.lead)}">${signed(c.lead)} overall</span>` : c.gain !== null ? clock(c.time) : ''}`; setTimeout(() => { if (k === this.crossId) e.textContent = ''; }, 3200);
   }
+  /** The place in the field at the last split, null for none. It stays until the next one. */
+  place(n: number | null, of = 0): void { const e = this.q('.place'); e.textContent = n ? nth(n) : ''; if (n) { const s = document.createElement('small'); s.textContent = `of ${of}`; e.append(s); } }
+  /** A sector has just been completed in a race against others: the place, and how far it is to the quickest there. */
+  standing(c: Crossing, place: number, gap: number, first: string): void { const e = this.q('.cross'), k = ++this.crossId; e.innerHTML = `Sector ${c.index + 1}<b>${nth(place)}</b><span class="${gap <= 0 ? 'gain' : 'loss'}">${signed(gap)}</span> ${gap <= 0 ? 'on' : 'to'} `; e.append(first); setTimeout(() => { if (k === this.crossId) e.textContent = ''; }, 3200); }
   message(t: string, sub = ''): void { this.until++; const m = this.q('.msg'); m.textContent = t; if (sub) { const s = document.createElement('small'); s.textContent = sub; m.append(s); } }
   private until = 0;
   /** A message that goes away by itself, unless another one has replaced it. */

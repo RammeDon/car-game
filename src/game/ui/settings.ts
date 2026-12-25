@@ -1,5 +1,6 @@
 import { CARS } from '../cars.ts';
 import { PRESET_SETTINGS } from '../aids.ts';
+import { LEVELS as GRADES } from '../career/field.ts';
 import { HIGH, LEVELS, lookKeys, LOOKS, type Preset, PRESETS } from '../graphics.ts';
 
 /** One line on the options screen. A `bar` runs from `least` or 0 to `most` or 1. */
@@ -16,7 +17,7 @@ export const GROUPS: { name: string; list: Setting[] }[] = [
   { name: 'Sound', list: [{ key: 'volume', name: 'Car and world', start: '0.8', bar: true }, { key: 'music', name: 'Music volume', start: '0.8', bar: true }, { key: 'style', name: 'Soundtrack', start: 'mix', options: [['techno', 'Techno'], ['hiphop', 'Hip-hop'], ['mix', 'Mix']] }, { key: 'musicDrive', name: 'Music while driving', start: '1.25', bar: true, most: 2 }] },
 ];
 /** Chosen on the way to a stage, kept like everything else. */
-const HIDDEN: Setting[] = [{ key: 'dir', name: 'Direction', start: 'forward', options: [['forward', 'Forward'], ['back', 'Backward']] }, { key: 'car', name: 'Car', start: 'car17', options: CARS.map(c => [c.id, c.name] as [string, string]) }, { key: 'night', name: 'Time of day', start: '0', options: [['0', 'Day'], ['1', 'Night']] }];
+const HIDDEN: Setting[] = [{ key: 'dir', name: 'Direction', start: 'forward', options: [['forward', 'Forward'], ['back', 'Backward']] }, { key: 'car', name: 'Car', start: 'car17', options: CARS.map(c => [c.id, c.name] as [string, string]) }, { key: 'night', name: 'Time of day', start: '0', options: [['0', 'Day'], ['1', 'Night']] }, { key: 'rivals', name: 'Rivals', start: 'off', options: [['off', 'Nobody'], ...GRADES.map(l => [l.id, l.name] as [string, string])] }, { key: 'driver', name: 'Your name', start: 'You' }];
 export const ALL: Setting[] = [...new Set([...GROUPS.flatMap(g => g.list), ...LOOKS.values(), ...HIDDEN])];
 export const HELP_TEXT: Record<string, string> = {
   full: 'Tidy and safe. The car catches every slide by itself.', slides: 'Half steering is clean cornering, full steering throws the car into a slide and holds it there. Let go to straighten up.',
