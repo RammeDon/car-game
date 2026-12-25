@@ -3,17 +3,24 @@
  *  - hand: the same camera, trees 40 to 50 m away once as models and once as pictures. What a tree changes when it turns from one into the other
  *  - map: the same camera just before and just after the sharp shadow map is drawn at its next place, which happens every nine metres. Trees, and the ground in fields of 16 x 16 pixels
  *  - drive: pictures at 100 km/h and 60 a second, smoothed over time as in the game, the same points of a tree from each picture to the next, added up over a tenth of a second, against what it does in the tenths before and after
- * Figures are steps of lightness and colour (CIE Lab): 1 can just be seen, 3 is plain. tsx tests/visual/flicker.ts [address] [--gpu] [--night] [--out dir] [--drive pictures] [--only] [stage ...]. --only: nothing but the drive
+ * Figures are steps of lightness and colour (CIE Lab): 1 can just be seen, 3 is plain. tsx tests/visual/flicker.ts [address] [--gpu] [--night] [--out dir] [--drive pictures] [--only] [--still] [stage ...]. --only: nothing but the drive
+ * --still: on the drive every tree keeps the shape, the picture and the side it has at the start, and only the large shadow map counts, which never moves. What is left then is what cannot be cured
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 const { chromium } = createRequire(import.meta.url)('playwright'), args = process.argv.slice(2), flag = (k: string): boolean => { const i = args.indexOf(k); if (i >= 0) args.splice(i, 1); return i >= 0; }, opt = (k: string, d: string): string => { const i = args.indexOf(k); return i < 0 ? d : args.splice(i, 2)[1]; };
-const gpu = flag('--gpu'), night = flag('--night'), only = flag('--only'), out = opt('--out', ''), drive = Number(opt('--drive', '50')), url = args[0]?.startsWith('http') ? args.shift()! : 'http://localhost:4173/', stages = args.length ? args : ['kazemori', 'givre', 'neiges'], W = 480, H = 270; if (out) mkdirSync(out, { recursive: true });
-/** What may be left: hand-over, step of the map on trees and on the ground, and one picture to the next. */
-const MOST = { hand: 9, map: 0.3, ground: 1.6, drive: 2 };
+const gpu = flag('--gpu'), night = flag('--night'), only = flag('--only'), still = flag('--still'), out = opt('--out', ''), drive = Number(opt('--drive', '50')), url = args[0]?.startsWith('http') ? args.shift()! : 'http://localhost:4173/', stages = args.length ? args : ['kazemori', 'givre', 'neiges'], W = 480, H = 270; if (out) mkdirSync(out, { recursive: true });
+/** What may be left: hand-over, step of the map on trees and on the ground. */
+const MOST = { hand: 9, map: 0.3, ground: 1.6 };
+/**
+ * The figure of the drive never comes to nothing: trees pass behind each other and behind rails and posts, and needles are finer than a pixel. So much of it is there when no tree changes its shape and the sharp map is off, the lower one of two
+ * measurements: --still, and nothing but models all the way. Three tenths more are let through for what
+ * a model that slowly turns into its picture, and a picture that turns its next side, still add. Before the trees were made to keep still they stood 40, 58 and 125 % above it, see docs/performance.md
+ */
+const FLOOR: Record<string, number> = { kazemori: 0.83, givre: 1.58, neiges: 0.95 };
 const b = await chromium.launch({ args: gpu ? ['--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader', '--enable-features=Vulkan', '--ignore-gpu-blocklist'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }); let bad = 0;
 /* eslint-disable @typescript-eslint/no-explicit-any */
-async function inPage([W, H, drive, only]: [number, number, number, boolean]): Promise<{ hand: number; map: number; ground: number; drive: number; worst: number; sheets: string[] }> {
+async function inPage([W, H, drive, only, still]: [number, number, number, boolean, boolean]): Promise<{ hand: number; map: number; ground: number; drive: number; worst: number; sheets: string[] }> {
   const g = (window as any).game, v = g.view, V = v.vegetation, { U, THREE: T } = g.debug, S = T.TSL, st = g.stage, t = v.world.scatter.trees as Float32Array, gl = v.backend !== 'WebGPU', c = g.sim.car, C = v.camera, sheets: string[] = []; type Shot = { c: Uint8Array; d: Float32Array; id: Int32Array; P: Float32Array; vp: number[]; eye: number[] }; type Lab = [number, number, number];
   g.loop = () => undefined; g.state = 'ready'; v.dynamic = false; v.car.root.visible = false; for (const q of ['.ui', '.hud']) document.querySelector<HTMLElement>(q)!.hidden = true;
   if (!v.target) { v.target = new T.RenderTarget(W, H, { type: T.UnsignedByteType, format: T.RGBAFormat, depthBuffer: false }); v.renderer.setOutputRenderTarget(v.target); }
@@ -44,7 +51,7 @@ async function inPage([W, H, drive, only]: [number, number, number, boolean]): P
     { const A = await zoom(1.35), B = await zoom(0.85); hand.push(...same(A, B, 40, 50)[0]); if (!turn) paper(A, B); V.want.trees = v.opt.quality = 1; V.again(); await draw(); }
   }
   turn = 0; if (drive) {
-    v.opt.taa = true; v.apply({ ...v.want }, v.governor.limits); watch(); const SPAN = 6; for (const part of [0.115, 0.3, 0.6]) { const first = n * part, steps = new Map<number, number[][]>(); let was: Shot | null = null; go(first); v.shadows.renew(); await draw(1); /* eyes get used to the light of the place */ v.cut(); for (let k = -10; k < drive; k++) {
+    v.opt.taa = true; v.apply({ ...v.want }, v.governor.limits); watch(); const SPAN = 6; for (const part of [0.115, 0.3, 0.6]) { const first = n * part, steps = new Map<number, number[][]>(); let was: Shot | null = null; if (still) delete U.judge.value.copy; go(first); v.shadows.renew(); await draw(1); /* eyes get used to the light of the place */ if (still) { const J = U.judge.value; J.copy(C.position); J.copy = () => J; V.again(); v.shadows.reach(9.5); } v.cut(); for (let k = -10; k < drive; k++) {
       go(first + k * 27.8 / 60); await draw(1 / 60); if (k < 0) continue; const B = await shoot(); if (was) { const A: Shot = was, m = new Map<number, number[]>(), e = A.vp;
         for (let i = 0; i < W * H; i++) { if (B.id[i] < 0) continue; const x = B.P[i * 3], y = B.P[i * 3 + 1], z = B.P[i * 3 + 2], w = e[3] * x + e[7] * y + e[11] * z + e[15], X = Math.floor(((e[0] * x + e[4] * y + e[8] * z + e[12]) / w * 0.5 + 0.5) * W), Y = Math.floor((0.5 - (e[1] * x + e[5] * y + e[9] * z + e[13]) / w * 0.5) * H); if (X >= 0 && Y >= 0 && X < W && Y < H && A.id[Y * W + X] === B.id[i]) add(m, B.id[i], A, Y * W + X, B, i); }
         for (const [o, q] of m) { if (q[6] < 200 || Math.hypot(t[o] - B.eye[0], t[o + 2] - B.eye[2]) < 12) continue; /* what rushes past is a blur anyway */ const a = lab(q, 0, q[6]), c = lab(q, 3, q[6]); if (!steps.has(o)) steps.set(o, []); steps.get(o)!.push([k, c[0] - a[0], c[1] - a[1], c[2] - a[2], q[6]]); } } was = B; }
@@ -54,7 +61,7 @@ async function inPage([W, H, drive, only]: [number, number, number, boolean]): P
 for (const stage of stages) {
   const p = await b.newPage({ viewport: { width: W, height: H } }), wrong: string[] = []; p.on('pageerror', (e: Error) => wrong.push(e.message)); p.on('console', (m: { type(): string; text(): string }) => { if (m.type() === 'error') wrong.push(m.text().slice(0, 300)); }); await p.addInitScript('window.__name = f => f');
   await p.goto(`${url}?test&offscreen&w=${W}&h=${H}${gpu ? '' : '&webgl'}&notaa&blur=0&crowd=off&ground=512&stage=${stage}${night ? '&night=1' : ''}`); await p.waitForFunction('window.ready||window.failed', null, { timeout: 200_000 });
-  const r = await p.evaluate(inPage, [W, H, drive, only] as [number, number, number, boolean]) as Awaited<ReturnType<typeof inPage>>, over = (['hand', 'map', 'ground', 'drive'] as const).filter(k => !night && !(only && k !== 'drive') && r[k] > MOST[k]); if (over.length || wrong.length) bad++;
+  const r = await p.evaluate(inPage, [W, H, drive, only, still] as [number, number, number, boolean, boolean]) as Awaited<ReturnType<typeof inPage>>, over = night ? [] : [...(['hand', 'map', 'ground'] as const).filter(k => !only && r[k] > MOST[k]), ...(drive && !still && r.drive > (FLOOR[stage] ?? Infinity) * 1.3 ? ['drive'] : [])]; if (over.length || wrong.length) bad++;
   console.log(`${stage}${night ? ' night' : ''}, ${gpu ? 'WebGPU' : 'WebGL2'}: ${only ? '' : `model to picture ${r.hand.toFixed(1)}, step of the shadow map ${r.map.toFixed(2)} on trees and ${r.ground.toFixed(2)} on the ground`}${only || !drive ? '' : ', '}${drive ? `on the drive ${r.drive.toFixed(2)}, ${r.worst.toFixed(1)} for the worst fiftieth` : ''}${over.length ? `  FAIL: ${over.join(', ')}` : ''}`); for (const w of wrong.slice(0, 3)) console.log('   ', w);
   if (out) r.sheets.forEach((q, i) => writeFileSync(`${out}/${stage}${night ? '_night' : ''}_${i >= r.sheets.length - (drive ? 3 : 0) ? 'drive' : i % 2 ? 'hand' : 'map'}_${i}.png`, Buffer.from(q, 'base64'))); await p.close();
 }
