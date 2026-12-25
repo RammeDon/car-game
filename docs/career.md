@@ -37,11 +37,11 @@ Everything hangs on the seed of the season. The same stage has the same times ho
 
 | | Winner | 10th | Slowest |
 |---|---|---|---|
-| Easy | about a silver time | 1.17 x gold | about a bronze time |
+| Easy | about a silver time | 1.18 x gold | about a bronze time |
 | Medium | about a gold time | 1.05 x gold | silver and a little |
 | Hard | 5 % under gold | 2 % under gold | 4 % over gold |
 
-A gold time is 3 % over what the simulated driver needs at pace 0.93. The same driver gets round 5 % faster at pace 1.06 and 7 to 8 % faster at 1.18, so the winner of "hard" is possible, but only without a mistake. Over 60 simulated years at least four drivers become champion and none wins more than about half of the titles (K5).
+A gold time is 3 % over what the simulated driver needs at pace 0.93. The same driver gets round 5 % faster at pace 1.06 and 7 to 8 % faster at 1.18, so the winner of "hard" is possible, but only without a mistake. Over 60 simulated years at least four drivers become champion and none wins more than about half of the titles (K5). In a single year four different drivers win a rally on average, and thirteen of nineteen score.
 
 ## Saving
 
