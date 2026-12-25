@@ -111,6 +111,7 @@ The options have a setting for the speed effects (strong, normal, off). Their st
     npx tsx tests/visual/play.ts                                        plays the game with real key presses (add the address and `menu`, `drive`, `pad`, `limits`, `fast`, `round`, `setup`, `shop` or `reach` for one part)
     npx tsx tests/visual/screens.ts                                     pictures of every screen (add names for single ones)
     npx tsx tests/visual/smoothing.ts                                   is the moving car as smooth as the parked one
+    npx tsx tests/visual/flicker.ts                                     do trees keep their brightness and colour while one drives past them. After every change to trees or shadows (add an address, `--gpu`, `--night` and stages for a part)
     npx tsx tests/visual/shots.ts --taa sweeper                         a picture from a fixed place
     npx tsx tests/visual/mix.ts out                                     the game's sound in many scenes as WAV files
     npx tsx tests/visual/music.ts                                       the soundtrack in a real browser: playing, crossfades, memory (needs no build)
