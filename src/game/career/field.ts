@@ -3,7 +3,7 @@ import type { Direction } from '../course.ts';
 import { CARS } from '../cars.ts';
 import { stageOf } from '../stages.ts';
 import { cardOf } from '../ui/cards.ts';
-import { type Driver, rivalsOf } from './drivers.ts';
+import { type Driver, driverOf, rivalsOf } from './drivers.ts';
 import PARS from './pars.json';
 
 /**
@@ -29,7 +29,7 @@ export const carFor = (brand: string, group: string): string => CARS.find(c => c
 /** One driver on one stage. `at`: time on the clock at the end of each of the four sectors, in seconds; the last one is the result. */
 export interface Drive { driver: string; car: string; at: number[] }
 /** What the times are made for. `seed`: another one, another day. */
-export interface Occasion { stage: string; dir: Direction; night: boolean; group: string; level: Level; /** The maker the player drives for: its junior stays at home. */ brand: string; seed: number; /** Which weekend and which year it is part of: whoever has a good one has it on all their stages. */ weekend?: number; year?: number }
+export interface Occasion { stage: string; dir: Direction; night: boolean; group: string; level: Level; /** The maker the player drives for: its junior stays at home. */ brand: string; /** Who drives, if that was settled before: a season keeps its people. */ crew?: string[]; seed: number; /** Which weekend and which year it is part of: whoever has a good one has it on all their stages. */ weekend?: number; year?: number }
 
 const mix = (...n: number[]): number => n.reduce((h, v) => Math.imul(h ^ (v | 0), 0x9e3779b1) ^ (h >>> 15), 0x51ab) >>> 0;
 const word = (t: string): number => { let h = 7; for (let i = 0; i < t.length; i++) h = Math.imul(h, 31) + t.charCodeAt(i) | 0; return h; };
@@ -49,7 +49,7 @@ function drive(d: Driver, o: Occasion): Drive {
   let t = 0; return { driver: d.id, car, at: parts.map(p => Math.round((t += p) * 1000) / 1000) };
 }
 /** What the others have driven, quickest first. */
-export const fieldOf = (o: Occasion): Drive[] => rivalsOf(o.brand).map(d => drive(d, o)).sort((a, b) => a.at[3] - b.at[3]);
+export const fieldOf = (o: Occasion): Drive[] => (o.crew ? o.crew.map(id => driverOf(id)!) : rivalsOf(o.brand)).map(d => drive(d, o)).sort((a, b) => a.at[3] - b.at[3]);
 /** For a single stage: the same people drive the same times every time, so that one can climb the same table again. */
 export const single = (stage: string, dir: Direction, night: boolean, car: string, level: Level): Drive[] => { const c = CARS.find(q => q.id === car)!; return fieldOf({ stage, dir, night, group: c.group, level, brand: c.brand.id, seed: word(level) }); };
 /** Which place a time takes among others, 1 for the first. Who is level shares the better place. */

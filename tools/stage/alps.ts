@@ -20,7 +20,7 @@ const PLANS: Record<string, Plan> = {
   // Down from the pass into the village: fast at the top, tight at the bottom, brakes all the way
   combe: { file: 'combe.json', seed: 900, legs: 6, length: [5150, 5750], apart: 60, up: [0.14, 0.32], grade: u => 0.066 + 0.014 * Math.sin(u * 19 + 1), snow: () => 0, snowline: 0.55, treeline: 0.80, village: [-330, -40], origin: 43, down: true, bends: [5, 3], mix: [0.14, 0.38, 0.72] },
   // Along the gorge: long legs, few hairpins, one bend flowing into the next beside the drop
-  gorges: { file: 'gorges.json', seed: 700, legs: 4, length: [5450, 6150], apart: 60, up: [0.10, 0.24], grade: u => 0.036 + 0.014 * Math.sin(u * 21 + 2), snow: () => 0, snowline: 0.80, treeline: 0.93, village: [22, 260], origin: 45, bends: [9, 4], mix: [0.08, 0.34, 0.74], hair: [14, 18] },
+  gorges: { file: 'gorges.json', seed: 700, legs: 4, length: [5450, 6150], apart: 60, up: [0.10, 0.24], grade: u => 0.036 + 0.014 * Math.sin(u * 21 + 2), snow: () => 0, snowline: 0.80, treeline: 0.72, village: [22, 260], origin: 45, bends: [9, 4], mix: [0.08, 0.34, 0.74], hair: [14, 18] },
   // The snow begins after the first houses and does not end
   colblanc: { file: 'colblanc.json', seed: 1, legs: 7, length: [4850, 5350], apart: 60, up: [0.12, 0.34], grade: u => 0.064 + 0.013 * Math.sin(u * 15 + 1), snow: u => sst(0.27, 0.34, u), snowline: 0.18, treeline: 0.74, village: [22, 300], origin: 47, open: u => 1 - 0.7 * sst(0.74, 0.86, u) },
   // From the snow at the top to dry tarmac at the bottom, and all of it downhill

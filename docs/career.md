@@ -20,7 +20,7 @@ Built after the career of the DiRT Rally games, with the rules the players of th
 - **Field:** five teams of four, all in cars of the chosen group, twenty drivers with the player. The player has the seat of the maker's junior, so three of the nineteen rivals are team-mates.
 - **Points:** 25, 18, 15, 12, 10, 8, 6, 4, 2, 1. The five quickest on the last stage of a rally get 5, 4, 3, 2, 1 on top. Level on points: more wins, then more second places, and so on.
 - **Makers:** the two best of each team score on every rally.
-- **Fresh starts:** easy as many as one likes, medium three per rally, hard one. Before the clock runs a new start is free. Leaving a running stage costs one as well; without one left the stage is given up: the slowest time of the field plus a minute.
+- **Fresh starts:** easy as many as one likes, medium three per rally, hard one. Before the clock runs a new start is free. Leaving a running stage costs one as well; without one left the stage is given up: a minute behind the slowest of the field, or behind the own clock if that shows more.
 - **Closing the page** costs nothing. The stage simply waits. It is a game for one, and a crash should not cost a rally.
 - Every stage is driven forward, four of the 28 at night. No ghost: one drives against the others, not against oneself. Times still count for the records.
 

@@ -56,6 +56,9 @@ export function standings(C: Career, who: (id: string) => string, teams: boolean
   return `<div class="page full-table"><header><h1>Standings</h1>${tabs}</header><div style="margin-top:1.6rem"><table class="field wide"><tr><th></th><th></th><th></th>${head}<th>Points</th></tr>${body}</table></div></div>`;
 }
 
+/** Every championship that was driven to its end, the latest first. */
+export const seasons = (C: Career): string => C.past.length ? `<table class="field wide past"><tr><th></th><th></th><th></th><th>Class</th><th>Difficulty</th><th>Rallies won</th><th>Makers</th><th>Points</th></tr>${[...C.past].reverse().map((p, i) => `<tr style="--i:${i}"${p.place === 1 ? ' class="me"' : ''}><td>${nth(p.place)}</td><td>${badge(p.brand)}</td><td>Season ${p.number}, ${makerOf(p.brand).name}</td><td>Group ${p.group}</td><td>${gradeOf(p.level).name}</td><td>${p.wins || ''}</td><td>${nth(p.team)}</td><td>${p.points}</td></tr>`).join('')}</table>` : '<p class="soft" style="margin-top:1rem">No season has been driven to its end yet.</p>';
+
 /** What can be read about a line of a weekend: its road if it is still to come, its times if it is driven, and the result so far. */
 export function beside(C: Career, rally: number, on: string, who: (id: string) => string): string {
   const w = C.season!.plan[rally]; if (on === 'all') return `<div class="sheet"><h2>After ${C.driven(rally)} of ${w.stages.length} stages</h2>${times(C.rally(rally), who, 16)}</div>`; const i = Number(on); if (i < C.driven(rally)) return `<div class="sheet"><h2>${stageOf(w.stages[i].id).name}</h2>${times(C.stage(rally, i), who, 16)}</div>`;
@@ -71,7 +74,7 @@ export function weekend(C: Career, rally: number): string {
 /** Fresh starts in words. */
 export const left = (C: Career): string => { const n = C.left; return n === null ? 'You may start a stage again as often as you like.' : n ? `${n} fresh ${n === 1 ? 'start' : 'starts'} left on this rally.` : 'No fresh start left on this rally.'; };
 /** What leaving a running stage would cost. */
-export const price = (C: Career): string => C.left === null ? 'The stage waits for you' : C.left ? 'Costs a fresh start' : `Gives the stage up: slowest time plus ${GIVEN_UP} s`;
+export const price = (C: Career): string => C.left === null ? 'The stage waits for you' : C.left ? 'Costs a fresh start' : `Gives the stage up: last, by ${GIVEN_UP} s`;
 
 /** Three steps, the winner in the middle. */
 const steps = (l: { id: string; brand: string; note: string }[], who: (id: string) => string): string => `<div class="steps">${[1, 0, 2].map(i => { const q = l[i]; return `<div class="s${i + 1}${q.id === YOU ? ' me' : ''}" style="--c:${makerOf(q.brand).neon}">${emblem(makerOf(q.brand))}<b>${who(q.id)}</b><span>${q.note}</span><i>${i + 1}</i></div>`; }).join('')}</div>`;

@@ -1,6 +1,6 @@
 import { BRANDS, GROUPS } from '../brands.ts';
 import { RALLIES, STAGES } from '../stages.ts';
-import { DRIVERS, driverOf, rivalsOf, YOU } from './drivers.ts';
+import { driverOf, rivalsOf, YOU } from './drivers.ts';
 import { carFor, type Drive, fieldOf, gradeOf, type Level, LEVELS, rankOf } from './field.ts';
 
 /** For the first ten of a rally, and for the five quickest on its last stage. */
@@ -29,7 +29,7 @@ const whole = (v: unknown): v is number => typeof v === 'number' && Number.isInt
 /** A season as it comes out of the storage, or null if it is damaged beyond use. What has been driven stays, as far as it is complete. */
 function sound(q: unknown): Season | null {
   const s = q as Season; if (!s || typeof s !== 'object' || !BRANDS.some(b => b.id === s.brand) || !GROUPS.some(g => g.id === s.group) || !LEVELS.some(l => l.id === s.level) || !Array.isArray(s.plan) || !s.plan.length || !Array.isArray(s.crew) || !Array.isArray(s.runs)) return null;
-  if (!s.plan.every(w => RALLIES.some(r => r.id === w?.rally) && Array.isArray(w.stages) && w.stages.length > 0 && w.stages.every(x => STAGES.some(g => g.id === x?.id)))) return null; if (s.crew[0] !== YOU || !s.crew.slice(1).every(id => driverOf(id)) || new Set(s.crew).size !== s.crew.length || s.crew.length !== DRIVERS.length) return null;
+  if (!s.plan.every(w => RALLIES.some(r => r.id === w?.rally) && Array.isArray(w.stages) && w.stages.length > 0 && w.stages.every(x => STAGES.some(g => g.id === x?.id)))) return null; if (s.crew[0] !== YOU || !s.crew.slice(1).every(id => driverOf(id)) || new Set(s.crew).size !== s.crew.length || s.crew.length < 5) return null;
   // Up to the first hole: a weekend may only follow a complete one
   const runs: number[][][] = []; for (let r = 0; r < s.plan.length; r++) { const list: number[][] = []; for (const t of Array.isArray(s.runs[r]) ? s.runs[r].slice(0, s.plan[r].stages.length) : []) { if (!Array.isArray(t) || t.length !== s.crew.length || !t.every(v => whole(v) && v > 0)) break; list.push(t); } if (list.length) runs.push(list); if (list.length < s.plan[r].stages.length) break; }
   const over = runs.length === s.plan.length && runs.at(-1)!.length === s.plan.at(-1)!.stages.length; return { version: 1, seed: whole(s.seed) ? s.seed : 1, number: whole(s.number) && s.number > 0 ? s.number : 1, brand: s.brand, group: s.group, level: s.level, began: Number(s.began) || 0, plan: s.plan.map(w => ({ rally: w.rally, stages: w.stages.map(x => ({ id: x.id, ...(x.night ? { night: true } : {}) })) })), crew: [...s.crew], runs, again: whole(s.again) ? s.again : 0, ended: over ? Number(s.ended) || 1 : 0 };
@@ -46,7 +46,7 @@ export const lineUp = (field: Drive[], brand: string, total: number): Line[] => 
 export class Career {
   season: Season | null = null; past: Past[] = []; private ahead: { key: string; field: Drive[] } | null = null;
   constructor(private store: Store | null, private clock: () => number = Date.now, private dice: () => number = Math.random) {
-    try { const q = JSON.parse(store?.getItem(KEY) ?? 'null') as { season?: unknown; past?: unknown } | null; if (q && typeof q === 'object') { this.season = sound(q.season); this.past = (Array.isArray(q.past) ? q.past as Past[] : []).filter(p => p && BRANDS.some(b => b.id === p.brand) && GROUPS.some(g => g.id === p.group) && LEVELS.some(l => l.id === p.level) && whole(p.place) && p.place > 0 && whole(p.points)).slice(-KEPT); } } catch { /* damaged or blocked: a career starts at the beginning */ }
+    try { const q = JSON.parse(store?.getItem(KEY) ?? 'null') as { season?: unknown; past?: unknown } | null; if (q && typeof q === 'object') { this.season = sound(q.season); this.past = (Array.isArray(q.past) ? q.past as Past[] : []).filter(p => p && BRANDS.some(b => b.id === p.brand) && GROUPS.some(g => g.id === p.group) && LEVELS.some(l => l.id === p.level) && whole(p.place) && p.place > 0 && whole(p.points)).slice(-KEPT).map((p, i) => ({ ...p, number: whole(p.number) && p.number > 0 ? p.number : i + 1, team: whole(p.team) && p.team > 0 ? p.team : 1, wins: whole(p.wins) ? p.wins : 0, ended: Number(p.ended) || 0 })); } } catch { /* damaged or blocked: a career starts at the beginning */ }
   }
   private keep(): void { try { this.store?.setItem(KEY, JSON.stringify({ version: 1, season: this.season, past: this.past })); } catch { /* full or blocked: lasts until the page is closed */ } }
 
@@ -64,7 +64,7 @@ export class Career {
   }
   /** What the others will drive there. They have, in a way, already. */
   field(): Drive[] {
-    const s = this.season, n = this.next; if (!s || !n) return []; const key = `${s.seed}/${n.rally}/${n.stage}`; if (this.ahead?.key !== key) this.ahead = { key, field: fieldOf({ stage: n.id, dir: 'forward', night: n.night, group: s.group, level: s.level, brand: s.brand, seed: s.seed + n.rally * 101 + n.stage * 7 + 1, weekend: s.seed + n.rally * 101, year: s.seed }) }; return this.ahead.field;
+    const s = this.season, n = this.next; if (!s || !n) return []; const key = `${s.seed}/${n.rally}/${n.stage}`; if (this.ahead?.key !== key) this.ahead = { key, field: fieldOf({ stage: n.id, dir: 'forward', night: n.night, group: s.group, level: s.level, brand: s.brand, crew: s.crew.slice(1), seed: s.seed + n.rally * 101 + n.stage * 7 + 1, weekend: s.seed + n.rally * 101, year: s.seed }) }; return this.ahead.field;
   }
   /** Fresh starts that are left on this weekend, null for as many as one likes. */
   get left(): number | null { const s = this.season; if (!s) return 0; const most = gradeOf(s.level).again; return most === null ? null : Math.max(0, most - s.again); }
@@ -76,8 +76,8 @@ export class Career {
     const s = this.season, n = this.next; if (!s || !n) return; const field = this.field(), time = (id: string): number => Math.max(1, Math.round((id === YOU ? total : field.find(d => d.driver === id)!.at[3]) * 1000)); (s.runs[n.rally] ??= []).push(s.crew.map(time)); this.ahead = null; if (n.last) s.again = 0;
     if (n.last && n.rally === s.plan.length - 1) { s.ended = this.clock() || 1; const me = this.table().find(q => q.id === YOU)!, team = this.teams().find(q => q.brand === s.brand)!; this.past.push({ number: s.number, brand: s.brand, group: s.group, level: s.level, place: me.place, points: me.points, team: team.place, wins: me.wins, ended: s.ended }); this.past = this.past.slice(-KEPT); } this.keep();
   }
-  /** Too much is broken, or no start is left: a time behind everybody. Returns it, in seconds. */
-  giveUp(): number { const t = Math.max(...this.field().map(d => d.at[3])) + GIVEN_UP; this.finish(t); return t; }
+  /** No start is left and no patience either: a time behind everybody, and never better than going on. `clock`: what has passed already. Returns it, in seconds. */
+  giveUp(clock = 0): number { const t = Math.max(clock, ...this.field().map(d => d.at[3])) + GIVEN_UP; this.finish(t); return t; }
 
   // ---- Tables ----
   private brand(id: string): string { return id === YOU ? this.season!.brand : driverOf(id)!.brand; }
