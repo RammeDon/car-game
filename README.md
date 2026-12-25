@@ -131,6 +131,7 @@ The options have a setting for the speed effects (strong, normal, off). Their st
     npx tsx tests/visual/carchange.ts                                   how long a car change takes and how long the picture stands still
     npx tsx tests/visual/finale.ts                                      pictures of the slow motion after the finish
     npx tsx tests/visual/tour.ts                                        twelve pictures along the stage
+    npx tsx tests/visual/load.ts                                        draw commands and triangles at twelve places on every road. After every new road (add stages for a part)
     npx tsx tests/visual/weight.ts "stage=givre&car=car41"               how much is downloaded and how much memory a stage takes
     npx tsx tests/visual/tour-lands.ts                                  through all landscapes in one session and back: errors, and memory that stays behind
     npx tsx tests/visual/hitches.ts "stage=forest&car=car12"             script time of every picture along a stage, and the slowest ones
