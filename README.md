@@ -14,7 +14,7 @@ See the [sound inventory](docs/audio.md) for the engine, road, menu and spectato
 **Career:** sign for one of five makers, pick a class and a difficulty, and drive seven rallies of four stages against four other teams and your own team-mates, twenty drivers in cars of the same class. The four times of a weekend are added up, the first ten get points, the five
 quickest on the last stage a few more. The season is kept in the browser. Rules, and where the rivals' times come from: [docs/career.md](docs/career.md).
 
-**Single stage:** any road, any car, both ways, day or night, alone against medals and your own ghost, or against the same nineteen rivals on easy, medium or hard.
+**Single stage:** any road, any car, both ways, day or night, alone against medals and your own ghost, or against the same nineteen rivals on Easy, Medium, Hard or Extreme. A gold medal takes a near-perfect run. On Extreme, the leaders can beat gold.
 
 ## Graphics
 
@@ -171,7 +171,8 @@ On machines with software rendering, `GRUS_LOGIC_ONLY=1` skips the final 3D draw
     npx tsx tools/stage/fast.ts flygrakan                               a road of Rally Långåsen
     npx tsx tools/stage/alps.ts lacets                                  a road of the two French rallies
     npx tsx tools/stage/roads.ts tengu                                  a road in Japan, Greece or the Swedish winter
-    npx tsx tools/stage/cards.ts                                        route, heights and target times of all stages, about 40 minutes, after balance.ts
+    npx tsx tools/stage/qualify.ts --write                              replay the qualifying drives and update their times
+    npx tsx tools/stage/cards.ts                                        regenerate routes, heights and medal times from the stage assets and qualifying drives
     npx tsx tools/stage/pars.ts                                         what the rivals' times rest on, after balance.ts
     python tools/assets/alps_ground.py ground                           winter ground; `touge` and `hellas` for the other lands, `sky` and `newsky` for the skies
     python tools/assets/groves.py touge                                 grows the trees of a land: `touge`, `hellas` or `midvinter`. What has to follow stands in the head of that file

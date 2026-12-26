@@ -55,5 +55,15 @@ describe('a setup for every kind of road', () => {
     const q = { 'grus-setups-1': JSON.stringify({ version: 1, own: [{ id: 'q', car: 'car6', name: 'Mine', tune: { brake: 3 } }], now: { car17: { id: 'tarmac' }, car30: { id: 'tarmac', tune: { brake: 9 } }, car6: { id: 'q' } } }) }, S = new Setups(store(q)); expect(S.now('car17')).toMatchObject({ id: 'factory', usual: true }); expect(S.now('car17', 'tarmac').usual).toBe(true); expect(S.now('car30').usual).toBe(true); expect(S.now('car30', 'tarmac').tune).toEqual({ brake: 9, tyres: 1 }); expect(S.now('car6').name).toBe('Mine'); expect(S.now('car6', 'tarmac').usual).toBe(true);
     S.choose('car17', 'tarmac'); expect(new Setups(store(q)).now('car17').id).toBe('tarmac'); /* asked for on gravel after all: then it is wanted */ expect(clean({ tyres: 7 })).toEqual({ tyres: 1 }); expect(clean({ tyres: -4 })).toEqual({});
   });
-  it('R8 a medal from before stays, a new one has to be won against the new times', () => { const c = cardOf('givre'), old = { total: 220 }; expect(won(c, 'forward', 'car30', old)).toBe('gold'); expect(won(c, 'forward', 'car30', { ...old, tyres: 'street' })).toBe('bronze'); expect(won(c, 'forward', 'car30', { ...old, tyres: 'rally' })).toBe('bronze'); expect(won(cardOf('forest'), 'forward', 'car30', { total: goals(cardOf('forest'), 'forward', 'car30')[2] })).toBe('gold'); });
+  it('R8 a medal from before stays, a new one has to be won against the new times', () => {
+    const c = cardOf('givre'), old = { total: 220 };
+    expect(won(c, 'forward', 'car30', old)).toBe('gold');
+    const [bronze] = goals(c, 'forward', 'car30');
+    for (const tyres of ['street', 'rally']) {
+      expect(won(c, 'forward', 'car30', { total: bronze, tyres })).toBe('bronze');
+      expect(won(c, 'forward', 'car30', { total: bronze + 0.01, tyres })).toBeNull();
+      expect(won(c, 'forward', 'car30', { ...old, tyres })).not.toBe('gold');
+    }
+    expect(won(cardOf('forest'), 'forward', 'car30', { total: goals(cardOf('forest'), 'forward', 'car30')[2] })).toBe('gold');
+  });
 });

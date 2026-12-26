@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { BRANDS } from '../../src/game/brands.ts';
 import { Career, GIVEN_UP, lineUp, POINTS, POWER } from '../../src/game/career/career.ts';
 import { DRIVERS, rivalsOf, seatOf, YOU } from '../../src/game/career/drivers.ts';
-import { carFor, fieldOf, gradeOf, LEVELS, nth, rankOf, single } from '../../src/game/career/field.ts';
+import { carFor, fieldOf, gradeOf, type Level, LEVELS, nth, rankOf, single } from '../../src/game/career/field.ts';
 import { CARS, carOf } from '../../src/game/cars.ts';
 import { RALLIES, STAGES } from '../../src/game/stages.ts';
 import { cardOf } from '../../src/game/ui/cards.ts';
@@ -12,7 +12,7 @@ const shelf = (start: Record<string, string> = {}) => { const m = new Map(Object
 const mean = (a: number[]) => a.reduce((x, y) => x + y, 0) / a.length, gold = (id: string, g = 'X') => cardOf(id).medals[`forward/${g}`][2];
 /** Drives whole stages at a share of the gold time. */
 const go = (C: Career, stages: number, share = 1) => { for (let i = 0; i < stages && C.next; i++) C.finish(gold(C.next.id, C.season!.group) * share); };
-const fresh = (level: 'easy' | 'medium' | 'hard' = 'medium', store: ReturnType<typeof shelf> | null = null, dice = 0.42) => { const C = new Career(store, () => 1000, () => dice); C.begin('oroshi', 'X', level); return C; };
+const fresh = (level: Level = 'medium', store: ReturnType<typeof shelf> | null = null, dice = 0.42) => { const C = new Career(store, () => 1000, () => dice); C.begin('oroshi', 'X', level); return C; };
 
 describe('the calendar', () => {
   it('K1 has seven weekends of four stages, every stage of the game once, and each weekend in one landscape', () => {
@@ -28,10 +28,48 @@ describe('the field', () => {
     const o = { stage: 'gorges', dir: 'back' as const, night: true, group: 'S', level: 'hard' as const, brand: 'harlan', seed: 77 }; expect(fieldOf(o)).toEqual(fieldOf(o)); expect(fieldOf({ ...o, seed: 78 })).not.toEqual(fieldOf(o)); expect(single('forest', 'forward', false, 'car17', 'easy')).toEqual(single('forest', 'forward', false, 'car17', 'easy'));
     for (const s of STAGES) for (const dir of ['forward', 'back'] as const) { const f = single(s.id, dir, false, 'car12', 'medium'); for (let i = 1; i < f.length; i++) expect(f[i].at[3]).toBeGreaterThanOrEqual(f[i - 1].at[3]); for (const d of f) { expect(d.at.length).toBe(4); d.at.forEach((t, i) => expect(t - (i ? d.at[i - 1] : 0), `${s.id} ${dir} ${d.driver} sector ${i + 1}`).toBeGreaterThan(d.at[3] * 0.12)); } }
   });
-  it('K4 easy, medium and hard are what they say, on every road and in every group', () => {
-    const at = (level: 'easy' | 'medium' | 'hard') => { const first: number[] = [], last: number[] = [], tenth: number[] = []; for (const s of STAGES) for (const g of ['Z', 'X', 'S']) for (const dir of ['forward', 'back'] as const) for (let k = 0; k < 6; k++) { const f = fieldOf({ stage: s.id, dir, night: false, group: g, level, brand: 'skarv', seed: k * 31 + 7 }), G = cardOf(s.id).medals[`${dir}/${g}`]; first.push(f[0].at[3] / G[2]); tenth.push(f[9].at[3] / G[2]); last.push(f[18].at[3] / G[2]); if (level === 'hard') expect(f[0].at[3], `${s.id} ${dir} ${g}`).toBeLessThan(G[2] * 0.985); if (level === 'medium') expect(f[0].at[3], `${s.id} ${dir} ${g}`).toBeLessThan(G[1]); if (level === 'easy') { expect(f[0].at[3], `${s.id} ${dir} ${g}`).toBeGreaterThan(G[2] * 1.03); expect(f[18].at[3]).toBeLessThan(G[0] * 1.12); } } return { first: mean(first), tenth: mean(tenth), last: mean(last) }; }, E = at('easy'), M = at('medium'), H = at('hard');
-    // Hard is won below gold, but not below what the machine shows to be possible; medium at gold; easy near silver
-    expect(H.first).toBeGreaterThan(0.93); expect(H.first).toBeLessThan(0.975); expect(H.tenth).toBeLessThan(1); expect(M.first).toBeGreaterThan(0.99); expect(M.first).toBeLessThan(1.03); expect(E.first).toBeGreaterThan(1.06); expect(E.first).toBeLessThan(1.16); expect(H.last).toBeLessThan(M.last); expect(M.last).toBeLessThan(E.last); expect(M.tenth).toBeLessThan(E.first);
+  it('K4 keeps four distinct fields at day and night, including a beatable Extreme', () => {
+    expect(LEVELS.map(l => l.id)).toEqual(['easy', 'medium', 'hard', 'extreme']);
+    const results = LEVELS.map(() => ({ first: [] as number[], tenth: [] as number[], last: [] as number[] }));
+    for (const stage of STAGES) for (const group of ['Z', 'X', 'S']) for (const dir of ['forward', 'back'] as const) {
+      const [bronze, silver, gold] = cardOf(stage.id).medals[`${dir}/${group}`];
+      for (let k = 0; k < 8; k++) {
+        const name = `${stage.id} ${dir} ${group} seed ${k}`;
+        const winners = LEVELS.map(({ id: level }, i) => {
+          const field = fieldOf({ stage: stage.id, dir, night: k % 2 === 1, group, level, brand: 'skarv', seed: k * 31 + 7 });
+          const time = (rank: number) => field[rank - 1].at[3];
+          results[i].first.push(time(1) / gold);
+          results[i].tenth.push(time(10) / gold);
+          results[i].last.push(time(19) / gold);
+          return time(1);
+        });
+        const [easy, medium, hard, extreme] = winners;
+        expect(bronze > easy && easy > silver && easy > medium && medium > hard && hard > gold, name).toBe(true);
+        expect(extreme > gold / 1.004 && extreme < gold * 1.005 && extreme < hard, name).toBe(true);
+      }
+    }
+    const [E, M, H, X] = results;
+    expect(mean(E.first)).toBeCloseTo(1.09, 2);
+    expect(mean(M.first)).toBeCloseTo(1.05, 2);
+    expect(mean(H.first)).toBeCloseTo(1.014, 2);
+    expect(mean(X.first)).toBeLessThan(1);
+    expect(mean(X.tenth)).toBeGreaterThan(1.01);
+    expect(mean(X.tenth)).toBeLessThan(1.04);
+    for (const pos of ['tenth', 'last'] as const) {
+      expect(mean(X[pos])).toBeLessThan(mean(H[pos]));
+      expect(mean(H[pos])).toBeLessThan(mean(M[pos]));
+      expect(mean(M[pos])).toBeLessThan(mean(E[pos]));
+    }
+  });
+  it('K4b Extreme rewards near-perfect driving across a whole season', () => {
+    for (const dice of [0.03, 0.41, 0.85]) {
+      const precise = fresh('extreme', null, dice), late = fresh('extreme', null, dice);
+      go(precise, 28, 1 / 1.004);
+      go(late, 28, 1.01);
+      expect(precise.past[0]).toMatchObject({ place: 1, wins: 7 });
+      expect(late.past[0].place).toBeGreaterThan(3);
+      expect(late.past[0].wins).toBe(0);
+    }
   });
   it('K5 nobody wins everything: several champions and several winning makers over many years', () => {
     const who = new Map<string, number>(), teams = new Map<string, number>(), N = 60; for (let q = 0; q < N; q++) { const C = fresh('medium', null, q / N + 0.001); go(C, 28, 1.4); const t = C.table(); who.set(t[0].id, (who.get(t[0].id) ?? 0) + 1); teams.set(C.teams()[0].brand, (teams.get(C.teams()[0].brand) ?? 0) + 1); } expect(who.size).toBeGreaterThanOrEqual(4); expect(Math.max(...who.values()) / N).toBeLessThan(0.55); expect(teams.size).toBeGreaterThanOrEqual(3);

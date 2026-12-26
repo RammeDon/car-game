@@ -24,13 +24,18 @@ it('has assets, medal times, unique records and a complete field for every race'
     expect(keys.has(key), key).toBe(false); keys.add(key);
     const [bronze, silver, gold] = goals(card, dir, car.id);
     expect(bronze > silver && silver > gold && gold > 0, key).toBe(true);
-    for (const night of [true, false]) for (const level of LEVELS) {
-      const field = single(stage.id, dir, night, car.id, level.id), race = `${key} ${level.id} ${night ? 'night' : 'day'}`;
-      expect(field, race).toHaveLength(19);
-      expect(new Set(field.map(d => d.driver)).size, race).toBe(19);
-      expect(field.every((d, i) => d.at.length === SECTORS &&
-        d.at.every((t, j) => Number.isFinite(t) && t > (d.at[j - 1] ?? 0)) &&
-        (!i || field[i - 1].at.at(-1)! <= d.at.at(-1)!)), race).toBe(true);
+    for (const night of [true, false]) {
+      let previous = Infinity;
+      for (const level of LEVELS) {
+        const field = single(stage.id, dir, night, car.id, level.id), race = `${key} ${level.id} ${night ? 'night' : 'day'}`;
+        expect(field, race).toHaveLength(19);
+        expect(new Set(field.map(d => d.driver)).size, race).toBe(19);
+        expect(field.every((d, i) => d.at.length === SECTORS &&
+          d.at.every((t, j) => Number.isFinite(t) && t > (d.at[j - 1] ?? 0)) &&
+          (!i || field[i - 1].at.at(-1)! <= d.at.at(-1)!)), race).toBe(true);
+        expect(field[0].at[3], race).toBeLessThan(previous);
+        previous = field[0].at[3];
+      }
     }
   }
 });

@@ -10,7 +10,7 @@ Built after the career of the DiRT Rally games, with the rules the players of th
 | The sum of the stage times is the result, results give points, points decide the championship | The same |
 | Between the stages one is in the service area | Tyres, setup and workshop before every stage. There is no damage in this game, so nothing has to be repaired |
 | Going back to the road costs time, starting again is possible but has a price | 10 s as before. Fresh starts are counted per rally |
-| Five classes one climbs through by finishing in the top three | The player picks easy, medium or hard. Who ends a season in the top three is offered the next one |
+| Five classes one climbs through by finishing in the top three | The player picks Easy, Medium, Hard or Extreme. Who ends a season in the top three is offered the next one |
 | Credits, engineers, buying cars | Left out. One signs for a maker and has its car |
 | Custom event: any road, any car | Single stage: alone, or against the same nineteen rivals |
 
@@ -20,28 +20,30 @@ Built after the career of the DiRT Rally games, with the rules the players of th
 - **Field:** five teams of four, all in cars of the chosen group, twenty drivers with the player. The player has the seat of the maker's junior, so three of the nineteen rivals are team-mates.
 - **Points:** 25, 18, 15, 12, 10, 8, 6, 4, 2, 1. The five quickest on the last stage of a rally get 5, 4, 3, 2, 1 on top. Level on points: more wins, then more second places, and so on.
 - **Makers:** the two best of each team score on every rally.
-- **Fresh starts:** easy as many as one likes, medium three per rally, hard one. Before the clock runs a new start is free. Leaving a running stage costs one as well; without one left the stage is given up: a minute behind the slowest of the field, or behind the own clock if that shows more.
+- **Fresh starts** are unlimited on Easy. Medium allows three per rally, Hard and Extreme one each. Before the clock runs a new start is free. Leaving a running stage costs one. With none left the player retires from that stage and gets a minute added to the slower of their current time and the last rival’s time.
 - **Closing the page** costs nothing. The stage simply waits. It is a game for one, and a crash should not cost a rally.
 - Every stage is driven forward, four of the 28 at night. No ghost: one drives against the others, not against oneself. Times still count for the records.
 
+## Medal times
+
+Every direction and car class has its own qualifying run. The 168 runs in `tools/stage/qualifying.json` record the car, pace, driving line, any early lifts and elapsed physics ticks. Each is a single continuous run with a standing start, the usual setup for that surface, automatic shifting, obstacles and stage limits. The driver uses direct steering and pedals. The tool rejects resets, limit warnings, spins, large excursions, felled trees and significant collisions. Small grazes can count.
+
+Gold allows 0.4% over that run, rounded up to the next 0.05 seconds so the target lies on a 120 Hz tick. A 3-minute qualifying run sets gold at 3:00.75. Silver and bronze allow 5.5% and 13% over gold, rounded to the nearest second. A tie earns the medal. The 10-second return penalty counts toward the time.
+
+The reference shows that at least one standard car in the group can beat the time. A different car, tuning or driving line may be quicker. These are simulated benchmarks, with no human leaderboard data.
+
 ## Where the rivals' times come from
 
-Nobody drives them while the player drives, so nineteen rivals cost nothing on the road. They are worked out before the start (`field.ts`) from
+Career and Single Stage use the same pace model in `src/game/career/field.ts`. Each driver starts at a percentage of the gold time for that class, direction and stage. The game accounts for the car's pace relative to its class on that road, the driver's surface and night preferences and their form that year, weekend and day. The fastest drivers face tighter limits on those adjustments so even a great day leaves room for the qualifying drive to win. A mistake can still cost 3 to 20 seconds in one sector.
 
-1. the target times of the stage (`ui/cards.json`), driven by the simulated player in the real physics,
-2. what each car is better or worse at on that road (`career/pars.json`, all 15 cars on all 28 roads both ways, 840 drives), half of it,
-3. the driver: pace, liking for a ground or for the night, how much the times go up and down,
-4. a good or bad year, weekend and day, and now and then a mistake of 3 to 20 seconds.
+The field is determined before the start. Single Stage repeats the same field for a given event and difficulty. Career uses the season seed. Player performance never changes the rivals' times.
 
-Everything hangs on the seed of the season. The same stage has the same times however often one looks, and **nothing the player does changes them**: no field that waits, none that runs away (test K8).
-
-| | Winner | 10th | Slowest |
-|---|---|---|---|
-| Easy | about a silver time | 1.18 x gold | about a bronze time |
-| Medium | about a gold time | 1.05 x gold | silver and a little |
-| Hard | 5 % under gold | 2 % under gold | 4 % over gold |
-
-A gold time is 3 % over what the simulated driver needs at pace 0.93. The same driver gets round 5 % faster at pace 1.06 and 7 to 8 % faster at 1.18, so the winner of "hard" is possible, but only without a mistake. Over 60 simulated years at least four drivers become champion and none wins more than about half of the titles (K5). In a single year four different drivers win a rally on average, and thirteen of nineteen score.
+| Difficulty | Winner relative to gold | 10th relative to gold |
+|---|---:|---:|
+| Easy | about 9% slower | 15% slower |
+| Medium | about 5% slower | 9% slower |
+| Hard | about 1–2% slower | 5% slower |
+| Extreme | within a few tenths of a percent | 2% slower |
 
 ## Saving
 
@@ -51,11 +53,17 @@ A gold time is 3 % over what the simulated driver needs at pace 0.93. The same d
 
 Every rally is one landscape. The new roads come from the same generators as the old ones (`tools/stage/`), which now take a plan per road: which corners, how long the straights, up or down, how wide, where snow and ice lie. Models, ground, sounds and trees are shared, so a new road costs a download of about 120 kB and nothing on the graphics card.
 
-After a change to the physics, the roads or a car:
+## Recalibrating
 
-    npx tsx tools/stage/balance.ts all 0.93 3     every car on every road, about 20 minutes with three processes
-    npx tsx tools/stage/cards.ts                  target times, about 40 minutes; `cards.ts <road>` for one, then `cards.ts join`
-    npx tsx tools/stage/pars.ts 3                 what the rivals rest on, a minute
+Run these commands from the project root after changing physics, road layouts or cars.
+
+    npx tsx tools/stage/balance.ts all 0.93 3
+    npx tsx tools/stage/pars.ts 3
+    npx tsx tools/stage/qualify.ts --write
+    npx tsx tools/stage/cards.ts
+    npm test -- tests/physics/qualifying.test.ts tests/physics/career.test.ts tests/physics/calendar.test.ts
+
+The first two steps update relative car speeds and sector shares from 840 car and route combinations. The next two replay qualifying runs and regenerate the menu cards. To verify a single stage without writing anything, run `npx tsx tools/stage/qualify.ts forest`. If a run fails, use the reported distance to try an earlier lift or adjust the line in the recipe. Check that the selected run stays competitive with other cars and adjacent classes.
 
 ## Screens
 

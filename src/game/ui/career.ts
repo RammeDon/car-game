@@ -2,7 +2,7 @@ import { BRANDS, emblem, GROUPS, mark, word } from '../brands.ts';
 import { carOf } from '../cars.ts';
 import { type Career, GIVEN_UP, type Line, POWER, type Standing } from '../career/career.ts';
 import { DRIVERS, seatOf, YOU } from '../career/drivers.ts';
-import { carFor, gradeOf, type Level, nth } from '../career/field.ts';
+import { carFor, gradeOf, type Level, LEVELS, nth } from '../career/field.ts';
 import { signed } from '../sectors.ts';
 import { rallyById, stageOf } from '../stages.ts';
 import { hills, moon, route } from './art.ts';
@@ -85,7 +85,7 @@ export function podium(C: Career, rally: number, who: (id: string) => string): s
 }
 /** The year is over. */
 export function champion(C: Career, who: (id: string) => string): string {
-  const s = C.season!, t = C.table(), me = t.find(q => q.id === YOU)!, team = C.teams().find(q => q.brand === s.brand)!, b = makerOf(s.brand), best = me.each.indexOf(Math.max(...me.each)), up = s.level === 'easy' ? 'Medium' : s.level === 'medium' ? 'Hard' : '';
+  const s = C.season!, t = C.table(), me = t.find(q => q.id === YOU)!, team = C.teams().find(q => q.brand === s.brand)!, b = makerOf(s.brand), best = me.each.indexOf(Math.max(...me.each)), up = LEVELS[LEVELS.indexOf(gradeOf(s.level)) + 1]?.name;
   const say = me.place === 1 ? 'Champion.' : me.place < 4 ? 'So close.' : 'There is always next year.', text = me.place === 1 ? `${b.town} has closed the works for a day. ${up ? `The next step would be ${up}.` : 'There is nothing harder than this.'}` : me.place < 4 && up ? `On the podium at the end of the year. You are ready for ${up}.` : `${b.name} would take you again. So would four others.`;
   return `<div class="page after"><header><div>${mark(b)}<h1>Season ${s.number}</h1><p class="soft">Group ${s.group}, ${gradeOf(s.level).name}</p></div><div class="stand"><div><b>${nth(me.place)}</b>${pts(me.points)}</div><div><b>${nth(team.place)}</b>${b.name}</div></div></header><div class="split"><div><p class="verdict"><span class="tag">${say}</span></p><p class="soft">${text}</p>${steps(t.slice(0, 3).map(q => ({ ...q, note: pts(q.points) })), who)}</div><div class="sheet">${ranking(t, who, 12)}<div class="facts many"><div><b>${me.wins}</b>${me.wins === 1 ? 'rally' : 'rallies'} won</div><div><b>${me.podiums}</b>on the podium</div><div><b>${s.runs.flat().filter((_, i) => { const w = Math.floor(i / 4); return C.stage(w, i % 4).find(q => q.id === YOU)?.place === 1; }).length}</b>stages won</div><div><b>${rallyById(s.plan[best].rally).short}</b>best weekend</div></div></div></div><div class="tabs acts" data-line><button class="go" data-do="anew">New season</button><button data-do="go standings">Every rally, every driver</button><button data-do="go home">Main menu</button></div></div>`;
 }
