@@ -127,9 +127,10 @@ On machines with software rendering, `GRUS_LOGIC_ONLY=1` skips the final 3D draw
     npm run build && npx vite preview --port 4173                       needed for the checks below
     npx tsx tests/visual/play.ts                                        plays the game with real key presses (add the address and `menu`, `career`, `team`, `drive`, `pad`, `limits`, `fast`, `round`, `setup`, `tyres`, `shop` or `reach` for one part)
     npx tsx tests/visual/resilience.ts                                  stage startup with restricted browser access, cached tyres and a manual gearbox during benchmarking
+    npx tsx tests/visual/recovery.ts                                    retry a failed stage, check countdown and benchmark state, then lose the graphics context
     npx tsx tests/visual/screens.ts                                     pictures of every screen (add names for single ones)
     npx tsx tests/visual/smoothing.ts                                   is the moving car as smooth as the parked one
-    npx tsx tests/visual/handoff.ts                                     check tree coverage and the peak change between pictures and models (add `--gpu` or `--compare original-url`)
+    npx tsx tests/visual/handoff.ts                                     check tree fades, angle changes and texture scales (add `--gpu` or `--compare original-url --rounds 0` for a sequential comparison)
     npx tsx tests/visual/flicker.ts                                     do trees keep their brightness and colour while one drives past them. After every change to trees or shadows (add an address, `--gpu`, `--night` and stages for a part)
     npx tsx tests/visual/shots.ts --taa sweeper                         a picture from a fixed place
     npx tsx tests/visual/mix.ts out                                     the game's sound in many scenes as WAV files

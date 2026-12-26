@@ -121,7 +121,10 @@ export const carMRT = (): N => mrt({ velocity: vec4(carVelocity(), 0, 1) });
 export const noMotionMRT = (): N => mrt({ velocity: vec4(0, 0, 0, 0) });
 
 /** Screen-door fade that temporal anti-aliasing turns into a smooth blend. Without that its pattern stands still, or everything that fades would seethe. */
-export const dither = (): N => fract(vec3(0.06711056, 0.00583715, 52.9829189).x.mul(screenCoordinate.x).add(float(0.00583715).mul(screenCoordinate.y)).fract().mul(52.9829189).add(U.time.mul(U.sweep)));
+const gradientNoise = (x: N, y: N): N => x.mul(0.06711056).add(y.mul(0.00583715)).fract().mul(52.9829189);
+export const dither = (): N => fract(gradientNoise(screenCoordinate.x, screenCoordinate.y).add(U.time.mul(U.sweep)));
+/** Independent of the temporal distance mask. A fixed camera keeps the same side of each tree. */
+export const angleDither = (): N => fract(gradientNoise(screenCoordinate.y, screenCoordinate.x.negate()));
 
 /** Haze: thicker low down, brighter towards the sun. */
 export const hazeColor = (dir: N): N => { const s = dir.dot(U.sunDir).max(0).toVar(); return mix(U.haze, U.glow, s.pow(6).mul(0.40)).add(U.glow.mul(s.pow(90).mul(0.7))).mul(mix(float(1), float(0.86), smoothstep(0.02, 0.45, dir.y))); };

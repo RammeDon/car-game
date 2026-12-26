@@ -168,5 +168,24 @@ describe('files', () => {
     expect(total).toBeLessThan(110e6);
   });
   const ff = spawnSync('ffmpeg', ['-version']).status === 0;
-  it.skipIf(!ff)('M26 all songs are equally loud and never clip', () => { vi.useRealTimers(); const l: number[] = []; for (const s of LIST) { const e = spawnSync('ffmpeg', ['-hide_banner', '-nostats', '-i', OUT + s.files[0].src, '-af', 'ebur128=peak=true:framelog=quiet', '-f', 'null', '-'], { encoding: 'utf8', maxBuffer: 1e8 }).stderr, q = e.slice(e.lastIndexOf('Summary')), i = Number(/I:\s+(-?[\d.]+)/.exec(q)![1]), p = Number(/Peak:\s+(-?[\d.]+)/.exec(q)![1]); l.push(i); expect(Math.abs(i - s.lufs), s.id).toBeLessThan(0.3); expect(p, `${s.id} peak`).toBeLessThanOrEqual(-1); } expect(Math.max(...l) - Math.min(...l)).toBeLessThan(1.5); expect(Math.abs(l.reduce((a, b) => a + b, 0) / l.length + 14)).toBeLessThan(0.5); }, 400_000);
+  it.skipIf(!ff)('M26 all songs are equally loud and never clip', () => {
+    vi.useRealTimers();
+    const l: number[] = [];
+    for (const s of LIST) {
+      // Verbose keeps per-frame output out of the default info log, including
+      // on older FFmpeg versions whose ebur128 filter has no "quiet" setting.
+      const result = spawnSync('ffmpeg', ['-hide_banner', '-nostats', '-i', OUT + s.files[0].src,
+        '-af', 'ebur128=peak=true:framelog=verbose', '-f', 'null', '-'], { encoding: 'utf8', maxBuffer: 1e8 });
+      if (result.error) throw result.error;
+      const e = result.stderr;
+      expect(result.status, s.id + ' ' + e.slice(-500)).toBe(0);
+      const q = e.slice(e.lastIndexOf('Summary'));
+      const i = Number(/I:\s+(-?[\d.]+)/.exec(q)?.[1]), p = Number(/Peak:\s+(-?[\d.]+)/.exec(q)?.[1]);
+      l.push(i);
+      expect(Math.abs(i - s.lufs), s.id).toBeLessThan(0.3);
+      expect(p, s.id + ' peak').toBeLessThanOrEqual(-1);
+    }
+    expect(Math.max(...l) - Math.min(...l)).toBeLessThan(1.5);
+    expect(Math.abs(l.reduce((a, b) => a + b, 0) / l.length + 14)).toBeLessThan(0.5);
+  }, 400_000);
 });

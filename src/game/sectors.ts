@@ -29,9 +29,17 @@ const time = (t: unknown): t is number => typeof t === 'number' && Number.isFini
 
 /** Recover usable times even if part of an older save is missing or damaged. */
 export function saved(store: Store | null, id: string): Saved | null {
-  const s = structuredClone(records(store)[id]);
-  if (!s || typeof s !== 'object') return null;
+  let old = 0;
+  if (id === FIRST) {
+    try { old = Number(store?.getItem('gravel-best')); } catch { /* blocked storage */ }
+  }
+  let s = structuredClone(records(store)[id]);
+  if (!s || typeof s !== 'object') {
+    if (!time(old)) return null;
+    s = { best: null, fastest: [] };
+  }
   let best = s.best && time(s.best.total) ? s.best : null;
+  if (time(old) && (!best || old < best.total)) best = { total: old, sectors: null };
   if (best && !(Array.isArray(best.sectors) && best.sectors.length === SECTORS && best.sectors.every(time))) best.sectors = null;
   const fastest = Array.from({ length: SECTORS }, (_, i) => time(s.fastest?.[i]) ? s.fastest[i] : null);
   const runs = Array.isArray(s.runs) ? s.runs.filter(r => time(r?.total) && Number.isFinite(r.at) &&
@@ -53,20 +61,24 @@ export class Sectors {
   readonly ends: number[]; done: number[] = []; saved: Saved = { best: null, fastest: Array(SECTORS).fill(null) }; /** The run to beat, as it was at the start. */ rival: number[] | null = null; private total = 0;
   constructor(startS: number, finishS: number, private id: string, private store: Store | null) {
     this.ends = Array.from({ length: SECTORS }, (_, i) => startS + (finishS - startS) * (i + 1) / SECTORS);
-    this.saved = saved(store, id) ?? this.saved;
-    try { const old = Number(store?.getItem('gravel-best') ?? 0); if (!this.saved.best && time(old) && id === FIRST) this.saved.best = { total: old, sectors: null }; /* from the version without sectors */ } catch { /* damaged or blocked storage: start afresh */ }
+    this.refresh();
     this.rival = this.saved.best?.sectors ?? null;
   }
   private save(): void { try { this.store?.setItem(KEY, JSON.stringify({ ...records(this.store), [this.id]: this.saved })); } catch { /* private window or full: the times last until the page is closed */ } }
-  start(): void { this.done = []; this.total = 0; this.rival = this.saved.best?.sectors ?? null; }
+  // A cached stage can outlive another tab's run. Only change the comparison splits at the start.
+  private refresh(): void { this.saved = saved(this.store, this.id) ?? this.saved; }
+  start(): void { this.refresh(); this.done = []; this.total = 0; this.rival = this.saved.best?.sectors ?? null; }
   /** Call with the distance and the running time including penalties. Tells when a sector has just been completed. */
   update(s: number, time: number): Crossing | null {
-    const i = this.done.length; if (i >= SECTORS || s < this.ends[i]) return null; const t = time - this.total, r = this.rival, f = this.saved.fastest[i]; this.done.push(t); this.total = time;
+    const i = this.done.length; if (i >= SECTORS || s < this.ends[i]) return null;
+    this.refresh();
+    const t = time - this.total, r = this.rival, f = this.saved.fastest[i]; this.done.push(t); this.total = time;
     const fastest = f !== null && t < f; if (f === null || t < f) { this.saved.fastest[i] = t; this.save(); }
     return { index: i, time: t, gain: r ? t - r[i] : null, lead: r ? time - r.slice(0, i + 1).reduce((a, b) => a + b, 0) : null, fastest };
   }
   /** The stage is over: keep it if it is the best. Returns the previous best total, or null. */
   finish(total: number, how: Omit<Entry, 'total'> = { night: false, at: 0, penalty: 0 }): { record: boolean; before: number | null } {
+    this.refresh();
     const before = this.saved.best?.total ?? null, record = before === null || total < before; if (this.done.length === SECTORS) { this.saved.runs = [...listed(this.saved), { total, ...how }].sort((a, b) => a.total - b.total).slice(0, LISTED); if (record) this.saved.best = { total, sectors: [...this.done], ...(how.night ? { night: true } : {}) }; this.save(); } return { record, before };
   }
 }

@@ -32,8 +32,13 @@ export class Cameras {
     const k = this.amount = this.mode === 'trackside' ? 0 : rush(sp, this.level), ease = (r: number) => this.init ? 1 - Math.exp(-dt * r) : 1; this.punch *= Math.exp(-dt * 9); this.surge += (THREE.MathUtils.clamp(car.accelLong, -11, 8) * FEEL.spring * Math.min(1, k * 1.6) - this.surge) * ease(4.5); this.lean += (THREE.MathUtils.clamp(car.accelLat, -9, 9) * FEEL.lean * k - this.lean) * ease(4);
     const zOff = car.p.wheelbase * (1 - car.p.frontWeight) - car.p.wheelbase / 2, local = (x: number, y: number, z: number) => new THREE.Vector3(x, y + (car.p.ride ?? 0) - car.p.cgHeight, z + zOff).applyQuaternion(q).add(p);
     if (this.mode === 'chase') {
-      // Look along the direction of travel, blended with the heading, so slides show the car side-on
-      const want = sp > 3 ? v.clone().setY(v.y * 0.6).normalize().multiplyScalar(0.62).addScaledVector(F, 0.38).normalize() : F.clone(); if (!this.init) this.dir.copy(want); this.dir.lerp(want, 1 - Math.exp(-dt * 5.5)).normalize();
+      // Show slides side-on, but ease back to the heading at low speeds and in
+      // reverse. Blending opposite vectors can swing the camera around the car.
+      const motion = THREE.MathUtils.smoothstep(sp, 2, 4);
+      const forward = THREE.MathUtils.smoothstep(v.dot(F) / Math.max(sp, 0.01), -0.75, 0);
+      const want = F.clone().lerp(v.clone().setY(v.y * 0.6).normalize(), 0.62 * motion * forward).normalize();
+      if (!this.init) this.dir.copy(want);
+      this.dir.lerp(want, 1 - Math.exp(-dt * 5.5)).normalize();
       const back = 5.35 + Math.min(0.9, sp * 0.018) - FEEL.closer * k + this.surge, turned = this.dir.clone().applyAxisAngle(Up, -this.lookYaw), over = -this.lookPitch, tgt = p.clone().addScaledVector(turned, -back * Math.cos(over)).addScaledVector(Up, 1.42 + FEEL.higher * k + back * Math.sin(over)); const g = this.stage.shape(tgt.x, tgt.z) + 0.55; if (tgt.y < g) tgt.y = g; if (!this.init) this.pos.copy(tgt);
       this.pos.x = tgt.x; this.pos.z = tgt.z; this.climb += (v.y - this.climb) * ease(4); this.pos.y += this.climb * dt; /* goes along with the slope, or it would sink towards the road on every climb */ this.pos.y += (tgt.y - this.pos.y) * (1 - Math.exp(-dt * 11)); const sh = Math.min(1, sp / 45) * 0.010 + this.kick * 0.06; c.position.copy(this.pos).add(new THREE.Vector3(Math.sin(this.t * 37) * sh, Math.sin(this.t * 43 + 1) * sh, Math.sin(this.t * 31 + 2) * sh)); this.look.copy(p).addScaledVector(turned, (4.5 + FEEL.ahead * k) * Math.max(0, Math.cos(this.lookYaw)) ** 2 * Math.max(0, 1 - over * 1.2)).addScaledVector(Up, 0.62); c.up.set(0, 1, 0); c.lookAt(this.look); fov = 52 + Math.min(14, sp * 0.34) + FEEL.fov * k;
     } else if (this.mode === 'cockpit' || this.mode === 'bonnet') {

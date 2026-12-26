@@ -1,3 +1,4 @@
+import { clock } from './run.ts';
 import { nth } from './career/field.ts';
 import { CARS, type CarInfo } from './cars.ts';
 import { Dial, FACES } from './dial.ts';
@@ -25,10 +26,9 @@ const arrow = (n: Note): string => {
   return `<svg viewBox="0 0 64 64" fill="none" stroke="${c}" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"><g transform="${m}"><path d="M${x0} 60V${y1}A${r} ${r} 0 0 1 ${ex.toFixed(1)} ${ey.toFixed(1)}L${tx.toFixed(1)} ${ty.toFixed(1)}"/><path d="M${(tx - dx * 9 - dy * 9).toFixed(1)} ${(ty - dy * 9 + dx * 9).toFixed(1)}L${tx.toFixed(1)} ${ty.toFixed(1)}L${(tx - dx * 9 + dy * 9).toFixed(1)} ${(ty - dy * 9 - dx * 9).toFixed(1)}"/></g></svg>`;
 };
 const label = (n: Note): string => n.extra ? (n.extra === 'big' ? 'Big jump' : n.extra === 'jump' ? 'Jump' : n.extra === 'ice' ? 'Ice' : 'Crest') : `${n.dir > 0 ? 'Left' : 'Right'} ${n.grade === 0 ? 'hairpin' : n.grade}${n.angle > 75 && n.grade > 2 ? ' long' : ''}`;
-export const clock = (t: number): string => `${Math.floor(t / 60)}:${(t % 60).toFixed(2).padStart(5, '0')}`;
 
 export class Hud {
-  private q = <T extends HTMLElement>(s: string) => document.querySelector<T>(s)!; private noteKey = ''; private secKey = '';
+  private q = <T extends HTMLElement>(s: string) => document.querySelector<T>(s)!; private noteKey = ''; private secCount = -1; private splitCount = -1; private splits: number[] | null = null;
   constructor() {
     const st = document.createElement('style'); st.textContent = CSS; document.head.append(st);
     document.body.insertAdjacentHTML('beforeend', `<div class="fade"></div><div class="hud" hidden><div class="time"><b>0:00.00</b><small></small><small class="pen"></small></div><div class="gap"></div><div class="secs"></div><div class="place"></div><div class="notes"></div><div class="dialbox"></div><div class="prog"><i></i>${[1, 2, 3].map(k => `<b style="left:${k * 25}%"></b>`).join('')}</div><div class="msg"></div><div class="cross"></div><div class="warn"></div><div class="fps"></div><div class="assist"></div></div>`); this.car(CARS[0]);
@@ -41,7 +41,8 @@ export class Hud {
   show(on: boolean): void { this.q('.hud').hidden = !on; }
   /** The list under the clock: driven sectors with gain or loss, then what there is to beat. */
   sectors(done: { time: number; gain: number | null }[], rival: number[] | null, count: number): void {
-    const key = `${done.length}|${done[0]?.time ?? 0}|${rival?.[0] ?? 0}`; if (key === this.secKey) return; this.secKey = key;
+    if (count === this.secCount && done.length === this.splitCount && rival === this.splits) return;
+    this.secCount = count; this.splitCount = done.length; this.splits = rival;
     this.q('.secs').innerHTML = Array.from({ length: count }, (_, i) => { const d = done[i], g = d?.gain ?? null; return `<div class="${d ? 'done' : i === done.length ? 'now' : ''}"><span>S${i + 1}</span><span>${d ? clock(d.time) : rival ? clock(rival[i]) : ''}</span><span class="${g === null ? '' : g < 0 ? 'gain' : 'loss'}">${g === null ? '' : signed(g)}</span></div>`; }).join('');
   }
   private crossId = 0;
@@ -50,10 +51,15 @@ export class Hud {
     const e = this.q('.cross'), k = ++this.crossId, cls = (v: number | null) => v === null ? '' : v < 0 ? 'gain' : 'loss'; e.innerHTML = `Sector ${c.index + 1}<b class="${cls(c.gain)}">${c.gain === null ? clock(c.time) : signed(c.gain)}</b>${c.lead !== null && c.index > 0 ? `<span class="${cls(c.lead)}">${signed(c.lead)} overall</span>` : c.gain !== null ? clock(c.time) : ''}`; setTimeout(() => { if (k === this.crossId) e.textContent = ''; }, 3200);
   }
   /** The place in the field at the last split, null for none. It stays until the next one. */
-  place(n: number | null, of = 0): void { const e = this.q('.place'); e.textContent = n ? nth(n) : ''; if (n) { const s = document.createElement('small'); s.textContent = `of ${of}`; e.append(s); } }
+  place(n: number | null, of = 0): void { const e = this.q('.place'); if (n === null) { this.crossId++; this.q('.cross').textContent = ''; } e.textContent = n ? nth(n) : ''; if (n) { const s = document.createElement('small'); s.textContent = `of ${of}`; e.append(s); } }
   /** A sector has just been completed in a race against others: the place, and how far it is to the quickest there. */
   standing(c: Crossing, place: number, gap: number, first: string): void { const e = this.q('.cross'), k = ++this.crossId; e.innerHTML = `Sector ${c.index + 1}<b>${nth(place)}</b><span class="${gap <= 0 ? 'gain' : 'loss'}">${signed(gap)}</span> ${gap <= 0 ? 'on' : 'to'} `; e.append(first); setTimeout(() => { if (k === this.crossId) e.textContent = ''; }, 3200); }
-  message(t: string, sub = ''): void { this.until++; const m = this.q('.msg'); m.textContent = t; if (sub) { const s = document.createElement('small'); s.textContent = sub; m.append(s); } }
+  private lastMessage = ''; private lastDetail = '';
+  message(t: string, sub = ''): void {
+    this.until++;
+    if (this.lastMessage === t && this.lastDetail === sub) return;
+    this.lastMessage = t; this.lastDetail = sub;
+    const m = this.q('.msg'); m.textContent = t; if (sub) { const s = document.createElement('small'); s.textContent = sub; m.append(s); } }
   private until = 0;
   /** A message that goes away by itself, unless another one has replaced it. */
   flash(t: string, sub: string, sec: number): void { this.message(t, sub); const k = ++this.until; setTimeout(() => { if (k === this.until) this.message(''); }, sec * 1000); }

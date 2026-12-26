@@ -51,7 +51,7 @@ export class Control {
   private get paved(): number { return Math.max(0, Math.min(1, (this.mu - 1.02) / 0.15)); }
   /** Curve of the stick around the middle. Without a steering limit the force is already even, so it needs less of it. */
   private get expo(): number { return 1.12 + 0.23 * this.aids.limit; }
-  update(car: Vehicle, raw: RawInput, dt: number): void {
+  update(car: Vehicle, raw: RawInput, dt: number, countdown = false): void {
     const v = Math.max(0.1, car.speed), max = car.p.maxSteer, L = car.p.wheelbase;
     const key = raw.left - raw.right; const T0 = this.tune;
     if (raw.analogue) {
@@ -111,6 +111,14 @@ export class Control {
     const icy = A.brake * Math.min(1, Math.max(0, 0.55 - this.slick) * 6), feather = Math.max(A.traction, 0.9 * icy);
     { let q = 0, n = 1; for (let k = first; k < last; k++) { const w = car.wheels[k]; q += (car.drive.w[k] * car.tyre.radius - car.speedForward) / Math.max(4, Math.abs(car.speedForward)) * w.fz; n += w.fz; } const spin = q / n; /* off the throttle the engine drags the driven wheels, on ice until they nearly stand: the clutch lets them roll */ this.free += ((this.throttle < 0.05 && v > 4 && two ? icy * Math.max(0, Math.min(1, (-spin - 0.035) * 16)) : 0) - this.free) * Math.min(1, dt * 14); const swing = two ? icy * Math.max(0, Math.min(1, (Math.abs(car.driftAngle) - 0.10) / 0.14)) : 0; /* on ice and already sideways: hardly any wheelspin, and quickly */ this.ease = Math.max(0.25 - 0.22 * swing, Math.min(1, this.ease + Math.max(-9 - 16 * swing, Math.min(3.5 - (two ? 2 * icy : 0), (0.13 - 0.09 * swing - spin) * (45 + 60 * swing))) * dt)); if (feather === 0) this.ease = 1; else if (this.throttle < 0.05) this.ease = two ? 1 - 0.5 * icy : 1; /* on ice the foot comes down with care */ }
     const i = car.input; i.steer = this.steer; i.handbrake = raw.handbrake; i.clutch = this.free; car.clutchPedal = raw.clutch ?? 0;
+    // Hold first gear even if the brake is pressed before the throttle.
+    // Otherwise an automatic can drive backwards against the handbrake before Go.
+    if (countdown) {
+      i.handbrake = 1;
+      i.brake = 0;
+      i.throttle = !raw.analogue && raw.up && raw.down ? pedalFor(car.engine.p.launch, car.engine.p) : this.throttle;
+      return;
+    }
     // A key is all or nothing: on the start line both pedals together hold the revs of the quickest start
     if (car.launchArmed && !raw.analogue && raw.up && raw.down) { i.throttle = pedalFor(car.engine.p.launch, car.engine.p); i.brake = 0; return; }
     // Reverse: brake pedal at standstill selects reverse, as players expect with an automatic gearbox

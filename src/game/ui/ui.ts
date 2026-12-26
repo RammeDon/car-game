@@ -21,7 +21,7 @@ import type { Machine } from '../../render/hardware.ts';
 import { ALL, GROUPS, HELP_TEXT, type Setting, Settings } from './settings.ts';
 import { page } from './text.ts';
 import type { Measured } from '../measure.ts';
-import { MOST, plain, type Setups } from '../setups.ts';
+import { LONGEST, MOST, plain, type Setups } from '../setups.ts';
 import { type Slider, SLIDERS, type Tune, tuned } from '../tuning.ts';
 import { aboutSetup, bench, letters, picture, setTuneRow, setupName, tabOf, tuneRow, wrench } from './tune.ts';
 import { ends, tabsFor } from '../tuning.ts';
@@ -99,7 +99,26 @@ export class Ui {
   ready = false;
   /** The car park can be shown: ask for the first button. */
   invite(): void { this.ready = true; if (this.screen === 'title') this.root.innerHTML = this.draw('title'); }
-  fail(text: string): void { this.root.hidden = false; this.root.innerHTML = `<div class="shade black"></div><div class="title">${logo}<p>${text}</p></div>`; }
+  loadNotice(what: string): void {
+    const notice = document.createElement('div');
+    notice.className = 'loadNotice';
+    notice.role = 'alert';
+    notice.textContent = `${what} could not be loaded. Check your connection and try again.`;
+    this.root.append(notice);
+  }
+  fail(text: string): void {
+    // Stay above outstanding loading screens even if a pending request completes later.
+    if (document.querySelector('dialog.failure')) return;
+    const dialog = document.createElement('dialog');
+    dialog.className = 'failure';
+    dialog.innerHTML = '<p></p><button autofocus>Reload game</button>';
+    dialog.querySelector('p')!.textContent = text;
+    dialog.querySelector('button')!.onclick = () => location.reload();
+    dialog.oncancel = e => e.preventDefault();
+    dialog.onkeydown = e => e.stopPropagation();
+    document.body.append(dialog);
+    dialog.showModal();
+  }
   loading(stage: string, text = '', testing = false): void { this.stage = stage; this.testing = testing; this.tip++; this.show('loading', true); document.querySelector('.wipe')!.classList.remove('pass'); /* no passing light: the work that follows would stop it half way */ if (text) this.progress(1, text); }
   /** Something about the graphics, said on the home screen until the player has been to that page. */
   tell(news: string): void { this.news = news; if (this.screen === 'home') this.show('home', true); }
@@ -170,7 +189,7 @@ export class Ui {
   private choices(s: Setting): [string, string][] {
     const o = s.options!, m = /^(gBeat|gAim|gPixels)$/.test(s.key) ? this.wish.meter?.() : undefined; if (!m) return o; const hz = 1 / m.refresh, now = this.settings.v[s.key];
     if (s.key === 'gBeat') return o.filter(([v]) => v === '1' || v === now || hz / Number(v) >= 28).map(([v]) => [v, v === '1' ? `As the screen, ${Math.round(hz)}` : String(Math.round(hz / Number(v)))]); if (s.key === 'gAim') return o.filter(([v]) => !Number(v) || v === now || Number(v) <= hz * 1.03);
-    const whole = Number(now) >= m.glass.w ? now : 2560 >= m.glass.w ? '2560' /* as High has it */ : 'full'; return o.filter(([v]) => v === whole || Number(v) < m.glass.w).map(([v]) => { const c = canvasOf(v, m.glass); return [v, `${c.w} x ${c.h}`]; });
+    const whole = now === 'full' || Number(now) >= m.glass.w ? now : 2560 >= m.glass.w ? '2560' /* as High has it */ : 'full'; return o.filter(([v]) => v === whole || Number(v) < m.glass.w).map(([v]) => { const c = canvasOf(v, m.glass); return [v, `${c.w} x ${c.h}`]; });
   }
   private setting(k: string): Setting { return ALL.find(s => s.key === k)!; }
   private rows(l: Setting[]): string { return l.map(s => `<div class="row" data-k="${s.key}" tabindex="-1"><b>${s.name}</b><span><i></i>${s.bar ? '<u class="bar"><s><em></em></s><b></b></u>' : '<u></u>'}<i></i></span></div>`).join(''); }
@@ -207,7 +226,7 @@ export class Ui {
   }
   /** Writing a name: a letter from the keyboard or from the ones on the screen. */
   type(key: string): void {
-    if (this.screen !== 'name') return; const H = this.shop; if (key === 'Backspace' || key === 'back') H.name = H.name.slice(0, -1); else if (key === 'space' || key === ' ') H.name = plain(H.name + ' x').slice(0, -1); else if (key === 'Enter' || key === 'done') { this.named(); return; } else if (key.length === 1) H.name = plain(`${H.name}${H.name && !/[ -]$/.test(H.name) && key === key.toUpperCase() ? key.toLowerCase() : key}`); this.wish.sound('move'); this.refresh();
+    if (this.screen !== 'name') return; const H = this.shop; if (key === 'Backspace' || key === 'back') H.name = H.name.slice(0, -1); else if (key === 'space' || key === ' ') { if (H.name && H.name.length < LONGEST && !H.name.endsWith(' ')) H.name += ' '; } else if (key === 'Enter' || key === 'done') { this.named(); return; } else if (key.length === 1) H.name = plain(`${H.name}${H.name && !/[ -]$/.test(H.name) && key === key.toUpperCase() ? key.toLowerCase() : key}`); this.wish.sound('move'); this.refresh();
   }
   private named(): void { const H = this.shop, S = this.wish.setups, car = this.car, n = H.name.trim(); this.wish.sound('ok'); if (H.driver) { H.driver = false; this.settings.set('driver', n || 'You'); this.show('sign', true); return; } if (n) { if (H.renames) S.rename(car, H.renames, n); else S.add(car, n, this.road); } this.show(H.renames ? 'setups' : 'tune', true); }
   /** Live engine speed on the power curve. */

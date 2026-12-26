@@ -3,14 +3,14 @@ import { CHUNK, CHUNKS, PLANT_KINDS, STRIDE, TREE_KINDS } from '../game/scatter.
 import { WORLD } from '../game/layout.ts';
 import { BASE, loadGLB, loadLevels, retex, stack, tex } from './assets.ts';
 import { noiseAt, where } from './ground.ts';
-import { bundle, common, dither, heightAt, mapUV, type N, RoughMaterial, skyAt, toView, U, W } from './shared.ts';
+import { angleDither, bundle, common, dither, heightAt, mapUV, type N, RoughMaterial, skyAt, toView, U, W } from './shared.ts';
 import { Cells } from './cells.ts';
 import { commandsAllowed, drop, Flock, Herd } from './herd.ts';
 import { LAYER_FAR, LAYER_NEAR, LEAFY } from './sky.ts';
 import { attribute, cameraPosition, cos, cross, dFdx, dFdy, float, floor, Fn, fract, If, int, max, mix, normalize, normalGeometry, positionGeometry, positionWorld, sin, smoothstep, step, texture, uniformArray, uv, varying, vec2, vec3, vec4, vertexColor } from './tsl.ts';
 
 /** Trees turn from meshes into pictures over this distance, where a picture has as many pixels as the screen shows. Long lenses push it out. */
-const FADE = { from: 36, to: 45 }, fadeU = common(new THREE.Vector2(FADE.from, FADE.to));
+const FADE = { from: 34, to: 45 }, fadeU = common(new THREE.Vector2(FADE.from, FADE.to));
 // A constant rate keeps the middle of the change from going by 50% faster.
 // Both representations must test the same pixel with complementary inequalities.
 const treeFade = (distance: N): N => distance.sub(fadeU.x).div(fadeU.y.sub(fadeU.x)).saturate();
@@ -158,7 +158,11 @@ function cutCard(): THREE.BufferGeometry { const g = treeCard(); g.setIndex([...
 /** Its triangles: outline, rectangle. Metres from which the rectangle does. */
 const CUT = 18, PLAIN = 6, PLAIN_FROM = 330;
 /** Around the middle between two of the eight pictures of a tree, the share of the way on either side in which one takes over from the other. */
-const TURNING = 0.17;
+const TURNING = 0.25;
+// The alpha hash uses the source atlas grid. Explicit texture samples, however,
+// need the mip of the resident image. Colour and normals can resize on different frames.
+const atlasLevel = (map: THREE.Texture, lod: N): N =>
+  lod.add(float(texture(map).size().x).div(2048).log2());
 /** All distant trees as one draw call: camera-facing pictures taken from 8 sides, lit with their own normals. */
 function impostorMaterial(alb: THREE.Texture, nor: THREE.Texture, forShadow: boolean, sun: ((p: N) => N) | null = null): THREE.MeshStandardNodeMaterial {
   const hull = HULLS;
@@ -177,8 +181,8 @@ function impostorMaterial(alb: THREE.Texture, nor: THREE.Texture, forShadow: boo
   m.positionNode = pos; const cell = (view: N): N => view.add(g.x.add(0.5).mul(0.996).add(0.002)).div(8), row = kind.add(g.y.oneMinus().mul(0.996).add(0.002)).div(rows);
   if (forShadow) { m.colorNode = vec4(0, 0, 0, texture(alb, varying(vec2(cell(view), row))).bias(-0.35).w); m.alphaTest = 0.4; return m; }
   // Halfway to the next picture one takes over from the other, pixel by pixel. Switched at once, a whole crown would jump, and every tree one drives past does that several times
-  // With the TAA sweep at 7.13 cycles/s, 17 produced a slow 1.21 Hz beat at 60 and 120 fps.
-  const sides = varying(vec4(cell(first), row, cell(next), smoothstep(0.5 - TURNING, 0.5 + TURNING, past))), size2 = vec2(2048, 512 * rows), lod = coarse(sides.xy, size2).toVar() /* by hand, as neighbouring pixels may show different pictures */, u = vec2(fract(dither().mul(19)).lessThan(sides.w).select(sides.z, sides.x), sides.y).toVar(), c = texture(alb, u).level(lod.sub(0.35)).toVar(), n = texture(nor, u).level(lod).xyz.toVar(), facing2 = varying(flat.xz); const nx = n.x.sub(0.5).mul(2), ny = n.y.sub(0.5).mul(2), nz = float(1).sub(nx.mul(nx)).sub(ny.mul(ny)).max(0.05).sqrt(), vr = vec3(facing2.y, 0, facing2.x.negate()), vf = vec3(facing2.x, 0, facing2.y), wn = vr.mul(nx).add(vec3(0, ny, 0)).add(vf.mul(nz));
+  // The angle mask stays fixed even while TAA sweeps the distance mask.
+  const sides = varying(vec4(cell(first), row, cell(next), past.sub(0.5 - TURNING).div(2 * TURNING).saturate())), size2 = vec2(2048, 512 * rows), lod = coarse(sides.xy, size2).toVar() /* by hand, as neighbouring pixels may show different pictures */, u = vec2(angleDither().lessThan(sides.w).select(sides.z, sides.x), sides.y).toVar(), c = texture(alb, u).level(atlasLevel(alb, lod).sub(0.35)).toVar(), n = texture(nor, u).level(atlasLevel(nor, lod)).xyz.toVar(), facing2 = varying(flat.xz); const nx = n.x.sub(0.5).mul(2), ny = n.y.sub(0.5).mul(2), nz = float(1).sub(nx.mul(nx)).sub(ny.mul(ny)).max(0.05).sqrt(), vr = vec3(facing2.y, 0, facing2.x.negate()), vf = vec3(facing2.x, 0, facing2.y), wn = vr.mul(nx).add(vec3(0, ny, 0)).add(vf.mul(nz));
   const light = lightOf(), s0 = amid(light.open, g.y.mul(size.y).sub(size.z.mul(0.02)).div(size.z).clamp(0, 1)), [front, day] = infront(true), [grown, bare, vd, gleam, up, foot, tone, ahead, share, close, sunny] = bundle(U.lush.mul(step(mix(float(2.5), float(11.5), U.birch), kind)), step(11.5, kind), cardOnly.select(float(1), treeFade(d)), backlit(pos, 0.58, s0.sky), s0.up, s0.foot, /* the first three kinds are firs everywhere */ mix(float(1), mix(U.leaves.z, U.leaves.w, step(11.5, kind)), step(2.5, kind)), front, sun ? sun(outside(pos, front, day)) : float(1), mix(float(0.6), float(1), smoothstep(200, 60, d)), day), wp = positionWorld, col = c.xyz.mul(varying(mix(mix(mix(vec3(0.36, 0.45, 0.44), vec3(0.54, 0.55, 0.42), b.z.fract()), BARE(b.z.fract()), step(11.5, kind)), GREEN(b.z.fract()), broad().mul(step(2.5, kind))))).mul(tone).toVar(); if (sun) m.sunShare = share; /* one answer per corner: tops in the sun, feet in the shade */ (m as unknown as { receivedShadowPositionNode: N }).receivedShadowPositionNode = outside(positionWorld, ahead, sunny);
   // How a tree takes the light must not change when it turns from a model into its picture, `close`. Compared tree by tree, alone in front of the sky and from all sides of the sun: leaves and needles face every way and let light through, so models
   // are about as bright from behind as from the front, and in the sun a good half of a crown lies in its own shade. Far away, where no model stands beside them, pictures may be a little brighter
@@ -225,7 +229,15 @@ const CARD_W = [1.25, 1.25, 1.25, 1.25, 1.6, 1.6, 1.8, 1.6];
 const CARD_OF = [[2, 2], [0, 1], [3, 0], [2, 2], [5, 5], [4, 4], [4, 5], [5, 5], [6, 6], [7, 7], [6, 7], [7, 6]];
 
 /** What there is of a kind of tree: which shapes in the herds of wood and of needles, near, further away, far away, and for its shadow. */
-interface Kind { wood: number[]; leaves: number; leaf: number[] }
+interface Kind { wood: number[]; leaves: number; leaf: number[]; radius: number }
+/** The trunk is the pivot. Use the widest branch across all rotations and levels. */
+export function crownRadius(geometry: THREE.BufferGeometry): number {
+  const pos = geometry.getAttribute('position');
+  let r2 = 0;
+  for (let i = 0; i < pos.count; i++) r2 = Math.max(r2, pos.getX(i) ** 2 + pos.getZ(i) ** 2);
+  return Math.sqrt(r2);
+}
+const SWAY = 0.45;
 /** Metres from which the simplest shape of a tree is used. What was left out there is smaller than a pixel. */
 const THIRD = 28;
 /** Metres of travel and degrees of turning after which the plants are picked afresh. What is picked reaches a little further than what is seen. */
@@ -238,7 +250,7 @@ export class Vegetation {
   /** From the graphics page, 1 = as the game has always been: distance of full trees, share of the undergrowth, metres to the last of it, and half the side of the sharp shadow map. */ readonly want = { trees: 1, plants: 1, meadow: 135, shadow: 46 };
   private reach = 1; private found: { d: number; i: number }[] = []; private kinds: (Kind | undefined)[] = []; private wood!: Herd; private leaves: Herd[] = []; private woodShade!: Herd; private leafShade: Herd[] = []; private shade!: Herd; private cards!: Herd; /** With lists of commands all cards of a stage lie on the graphics card for good. */ private meadow: Cells | null = null; private cardMat!: THREE.Material; /** Rocks, stumps and logs by chunk: few, but seen from afar. */ private big = new Uint32Array(0); private bigStart = new Uint32Array(0); /** Kinds of plants: their herd, their shape in it, and by how much further on the simpler shapes for 13 and for 20 metres are. */ private plants: { herd: Herd; shape: number; kinds: number }[] = []; private plantHerds: Herd[] = [];
   private treeRows: Float32Array = new Float32Array(0); private plantRows: Float32Array = new Float32Array(0); private cardRows: Float32Array = new Float32Array(0);
-  private frustum = new THREE.Frustum(); private box = new THREE.Box3(); private wide = new THREE.PerspectiveCamera(); private last = { x: 1e9, y: 0, z: 0, dir: new THREE.Vector3(), zoom: 0 }; /** Something has changed: pick everything again. */ private stale = true;
+  private frustum = new THREE.Frustum(); private box = new THREE.Box3(); private wide = new THREE.PerspectiveCamera(); private last = { x: 1e9, y: 0, z: 0, dir: new THREE.Vector3(), zoom: 0, aspect: 0, fov: 0 }; /** Something has changed: pick everything again. */ private stale = true;
 
   /** Breakable trees: where each one sits in the long lists, which are down, and the fallen ones by kind. */
   private spots = new Map<number, { i: number; at: [Fixed | Cells, number][] }>(); private down = new Set<number>(); fallen!: [Herd, Herd]; get rowsOfTrees(): Float32Array { return this.treeRows; }
@@ -263,7 +275,16 @@ export class Vegetation {
     for (const h of [this.wood, this.woodShade, ...this.leaves, ...this.leafShade, ...(this.fallen ?? [])]) if (h) h.each(drop); this.leaves = []; this.leafShade = []; this.kinds = []; HEIGHTS.array = TREE_KINDS.map(k => meta[k]?.H ?? 15); HULLS.array = hulls(meta); SIZES.array = TREE_KINDS.map(k => new THREE.Vector4(meta[k].w, meta[k].h, meta[k].H, Math.max(...outline(meta[k]).map(h => Math.max(h[3], h[4], h[7], h[8]))) * meta[k].w)); this.tall = TREE_KINDS.map(k => Math.max(meta[k]?.h ?? 20, meta[k]?.w ?? 20));
     // Bark is the same for all, needles come in three kinds
     const src = { fir, spruce, tall, larch }, geo = (kind: keyof typeof src, l: string, L: number, p: string): THREE.BufferGeometry => src[kind].get(`${kind}_${l}_L${L}_${p}`)!.geometry, twigs: { look: 'fir' | 'spruce' | 'larch'; list: THREE.BufferGeometry[]; names: string[] }[] = [{ look: 'fir', list: [], names: [] }, { look: 'spruce', list: [], names: [] }, { look: 'larch', list: [], names: [] }], woods: { list: THREE.BufferGeometry[]; names: string[] } = { list: [], names: [] };
-    for (const kind of ['fir', 'spruce', 'tall', 'larch'] as const) for (const l of 'abc') { const t = kind === 'fir' ? 0 : kind === 'larch' ? 2 : 1; this.kinds[TREE_KINDS.indexOf(`${kind}_${l}`)] = { wood: [], leaves: t, leaf: [] }; for (const [set, p] of [[woods, 'wood'], [twigs[t], 'leaf']] as const) { set.list.push(geo(kind, l, 0, p), geo(kind, l, 1, p)); set.names.push(`${kind}_${l}`); } }
+    for (const kind of ['fir', 'spruce', 'tall', 'larch'] as const) for (const l of 'abc') {
+      const t = kind === 'fir' ? 0 : kind === 'larch' ? 2 : 1;
+      let radius = 0;
+      for (const [set, p] of [[woods, 'wood'], [twigs[t], 'leaf']] as const) {
+        const full = geo(kind, l, 0, p), reduced = geo(kind, l, 1, p);
+        radius = Math.max(radius, crownRadius(full), crownRadius(reduced));
+        set.list.push(full, reduced); set.names.push(`${kind}_${l}`);
+      }
+      this.kinds[TREE_KINDS.indexOf(`${kind}_${l}`)] = { wood: [], leaves: t, leaf: [], radius };
+    }
     // Of every kind four shapes one after the other in a flock: all the near ones, all the next ones, all the far ones, all for shadows
     const flock = ({ list, names }: { list: THREE.BufferGeometry[]; names: string[] }, p: 'wood' | 'leaf'): Flock => { const n = names.length; names.forEach((k, i) => { this.kinds[TREE_KINDS.indexOf(k)]![p] = [0, 1, 2, 3].map(l => l * n + i); }); return new Flock([...list.filter((_, i) => i % 2 === 0), ...list.filter((_, i) => i % 2 === 1)], ['L2', 'shade'].flatMap(level => names.map((k, i) => ({ of: n + i, index: less(`${k}_L1_${p}`, level) })))); };
     const cap = (f: Flock, ...most: number[]) => f.shapes.map((_, i) => most[Math.floor(i / (f.shapes.length / 4))]), shaded = this.shaded, wf = flock(woods, 'wood'), L = this.looks!;
@@ -289,9 +310,15 @@ export class Vegetation {
   }
   private farMats: THREE.Material[] = []; private sunward: THREE.Mesh | null = null;
   /** Every tree of a stage as a picture, and once more facing the sun for the far shadow map. In place of the stage before. */
+  private crownMargin = 4;
   plant(): void {
     this.spots.clear(); this.down.clear(); this.stale = true; for (const m of [...this.far.children, ...(this.sunward ? [this.sunward] : [])]) drop(m);
     const all = W.scatter.trees, n = all.length / STRIDE, [farMat, sunMat] = this.farMats, R = rows(all); toLight(R, W.scatter.sky); const sh = new Fixed(cutCard(), sunMat, R.slice()); this.sunward = sh.mesh; this.treeRows = R; const P = W.scatter.plants; this.plantRows = rows(P);
+    this.crownMargin = 4;
+    for (let o = 0; o < all.length; o += STRIDE) {
+      const kind = this.kinds[all[o + 5]];
+      if (kind) this.crownMargin = Math.max(this.crownMargin, kind.radius * all[o + 3] + SWAY);
+    }
     { const C = this.cardRows = this.plantRows.slice(); for (let i = 0; i < P.length / STRIDE; i++) { const k = P[i * STRIDE + 5]; if (k >= 12) continue; const v = CARD_OF[k][i & 1]; C[i * ROW + 3] *= CARD_W[v] * (k === 3 ? 0.42 : k > 3 ? 0.95 : 0.9); C[i * ROW + 7] = v; }
       const S = W.scatter.plantStart, list: number[] = [], start = [0]; for (let q = 0; q < S.length - 1; q++) { for (let i = S[q]; i < S[q + 1]; i++) if (P[i * STRIDE + 5] >= 12) list.push(i); start.push(list.length); } this.big = Uint32Array.from(list); this.bigStart = Uint32Array.from(start);
       this.meadow?.dispose(); this.meadow = null; if (commandsAllowed()) { const own: number[] = []; for (let i = 0; i < P.length / STRIDE; i++) { const k = P[i * STRIDE + 5]; if (k < 12 && (i % 5 < 2 || k > 3)) for (let q = 0; q < ROW; q++) own.push(C[i * ROW + q]); } if (own.length) { this.meadow = new Cells(quad(2), this.cardMat, Float32Array.from(own), 0, 1, () => 1.2, 32, 136); this.meadow.mesh.renderOrder = 3; this.group.add(this.meadow.mesh); } } }
@@ -300,10 +327,10 @@ export class Vegetation {
     this.lists = Array.from({ length: 8 }, (_, k) => { const f = new Cells(treeCard(), farMat, R, Math.sin(k * Math.PI / 4), Math.cos(k * Math.PI / 4), r => this.tall[R[r + 7]], 64, Infinity, { near: CUT, far: PLAIN, from: PLAIN_FROM }); f.order.forEach((i, slot) => remember(f, slot, i)); f.mesh.renderOrder = 4; this.far.add(f.mesh); return f; }); sh.mesh.layers.set(LAYER_FAR); sh.mesh.castShadow = true; sh.mesh.receiveShadow = false; this.group.add(sh.mesh); this.face(0, 1);
   }
 
-  private chunks(c: THREE.Vector3, r: number, cull: boolean, f: (chunk: number) => void): void {
+  private chunks(c: THREE.Vector3, r: number, cull: boolean, f: (chunk: number) => void, margin = 4): void {
     const h = WORLD / 2, x0 = Math.max(0, Math.floor((c.x - r + h) / CHUNK)), x1 = Math.min(CHUNKS - 1, Math.floor((c.x + r + h) / CHUNK)), z0 = Math.max(0, Math.floor((c.z - r + h) / CHUNK)), z1 = Math.min(CHUNKS - 1, Math.floor((c.z + r + h) / CHUNK));
     for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) {
-      if (cull) { this.box.min.set(x * CHUNK - h - 4, c.y - 60, z * CHUNK - h - 4); this.box.max.set((x + 1) * CHUNK - h + 4, c.y + 60, (z + 1) * CHUNK - h + 4); if (!this.frustum.intersectsBox(this.box)) continue; }
+      if (cull) { this.box.min.set(x * CHUNK - h - margin, c.y - 60, z * CHUNK - h - margin); this.box.max.set((x + 1) * CHUNK - h + margin, c.y + 60, (z + 1) * CHUNK - h + margin); if (!this.frustum.intersectsBox(this.box)) continue; }
       f(z * CHUNKS + x);
     }
   }
@@ -319,7 +346,7 @@ export class Vegetation {
   /** Pick what to draw. `shadowAt` refreshes the casters of the near shadow map. */
   update(cam: THREE.PerspectiveCamera, shadowAt: THREE.Vector3 | null, quality = 1, view?: THREE.Frustum, lamps?: { at: THREE.Vector3; ahead: THREE.Vector3 } | null): void {
     const m = cam.matrixWorld.elements, e = cam.position, L = this.last, zoom = Math.max(1, Math.min(1.8, 0.55 / Math.tan(cam.fov * Math.PI / 360))) * this.reach * this.want.trees, fx = -m[8], fy = -m[9], fz = -m[10]; this.face(fx, fz, view, e); if (this.meadow) this.meadow.reach = this.want.meadow + 1; if (view) this.meadow?.look(view, e); fadeU.value.set(FADE.from * zoom, FADE.to * zoom);
-    if (this.stale || (e.x - L.x) ** 2 + (e.y - L.y) ** 2 + (e.z - L.z) ** 2 > STEP * STEP || L.dir.x * fx + L.dir.y * fy + L.dir.z * fz < TURN || Math.abs(zoom / L.zoom - 1) > ZOOM_EPS) { L.x = e.x; L.y = e.y; L.z = e.z; L.dir.set(fx, fy, fz); L.zoom = zoom; this.stale = Herd.warm; this.pick(cam, zoom, quality); } if (shadowAt) this.casters(shadowAt, lamps ?? null);
+    if (this.stale || cam.aspect !== L.aspect || Math.abs(cam.fov - L.fov) > 1 || (e.x - L.x) ** 2 + (e.y - L.y) ** 2 + (e.z - L.z) ** 2 > STEP * STEP || L.dir.x * fx + L.dir.y * fy + L.dir.z * fz < TURN || Math.abs(zoom / L.zoom - 1) > ZOOM_EPS) { L.x = e.x; L.y = e.y; L.z = e.z; L.dir.set(fx, fy, fz); L.zoom = zoom; L.aspect = cam.aspect; L.fov = cam.fov; this.stale = Herd.warm; this.pick(cam, zoom, quality); } if (shadowAt) this.casters(shadowAt, lamps ?? null);
   }
   /** Grass, ferns and shrubs by distance, so that near blades are drawn before those behind them. */ private bands: number[][] = [[], [], [], []];
   private pick(cam: THREE.PerspectiveCamera, zoom: number, quality: number): void {
@@ -332,13 +359,14 @@ export class Vegetation {
     this.chunks(J, end, true, q => {
       for (let i = treeStart[q]; i < treeStart[q + 1]; i++) {
         const o = i * STRIDE;
-        if (!this.kinds[trees[o + 5]] || trees[o + 7] && down.has(trees[o + 7])) continue;
+        const kind = this.kinds[trees[o + 5]];
+        if (!kind || trees[o + 7] && down.has(trees[o + 7])) continue;
         const dx = trees[o] - J.x, dy = trees[o + 1] - J.y, dz = trees[o + 2] - J.z, flat2 = dx * dx + dz * dz;
-        if (flat2 + dy * dy > end2 || !seen(trees[o], trees[o + 2], 4)) continue;
+        if (flat2 + dy * dy > end2 || !seen(trees[o], trees[o + 2], Math.max(4, kind.radius * trees[o + 3] + SWAY))) continue;
         const f = this.found[nt++] ??= { d: 0, i: 0 };
         f.d = flat2 + (dy + HIGH) ** 2; f.i = i;
       }
-    });
+    }, this.crownMargin);
     const near = this.found.slice(0, nt).sort((a, b) => a.d - b.d), l3 = Math.max(THIRD * zoom, l0 + PASS), /* a little more than is seen, until this is asked again */ from = (l: number): number => Math.max(0, l - STEP) ** 2, to = (l: number): number => (l + PASS + STEP) ** 2, lo = to(l0), l1 = from(l0), l2 = to(l3), l4 = from(l3); passU.value.set(l0, l3); for (const { d, i } of near) { const k = this.kinds[trees[i * STRIDE + 5]]!, put = (L: number): void => { this.wood.push(k.wood[L], i); this.leaves[k.leaves].push(k.leaf[L], i); }; if (d < lo) put(0); if (d >= l1 && d < l2) put(1); if (d >= l4) put(2); }
     const W2 = this.want, few = W2.plants < 1 ? W2.plants : 2, pr = GRASS.to + STEP, cr = 136, far = W2.meadow + 1, pr2 = pr * pr, cr2 = cr * cr, far2 = far * far, lo2 = (GRASS.from - STEP - 0.01) ** 2, /* a long lens needs the full shapes further out */ sharp = 160 * zoom * zoom / (this.reach * W2.trees) ** 2;
     const cards = !this.meadow; this.chunks(e, cards ? far : pr, true, q => { for (let i = plantStart[q]; i < plantStart[q + 1]; i++) {

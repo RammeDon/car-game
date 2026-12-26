@@ -1,4 +1,6 @@
 import type { Sim } from '../physics/sim.ts';
+import { CARS } from './cars.ts';
+import { STAGES } from './stages.ts';
 import type { Choice } from './run.ts';
 
 /** Samples per second. Between them the car moves along a smooth curve. */
@@ -33,12 +35,20 @@ export async function pack(run: Run): Promise<Uint8Array> {
 /** Throws when the bytes are not a run. */
 export async function unpack(bytes: Uint8Array): Promise<Run> {
   const len = new DataView(bytes.buffer, bytes.byteOffset).getUint32(0, true); if (len > 20_000 || len + 4 > bytes.length) throw new Error('not a recording'); const h = JSON.parse(new TextDecoder().decode(bytes.subarray(4, 4 + len))) as { info: RunInfo; n: number; names: Channel[] };
-  if (!Number.isInteger(h.n) || h.n < 2 || h.n >= RATE * 1801 || typeof h.info?.car !== 'string' ||
-      !Number.isFinite(h.info.total) || !Array.isArray(h.names) || !h.names.includes('s') ||
+  const info = h.info;
+  if (!Number.isInteger(h.n) || h.n < 2 || h.n >= RATE * 1801 || info?.version !== 1 ||
+      !CARS.some(c => c.id === info.car) || !STAGES.some(s => s.id === info.stage) ||
+      !['forward', 'back'].includes(info.dir) || typeof info.night !== 'boolean' ||
+      typeof info.key !== 'string' || !info.key || !Number.isFinite(info.at) ||
+      !Number.isFinite(info.total) || info.total <= 0 || !Number.isFinite(info.penalty) || info.penalty < 0 ||
+      !Array.isArray(info.sectors) || !info.sectors.every(t => Number.isFinite(t) && t > 0) ||
+      !Array.isArray(h.names) || new Set(h.names).size !== h.names.length ||
+      !h.names.every(k => NAMES.includes(k)) || !h.names.includes('s') ||
       !h.names.includes('x') || !h.names.includes('z')) throw new Error('not a recording');
   const b = await squeeze(bytes.slice(4 + len), new DecompressionStream('deflate-raw'));
-  let i = 0; const get = (): number => { let u = 0, m = 1; for (;;) { if (i >= b.length) throw new Error('recording cut short'); const v = b[i++]; u += (v & 127) * m; if (v < 128) break; m *= 128; } return u % 2 ? -(u + 1) / 2 : u / 2; }, data = {} as Run['data'];
-  for (const k of h.names) { const a = new Float32Array(h.n), q = CHANNELS[k] ?? 1; let p = 0, d = 0; for (let j = 0; j < h.n; j++) { d += get(); p += d; a[j] = p / q; } data[k] = a; } for (const k of NAMES) data[k] ??= new Float32Array(h.n); return { info: h.info, n: h.n, data };
+  let i = 0; const get = (): number => { let u = 0, m = 1; for (;;) { if (i >= b.length) throw new Error('recording cut short'); if (m > 2 ** 28) throw new Error('invalid recording delta'); const v = b[i++]; u += (v & 127) * m; if (v < 128) break; m *= 128; } return u % 2 ? -(u + 1) / 2 : u / 2; }, data = {} as Run['data'];
+  for (const k of h.names) { const a = new Float32Array(h.n), q = CHANNELS[k] ?? 1; let p = 0, d = 0; for (let j = 0; j < h.n; j++) { d += get(); p += d; a[j] = p / q; } data[k] = a; } if (i !== b.length) throw new Error('extra recording data');
+  for (const k of NAMES) data[k] ??= new Float32Array(h.n); return { info: h.info, n: h.n, data };
 }
 async function squeeze(b: Uint8Array, by: CompressionStream | DecompressionStream): Promise<Uint8Array> { return new Uint8Array(await new Response(new Blob([b as BlobPart]).stream().pipeThrough(by as unknown as ReadableWritablePair<Uint8Array, Uint8Array>)).arrayBuffer()); }
 

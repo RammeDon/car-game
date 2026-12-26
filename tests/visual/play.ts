@@ -5,6 +5,9 @@ const { chromium } = createRequire(import.meta.url)('playwright'), url = process
 // All of it: one part after the other, each as if the game had never been opened before. In one go a later part would trip over the cars, setups and songs an earlier one has chosen
 if (part === 'all') { const { spawnSync } = await import('node:child_process'); let failed = 0; for (const q of ['menu', 'career', 'team', 'drive', 'pad', 'limits', 'fast', 'round', 'setup', 'tyres', 'reach', 'shop']) { console.log(`-- ${q}`); if (spawnSync('npx', ['tsx', process.argv[1], url, q], { stdio: 'inherit' }).status) { failed++; console.log(`-- ${q} FAILED`); } } console.log(failed ? `${failed} parts failed` : 'all parts pass'); process.exit(failed ? 1 : 0); }
 const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] }), p = await b.newPage({ viewport: { width: 1100, height: 680 } }); const bad: string[] = [], ok: string[] = [], check = (n: string, v: boolean, d = '') => { console.log(`${v ? 'ok  ' : 'FAIL'} ${((Date.now() - t00) / 1000).toFixed(0).padStart(3)} s  ${n}${d ? '  ' + d : ''}`); ok.push(n); if (!v) bad.push(n); };
+p.on('response', (r: { status(): number; url(): string }) => {
+  if (r.status() >= 400) bad.push('HTTP ' + r.status() + ' ' + r.url());
+});
 p.on('pageerror', (e: Error) => bad.push('page: ' + e.message)); p.on('console', (m: { type(): string; text(): string }) => { if (m.type() === 'error') bad.push('console: ' + m.text().slice(0, 300)); });
 const g = <T>(f: string): Promise<T> => p.evaluate(`(() => { const g = window.game; return ${f}; })()`) as Promise<T>, until = (f: string, ms = 40_000) => p.waitForFunction(`(() => { const g = window.game; return ${f}; })()`, null, { timeout: ms }).then(() => true, () => false);
 // This checks the game, not the picture (shots.ts and screens.ts do that): small, and without the trees, a machine without a graphics card is several times faster
@@ -79,7 +82,14 @@ if (part === 'shop') {
 }
 if (!['fast', 'menu', 'career', 'team', 'round', 'setup', 'tyres', 'reach', 'shop'].includes(part)) {
 await p.click('[data-do="go controls"]'); check('controls shown for keyboard and controllers', /Handbrake/.test(await p.textContent('.art') ?? '') && await p.locator('[data-do^=device]').count() === 5); await key('Escape'); check('stage loads and counts down', await start('forest')); await g('g.count = 0.05'); check('stage starts', await until("g.state === 'driving'"));
-const s0 = await g<number>('g.s'); await p.keyboard.down('ArrowUp'); check('throttle moves the car', await until(`g.s > ${s0} + 3`), `${(await g<number>('g.sim.car.speed * 3.6')).toFixed(0)} km/h`); check('clock runs', await g<number>('g.time') > 0);
+// SwiftShader can take several seconds per frame. Bound the launch by the
+// race clock as well as a wall-clock watchdog to distinguish a stall from a slow GPU.
+const s0 = await g<number>('g.s'), t0 = await g<number>('g.time');
+await p.keyboard.down('ArrowUp');
+const moved = await until(`g.s > ${s0} + 3`, logic ? 40_000 : 180_000);
+const elapsed = await g<number>('g.time') - t0;
+check('throttle moves the car', moved && elapsed < 3, `${(await g<number>('g.sim.car.speed * 3.6')).toFixed(0)} km/h after ${elapsed.toFixed(2)} race seconds`);
+check('clock runs', elapsed > 0);
 }
 if (part === 'drive') {
 await p.keyboard.down('ArrowLeft'); check('steering reacts', await until('g.sim.car.steerAngle > 0.03')); await p.keyboard.up('ArrowLeft'); check('sound is running', await g<string>("g.sound.ctx && g.sound.ctx.state") === 'running'); const vol = await p.evaluate("(async () => { const s = window.game.sound, a = s.ctx.createAnalyser(); s.mixer.out.connect(a); const d = new Float32Array(a.fftSize); let m = 0; for (let i = 0; i < 40 && m < 0.02; i++) { await new Promise(r => setTimeout(r, 25)); a.getFloatTimeDomainData(d); for (const v of d) m = Math.max(m, Math.abs(v)); } return m; })()") as number; check('sound is audible', vol > 0.02, `peak ${vol.toFixed(2)}`);

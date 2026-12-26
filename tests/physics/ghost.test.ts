@@ -44,3 +44,31 @@ it('rejects damaged ghost metadata before replay', async () => {
     await expect(unpack(bytes)).rejects.toThrow('not a recording');
   }
 });
+
+it('rejects invalid replay identity, time and version', async () => {
+  const { run } = await R;
+  for (const invalid of [{ total: -5 }, { penalty: null }, { car: 'unknown' }, { version: 91 }, { dir: 'sideways' }]) {
+    const bytes = await pack({ ...run, info: { ...run.info, ...invalid } } as Run);
+    await expect(unpack(bytes)).rejects.toThrow('not a recording');
+  }
+});
+
+it('skips a recording stored under the wrong key and finds the next valid ghost', async () => {
+  const factory = new IDBFactory(), vault = new Vault(factory), { run } = await R;
+  expect(await vault.keep(run)).toBe(true);
+  const bytes = await pack({ ...run, info: info({ key: 'other', total: 30 }) });
+  await new Promise<void>((resolve, reject) => {
+    const open = factory.open('grus');
+    open.onsuccess = () => {
+      const tx = open.result.transaction('runs', 'readwrite');
+      tx.objectStore('runs').add({ key: 'k', car: 'car17', total: 30, at: 2, info: info({total: 30}), bytes });
+      tx.objectStore('runs').add({ key: 'k', car: 'car17', total: 20, at: 3, info: info({total: 20}), bytes: bytes.slice(0, 100) });
+      tx.oncomplete = () => { open.result.close(); resolve(); };
+      tx.onabort = () => reject(tx.error);
+    };
+  });
+  for (let i = 0; i < LATEST; i++) {
+    expect(await vault.keep({ ...run, n: 3, info: info({key: 'different', at: 4 + i}) })).toBe(true);
+  }
+  expect((await new Vault(factory).best(['k']))?.info).toEqual(run.info);
+});

@@ -28,3 +28,11 @@ it('Z4 a button leads straight to the result, but not in the first moment', () =
 it('Z5 at every finish, both ways, enough shots have a free view, and none of those chosen looks through a tree, wall or house', () => {
   for (const n of NAMES) { const q = load(n); Finale.forget(); const seen = new Set<string>(); for (let i = 0; i < 24; i++) { let worst = 99; const name = show(q, 110, '', (f, P) => { for (let k = 0; k <= 4; k++) { const e = f.eye.clone().lerp(P, k / 6); if (e.y - q.st.shape(e.x, e.z) < 5) worst = Math.min(worst, q.clear(e.x, e.z, e.y)); } }).name; seen.add(name); expect(worst, `${q.name}: ${name}`).toBeGreaterThan(-0.35); } expect(seen.size, q.name).toBeGreaterThanOrEqual(4); }
 }, 60_000);
+
+it('uses a normal finish camera for an unknown shot in the URL', () => {
+  const { st, F, clear } = load(NAMES[0]);
+  for (const name of ['unknown', 'constructor']) {
+    const finale = new Finale(st, F, 30, 74, clear, name);
+    expect(Object.hasOwn(SHOTS, finale.name)).toBe(true);
+  }
+});

@@ -3,6 +3,14 @@ import { pack, type Run, type RunInfo, unpack } from './telemetry.ts';
 /** How many of the latest runs stay besides the best ones. */
 export const LATEST = 20;
 interface Row { id?: number; key: string; car: string; total: number; at: number; info: RunInfo; bytes: Uint8Array }
+/** Never let the index alone decide which recording can replace another. */
+async function read(row: Row): Promise<Run | null> {
+  try {
+    const run = await unpack(row.bytes);
+    if (run.info.key === row.key && run.info.car === row.car && run.info.total === row.total) return run;
+  } catch { /* try the next recording */ }
+  return null;
+}
 /**
  * Recorded runs in the browser's own database: the fastest of every stage, direction and car for good, and the latest twenty. When the
  * browser gives no room, in a private window for instance, the best runs stay available for this visit.
@@ -24,11 +32,53 @@ export class Vault {
   /** Keeps a run and lets go of what is neither among the latest nor the fastest of its kind. */
   async keep(run: Run): Promise<boolean> {
     const k = run.info.key, h = this.here.get(k); if (!h || run.info.total < h.info.total) this.here.set(k, run); let bytes: Uint8Array; try { bytes = await pack(run); } catch { return false; } if (!await this.change(s => { s.add({ key: k, car: run.info.car, total: run.info.total, at: run.info.at, info: run.info, bytes } satisfies Row); })) return false;
-    const rows = await this.all(), stay = new Set(rows.sort((a, b) => b.at - a.at || b.id! - a.id!).slice(0, LATEST).map(r => r.id)), best = new Map<string, Row>(); for (const r of rows) { const b = best.get(r.key); if (!b || r.total < b.total) best.set(r.key, r); } for (const r of best.values()) stay.add(r.id); const gone = rows.filter(r => !stay.has(r.id)); return gone.length ? this.change(s => { for (const r of gone) s.delete(r.id!); }) : true;
+    // Once committed, IndexedDB owns this recording. Keep only pending and unsaved runs in RAM.
+    if (this.here.get(k) === run) this.here.delete(k);
+    const rows = await this.all();
+    rows.sort((a, b) => b.at - a.at || b.id! - a.id!);
+    if (rows.length <= LATEST) return true;
+    const stay = new Set(rows.slice(0, LATEST).map(r => r.id));
+    const groups = new Map<string, Row[]>();
+    for (const row of rows) {
+      const group = groups.get(row.key) ?? [];
+      group.push(row);
+      groups.set(row.key, group);
+    }
+    const gone: Row[] = [];
+    for (const group of groups.values()) {
+      // Only decode a challenger when it would displace an older run.
+      // Keep the last fallback even if the browser cannot decode any of them.
+      group.sort((a, b) => a.total - b.total);
+      const old = group.filter(r => !stay.has(r.id));
+      if (!old.length) continue;
+      const fallback = old[old.length - 1];
+      for (const row of group) {
+        if (row === fallback || await read(row)) {
+          gone.push(...old.filter(r => r !== row));
+          break;
+        }
+      }
+    }
+    return gone.length ? this.change(s => { for (const r of gone) s.delete(r.id!); }) : true;
   }
   /** The fastest recording among these keys, or null. A damaged one is skipped. */
   async best(keys: string[]): Promise<Run | null> {
-    const rows = (await this.of(keys)).sort((a, b) => a.total - b.total); let from: Run | null = null; for (const k of keys) { const h = this.here.get(k); if (h && (!from || h.info.total < from.info.total)) from = h; }
-    for (const r of rows) { if (from && from.info.total <= r.total) break; try { return await unpack(r.bytes); } catch { /* damaged: the next one */ } } return from;
+    let from: Run | null = null;
+    const pending = () => {
+      for (const k of keys) {
+        const h = this.here.get(k);
+        if (h && (!from || h.info.total < from.info.total)) from = h;
+      }
+      return from;
+    };
+    pending();
+    const rows = (await this.of(keys)).sort((a, b) => a.total - b.total);
+    const local = pending();
+    for (const row of rows) {
+      if (local && local.info.total <= row.total) break;
+      const run = await read(row);
+      if (run) return run;
+    }
+    return local;
   }
 }

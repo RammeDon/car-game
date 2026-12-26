@@ -403,7 +403,7 @@ first line of the table above.
 
 There was no real graphics card on the machine this was made on: nobody has seen yet what it costs there, nor how it looks at 1440 lines in motion.
 
-## Tree and roadside transitions
+## Tree and roadside transitions at `5d9e612`
 
 The 36–45 m tree transition now hands over the same fraction of pixels per metre. The earlier curve put half as much again into the middle of the change. The two shapes test opposite sides of the same threshold. Pines without a model keep their picture. Zoom and graphics settings still scale the distances.
 
@@ -454,3 +454,48 @@ A separate sweep sampled geometry selection every 0.463 m with a 58° camera, lo
 The timing test alternates the order of the two builds and waits for pixel readback after 12 draws. In a short 16-round run, median times increased 3.5% on WebGL2 and 5.3% on WebGPU. The longer run used two warm-up rounds and 64 measured rounds on each backend, with no driving benchmarks running. WebGL2 medians were 297.6 → 298.3 ms per batch. WebGPU medians were 299.6 → 297.0 ms. Both arithmetic means were within 1% of the reference in that longer run.
 
 These software rendering tests used Chromium with SwiftShader. The measurements show no consistent timing change in the isolated scene. They cannot establish frame rates, frame pacing or the cost of the new card shader on physical graphics hardware. Use the in-game benchmark on the target machine.
+
+
+## Follow-up on tree transitions
+
+A tree changes in two ways. It can switch between a textured plane and a 3D model as the car approaches. It can also change which of eight photographs it shows as the viewing angle changes. Both can happen at once.
+
+* The distance fade now runs from 34 to 45 m at standard range. Both representations still use complementary masks. The outer mesh distance stays at 45 m.
+* The angle transition spreads over 22.5° with a constant rate. A separate screen-space pattern chooses the picture. Time no longer changes that choice on a stationary camera. Temporal smoothing can still vary the distance mask.
+* Colour and normal texture samples account for each resident atlas width. At half and quarter resolution this corrects a one- or two-level mismatch. The alpha test stays anchored to the original grid.
+* The near-tree visibility test includes the widest branch across both mesh levels, scaled for each tree. The old 4 m margin could hide a broad Japanese larch at the screen edge. A change of aspect ratio or a material change in field of view refreshes the visible set even when the camera is stationary.
+
+### Repeating the follow-up
+
+Use the current production preview on port 4180 and the previous renderer from `5d9e612` on port 4173. Zero timing rounds close the first tab before loading the reference. The isolated test reads real rendered pixels, with wind, parallax and temporal averaging disabled. It measures the largest fraction of changed pixels in one 0.5 m step and the largest fraction of absolute RGB change in one 1.875° step. The stationary test advances the temporal mask over six frames at a simulated 60 Hz. The separate drive uses temporal AA, a moving camera and three stretches of each stage.
+
+```sh
+npx tsx tests/visual/handoff.ts http://localhost:4180/ --compare http://localhost:4173/ --rounds 0
+npx tsx tests/visual/handoff.ts http://localhost:4180/ --gpu --rounds 0
+npx tsx tests/visual/flicker.ts http://localhost:4180/ --only --drive 26 --out .shots/new neiges forest
+```
+
+### Isolated results
+
+Chromium with SwiftShader, 480×270. Both WebGL2 runs used the same game code outside the renderer except for unrelated replay, camera and HUD fixes. The test controls the camera directly. The earlier build uses the tree shader from `5d9e612`.
+
+| Measurement | Previous WebGL2 | New WebGL2 | New WebGPU |
+|---|---:|---:|---:|
+| Peak share of pixel changes in a distance step | 5.58% | 4.62% | 4.61% |
+| Peak share of RGB change in an angular step | 17.10% | 8.95% | 8.95% |
+| Stationary pixel changes summed across six frames | 11,968 | 0 | 0 |
+| Silhouette mismatch at half width | 24.84% | 0.32% | 0.00% |
+| Silhouette mismatch at quarter width | 55.48% | 0.97% | 0.97% |
+
+All eight WebGL2 endpoint areas matched exactly. The angle test initially counted every changed pixel equally, including single-code differences caused by interpolation when the outline changes. That gave an 18.1% peak on the revised WebGL2 shader. Summing absolute channel differences on both builds measures the size of the change. The distance test retains the original binary pixel count. These isolated checks exclude jitter from temporal AA and cannot predict frame rate.
+
+### Moving camera with temporal AA
+
+The current run recorded 78 frames per stage at a simulated 100 km/h. The previous figures come from the earlier audit above. A lower colour difference is better. These stage averages use each run's own matched samples. They can change slightly with which trees meet the 200-pixel cutoff.
+
+| Stage | Drive score | 98th percentile | 32–48 m change | Matched tree/frame pairs | Mean triangles | Draw calls |
+|---|---:|---:|---:|---:|---:|---:|
+| Neiges | 1.094 → 1.071 | 3.6 → 3.6 | 0.838 → 0.776 | 233 | 812,810 | 92.9 |
+| Forest | 1.368 → 1.360 | 6.2 → 6.3 | 0.667 → 0.667 | 397 | 2,037,914 | 140.5 |
+
+The snowy stage stayed inside the existing 1.235 limit. Forest has no fixed pass threshold. Both drive scores improved slightly. The change on Forest is small, and the 98th percentile rose by 0.1. Some shimmer remains visible. Wider bounds keep more branches on screen and raise submitted triangles by about 1.2–1.3% in these samples. The test now rejects drives shorter than 19 frames and measurements with no matching trees.

@@ -52,7 +52,7 @@ export class Finale {
   constructor(private stage: Way, finishS: number, speed: number, room: number, private clear: (x: number, z: number, y: number) => number, forced = '', random: () => number = Math.random) {
     const g = stage.place(finishS, 0), F = new THREE.Vector3(Math.sin(g.yaw), 0, Math.cos(g.yaw)); this.gate = { P: new THREE.Vector3(g.x, g.y, g.z), F, L: new THREE.Vector3(F.z, 0, -F.x), w: stage.at(stage.w, finishS) / 2 };
     // However fast the car is, it only gets a part of the road that is left
-    this.slowest = Math.max(0.05, Math.min(0.20, Math.min(40, room * 0.62) / Math.max(8, speed) / (TAKE.hold + 0.4))); this.F.copy(F); this.pick(finishS, speed, forced, random);
+    this.slowest = Math.max(0.05, Math.min(0.20, Math.min(40, room * 0.62) / Math.max(8, speed) / (TAKE.hold + 0.4))); this.F.copy(F); this.pick(finishS, speed, Object.hasOwn(SHOTS, forced) ? forced : '', random);
   }
   /** How fast time runs, 1 is real. */
   get pace(): number { const t = this.t, m = this.slowest; if (t < TAKE.slow) return 1 + (m - 1) * ease(t / TAKE.slow); if (t < TAKE.hold) return m; if (t < TAKE.result) return mix(m, 0.012, ease((t - TAKE.hold) / (TAKE.result - TAKE.hold))); return 0.012 * Math.max(0, 1 - (t - TAKE.result) / (TAKE.still - TAKE.result)); }

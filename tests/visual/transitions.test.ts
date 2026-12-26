@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import * as THREE from 'three/webgpu';
 import { RoadThings } from '../../src/render/roadthings.ts';
 import { Crowd } from '../../src/render/crowd.ts';
-import { Vegetation } from '../../src/render/vegetation.ts';
+import { crownRadius, Vegetation } from '../../src/render/vegetation.ts';
 import { setWorld, U } from '../../src/render/shared.ts';
 
 /** Use real Three batches with a sign offset from its pivot. The far version is smaller. */
@@ -107,7 +107,7 @@ it('selects both plant representations on banks and keeps visible uphill trees t
   }
   const cards = batch(), wood = batch(), grass = batch();
   Object.assign(vegetation, {
-    cards, wood, leaves: [batch()], kinds: [{ wood: [0, 1, 2], leaf: [0, 1, 2], leaves: 0 }],
+    cards, wood, leaves: [batch()], kinds: [{ wood: [0, 1, 2], leaf: [0, 1, 2], leaves: 0, radius: 7.69 }],
     plants: [{ herd: grass, shape: 0, kinds: 1 }], plantHerds: [grass],
     chunks: (_eye: THREE.Vector3, _radius: number, _cull: boolean, visit: (chunk: number) => void) => visit(0),
   });
@@ -122,4 +122,26 @@ it('selects both plant representations on banks and keeps visible uphill trees t
     expect(grass.selected).toEqual([0]);
     expect(wood.selected).toEqual([0]);
   }
+
+  // Japan's broad larch: the root is outside the right edge, branches are on screen.
+  scatter.trees.set([13.4, -6, -4.25, 1.15, 2.45, 0, 0.6, 0]);
+  camera.aspect = 16 / 9;
+  camera.position.set(0, 0, 0); camera.lookAt(0, 0, -1); camera.updateMatrixWorld(true);
+  U.judge.value.copy(camera.position);
+  vegetation.update(camera, null);
+  expect(wood.selected).toContain(0);
+
+  // The driver can resize the window or change the lens while the car is stopped.
+  scatter.trees.set([23, 0, -24, 1, 0, 0, 0.6, 0]);
+  camera.aspect = 9 / 16; vegetation.again();
+  vegetation.update(camera, null);
+  expect(wood.selected).not.toContain(0);
+  camera.aspect = 16 / 9;
+  vegetation.update(camera, null);
+  expect(wood.selected).toContain(0);
+});
+
+it('bounds a rotating crown from the trunk, including offset branches', () => {
+  const crown = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(3, 10, 4), new THREE.Vector3(-6, 1, 0)]);
+  expect(crownRadius(crown)).toBe(6);
 });

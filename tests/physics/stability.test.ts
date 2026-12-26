@@ -150,3 +150,37 @@ it('can retry a workshop measurement after a blocked worker or failed message', 
   track.stop();
   await expect(pending).rejects.toThrow('stopped');
 });
+
+it('keeps new records from another tab without changing the rival mid-run', () => {
+  const store = storage('{}');
+  const first = new Sectors(0, 400, 'a', store), second = new Sectors(0, 400, 'a', store);
+  const drive = (sectors: Sectors, split: number) => {
+    for (let i = 1; i <= 4; i++) sectors.update(i * 100, i * split);
+  };
+  first.start(); second.start();
+  drive(first, 20); first.finish(80);
+  drive(second, 25);
+  expect(second.rival).toBeNull();
+  expect(saved(store, 'a')?.fastest).toEqual([20, 20, 20, 20]);
+  first.start(); drive(first, 19); first.finish(76);
+  expect(second.finish(100)).toEqual({ record: false, before: 76 });
+  expect(listed(saved(store, 'a')).map(r => r.total)).toEqual([76, 80, 100]);
+  second.start();
+  expect(second.rival).toEqual([19, 19, 19, 19]);
+  first.start();
+  expect(listed(first.saved)).toHaveLength(3);
+});
+
+it('retains the original pre-sector record across partial saves, refreshes and finishes', () => {
+  const id = '4647-5090', data = new Map([['gravel-best', '100']]);
+  const store = { getItem: (k: string) => data.get(k) ?? null, setItem: (k: string, v: string) => { data.set(k, v); } };
+  expect(saved(store, id)?.best?.total).toBe(100);
+  store.setItem('gravel-sectors-1', JSON.stringify({ [id]: { best: null, fastest: [26, null, null, null] } }));
+  for (const [total, before] of [[120, 100], [96, 100], [110, 96]]) {
+    const sectors = new Sectors(0, 400, id, store);
+    sectors.start();
+    for (let i = 1; i <= 4; i++) sectors.update(i * 100, i * total / 4);
+    expect(sectors.finish(total)).toEqual({ record: total < before, before });
+  }
+  expect(listed(saved(store, id)).map(r => r.total)).toEqual([96, 100, 110, 120]);
+});

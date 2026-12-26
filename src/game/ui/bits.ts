@@ -6,7 +6,7 @@ import { swoosh } from './art.ts';
 import { cardOf } from './cards.ts';
 
 /** Small parts that several screens share: names of buttons, badges, lists and tables. */
-export const clock = (t: number): string => `${Math.floor(t / 60)}:${(t % 60).toFixed(2).padStart(5, '0')}`;
+export { clock } from '../run.ts';
 
 export const DEVICES: [string, string][] = [['keys', 'Keyboard'], ['xbox', 'Xbox'], ['playstation', 'PlayStation'], ['nintendo', 'Nintendo'], ['other', 'Other']];
 /** The two other buttons on the right: left and top of the four. And the shoulders. */

@@ -42,7 +42,10 @@ export function blankWorld(): World {
 }
 /** Builds a stage in parallel workers and writes it into `world`. Calling `stop` gives up half-way, for when the player picks another one. */
 export async function loadWorld(world: World, progress: Progress, file = 'stage.json', stop?: AbortSignal): Promise<World> {
-  const stage = await (await fetch(BASE + 'stage/' + file, { signal: stop })).json() as StageData;
+  const response = await fetch(BASE + 'stage/' + file, { signal: stop });
+  if (!response.ok) throw new Error(`${file}: ${response.status}`);
+  const stage = await response.json() as StageData;
+  if (!stage || !Array.isArray(stage.y) || !stage.y.length) throw new Error('Missing stage data');
   const N = MAP_N, height = room(world.heightTex, () => new Float32Array(N * N)), surf = room(world.surfTex, () => new Uint8Array(N * N * 4)), nor = room(world.normalTex, () => new Uint8Array(N * N * 4));
   let scatter!: Scatter, strip!: StripData;
   const strips = 8, jobs: object[] = [{ job: 'scatter' }, { job: 'strip' }]; for (let i = 0; i < strips; i++) jobs.push({ job: 'raster', r0: i * N / strips, r1: (i + 1) * N / strips });
@@ -51,6 +54,7 @@ export async function loadWorld(world: World, progress: Progress, file = 'stage.
     const w = new Worker(new URL('./world.worker.ts', import.meta.url), { type: 'module' }), halt = () => { w.terminate(); reject(new DOMException('another stage was chosen', 'AbortError')); }; if (stop?.aborted) { halt(); return; } stop?.addEventListener('abort', halt, { once: true });
     let told = false; const next = () => { const j = jobs.shift(); if (j) { w.postMessage(told ? j : { ...j, stage }); told = true; } else { stop?.removeEventListener('abort', halt); w.terminate(); resolve(); } };
     w.onerror = e => reject(new Error('world worker: ' + e.message));
+    w.onmessageerror = () => reject(new Error('Could not read the stage worker result'));
     w.onmessage = e => {
       const m = e.data;
       if (m.type === 'raster') { height.set(m.height, m.r0 * N); surf.set(m.surface, m.r0 * N * 4); nor.set(m.normal, m.r0 * N * 4); } else if (m.type === 'strip') strip = m; else scatter = m;

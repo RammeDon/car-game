@@ -24,3 +24,28 @@ it('E11 the clutch pedal cuts the drive, the engine revs freely, and letting go 
   const slide = async (kick: boolean) => { const q = await make('car30'), d = q.car, h = new Control(); h.aids = { ...PRESETS.off }; d.autoShift = false; d.reset(0, 0, 0, 16, 4); let most = 0; for (let i = 0; i < 1.6 / DT; i++) { const t = i * DT; h.update(d, raw({ steer: 0.45, throttle: t < 0.6 ? 0.3 : 1, clutch: kick && t > 0.6 && t < 0.8 ? 1 : 0 }), DT); q.step(); most = Math.max(most, Math.abs(d.driftAngle) * 57.3); } return most; }; const a = await slide(false), b = await slide(true); expect(b).toBeGreaterThan(a + 8);
 });
 it('E12 on the keyboard both pedals together hold the best revs', async () => { const s = await make('car17'), c = s.car, k = new Control(); c.reset(0, 0, 0); c.input.handbrake = 1; for (let i = 0; i < 2 / DT; i++) { k.update(c, raw({ analogue: false, up: 1, down: 1, handbrake: 1 }), DT); c.input.handbrake = 1; s.step(); } expect(Math.abs(c.engine.rpm - c.engine.p.launch)).toBeLessThan(350); expect(c.gear).toBe(1); });
+
+it.each(['car33', 'car6', 'car17', 'car30'])('holds %s at the line in either pedal order and allows reverse after Go', async id => {
+  const sim = await make(id, 0, 0), car = sim.car;
+  for (const first of ['brake', 'throttle', 'trigger']) {
+    car.reset(0, 0, 0);
+    const control = new Control();
+    for (let i = 0; i < 4 / DT; i++) {
+      const both = i * DT > 0.3;
+      const pedals = first === 'trigger' ? raw({ brake: 1 }) :
+        raw({ analogue: false, down: +(first === 'brake' || both), up: +(first === 'throttle' || both) });
+      control.update(car, pedals, DT, true);
+      sim.step();
+    }
+    expect(car.gear).toBe(1);
+    expect(Math.hypot(car.px, car.pz)).toBeLessThan(0.1);
+    if (first === 'trigger') {
+      for (let i = 0; i < 1 / DT; i++) { control.update(car, raw({ brake: 1 }), DT); sim.step(); }
+      expect(car.gear).toBe(-1);
+    } else {
+      expect(Math.abs(car.engine.rpm - car.engine.p.launch)).toBeLessThan(350);
+      for (let i = 0; i < 1 / DT; i++) { control.update(car, raw({ analogue: false, up: 1 }), DT); sim.step(); }
+      expect(car.speedForward).toBeGreaterThan(1);
+    }
+  }
+});

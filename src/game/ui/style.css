@@ -162,3 +162,9 @@ body.driving .song{bottom:auto;top:9.5rem}
 /* Three steps for three drivers */
 .after{grid-template-rows:auto minmax(0,1fr) auto}.after .split{margin-top:1.4rem}.after .verdict{margin:0 0 1.2rem!important}.after .verdict .tag{animation-delay:.2s}.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.7rem;align-items:end;margin-top:2.4rem}.steps div{display:grid;justify-items:center;gap:.3rem;text-align:center;line-height:1.2}.steps .emblem{height:6.4rem;color:var(--c);filter:drop-shadow(0 0 .8rem color-mix(in srgb,var(--c) 70%,transparent));margin-bottom:.5rem}.steps span{color:var(--soft);font-variant-numeric:tabular-nums}.steps i{font-style:normal;justify-self:stretch;display:grid;place-items:start center;padding-top:.7rem;margin-top:.6rem;font-stretch:50%;font-weight:600;font-size:4.4rem;line-height:1;background:var(--slab) var(--grit) 0 0/70rem 70rem;background-blend-mode:soft-light;border-top:.16rem solid var(--c);box-shadow:0 -.1rem 1.2rem -.2rem var(--c)}.s1 i{height:13rem}.s2 i{height:9.4rem}.s3 i{height:7rem}.s1{animation:in .4s both .5s}.s2{animation:in .4s both .3s}.s3{animation:in .4s both .1s}.steps .me b{color:var(--neon)}.steps .me b::before{content:''}
 .after .acts{align-items:center;gap:3rem;margin:1.2rem 0 0}.tabs .go{font-size:2.3rem!important;padding:.8rem 2.4rem .85rem!important}
+
+.loadNotice,.failure{background:#12171c;color:#fff;padding:1rem 1.5rem;font:inherit;font-size:1.35rem}
+.loadNotice{position:absolute;top:1.5rem;left:50%;transform:translateX(-50%);border-left:.25rem solid var(--neon)}
+.failure{margin:auto;max-width:min(38rem,90vw);border:1px solid #88929b}
+.failure::backdrop{background:rgba(0,0,0,.92)}
+.failure button{margin-top:1rem;background:var(--neon,#efefef);color:#111;padding:.45rem 1rem;cursor:pointer}

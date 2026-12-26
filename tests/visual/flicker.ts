@@ -10,6 +10,8 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 const { chromium } = createRequire(import.meta.url)('playwright'), args = process.argv.slice(2), flag = (k: string): boolean => { const i = args.indexOf(k); if (i >= 0) args.splice(i, 1); return i >= 0; }, opt = (k: string, d: string): string => { const i = args.indexOf(k); return i < 0 ? d : args.splice(i, 2)[1]; };
 const gpu = flag('--gpu'), night = flag('--night'), only = flag('--only'), still = flag('--still'), out = opt('--out', ''), drive = Number(opt('--drive', '50')), url = args[0]?.startsWith('http') ? args.shift()! : 'http://localhost:4173/', stages = args.length ? args : ['kazemori', 'givre', 'neiges'], W = 480, H = 270; if (out) mkdirSync(out, { recursive: true });
+if (!Number.isInteger(drive) || (drive !== 0 && drive < 19) || (only && !drive))
+  throw new Error('Use at least 19 drive frames to compare three consecutive six-frame intervals');
 /** What may be left: hand-over, step of the map on trees and on the ground. */
 const MOST = { hand: 9, map: 0.3, ground: 1.6 };
 /**
@@ -50,7 +52,7 @@ async function inPage([W, H, drive, only, still]: [number, number, number, boole
     go(n * part, 8.9); v.shadows.renew(); await draw(); go(n * part); await draw(); { const A = await shoot(); v.shadows.renew(); await draw(); const B = await shoot(), [a, f] = same(A, B, 20, 80); map.push(...a); ground.push(...f); if (!turn) paper(A, B); }
     { const A = await zoom(1.35), B = await zoom(0.85); hand.push(...same(A, B, 40, 50)[0]); if (!turn) paper(A, B); V.want.trees = v.opt.quality = 1; V.again(); await draw(); }
   }
-  // Separately track tree-frame pairs around the 36–45 m transition, including
+  // Separately track tree-frame pairs around the 34–45 m transition, including
   // a small shoulder on either side. Use the same distance window for both builds.
   const blend: number[][] = [];
   let triangles = 0, calls = 0, frames = 0;
@@ -66,8 +68,12 @@ async function inPage([W, H, drive, only, still]: [number, number, number, boole
           const distance = Math.hypot(t[o] - B.eye[0], t[o + 1] - B.eye[1], t[o + 2] - B.eye[2]);
           if (distance >= 32 && distance <= 48) blend.push([Math.hypot(...delta), q[6], part, k, o]); } } was = B; }
       for (const l of steps.values()) for (let i = SPAN; i + 2 * SPAN <= l.length; i++) { if (l[i + 2 * SPAN - 1][0] - l[i - SPAN][0] !== 3 * SPAN - 1) continue; const sum = (at: number, e: number): number => { let a = 0; for (let j = 0; j < SPAN; j++) a += l[at + j][e]; return a; }; moving.push([Math.hypot(...[1, 2, 3].map(e => sum(i, e) - (sum(i - SPAN, e) + sum(i + SPAN, e)) / 2)), l[i][4]]); } if (was) paper(was); } }
+  if (!only && [hand, map, ground].some(samples => !samples.length || !Number.isFinite(rms(samples))))
+    throw new Error('No valid samples for a tree or shadow comparison');
+  if (drive && [moving, blend].some(samples => !samples.length || !Number.isFinite(rms(samples))))
+    throw new Error('No valid matched tree samples on the drive');
   const profile = frames ? JSON.stringify({
-    frames, treeFramePairs: blend.length, delta: blend.length ? rms(blend) : null, drive: rms(moving),
+    frames, driveSamples: moving.length, treeFramePairs: blend.length, delta: blend.length ? rms(blend) : null, drive: rms(moving),
     triangles: Math.round(triangles / frames), calls: calls / frames,
   }) : '';
   return { profile, blend, hand: rms(hand), map: rms(map), ground: rms(ground), drive: rms(moving), worst: moving.length ? moving.map(q => q[0]).sort((a, b) => b - a)[Math.floor(moving.length * 0.02)] : 0, sheets };
