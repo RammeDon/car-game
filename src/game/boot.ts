@@ -17,6 +17,7 @@ const touchOnly = (): boolean => matchMedia('(hover: none) and (pointer: coarse)
 
 async function start(): Promise<void> {
   if (!draws()) { say('This browser cannot draw the game. Switch on hardware acceleration in its settings, or try a current Chrome, Edge, Firefox or Safari.', ['Try again', () => location.reload()]); return; }
+  if (!/[?&](test|bench)\b/.test(location.search)) void fetch('/api/health').catch(() => undefined); // a server that sleeps can get up while the game loads. The answer does not matter
   say('Loading the game'); guard();
   try { await import('./main.ts'); box.remove(); } catch (e) {
     console.error(e);

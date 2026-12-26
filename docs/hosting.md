@@ -19,17 +19,18 @@ The browser knows one address, so the session cookie stays as it is and there is
 
 Do it in this order. About half an hour, most of it waiting.
 
-1. **Neon.** Create a project, PostgreSQL 17 or newer, in Frankfurt (AWS eu-central-1). Copy the connection string, the direct one without `-pooler`, and end it with `?sslmode=verify-full`. There is nothing to set up inside: the API makes its tables when it starts.
+1. **Neon.** Create a project, PostgreSQL 17 or newer, in Frankfurt (AWS eu-central-1). Copy the connection string, the direct one without `-pooler`, and replace everything from the `?` on with `?sslmode=verify-full`. There is nothing to set up inside: the API makes its tables when it starts.
 2. **Render.** New, Blueprint, choose this repository and the branch to publish. It reads `render.yaml` and asks for `DATABASE_URL`: the string from Neon. When it is up, open `https://<name>.onrender.com/api/up`; it should say `{"ok":true}`. Copy the value of `PROXY_SECRET` from the page Environment.
 3. **Cloudflare.** On your own computer:
 
         npm ci
         npx wrangler@4 login
-        SITE_URL=https://grus.<you>.workers.dev npm run deploy
-        npx wrangler@4 secret put API_ORIGIN       https://<name>.onrender.com
-        npx wrangler@4 secret put PROXY_SECRET     the value from Render
+        npm run deploy
+        npx wrangler@4 secret put API_ORIGIN
+        npx wrangler@4 secret put PROXY_SECRET
 
-   `SITE_URL` is only for the picture that chat programs show beside a link. The first upload takes a few minutes, later ones send only what has changed.
+   The last two ask for a value: first `https://<name>.onrender.com`, then the word from Render. Nothing else goes on those lines. The first upload takes a few minutes, later ones send only what has changed, and at its end stands the address of the game.
+   For the picture that chat programs show beside a link, write that address into `.env` as `SITE_URL=https://grus.<you>.workers.dev` and run `npm run deploy` once more.
 4. **Try it.** Open the address, register, drive a stage, find yourself on the leaderboard. `/api/health` says whether the database answers. Do not let a monitor ask it: the database would never sleep and use up its hours.
 
 ## A new version
@@ -38,7 +39,11 @@ Push the branch first: Render takes it by itself if something under `server` or 
 
 ## Looking after it
 
-- **Back up the database.** Neon's free plan can go back 6 hours and no more. Once a week, and before every change to the tables: `pg_dump "<connection string>" -Fc -f grus-$(date +%F).dump`
+- **Back up the database.** Neon's free plan can go back 6 hours and no more. Once a week, and before every change to the tables, with a `pg_dump` at least as new as the database:
+
+        pg_dump "postgresql://…/neondb?sslmode=verify-full&sslrootcert=system" -Fc -f grus-$(date +%F).dump
+
+  The end `&sslrootcert=system` is for `pg_dump` alone and does not belong into `DATABASE_URL`.
 - **Players.** `DATABASE_URL="<connection string>" npm run player -- list` shows them and how full the database is. The same with `password <name>` and `delete <name>`: there are no mail addresses, so only you can help somebody who has forgotten a password.
 - **Room.** A recording is about 0.1 MB, and one is kept for each player's best run on a road, direction and car. 1 GB holds about 9,000 of them.
 - **Behind the free plans.** When Render or Neon has used up its month, accounts and leaderboards are away until the next one, and the game goes on without them. The first thing worth paying for is an API that does not sleep.

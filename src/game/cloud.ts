@@ -18,7 +18,7 @@ export class Trouble extends Error { constructor(message: string, readonly statu
 interface Synced { rev: number; dirty?: boolean; base?: Data | null }
 type Sync = Partial<Record<Slot, Synced>>;
 type Saves = Partial<Record<Slot, { rev: number; data: Data }>>;
-interface Parts { store: GameStorage; vault: Vault; /** Nothing that is stored is being worked with: it may be exchanged. */ idle(): boolean; /** Somebody drives: no work on the side. */ racing(): boolean; /** The store holds something else now: read it again. */ adopt(): void; /** The state of the account has changed, for the screens. */ told(): void; fetch?: typeof fetch; address?: string }
+interface Parts { store: GameStorage; vault: Vault; /** Nothing that is stored is being worked with: it may be exchanged. */ idle(): boolean; /** Somebody drives: no work on the side. */ racing(): boolean; /** The store holds something else now: read it again. */ adopt(): void; /** The state of the account has changed, for the screens. */ told(): void; fetch?: typeof fetch; address?: string; /** So long a drive waits for a ghost from the server, in ms. For tests. */ brief?: number }
 
 const WHO = 'grus-account', SYNC = 'grus-sync', NO_LINE = 'The server cannot be reached. Try again in a moment.';
 const read = (t: string | null): Data | null => { try { const q: unknown = JSON.parse(t ?? 'null'); return q && typeof q === 'object' && !Array.isArray(q) ? q as Data : null; } catch { return null; } };
@@ -74,8 +74,6 @@ export class Cloud {
   get unsaved(): boolean { return NAMES.some(s => this.sync[s]?.dirty); }
   /** Sends everything that has changed, then the runs. Returns whether the server has it all. */
   send(): Promise<boolean> { return this.queue(async () => { const a = await this.push(), me = this.player; let b = false; if (a || !this.offline) b = await this.runs(); else if (me) this.left = (await this.parts.vault.unsent(me.id)).length; this.parts.told(); return a && b; }); } // whoever has just waited in vain need not do so again for the runs
-  /** Somebody is here and may want to log in soon: whatever sleeps on the other side can get up now. The answer does not matter. */
-  wake(): void { if (!this.player) void (this.parts.fetch ?? fetch)(`${this.parts.address ?? ''}/api/health`).catch(() => undefined); }
   private async push(keep = false): Promise<boolean> {
     const me = this.player; let later = false; if (!me || this.expired) return !this.unsaved;
     for (const slot of NAMES) for (let turn = 0; this.sync[slot]?.dirty && turn < 5; turn++) {
@@ -196,10 +194,10 @@ export class Cloud {
   /** Runs that still have to be sent. */ get waiting(): number { return this.left; }
   /** The fastest recording under these names, from here or from another device. */
   async ghost(keys: string[]): Promise<Run | null> {
-    const me = this.player, mine = await this.parts.vault.best(keys, me?.id ?? ''); if (!me || this.expired) return mine;
+    const me = this.player, mine = await this.parts.vault.best(keys, me?.id ?? ''); if (!me || this.expired) return mine; const soon = (): RequestInit => ({ signal: AbortSignal.timeout(this.parts.brief ?? 5000) }); // the start does not wait for a server that sleeps
     try {
-      this.ghosts ??= (await (await this.ask('GET', 'ghosts')).json() as { ghosts: Record<string, number> }).ghosts; const g = this.ghosts, key = keys.filter(k => g[k]).sort((a, b) => g[a] - g[b])[0]; if (!key || mine && mine.info.total * 1000 <= g[key] + 1) return mine;
-      const run = await unpack(new Uint8Array(await (await this.ask('GET', `ghost?key=${encodeURIComponent(key)}`)).arrayBuffer())); if (this.player !== me || (run.info as RunInfo).key !== key) return mine; await this.parts.vault.keep(run, me.id); return run;
+      this.ghosts ??= (await (await this.ask('GET', 'ghosts', undefined, soon())).json() as { ghosts: Record<string, number> }).ghosts; const g = this.ghosts, key = keys.filter(k => g[k]).sort((a, b) => g[a] - g[b])[0]; if (!key || mine && mine.info.total * 1000 <= g[key] + 1) return mine;
+      const run = await unpack(new Uint8Array(await (await this.ask('GET', `ghost?key=${encodeURIComponent(key)}`, undefined, soon())).arrayBuffer())); if (this.player !== me || (run.info as RunInfo).key !== key) return mine; await this.parts.vault.keep(run, me.id); return run;
     } catch { return mine; } // no connection, or a recording this version cannot read
   }
   /** One page of a leaderboard. Everybody may look. */

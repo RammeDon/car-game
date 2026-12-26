@@ -27,7 +27,7 @@ describe('the worker', () => {
   });
   it('a host that does not answer, or answers with a page of its own, becomes a sentence the game can show', async () => {
     expect((await ask('http://127.0.0.1:1', '/api/me', '1.1.1.1')).status).toBe(503);
-    const s = createServer((_q, r) => { r.statusCode = 502; r.setHeader('Content-Type', 'text/html'); r.end('<h1>Bad gateway</h1>'); }); await new Promise<void>(r => s.listen(0, '127.0.0.1', r)); const r = await ask(`http://127.0.0.1:${(s.address() as AddressInfo).port}`, '/api/me', '1.1.1.1'); expect(r.status).toBe(503); expect((await r.json() as { error: string }).error).toMatch(/starting/); s.close();
+    for (const status of [502, 200]) { const s = createServer((_q, r) => { r.statusCode = status; r.setHeader('Content-Type', 'text/html'); r.end('<h1>One moment</h1>'); }); await new Promise<void>(r => s.listen(0, '127.0.0.1', r)); const r = await ask(`http://127.0.0.1:${(s.address() as AddressInfo).port}`, '/api/me', '1.1.1.1'); expect(r.status).toBe(503); expect((await r.json() as { error: string }).error).toMatch(/starting/); s.close(); }
   });
   it('the API answers nobody but the worker, except whether it lives, and that without its database', async () => {
     vi.stubEnv('PROXY_SECRET', WORD); const s = await listen(new Api(away)); try {
