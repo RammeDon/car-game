@@ -1,0 +1,21 @@
+# The API on Render's free plan, see docs/hosting.md. The game itself is not here: it comes from Cloudflare.
+services:
+  - type: web
+    name: grus-api
+    runtime: node
+    plan: free
+    region: frankfurt # beside the database
+    buildCommand: npm ci --omit=dev
+    startCommand: npm start
+    healthCheckPath: /api/up
+    buildFilter:
+      paths: [server/**, src/**, package.json, package-lock.json, render.yaml]
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: API_ONLY
+        value: "1"
+      - key: DATABASE_URL
+        sync: false
+      - key: PROXY_SECRET
+        generateValue: true

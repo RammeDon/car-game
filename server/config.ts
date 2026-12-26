@@ -13,3 +13,7 @@ export function env(key: string): string | undefined {
 export const databaseUrl = (): string => env('DATABASE_URL') ?? 'postgres://localhost:5432/grus';
 /** Behind a proxy such as nginx or Caddy, which tells the address and the protocol of the visitor. Never switch this on without one: anybody could claim any address. */
 export const behindProxy = (): boolean => env('TRUST_PROXY') === '1';
+/** A word that only our own proxy (deploy/worker.ts) and this server know. With it set, the API answers nobody else, and believes that proxy about the visitor's address. */
+export const proxySecret = (): string | undefined => env('PROXY_SECRET');
+/** The files of the game come from somewhere else: serve the API and nothing more. */
+export const apiOnly = (): boolean => env('API_ONLY') === '1';

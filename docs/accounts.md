@@ -1,6 +1,6 @@
 # Accounts, saves and leaderboards
 
-Without an account the game works as it always did: everything stays in the browser and nothing is sent. With one, the browser's save is kept alike on the server, and every finished run goes on the leaderboards.
+Without an account the game works as it always did: everything stays in the browser and nothing about the player is sent. The game only knocks at `/api/health` once, so that a server that sleeps is up when somebody wants to log in. With one, the browser's save is kept alike on the server, and every finished run goes on the leaderboards.
 
 ## Setting it up
 
@@ -14,11 +14,15 @@ A password can stand in `DATABASE_URL` or in `~/.pgpass`. If the role may not cr
 
 ## Putting it online
 
+For free, on three hosts: [hosting.md](hosting.md). On a machine of your own:
+
     npm ci && npm run build
     npm start                     game and API on PORT, 8080 if nothing is set
 
 One Node process serves both, so there is one address and no CORS. `npm start` brings the tables up to date before it listens. If the database is away, the game is served all the same, without accounts and leaderboards, until it is back. Put a proxy with HTTPS in front (Caddy, nginx, or what the host brings) and set `TRUST_PROXY=1`: then the session cookie is marked `Secure`
 and the limits on attempts count the visitor's address, not the proxy's. Never set it without a proxy. The static files may also come from a CDN, as long as `/api` on the same address reaches this process. Back up the database (`pg_dump`): it is the only place where a player's save is safe.
+
+With the files somewhere else, `API_ONLY=1` serves the API alone. `PROXY_SECRET` then keeps out everybody but the proxy that knows it (`deploy/worker.ts`), and that proxy is believed about the visitor's address in `X-Grus-Ip`. `/api/up` says whether the process lives and `/api/health` whether the database does; only the second one wakes the database.
 
 The limits on attempts live in memory. That is right for one process; with several, each counts for itself.
 
@@ -67,4 +71,5 @@ For every stage, direction and car, or a group of cars, or all of them; by day, 
 ## Checks
 
     npm run test:server                       API and sync against a real Postgres. They use databases of their own, `<name>_test_api` and `<name>_test_sync`, and empty them. Without Postgres they are left out
+    npx vitest run tests/server/deploy.test.ts   the worker in front of the API: who is let in, and whose attempts are counted
     npx tsx tests/visual/accounts.ts          the same in a browser: drives a whole stage, registers, looks for the time, logs in somewhere else, opens two tabs. See the head of the file

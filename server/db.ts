@@ -41,7 +41,7 @@ export async function transaction<T>(db: Db, work: (c: Client) => Promise<T>): P
 }
 
 export function connect(url = databaseUrl()): Db {
-  const db = new pg.Pool({ connectionString: url, max: 10, connectionTimeoutMillis: 5000, idleTimeoutMillis: 30_000, statement_timeout: 15_000 });
+  const db = new pg.Pool({ connectionString: url, max: 10, connectionTimeoutMillis: 5000, idleTimeoutMillis: 30_000, statement_timeout: 15_000, query_timeout: 20_000 }); // the second one is ours, for poolers that ignore the first
   // An idle connection that breaks must not take the server with it. The next query opens another one.
   db.on('error', e => console.error('Database connection lost:', e.message));
   return db;

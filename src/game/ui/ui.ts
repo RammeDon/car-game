@@ -9,10 +9,10 @@ import { carOf, CARS } from '../cars.ts';
 import type { Direction } from '../course.ts';
 import type { PadKind } from '../input.ts';
 import { keyArt, padArt } from '../padart.ts';
-import { type Entry, signed } from '../sectors.ts';
+import { beginner, type Entry, signed } from '../sectors.ts';
 import { RALLIES, rallyById, rallyOf, type Road, roadOf, stageOf } from '../stages.ts';
 import { curves, grit, hills, moon, revX, route, speeds } from './art.ts';
-import { ALT, big, BUTTONS, cap, clock, cls, DEVICES, list, logo, num, plate, ROADS, sectors, SHOULDER, TIPS, way } from './bits.ts';
+import { ALT, big, BUTTONS, cap, clock, cls, DEVICES, list, logo, num, plate, ROADS, sectors, SHOULDER, TIPS, TRIGGERS, way } from './bits.ts';
 import { behind, beside, champion, facts, hub, left, type Offer, podium, price, seasons, sign, sprite, standings, tile, times, weekend } from './career.ts';
 import { factList } from './carfacts.ts';
 import { cardOf, goals, medal, MEDALS, won } from './cards.ts';
@@ -119,7 +119,8 @@ export class Ui {
     notice.textContent = `${what} could not be loaded. Check your connection and try again.`;
     this.root.append(notice);
   }
-  fail(text: string): void {
+  /** `simple`: also offer to draw with WebGL, which runs where a driver stumbles over WebGPU. */
+  fail(text: string, simple = false): void {
     // Stay above outstanding loading screens even if a pending request completes later.
     if (document.querySelector('dialog.failure')) return;
     const dialog = document.createElement('dialog');
@@ -127,6 +128,7 @@ export class Ui {
     dialog.innerHTML = '<p></p><button autofocus>Reload game</button>';
     dialog.querySelector('p')!.textContent = text;
     dialog.querySelector('button')!.onclick = () => location.reload();
+    if (simple && !/[?&]webgl\b/.test(location.search)) { const b = document.createElement('button'); b.textContent = 'Reload with simpler graphics'; b.onclick = () => { const at = new URL(location.href); at.searchParams.set('webgl', ''); location.href = at.href; }; dialog.append(' ', b); }
     dialog.oncancel = e => e.preventDefault();
     dialog.onkeydown = e => e.stopPropagation();
     document.body.append(dialog);
@@ -136,6 +138,7 @@ export class Ui {
   /** Something about the graphics, said on the home screen until the player has been to that page. */
   tell(news: string): void { this.news = news; if (this.screen === 'home') this.show('home', true); }
   /** The benchmark is over. */ verdict(v: Verdict): void { this.found1 = v; this.show('verdict'); }
+  /** How to drive, in one line: for whoever has not finished a stage yet. */ get lesson(): string { if (this.keys) return 'WASD or arrows: drive and steer. Space: handbrake. R: back to the road. Esc: pause'; const [brake, gas] = TRIGGERS[this.device]; return `Left stick: steer. ${gas}: throttle. ${brake}: brake. ${BUTTONS[this.device][0]}: handbrake`; }
   /** The player uses the keyboard. */ get keys(): boolean { return this.device === 'keys'; }
   /** `running`: the clock has started, from here on leaving has its price in the championship. */
   pause(text: string, rows: Row[], running = true): void { this.paused = { text, rows, running }; this.show('pause', true); }
@@ -180,7 +183,7 @@ export class Ui {
     if (s === 'options') return `<div class="shade left deep" style="background:linear-gradient(90deg,rgba(5,6,8,.95) 0,rgba(5,6,8,.88) 72%,rgba(5,6,8,.5))"></div><div class="page"><h1>Options</h1><div class="two" style="margin-top:1.8rem;max-width:104rem"><section data-col><h2>${GROUPS[0].name}</h2><div class="rows">${this.rows(GROUPS[0].list)}</div><p class="say help"></p></section><section data-col>${GROUPS.slice(1).map(g => `<h2>${g.name}</h2><div class="rows" style="margin-bottom:2rem">${this.rows(g.list)}${g.name === 'Picture' ? '<div class="row more" data-do="go graphics" tabindex="-1"><b>Graphics in detail</b><span><u>All of it, benchmark</u></span></div>' : ''}</div>`).join('')}<p class="soft" style="font-size:1.3rem">Version ${__VERSION__}</p></section></div></div>${this.hints([(K ? ['Q', 'E'] : SHOULDER[this.device]).join(' '), 'Next group'], [turn, 'Change'], [B[1], 'Back'])}`;
     if (s === 'controls') return `<div class="shade full"></div><div class="page" style="grid-template-rows:auto auto minmax(0,1fr)"><h1>Controls</h1><div class="tabs" data-line>${DEVICES.map(([k, n]) => `<button data-do="device ${k}"${k === this.shown ? ' class="on"' : ''}>${n}</button>`).join('')}</div><div class="art">${this.shown === 'keys' ? keyArt() : padArt(this.shown as PadKind)}</div></div>${this.usual()}`;
     if (s === 'credits') return `<div class="shade full"></div><div class="page"><h1>Credits</h1><div class="credits scrolls">${page(credits)}<p><a href="licences.txt" target="_blank" rel="noopener">Full licence texts</a></p></div></div>${this.hints([K ? '↑ ↓' : 'L', 'Scroll'], [B[1], 'Back'])}`;
-    if (s === 'loading') { const g = stageOf(this.stage), c = cardOf(this.stage), T = this.testing, d = T ? 'forward' : this.dir, night = !T && this.night, n = this.event === 'career' && !T ? career.next : null, tips = [...TIPS.all, ...(n ? TIPS.career : TIPS.alone), ...TIPS[g.land], ...C.tips, ...(night ? TIPS.night : [])]; return `<div class="shade black"></div><div class="load"><div><div class="starter">${emblem(C.brand)}${word(C.brand.models[C.id], C.name)}${night ? moon : ''}</div>${n ? `<p class="soft">${rallyById(career.season!.plan[n.rally].rally).name}, stage ${n.stage + 1} of ${career.season!.plan[n.rally].stages.length}</p>` : ''}<h1>${big(g.name)}</h1><p class="soft">${way(g.id, d)}</p><p class="tip">${tips[this.tip % tips.length]}</p><p class="soft what">Getting ready</p></div>${route(c, d, 'load')}<div class="ground">${hills(c, d)}</div></div>`; }
+    if (s === 'loading') { const g = stageOf(this.stage), c = cardOf(this.stage), T = this.testing, d = T ? 'forward' : this.dir, night = !T && this.night, n = this.event === 'career' && !T ? career.next : null, tips = [...TIPS.all, ...(n ? TIPS.career : TIPS.alone), ...TIPS[g.land], ...C.tips, ...(night ? TIPS.night : [])]; return `<div class="shade black"></div><div class="load"><div><div class="starter">${emblem(C.brand)}${word(C.brand.models[C.id], C.name)}${night ? moon : ''}</div>${n ? `<p class="soft">${rallyById(career.season!.plan[n.rally].rally).name}, stage ${n.stage + 1} of ${career.season!.plan[n.rally].stages.length}</p>` : ''}<h1>${big(g.name)}</h1><p class="soft">${way(g.id, d)}</p><p class="tip">${!T && beginner(this.store) ? this.lesson : tips[this.tip % tips.length]}</p><p class="soft what">Getting ready</p></div>${route(c, d, 'load')}<div class="ground">${hills(c, d)}</div></div>`; }
     if (s === 'graphics') { const L = this.looks, P = PAGES.find(p => p.id === L.tab) ?? PAGES[0], [prev, next] = K ? ['Q', 'E'] : SHOULDER[this.device]; const deep = this.from === 'pause' ? '' : ' deep'; return `<div class="shade left${deep}"></div><div class="shade right${deep}"></div><div class="page shop looks"><h1>Graphics</h1><div class="bay"><div class="tabs" data-line>${PAGES.map(p => `<button data-do="tab ${p.id}"${p === P ? ' class="on"' : ''}>${p.name}</button>`).join('')}</div><div class="rows">${this.rows(P.list)}</div><div class="tabs acts" data-line>${P.id === 'main' ? '<button data-do="benchmark">Run the benchmark</button><button data-do="advice">Use what is recommended</button><button data-do="factory">Reset everything</button>' : '<button data-do="release"></button>'}</div></div></div><aside class="track"><div class="tells"><h2></h2><p></p><div class="price"></div></div><div class="gauge"></div></aside><p class="caption"></p>${this.hints([`${prev} ${next}`, 'Next page'], [turn, 'Change'], [K ? 'T' : ALT[this.device][1], 'Only the picture'], [K ? 'X' : ALT[this.device][0], 'No longer by hand'], [B[1], 'Back'])}`; }
     if (s === 'verdict') return this.judged(this.found1!);
     if (s === 'pause') { const g = stageOf(this.stage); return `<div class="shade full"></div><div class="page"><div><h1>Paused</h1><p class="soft" style="margin-top:.7rem;max-width:none">${g.name}, ${way(g.id, this.dir).toLowerCase()} ${plate(C.id)}${num(C.id)}${this.night ? moon : ''}&ensp;${this.paused.text}</p></div><div class="split">${list([['resume', 'Continue'], ...(this.event !== 'career' ? [['restart', 'Start over']] : career.left === 0 || !this.paused.running ? [] : [['restart', 'Start over', left(career)]]) as [string, string, string?][], ['go options', 'Options'], ['go music', 'Music'], ['go controls', 'Controls'], this.event === 'career' ? !this.paused.running ? ['back', 'Back to the service area', 'Costs nothing, the clock is not running yet'] : ['back', career.left === 0 ? 'Give up' : 'Back to the service area', price(career)] : ['home', 'Main menu', 'Ends this run']], 'short')}<div class="sheet"><h2>Sectors</h2>${sectors(this.paused.rows)}</div></div></div>${this.usual('Continue')}`; }
@@ -216,8 +219,8 @@ export class Ui {
   }
   private async submit(): Promise<void> {
     const e = this.entry, c = this.wish.cloud; if (e.busy) return; const say = (error: string, wrong = ''): void => { e.error = error; e.wrong = wrong; e.busy = false; if (this.screen !== 'account' || this.entry !== e) return; this.show('account', true); const l = wrong ? this.items().find(q => q.dataset.k === `field ${wrong}`) : this.items().find(q => q.dataset.do === 'submit'); if (l) this.focus(l, false); };
-    e.busy = true; e.error = ''; e.wrong = ''; const b = this.q('[data-do=submit]'); if (b) b.textContent = 'One moment'; const p = this.q('.wrongs'); if (p) p.textContent = '';
-    try { if (e.how === 'login') await c.login(e.username.trim(), e.password); else await c.register(e.username.trim(), e.password, e.confirm); } catch (q) { if (!(q instanceof Trouble)) console.error(q); say(q instanceof Trouble ? q.message : 'Something went wrong.', q instanceof Trouble ? q.field : ''); return; }
+    e.busy = true; e.error = ''; e.wrong = ''; const b = this.q('[data-do=submit]'); if (b) b.textContent = 'One moment'; const p = this.q('.wrongs'); if (p) p.textContent = ''; const slow = window.setTimeout(() => { const b = this.q('[data-do=submit]'); if (b && e.busy) b.textContent = 'Waking the server, up to a minute'; }, 4000);
+    try { if (e.how === 'login') await c.login(e.username.trim(), e.password); else await c.register(e.username.trim(), e.password, e.confirm); } catch (q) { if (!(q instanceof Trouble)) console.error(q); say(q instanceof Trouble ? q.message : 'Something went wrong.', q instanceof Trouble ? q.field : ''); return; } finally { clearTimeout(slow); }
     this.entry = blank(); if (this.screen === 'account') this.show(c.found ? 'account' : 'home'); else if (this.screen === 'home') this.show('home', true);
   }
   private async carry(): Promise<void> {

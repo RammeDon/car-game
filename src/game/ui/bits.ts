@@ -11,6 +11,8 @@ export { clock } from '../run.ts';
 export const DEVICES: [string, string][] = [['keys', 'Keyboard'], ['xbox', 'Xbox'], ['playstation', 'PlayStation'], ['nintendo', 'Nintendo'], ['other', 'Other']];
 /** The two other buttons on the right: left and top of the four. And the shoulders. */
 export const ALT: Record<string, [string, string]> = { keys: ['Del', 'T'], xbox: ['X', 'Y'], playstation: ['□', '△'], nintendo: ['Y', 'X'], other: ['3', '4'] }, SHOULDER: Record<string, [string, string]> = { keys: ['Q', 'E'], xbox: ['LB', 'RB'], playstation: ['L1', 'R1'], nintendo: ['L', 'R'], other: ['L1', 'R1'] };
+/** Left and right trigger. */
+export const TRIGGERS: Record<string, [string, string]> = { xbox: ['LT', 'RT'], playstation: ['L2', 'R2'], nintendo: ['ZL', 'ZR'], other: ['L2', 'R2'] };
 export const BUTTONS: Record<string, [ok: string, back: string]> = { keys: ['Enter', 'Esc'], xbox: ['A', 'B'], playstation: ['✕', '○'], nintendo: ['B', 'A'], other: ['1', '2'] };
 /** Shown while a stage loads: some for everyone, some for the car or the ground that is waiting. */
 export const TIPS: { all: string[]; night: string[]; alone: string[]; career: string[] } & Record<string, string[]> = {

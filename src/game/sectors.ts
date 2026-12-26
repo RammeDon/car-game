@@ -51,6 +51,8 @@ export function saved(store: Store | null, id: string): Saved | null {
   }
   return { best, fastest, ...(runs?.length ? { runs } : {}) };
 }
+/** Nobody has finished a stage here yet. */
+export const beginner = (store: Store | null): boolean => !Object.values(records(store)).some(s => time(s?.best?.total));
 /** Best time without opening it, 0 if there is none. */
 export const bestTime = (store: Store | null, id: string): number => saved(store, id)?.best?.total ?? 0;
 /** The best runs. Times from before the list was kept have at least their best. */

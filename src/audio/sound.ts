@@ -94,7 +94,7 @@ export class Mixer {
 }
 
 async function get(file: string): Promise<Response> {
-  const r = await fetch(DIR + file);
+  const r = await fetch(DIR + file, { priority: 'low' } as RequestInit); // the car park is waited for, these are not
   if (!r.ok) throw new Error(`${file}: ${r.status}`);
   return r;
 }

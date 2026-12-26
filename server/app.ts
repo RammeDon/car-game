@@ -1,8 +1,8 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { CARS } from '../src/game/cars.ts';
 import { STAGES } from '../src/game/stages.ts';
-import { close, Crowd, hash, Limiter, matches, nameKey, objection, open, PASSWORD, type User, whose } from './auth.ts';
-import { behindProxy } from './config.ts';
+import { alike, close, Crowd, hash, Limiter, matches, nameKey, objection, open, PASSWORD, type User, whose } from './auth.ts';
+import { behindProxy, proxySecret } from './config.ts';
 import { connect, type Db, migrate, transaction } from './db.ts';
 import { type Lap, MOST_BYTES, readLap, Refused } from './laps.ts';
 
@@ -12,7 +12,8 @@ interface Ask { req: IncomingMessage; res: ServerResponse; url: URL; ip: string;
 type Answer = Record<string, unknown> | Buffer;
 
 export const SLOTS = ['settings', 'times', 'setups', 'career', 'music'] as const;
-const MOST_SAVE = 4_000_000, COOKIE = 'grus_session', PAGE = 10;
+/** The fullest list of times there can be is 1.2 MB: every road both ways with every car, ten runs each. The other parts stay far below their limit. */
+const MOST_SAVE: Record<string, number> = { times: 1_500_000, setups: 500_000, career: 500_000, settings: 50_000, music: 50_000 }, COOKIE = 'grus_session', PAGE = 10;
 const GROUPS = ['Z', 'X', 'S'];
 
 async function body(req: IncomingMessage, most: number): Promise<Buffer> {
@@ -33,7 +34,7 @@ const setCookie = (a: Ask, token: string, seconds: number): void => { a.res.setH
 /** All answers of `/api`. The database is opened, and its tables brought up to date, with the first question. */
 export class Api {
   private ready: Promise<Db> | null = null;
-  private wrong = new Limiter(10, 900); private wrongHere = new Limiter(50, 900); private joined: Limiter; private driven = new Limiter(400, 600); private written = new Limiter(1500, 600);
+  private wrong = new Limiter(10, 900); private wrongHere = new Limiter(50, 900); private joined: Limiter; private driven = new Limiter(400, 600); private written = new Limiter(300, 600);
   /** `joins`: new accounts an hour from one address. */
   constructor(private make: () => Db = connect, joins = 20) { this.joined = new Limiter(joins, 3600); }
   database(): Promise<Db> {
@@ -48,11 +49,14 @@ export class Api {
     res.setHeader('Cache-Control', 'no-store'); res.setHeader('X-Content-Type-Options', 'nosniff');
     const send = (status: number, what: Answer): void => { if (res.headersSent) { res.end(); return; } res.statusCode = status; const raw = Buffer.isBuffer(what); res.setHeader('Content-Type', raw ? 'application/octet-stream' : 'application/json; charset=utf-8'); if (!req.complete) res.setHeader('Connection', 'close'); res.end(raw ? what : JSON.stringify(what)); };
     try {
+      // For the host's own check whether this process lives. It must neither need the database nor wake it
+      if (url.pathname === '/api/up') { send(200, { ok: true }); return true; }
+      const word = proxySecret(), ours = word !== undefined && alike(String(req.headers['x-grus-proxy'] ?? ''), word); if (word !== undefined && !ours) throw new Failure(403, 'This address is not the game.');
       // A foreign page can make a browser send a form, but not with a header of its own
       if (req.method !== 'GET' && req.headers['x-grus'] !== '1') throw new Failure(403, 'This request did not come from the game.');
       let db: Db; try { db = await this.database(); } catch (e) { console.error('Database not available:', e instanceof Error ? e.message : e); throw new Failure(503, 'The server cannot reach its database right now.'); }
       const proxy = behindProxy(), last = (h: string): string | undefined => proxy ? String(req.headers[h] ?? '').split(',').pop()!.trim() || undefined : undefined;
-      send(200, await this.answer({ req, res, url, db, ip: house(last('x-forwarded-for') ?? req.socket.remoteAddress ?? ''), secure: last('x-forwarded-proto') === 'https' }));
+      send(200, await this.answer({ req, res, url, db, ip: house(ours && String(req.headers['x-grus-ip'] ?? '') || last('x-forwarded-for') || req.socket.remoteAddress || ''), secure: ours || last('x-forwarded-proto') === 'https' }));
     } catch (e) {
       if (e instanceof Failure) send(e.status, { error: e.error, ...e.more });
       else if (e instanceof Crowd) send(503, { error: 'Many people are at the door right now. Try again in a moment.' });
@@ -112,7 +116,7 @@ export class Api {
   private async kept(db: Db, id: string): Promise<Record<string, unknown>> { const r = await db.query<{ slot: string; rev: number; data: unknown }>('SELECT slot, rev, data FROM saves WHERE user_id = $1', [id]); return Object.fromEntries(r.rows.map(q => [q.slot, { rev: q.rev, data: q.data }])); }
   /** Written only on top of the state the browser knows. Otherwise it gets the newer one, puts both together and tries again. */
   private async save(a: Ask, slot: string): Promise<Answer> {
-    const u = await this.user(a); if (this.written.wait(u.id)) throw new Failure(429, 'Too much at once.'); this.written.count(u.id); const q = await json(a.req, MOST_SAVE); if (!Number.isInteger(q.base) || (q.base as number) < 0 || !q.data || typeof q.data !== 'object' || Array.isArray(q.data)) throw new Failure(400, 'This request could not be read.');
+    const u = await this.user(a); if (this.written.wait(u.id)) throw new Failure(429, 'Too much at once.'); this.written.count(u.id); const q = await json(a.req, MOST_SAVE[slot]); if (!Number.isInteger(q.base) || (q.base as number) < 0 || !q.data || typeof q.data !== 'object' || Array.isArray(q.data)) throw new Failure(400, 'This request could not be read.');
     const data = JSON.stringify(q.data); if (/\\u(0000|d[89a-f]..)/i.test(data)) throw new Failure(400, 'This request could not be read.'); // Postgres cannot keep it
     const r = q.base === 0
       ? await a.db.query<{ rev: number }>('INSERT INTO saves (user_id, slot, data) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING RETURNING rev', [u.id, slot, data])

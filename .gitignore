@@ -9,3 +9,4 @@ tools/blender/__pycache__/
 .shots/
 /.claude/
 .env
+.wrangler/

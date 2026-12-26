@@ -28,7 +28,8 @@ export function readPad(p: PadLike): PadState {
 /** Button by position -> what it does on the road, and in a menu. Button 0 (handbrake), button 4 (clutch) and the triggers are read directly. */
 export const PAD_ACTIONS: Record<number, string> = { 1: 'up', 2: 'down', 3: 'camera', 5: 'up', 8: 'reset', 9: 'pause', 12: 'lamps', 13: 'song-toggle', 14: 'song-prev', 15: 'song-next' };
 const PAD_MENU: Record<number, string> = { 0: 'menu-ok', 1: 'menu-back', 2: 'menu-x', 3: 'menu-y', 4: 'menu-prev', 5: 'menu-next', 9: 'menu-back', 12: 'menu-up', 13: 'menu-down', 14: 'menu-left', 15: 'menu-right' };
-const KEYMAP: Record<string, string> = { KeyC: 'camera', KeyR: 'reset', KeyE: 'up', KeyQ: 'down', ShiftLeft: 'up', ControlLeft: 'down', KeyG: 'gearbox', KeyN: 'song-next', KeyB: 'song-prev', KeyM: 'song-toggle', KeyL: 'lamps', KeyH: 'assist', KeyT: 'ghost', KeyP: 'pause', Escape: 'pause', KeyF: 'full', KeyI: 'fps' };
+/** Nothing on Ctrl: with W, the throttle, it closes the tab, and no page can keep the browser from that. */
+const KEYMAP: Record<string, string> = { KeyC: 'camera', KeyR: 'reset', KeyE: 'up', KeyQ: 'down', ShiftLeft: 'up', KeyG: 'gearbox', KeyN: 'song-next', KeyB: 'song-prev', KeyM: 'song-toggle', KeyL: 'lamps', KeyH: 'assist', KeyT: 'ghost', KeyP: 'pause', Escape: 'pause', KeyF: 'full', KeyI: 'fps' };
 const KEYS_MENU: Record<string, string> = { ArrowUp: 'menu-up', KeyW: 'menu-up', ArrowDown: 'menu-down', KeyS: 'menu-down', ArrowLeft: 'menu-left', KeyA: 'menu-left', ArrowRight: 'menu-right', KeyD: 'menu-right', Enter: 'menu-ok', Space: 'menu-ok', Escape: 'menu-back', Backspace: 'menu-back', KeyQ: 'menu-prev', KeyE: 'menu-next', KeyT: 'menu-y', KeyX: 'menu-x', KeyP: 'menu-back', KeyF: 'full', KeyN: 'song-next', KeyB: 'song-prev', KeyM: 'song-toggle' };
 const dead = (v: number, d: number) => Math.abs(v) < d ? 0 : (v - Math.sign(v) * d) / (1 - d);
 
@@ -54,7 +55,8 @@ export class Input {
       if (this.menu && e.target instanceof HTMLInputElement) { const a = e.isComposing ? undefined : ({ ArrowUp: 'menu-up', ArrowDown: 'menu-down', Enter: 'menu-ok', NumpadEnter: 'menu-ok', Escape: 'menu-back' } as Record<string, string>)[e.code]; if (!a) return; e.preventDefault(); if (e.repeat && a !== 'menu-up' && a !== 'menu-down') return; this.onPad('keys'); this.onAction(a); return; }
       if (this.menu && this.typing && !e.ctrlKey && !e.metaKey && !e.altKey && (e.key.length === 1 || e.key === 'Backspace' || e.key === 'Enter')) { e.preventDefault(); this.onPad('keys'); this.typing(e.key); return; }
       if (this.menu) { const a = KEYS_MENU[e.code]; if (a || e.code === 'Tab') e.preventDefault(); if (!e.repeat) { this.keys.add(e.code); this.onPad('keys'); if (this.onAny()) return; } if (a && (!e.repeat || /up|down|left|right/.test(a))) this.onAction(a); return; }
-      if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
+      if (e.ctrlKey || e.metaKey) return; // meant for the browser
+      if (KEYMAP[e.code] || ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
       if (!e.repeat) { this.keys.add(e.code); const a = KEYMAP[e.code]; if (a) this.onAction(a); this.raw.analogue = false; }
     });
     addEventListener('keyup', e => this.keys.delete(e.code)); addEventListener('blur', () => this.release());

@@ -40,6 +40,8 @@ export async function matches(password: string, stored: string | undefined): Pro
   return timingSafeEqual(await derive(password, Buffer.from(salt, 'base64'), Number(n), Number(r), Number(p)), want) && stored !== undefined;
 }
 
+/** Compares two words without telling by the time it takes how much of them is right. */
+export const alike = (a: string, b: string): boolean => timingSafeEqual(digest(a), digest(b));
 const digest = (token: string): Buffer => createHash('sha256').update(token).digest();
 /** Starts a session and returns its token. The token itself is only in the player's browser. */
 export async function open(db: Db, user: string): Promise<{ token: string; seconds: number }> {

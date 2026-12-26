@@ -3,11 +3,13 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
+  "engines": { "node": ">=22" },
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "start": "tsx server/main.ts",
+    "deploy": "npm run build && npx wrangler@4 deploy",
     "db:setup": "tsx server/setup.ts",
     "player": "tsx server/player.ts",
     "typecheck": "tsc --noEmit",

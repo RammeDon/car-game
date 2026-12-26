@@ -30,6 +30,6 @@ export function padArt(kind: PadKind): string {
 }
 const K = (...k: string[]) => k.map(x => `<kbd>${x}</kbd>`).join('');
 export function keyArt(): string {
-  const r: [string, string][] = [[K('W', 'A', 'S', 'D') + '<i>or</i>' + K('↑', '←', '↓', '→'), 'Throttle, steer, brake'], [K('Space'), 'Handbrake'], [K('Shift') + '<i>or</i>' + K('E'), 'Gear up'], [K('Ctrl') + '<i>or</i>' + K('Q'), 'Gear down'], [K('X'), 'Clutch'], ['<kbd>Mouse</kbd>', 'Look around'], [K('C'), 'Camera'], [K('R'), 'Back to the road, +10 s'], [K('L'), 'Lamps'], [K('H'), 'Driving help'], [K('G'), 'Automatic or manual gearbox'], [K('B') + K('N'), 'Song before, next song'], [K('M'), 'Music on or off'], [K('P') + '<i>or</i>' + K('Esc'), 'Pause'], [K('T'), 'Ghost'], [K('F'), 'Full screen'], [K('I'), 'Frame rate']];
+  const r: [string, string][] = [[K('W', 'A', 'S', 'D') + '<i>or</i>' + K('↑', '←', '↓', '→'), 'Throttle, steer, brake'], [K('Space'), 'Handbrake'], [K('E') + '<i>or</i>' + K('Shift'), 'Gear up'], [K('Q'), 'Gear down'], [K('X'), 'Clutch'], ['<kbd>Mouse</kbd>', 'Look around'], [K('C'), 'Camera'], [K('R'), 'Back to the road, +10 s'], [K('L'), 'Lamps'], [K('H'), 'Driving help'], [K('G'), 'Automatic or manual gearbox'], [K('B') + K('N'), 'Song before, next song'], [K('M'), 'Music on or off'], [K('P') + '<i>or</i>' + K('Esc'), 'Pause'], [K('T'), 'Ghost'], [K('F'), 'Full screen'], [K('I'), 'Frame rate']];
   return `<dl class="keys">${r.map(([k, t]) => `<dt>${k}</dt><dd>${t}</dd>`).join('')}</dl>`;
 }

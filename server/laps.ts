@@ -14,7 +14,7 @@ export interface Lap { key: string; stage: string; dir: 'forward' | 'back'; car:
 export class Refused extends Error {}
 const refuse = (why: string): never => { throw new Refused(why); };
 /** A packed run is about 100 kB, half an hour of driving less than a megabyte. */
-export const MOST_BYTES = 1_500_000;
+export const MOST_BYTES = 1_000_000;
 const inflate = promisify(inflateRaw);
 const ms = (seconds: number): number => Math.round(seconds * 1000);
 

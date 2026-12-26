@@ -42,8 +42,8 @@ What the game costs, what was done about it, and what the picture gained for it:
 | Arrows or WASD | Left stick, RT / R2, LT / L2 | Steer, throttle, brake |
 | Space | A / Cross | Handbrake |
 | N, B, M | D-pad right, left, down | Next song, song before, music on or off |
-| Left Shift or E | B / Circle, or RB / R1 | Gear up |
-| Left Ctrl or Q | X / Square | Gear down |
+| E or left Shift | B / Circle, or RB / R1 | Gear up |
+| Q | X / Square | Gear down |
 | X | LB / L1 | Clutch, on or off |
 | Mouse | Right stick | Look around |
 | C | Y / Triangle | Camera |
@@ -132,6 +132,7 @@ On machines with software rendering, `GRUS_LOGIC_ONLY=1` skips the final 3D draw
     npm run build && npx vite preview --port 4173                       needed for the checks below
     npx tsx tests/visual/play.ts                                        plays the game with real key presses (add the address and `menu`, `career`, `team`, `drive`, `pad`, `limits`, `fast`, `round`, `setup`, `tyres`, `shop` or `reach` for one part)
     npx tsx tests/visual/accounts.ts                                    registers, drives a stage onto the leaderboard and goes on in a second browser
+    npx tsx tests/visual/boot.ts                                        the first screen on a phone, on a bad line, without graphics, after an update and after an error
     npx tsx tests/visual/resilience.ts                                  stage startup with restricted browser access, cached tyres and a manual gearbox during benchmarking
     npx tsx tests/visual/recovery.ts                                    retry a failed stage, check countdown and benchmark state, then lose the graphics context
     npx tsx tests/visual/screens.ts                                     pictures of every screen (add names for single ones)
@@ -188,11 +189,10 @@ On machines with software rendering, `GRUS_LOGIC_ONLY=1` skips the final 3D draw
 ## Putting it online
 
 `npm run build` writes the whole game into `dist`, about 370 MB. A first visit loads about 80 MB: the car park first, the materials of the forest while the player looks around. The first stage adds about 20 MB. Songs follow
-one at a time, about 4 MB each, the other landscapes (the mountains about 60 MB, Japan and Greece about 40 MB each, the Swedish winter about 15 MB, or 45 MB without the mountains before it) and the other cars (2.5 MB each) when they are chosen. The browser keeps them for the next visit. With accounts and leaderboards, `npm start` serves it together with its API and needs a host with Node and PostgreSQL: see [docs/accounts.md](docs/accounts.md). Without them it is a static site, any host will do. 100 GB of traffic a month are about 900 first visits.
+one at a time, about 4 MB each, the other landscapes (the mountains about 60 MB, Japan and Greece about 40 MB each, the Swedish winter about 15 MB, or 45 MB without the mountains before it) and the other cars (2.5 MB each) when they are chosen. The browser keeps them for the next visit.
 
-- **Cloudflare Pages:** `npx wrangler pages deploy dist`. Free plan: no file above 25 MB, which holds here.
-- **Vercel:** connect the repository, build command `npm run build`, output `dist`. An upload by command line stops at 100 MB on the free plan, and that plan is
-  for non-commercial use only. With advertising, donations or sales you need the paid one.
+**For nothing, with accounts and leaderboards:** the files on Cloudflare, the API on Render, the database on Neon. Step by step in [docs/hosting.md](docs/hosting.md), with the other ways and what the free plans allow.
+**On a machine of your own:** `npm start` serves everything on one address, see [docs/accounts.md](docs/accounts.md).
 
 Keep the credits screen and `licences.txt`: the songs under CC BY may be used for free, also commercially, but only with their authors named.
 

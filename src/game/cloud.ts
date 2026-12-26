@@ -22,7 +22,7 @@ interface Parts { store: GameStorage; vault: Vault; /** Nothing that is stored i
 
 const WHO = 'grus-account', SYNC = 'grus-sync', NO_LINE = 'The server cannot be reached. Try again in a moment.';
 const read = (t: string | null): Data | null => { try { const q: unknown = JSON.parse(t ?? 'null'); return q && typeof q === 'object' && !Array.isArray(q) ? q as Data : null; } catch { return null; } };
-const BIT = 1200, FRESH = 45_000;
+const BIT = 1200, FRESH = 45_000, /** A server on a free plan sleeps when nobody plays, and takes up to a minute to get up. */ PATIENCE = 75_000, /** So long a result may say that it is being sent. */ SOON = 8000;
 
 /**
  * The account of a player. The browser stays the place where the game reads and writes, so it works without a connection; this class keeps the server alike.
@@ -49,7 +49,7 @@ export class Cloud {
   // ---- The line to the server ----
   private async ask(method: string, path: string, what?: unknown, more: RequestInit = {}): Promise<Response> {
     const raw = what instanceof Uint8Array, headers: Record<string, string> = { 'X-Grus': '1', ...(this.player ? { 'X-Player': this.player.id } : {}), ...(what === undefined ? {} : { 'Content-Type': raw ? 'application/octet-stream' : 'application/json' }) }; let r: Response;
-    try { r = await (this.parts.fetch ?? fetch)(`${this.parts.address ?? ''}/api/${path}`, { method, headers, credentials: 'same-origin', signal: AbortSignal.timeout(20_000), ...(what === undefined ? {} : { body: (raw ? what : JSON.stringify(what)) as BodyInit }), ...more }); } catch { throw new Trouble(NO_LINE, 0); }
+    try { r = await (this.parts.fetch ?? fetch)(`${this.parts.address ?? ''}/api/${path}`, { method, headers, credentials: 'same-origin', signal: AbortSignal.timeout(PATIENCE), ...(what === undefined ? {} : { body: (raw ? what : JSON.stringify(what)) as BodyInit }), ...more }); } catch { throw new Trouble(NO_LINE, 0); }
     if (r.ok && /json|octet/.test(r.headers.get('content-type') ?? '')) return r;
     const q = read(await r.text().catch(() => null)); if (!q || typeof q.error !== 'string') throw new Trouble(NO_LINE, 0); // somebody answers, but not this game
     throw new Trouble(q.error, r.status, typeof q.field === 'string' ? q.field : undefined, q);
@@ -73,7 +73,9 @@ export class Cloud {
   private agree(slot: Slot, rev: number, d: Data, dirty = false): void { this.sync[slot] = { rev, ...(slot === 'times' ? {} : { base: d }), ...(dirty ? { dirty } : {}) }; }
   get unsaved(): boolean { return NAMES.some(s => this.sync[s]?.dirty); }
   /** Sends everything that has changed, then the runs. Returns whether the server has it all. */
-  send(): Promise<boolean> { return this.queue(async () => { const a = await this.push(), b = await this.runs(); this.parts.told(); return a && b; }); }
+  send(): Promise<boolean> { return this.queue(async () => { const a = await this.push(), me = this.player; let b = false; if (a || !this.offline) b = await this.runs(); else if (me) this.left = (await this.parts.vault.unsent(me.id)).length; this.parts.told(); return a && b; }); } // whoever has just waited in vain need not do so again for the runs
+  /** Somebody is here and may want to log in soon: whatever sleeps on the other side can get up now. The answer does not matter. */
+  wake(): void { if (!this.player) void (this.parts.fetch ?? fetch)(`${this.parts.address ?? ''}/api/health`).catch(() => undefined); }
   private async push(keep = false): Promise<boolean> {
     const me = this.player; let later = false; if (!me || this.expired) return !this.unsaved;
     for (const slot of NAMES) for (let turn = 0; this.sync[slot]?.dirty && turn < 5; turn++) {
@@ -128,7 +130,15 @@ export class Cloud {
   // ---- In and out ----
   async login(username: string, password: string): Promise<void> { await this.enter('login', { username, password }); }
   /** A new player keeps what has been driven in this browser so far. */
-  async register(username: string, password: string, confirm: string): Promise<void> { await this.enter('register', { username, password, confirm }); await this.carry().catch(e => { if (!(e instanceof Trouble)) throw e; }); } // then the account page still offers it
+  async register(username: string, password: string, confirm: string): Promise<void> {
+    const who = JSON.stringify([username, password]), again = this.unheard === who; this.unheard = '';
+    try { await this.enter('register', { username, password, confirm }); } catch (e) {
+      if (!(e instanceof Trouble)) throw e; if (e.status === 0 || e.status >= 500) this.unheard = who; if (!again || e.status !== 409) throw e;
+      await this.enter('login', { username, password }).catch(() => { throw e; }); // the first attempt did get through, only its answer was lost
+    }
+    await this.carry().catch(e => { if (!(e instanceof Trouble)) throw e; }); // then the account page still offers it
+  }
+  /** A registration that has never been answered. */ private unheard = '';
   private enter(how: string, what: Data): Promise<void> {
     return this.queue(async () => {
       const q = await this.json<{ user: Player; saves: Saves }>('POST', how, what); if (!q.user || !q.saves) throw new Trouble(NO_LINE, 0); // nothing saved is an empty list, never a missing one
@@ -168,7 +178,8 @@ export class Cloud {
   /** A run is over: keep it, and send it if there is an account. `told` hears where it has ended up. */
   async drove(run: Run, told: (r: Ranked) => void): Promise<void> {
     const me = this.player; if (me) this.waits.set(run.info.at, told); await this.parts.vault.keep(run, me?.id ?? '', !!me); if (!me) return;
-    await this.send().catch(e => console.error('Not sent', e)); const w = this.waits.get(run.info.at); if (w) { this.waits.delete(run.info.at); w({ at: run.info.at, state: 'waiting', rank: null, players: 0, best: null }); }
+    const waiting = (): void => this.waits.get(run.info.at)?.({ at: run.info.at, state: 'waiting', rank: null, players: 0, best: null }), slow = setTimeout(waiting, SOON);
+    await this.send().catch(e => console.error('Not sent', e)); clearTimeout(slow); waiting(); this.waits.delete(run.info.at);
   }
   private waits = new Map<number, (r: Ranked) => void>();
   private async runs(): Promise<boolean> {
