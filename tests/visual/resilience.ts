@@ -46,6 +46,14 @@ try {
   await page.evaluate('window.game.tick(1/60)');
   await page.evaluate('window.game.home()');
   assert.match(await page.innerText('.next [role=status]'), /only until you reload or close this tab/);
+  await page.evaluate(`window.game.ui.verdict({
+    fps: 0.26, low: 0.18, card: 3800, processor: 40, refresh: 1 / 60,
+    machine: { kind: 'software', card: 'Software' }, glass: { w: 960, h: 540 },
+    now: 'Low', level: 'Lowest', expect: 0.4, table: [{ name: 'Low', fps: 0.26, busy: 2 }]
+  })`);
+  assert.match(await page.textContent('.page .big'), /^<1/);
+  assert.match(await page.innerText('.page'), /Enable hardware acceleration/);
+  assert.doesNotMatch(await page.innerText('.page'), /graphics card sets the pace/i);
   assert.deepEqual(errors, []);
   console.log('Keyboard, recorded sounds and stage startup work with browser features denied');
 } finally { await browser.close(); }
