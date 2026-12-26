@@ -11,13 +11,34 @@ import { Upscaler } from './upscale.ts';
 const TOE = 0.05, SHOULDER = 0.045;
 /** What the chain is made of. A change here means putting it together anew, so it only happens on the graphics page and while loading. */
 export interface Parts { /** Motion blur, and its samples. */ blur: number; /** Looks around every point for contact shade, 0 none. */ touch: number; glow: boolean; /** Sunbeams, once there is a map of shadows to ask. */ beams: boolean }
+// Three keys the render context by MRT node id. Rebuilding the same node on each
+// anti-aliasing switch keeps another set of scene programs and uniform buffers alive.
+// Only the output layout is shared. Each pass still owns and disposes its textures.
+const outputs = new WeakMap<THREE.WebGPURenderer, Map<boolean, N>>();
+function sceneOutputs(renderer: THREE.WebGPURenderer, slim: boolean): N {
+  let layouts = outputs.get(renderer);
+  if (!layouts) { layouts = new Map(); outputs.set(renderer, layouts); }
+  if (layouts.has(slim)) return layouts.get(slim);
+  // Add half a step of grain to the packed output to avoid bands in the sky.
+  const step = fract(fract(screenCoordinate.x.mul(0.06711056).add(screenCoordinate.y.mul(0.00583715))).mul(52.9829189).add(U.time.mul(23.7))).sub(0.25);
+  const targets = mrt({
+    output: slim ? vec4(output.xyz.mul(vec3(1 / 85, 1 / 85, 1 / 43).mul(step).add(1)), output.w) : output,
+    velocity: vec4(staticVelocity(), 0, 1),
+  });
+  // Motion follows each material's blending so dust can leave the motion behind it untouched.
+  targets.setBlendMode('velocity', new (THREE as unknown as { BlendMode: new (b: number) => object }).BlendMode((THREE as unknown as { MaterialBlending: number }).MaterialBlending));
+  layouts.set(slim, targets);
+  return targets;
+}
+
 /** Scene at reduced resolution -> temporal upscaling -> motion blur -> bloom -> film response -> lens and grain. */
 export class Post {
   readonly pipeline: THREE.RenderPipeline; private scenePass: N; private compose: (shafts: N | null) => N; private depthTex: N; private shutter = uniform(0.34); /** Speed effects, 0..1. */ readonly rush = uniform(0); /** Share of each new frame in the smoothed picture. */ readonly blend = uniform(0.03); readonly exposure = uniform(1); /** Film grain, 0 none. */ readonly grain = uniform(0); /** How much fine detail is brought out, 0-1. */ readonly crisp = uniform(0.55); /** Motion blur, 1 = as a film camera. */ readonly smear = uniform(1); /** Colour fringes and dark corners, 1 = as a usual lens. */ readonly fringe = uniform(1); readonly vignette = uniform(1); /** Steps along each sunbeam. */ readonly steps = uniform(14, 'int'); scale = 1;
   constructor(renderer: THREE.WebGPURenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, private opt: { smooth: 'taa' | 'fxaa' | 'off'; samples: number; webgl: boolean; scale: number; /** The card can draw into packed colours. */ slim: boolean }) {
-    // Colours in 32 bits instead of 64 where the card can draw into that: six bits per step are too few for a smooth sky, so a grain of half a step is laid over, which the smoothing takes out again
-    const taa = opt.smooth === 'taa', slim = opt.slim && taa, step = fract(fract(screenCoordinate.x.mul(0.06711056).add(screenCoordinate.y.mul(0.00583715))).mul(52.9829189).add(U.time.mul(23.7))).sub(0.25) /* half way between cards that round and cards that cut off */, sp = this.scenePass = pass(scene, camera, slim ? { samples: 0, type: THREE.UnsignedInt101111Type } : { samples: 0 }); if (slim) sp.renderTarget.texture.format = THREE.RGBFormat; // Motion follows each material's own blending, so see-through dust can leave the motion behind it untouched
-    const targets = mrt({ output: slim ? vec4(output.xyz.mul(vec3(1 / 85, 1 / 85, 1 / 43).mul(step).add(1)), output.w) : output, velocity: vec4(staticVelocity(), 0, 1) }); targets.setBlendMode('velocity', new (THREE as unknown as { BlendMode: new (b: number) => object }).BlendMode((THREE as unknown as { MaterialBlending: number }).MaterialBlending)); sp.setMRT(targets); this.setScale(opt.scale);
+    const taa = opt.smooth === 'taa', slim = opt.slim && taa;
+    const sp = this.scenePass = pass(scene, camera, slim ? { samples: 0, type: THREE.UnsignedInt101111Type } : { samples: 0 });
+    if (slim) sp.renderTarget.texture.format = THREE.RGBFormat;
+    sp.setMRT(sceneOutputs(renderer, slim)); this.setScale(opt.scale);
     const col = sp.getTextureNode('output'), depth = sp.getTextureNode('depth'), vel = sp.getTextureNode('velocity');
     // Motion has two numbers, not four: half the memory and half the traffic
     { const t = sp.getTexture('velocity') as THREE.Texture; t.format = THREE.RGFormat; t.type = THREE.HalfFloatType; }
