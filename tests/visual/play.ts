@@ -11,7 +11,8 @@ const g = <T>(f: string): Promise<T> => p.evaluate(`(() => { const g = window.ga
 const bare = () => g('(g.view.vegetation.group.visible = false)'), key = (k: string) => p.keyboard.press(k), screen = (n: string, ms = 20_000) => until(`g.ui.screen === '${n}'`, ms), sel = () => p.textContent('.ui .sel').catch(() => '');
 // Optional CPU-only workflow checks. Keep the physics, scene updates and HUD running.
 // Rendering and GPU resource usage must be checked separately with the default mode or graphics.ts.
-const logic = process.env.GRUS_LOGIC_ONLY === '1';
+// The round trip compares GPU allocations, so it always needs a real draw.
+const logic = process.env.GRUS_LOGIC_ONLY === '1' && part !== 'round';
 if (logic) {
   console.log('Logic only: skipping the final 3D render pass');
   await p.addInitScript(`{
@@ -132,12 +133,13 @@ check('fast stage loads', await start('fast') && await g<boolean>("!!g.stage.dat
 }
 if (part === 'round') {
 // Switch away and back before the preview simulation has settled.
-await p.evaluate(`(() => {
+await p.evaluate(`(async () => {
   const g = window.game, original = g.ui.settings.v.car;
   g.ui.settings.set('car', original === 'car30' ? 'car12' : 'car30');
+  const first = g.showCar();
   g.ui.settings.set('car', original);
+  await Promise.all([first, g.showCar()]);
 })()`);
-await p.evaluate(`(async () => { for (let i = 0; i < 12; i++) await new Promise(requestAnimationFrame); })()`);
 check('rapid preview changes keep the selected car', await g<boolean>('g.view.car.id === g.choice.car && g.hall.car.spec.id === g.choice.car'));
 // Garage, stage, garage, other stage: no reload, nothing left behind
 const seen: string[] = [], mem = () => g<{ geo: number; tex: number }>('({ geo: g.view.renderer.info.memory.geometries, tex: g.view.renderer.info.memory.textures })'); await p.evaluate('window.__same = true'); const M: { geo: number; tex: number }[] = [];
