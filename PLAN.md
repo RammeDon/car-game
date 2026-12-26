@@ -115,7 +115,7 @@ Measured the way the player drives: controller, every aid off (`tests/physics/bi
 | P3, P5 | Part throttle | also counts while the turbo winds up; the automatic gearbox does not hunt |
 | S15, S16 | Engine off the throttle | 5 to 9 dB below full throttle at any speed, no hole after lifting off |
 | S6 and on | Crashes | twenty of the same kind all differ; wood in trees, stone in rocks, scraping in glances; light, medium and hard are different sounds |
-| M | Music | every song credited, with a dated copy of its licence, all at -14 LUFS, no gap between two |
+| M | Music | every song credited, with a master checksum for generated music or a dated licence for third-party tracks, all at -14 LUFS, no gap between two |
 | U1-U4 | Screens | figures of the car, stage cards, medals and settings are true and tested |
 | | Garage | costs less to draw than driving; home, stage, home, other stage without a reload and without growing memory (`play.ts round`) |
 

@@ -1,6 +1,14 @@
 # GRUS sound inventory
 
-The effects live in [public/assets/sound](../public/assets/sound). The game plays the checked-in FLACs directly. The soundtrack, its controls and its mix settings are unchanged.
+The effects live in [public/assets/sound](../public/assets/sound). The game plays the checked-in FLACs directly. The [soundtrack](../CREDITS.md#music) streams separately as stereo Opus in WebM.
+
+## Soundtrack
+
+The 13 instrumentals come from the Apex, Redline and Afterburn collections, generated with OpenAI Sound. The game reads `public/assets/music/songs.json` for the track list, placement, finish cues and master checksums. Finish cues start 100 ms before an accented beat. Phonk selects the four Brazilian phonk blends and Techno selects the nine techno tracks. Mix includes both.
+
+Run `python tools/assets/music.py check` to validate the shipped files. To encode a track again, place its matching 48 kHz stereo WAV in `.cache/src/music/<id>.wav` and run `python tools/assets/music.py build <id>`. The encoder reduces the deepest bass in Acid Tunnel to keep the engine audible at normal volume. The original master stays unchanged.
+
+After changing the catalog, update the Music table in `CREDITS.md` and run `npx tsx tools/assets/licences.ts` to refresh the bundled notices.
 
 ## Where the sounds play
 

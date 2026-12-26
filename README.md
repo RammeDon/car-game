@@ -9,6 +9,8 @@ Open http://localhost:5173. Needs a recent Chrome or Edge. It uses WebGPU and fa
 
 See the [sound inventory](docs/audio.md) for the engine, road, menu and spectator effects and their playback checks.
 
+The [soundtrack](CREDITS.md#music) includes 13 AI-generated instrumentals. Choose Techno, Phonk or Mix in the Music menu. Mix opens with Launch Control, starts the first drive with Overboost and plays Last Sector at the first finish.
+
 ## Career and single stages
 
 **Career:** sign for one of five makers, pick a class and a difficulty, and drive seven rallies of four stages against four other teams and your own team-mates, twenty drivers in cars of the same class. The four times of a weekend are added up, the first ten get points, the five
@@ -173,13 +175,13 @@ The options have a setting for the speed effects (strong, normal, off). Their st
 
 ## Putting it online
 
-`npm run build` writes the whole game into `dist`, about 370 MB. A first visit loads about 80 MB: the car park first, the materials of the forest while the player looks around. The first stage adds about 20 MB. Songs follow
-one at a time, about 4 MB each, the other landscapes (the mountains about 60 MB, Japan and Greece about 40 MB each, the Swedish winter about 15 MB, or 45 MB without the mountains before it) and the other cars (2.5 MB each) when they are chosen. The browser keeps them for the next visit. It is a static site, any host will do. 100 GB of traffic a month are about 900 first visits.
+`npm run build` writes the whole game into `dist`, about 328 MB. A first visit loads about 80 MB: the car park first, the materials of the forest while the player looks around. The first stage adds about 20 MB. Songs follow
+one at a time, about 2 MB each, the other landscapes (the mountains about 60 MB, Japan and Greece about 40 MB each, the Swedish winter about 15 MB, or 45 MB without the mountains before it) and the other cars (2.5 MB each) when they are chosen. The browser keeps them for the next visit. It is a static site, any host will do. 100 GB of traffic a month are about 900 first visits.
 
 - **Cloudflare Pages:** `npx wrangler pages deploy dist`. Free plan: no file above 25 MB, which holds here.
 - **Vercel:** connect the repository, build command `npm run build`, output `dist`. An upload by command line stops at 100 MB on the free plan, and that plan is
   for non-commercial use only. With advertising, donations or sales you need the paid one.
 
-Keep the credits screen and `licences.txt`: the songs under CC BY may be used for free, also commercially, but only with their authors named.
+Keep the credits screen and `licences.txt` with the game. They list the soundtrack and the sources and licences of the other assets.
 
 [PLAN.md](PLAN.md) has the goals, [PROGRESS.md](PROGRESS.md) the log, [CREDITS.md](CREDITS.md) the sources and licences.

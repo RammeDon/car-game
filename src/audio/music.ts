@@ -1,8 +1,10 @@
 /**
- * The soundtrack: techno and hip-hop, streamed songs with crossfades, and everything a menu needs to show and control them. It knows nothing about the
+ * The soundtrack: techno and phonk, streamed songs with crossfades, and everything a menu needs to show and control them. It knows nothing about the
  * game: tell it the scene, and it plays what fits. Nothing in here throws, a song that cannot be played is skipped.
  */
-const DIR = `${import.meta.env.BASE_URL}assets/music/`, KEY = 'grus-music', /** The first song anyone hears, of the first of these that fits the chosen style: full on from its first second. */ OPENERS = ['club-diver', 'heavyweights'];
+const DIR = `${import.meta.env.BASE_URL}assets/music/`, KEY = 'grus-music';
+/** Each scene starts with the first eligible song here, then follows the shuffled queue. */
+const OPENERS: Record<Use, string[]> = { home: ['launch-control', 'largada'], drive: ['overboost'], finish: ['last-sector'] };
 /** Seconds. FADE: one song into the next. SKIP: the same after a press on a button. STOP: falling silent and going on. */
 export const FADE = 1.5, SKIP = 0.6, STOP = 0.3;
 /** Seconds. The finish line: its song is there after HIT, just in time for the blow it starts with, and the driving song is gone after OUT. */
@@ -17,9 +19,9 @@ export const DRIVE = 1.25, DRIVE_MOST = 2;
 export const driveGain = (v: number): number => 10 ** (DRIVE_DB / 20) * (v < 1 ? v * v : 10 ** (8.4 * (v - 1) / 20));
 
 export type Scene = 'home' | 'drive' | 'pause' | 'finish' | 'off';
-export type Use = 'home' | 'drive' | 'finish'; export type Style = 'techno' | 'hiphop'; /** What the player wants to hear. */ export type Taste = Style | 'mix'; const TASTES: readonly unknown[] = ['techno', 'hiphop', 'mix'];
+export type Use = 'home' | 'drive' | 'finish'; export type Style = 'techno' | 'phonk'; /** What the player wants to hear. */ export type Taste = Style | 'mix'; const TASTES: readonly unknown[] = ['techno', 'phonk', 'mix'];
 /** `use`: where it stands in the menu. `uses`: all scenes that may play it. `drop`: seconds where it starts at the finish line, a tenth ahead of a hard blow. */
-export interface Song { id: string; title: string; artist: string; licence: string; licenceUrl: string; pageUrl: string; files: { src: string; type: string }[]; seconds: number; bpm: number; lufs: number; style: Style; use: 'home' | 'drive'; uses: Use[]; drop?: number; changes: string }
+export interface Song { id: string; title: string; artist: string; album: string; track: number; masterSha256: string; files: { src: string; type: string }[]; seconds: number; bpm: number; lufs: number; style: Style; use: 'home' | 'drive'; uses: Use[]; drop?: number }
 /** What the music needs from the browser. Tests bring their own. */
 export interface Parts {
   element(): HTMLAudioElement; songs(): Promise<Song[]>; store: Pick<Storage, 'getItem' | 'setItem'> | null; random(): number;
@@ -27,7 +29,7 @@ export interface Parts {
 }
 const browser = (): Parts => ({
   element: () => new Audio(), random: Math.random, store: (() => { try { return localStorage; } catch { return null; } })(),
-  songs: async () => { const r = await fetch(`${DIR}songs.json`); if (!r.ok) throw new Error(`songs.json: ${r.status}`); return await r.json() as Song[]; },
+  songs: async () => { const r = await fetch(`${DIR}songs.json`, { cache: 'no-cache' }); if (!r.ok) throw new Error(`songs.json: ${r.status}`); return await r.json() as Song[]; },
   hidden: f => document.addEventListener('visibilitychange', () => f(document.hidden)),
   gesture: f => { const on = ['pointerdown', 'pointerup', 'keydown'], go = () => { for (const t of on) removeEventListener(t, go, true); f(); }; for (const t of on) addEventListener(t, go, true); },
 });
@@ -120,7 +122,7 @@ export class Music {
   private peek(p: Pool): Song | null {
     const l = this.choice(p); p.queue = p.queue.filter(s => l.includes(s)); if (p.queue.length) return p.queue[0];
     const q = p.queue = l; for (let i = q.length - 1; i > 0; i--) { const k = Math.floor(this.parts.random() * (i + 1)); [q[i], q[k]] = [q[k], q[i]]; }
-    const first = p.now || p.past.length ? -1 : OPENERS.map(id => q.findIndex(s => s.id === id)).find(i => i >= 0) ?? -1; if (first > 0) q.unshift(...q.splice(first, 1)); if (q.length > 1 && q[0] === p.now) q.push(q.shift()!); return q[0] ?? null;
+    const first = p.now || p.past.length ? -1 : OPENERS[p.use].map(id => q.findIndex(s => s.id === id)).find(i => i >= 0) ?? -1; if (first > 0) q.unshift(...q.splice(first, 1)); if (q.length > 1 && q[0] === p.now) q.push(q.shift()!); return q[0] ?? null;
   }
   private step(p: Pool): Song | null { const n = this.peek(p); if (p.now) { p.past.push(p.now); if (p.past.length > 40) p.past.shift(); } p.now = n; p.at = this.start(p, n); p.pick = null; p.queue.shift(); return n; }
 
@@ -195,7 +197,7 @@ export class Music {
   }
   /** Music while driving, yes or no. The menus keep theirs. */
   get inDrive(): boolean { return this.driving; } set inDrive(v: boolean) { this.driving = v; this.save(); this.sync(); }
-  /** Techno, hip-hop or both, in every scene. A song that does not belong to the new choice makes room at once. */
+  /** Techno, phonk or both, in every scene. A song that does not belong to the new choice makes room at once. */
   get style(): Taste { return this.taste; } set style(v: Taste) { if (v === this.taste || !TASTES.includes(v)) return; this.taste = v; for (const p of Object.values(this.pools)) { p.queue = []; p.pick = null; } this.bad.clear(); this.save(); this.sync(); }
   /** The ids of all songs that are switched on. */
   get enabled(): ReadonlySet<string> { return new Set(this.songs.filter(s => !this.off.has(s.id)).map(s => s.id)); }

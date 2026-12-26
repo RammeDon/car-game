@@ -3,6 +3,10 @@ import { LEVELS, lookKeys, LOOKS, PAGES, PRESETS } from '../../src/game/graphics
 import { ALL, Settings } from '../../src/game/ui/settings.ts';
 
 const shelf = (start: Record<string, string> = {}) => { const m: Record<string, string> = { 'gravel-settings': JSON.stringify(start) }; return { m, getItem: (k: string) => m[k] ?? null, setItem: (k: string, v: string) => { m[k] = v; } }; };
+it('restores a retired soundtrack filter to Mix and keeps the selected music volume', () => {
+  const { v } = new Settings(shelf({ style: 'hiphop', music: '0.35' }), () => {});
+  expect(v.style).toBe('mix'); expect(v.music).toBe('0.35');
+});
 it('Q1 a quality sets the whole page, a single change makes it custom, and changing it back finds the quality again', () => {
   const told: string[] = [], s = new Settings(shelf(), k => told.push(k)); expect(s.v.quality).toBe('auto'); s.set('quality', 'low'); expect(s.v.gCrowd).toBe('few'); expect(s.v.gMirror).toBe('0'); expect(told).toContain('gShadow'); s.set('gCrowd', 'off'); expect(s.v.quality).toBe('custom'); s.set('gCrowd', 'few'); expect(s.v.quality).toBe('low');
 });

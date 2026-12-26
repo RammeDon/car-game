@@ -485,150 +485,21 @@ THE SOFTWARE.
 Music
 ==============================================================================
 
-"256x Oversampling" by sdacfn
-CC0 1.0: https://creativecommons.org/publicdomain/zero/1.0/
-https://freemusicarchive.org/music/sdacfn/single/256x-oversampling/
-Changes: re-encoded, volume adjusted, silence trimmed
+AI-generated instrumentals created with OpenAI Sound for GRUS.
 
-"Blue" by Of Far Different Nature
-CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
-https://archive.org/details/ofdn-escape
-Changes: re-encoded, volume adjusted, silence trimmed, quiet start shortened
-
-"String Theory" by Andre Jetson
-CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
-https://freemusicarchive.org/music/Andre_Jetson/single/Andre_Jetson_-_String_Theory/
-Changes: re-encoded, volume adjusted, silence trimmed
-
-"Club Diver" by Kevin MacLeod
-CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
-https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1200020
-Changes: re-encoded, volume adjusted, silence trimmed, quiet start shortened, end shortened
-
-"Drown in noise" by Dancefloor is Lava
-CC0 1.0: https://creativecommons.org/publicdomain/zero/1.0/
-https://freemusicarchive.org/music/Dancefloor_is_Lava/La_Boum_2020/Dancefloor_is_Lava_-_La_Boum_2020_-_04_Drown_in_noise/
-Changes: re-encoded, volume adjusted, silence trimmed
-
-"system warning" by wekont
-CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
-https://freemusicarchive.org/music/wekont/single/system-warning/
-Changes: re-encoded, volume adjusted, silence trimmed, quiet start shortened, end shortened
-
-"Irukandji" by Woopekken on Babbochjas
-CC BY 3.0: https://creativecommons.org/licenses/by/3.0/
-https://archive.org/details/onmp180
-Changes: re-encoded, volume adjusted, silence trimmed, quiet start shortened, a middle part cut out
-
-"Storm Chase" by Grumplefunk
-CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
-https://freemusicarchive.org/music/grumplefunk/single/storm-chase/
-Changes: re-encoded, volume adjusted, silence trimmed
-
-"Dreique Le Mar" by Grumplefunk
-CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
-https://freemusicarchive.org/music/grumplefunk/single/dreique-le-mar/
-Changes: re-encoded, volume adjusted, silence trimmed
-
-"Pressurized" by Grumplefunk
-CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
-https://freemusicarchive.org/music/grumplefunk/single/pressurized/
-Changes: re-encoded, volume adjusted, silence trimmed
-
-"Cyborg Ninja" by Kevin MacLeod
-CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
-https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1600008
-Changes: re-encoded, volume adjusted, silence trimmed
-
-"Blown Away" by Kevin MacLeod
-CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
-https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1200100
-Changes: re-encoded, volume adjusted, silence trimmed, end shortened
-
-"Kitty Flip" by Grumplefunk
-CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
-https://freemusicarchive.org/music/grumplefunk/single/kitty-flip/
-Changes: re-encoded, volume adjusted, silence trimmed, a middle part cut out
-
-"Branky Beat" by Grumplefunk
-CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
-https://freemusicarchive.org/music/grumplefunk/single/branky-beat/
-Changes: re-encoded, volume adjusted, silence trimmed, quiet start shortened, end shortened
-
-"Tinnitus Dance" by Dancefloor is Lava
-CC0 1.0: https://creativecommons.org/publicdomain/zero/1.0/
-https://freemusicarchive.org/music/Dancefloor_is_Lava/La_Boum_2020/Dancefloor_is_Lava_-_La_Boum_2020_-_03_Tinnitus_Dance/
-Changes: re-encoded, volume adjusted, silence trimmed, a middle part cut out
-
-"Heat Grind" by TeknoAXE
-CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
-https://teknoaxe.com/Link_Code_3.php?q=1743
-Changes: re-encoded, volume adjusted, silence trimmed, quiet start shortened, end shortened
-
-"Xteq Nasrex" by Sentna
-CC BY 3.0: https://creativecommons.org/licenses/by/3.0/
-https://archive.org/details/PSTRO2
-Changes: re-encoded, volume adjusted, silence trimmed, quiet start shortened, a middle part cut out, end shortened
-
-"Triple 10 (Mr.Devo!'s hit it hard mix)" by Ekim
-CC BY 3.0: https://creativecommons.org/licenses/by/3.0/
-https://archive.org/details/onmp201
-Changes: re-encoded, volume adjusted, silence trimmed, a middle part cut out, end shortened
-
-"Night City" by JMHBM
-CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
-https://freemusicarchive.org/music/beat-mekanik/single/night-city/
-Changes: re-encoded, volume adjusted, silence trimmed, quiet start shortened
-
-"Heavyweights" by JMHBM
-CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
-https://freemusicarchive.org/music/beat-mekanik/single/heavyweights/
-Changes: re-encoded, volume adjusted, silence trimmed
-
-"Unrighteous" by JMHBM
-CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
-https://freemusicarchive.org/music/beat-mekanik/single/unrighteous/
-Changes: re-encoded, volume adjusted, silence trimmed
-
-"Broken Hustle" by HoliznaCC0
-CC0 1.0: https://creativecommons.org/publicdomain/zero/1.0/
-https://freemusicarchive.org/music/holiznacc0/all-the-years-ive-haunted-part-3/broken-hustle/
-Changes: re-encoded, volume adjusted, silence trimmed, quiet start shortened
-
-"Rogue" by JMHBM
-CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
-https://freemusicarchive.org/music/beat-mekanik/single/rogue-2/
-Changes: re-encoded, volume adjusted, silence trimmed
-
-"Runnin'" by JMHBM
-CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
-https://freemusicarchive.org/music/beat-mekanik/single/runnin/
-Changes: re-encoded, volume adjusted, silence trimmed, quiet start shortened
-
-"Dope" by JMHBM
-CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
-https://freemusicarchive.org/music/beat-mekanik/single/dope/
-Changes: re-encoded, volume adjusted, silence trimmed
-
-"Slick Bypass" by ROZKOL
-CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
-https://freemusicarchive.org/music/ROZKOL/demos-oneiron/slick-bypass/
-Changes: re-encoded, volume adjusted, silence trimmed
-
-"WOLF" by HoliznaCC0
-CC0 1.0: https://creativecommons.org/publicdomain/zero/1.0/
-https://freemusicarchive.org/music/holiznacc0/after-dark/wolf-1/
-Changes: re-encoded, volume adjusted, silence trimmed, quiet start shortened
-
-"Invincible" by JMHBM
-CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
-https://freemusicarchive.org/music/beat-mekanik/single/invincible-1/
-Changes: re-encoded, volume adjusted, silence trimmed
-
-"All-Star" by JMHBM
-CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
-https://freemusicarchive.org/music/beat-mekanik/single/all-star/
-Changes: re-encoded, volume adjusted, silence trimmed
+"Largada" — GRUS / Apex
+"Acid Tunnel" — GRUS / Apex
+"Costa Sul" — GRUS / Apex
+"Parc Fermé" — GRUS / Apex
+"Launch Control" — GRUS / Redline
+"Caustic" — GRUS / Redline
+"Overboost" — GRUS / Redline
+"Sidewinder" — GRUS / Redline
+"Last Sector" — GRUS / Redline
+"Kickback" — GRUS / Afterburn
+"Downforce" — GRUS / Afterburn
+"Suncrest" — GRUS / Afterburn
+"Afterburn" — GRUS / Afterburn
 
 ==============================================================================
 Everything else

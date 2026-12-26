@@ -2,73 +2,24 @@
 
 ## Music
 
-Fetched, levelled and encoded by `tools/assets/music.py`. What each licence page said on the day it was read is kept in
-[docs/licences/music](docs/licences/music). CC BY songs must be named wherever the game is shown, with the lines below. The CC0 songs
-need no credit and get one all the same.
+The GRUS soundtrack features 13 AI-generated instrumentals created with OpenAI Sound.
+Apex blends Brazilian phonk and techno. Redline and Afterburn explore rave, acid and melodic techno.
 
-| Song | By | Style | Used for | BPM | Length | Licence |
-|---|---|---|---|---|---|---|
-| 256x Oversampling | sdacfn | Techno | Home | 127 | 4:03 | CC0 1.0 |
-| Blue | Of Far Different Nature | Techno | Home | 128 | 2:54 | CC BY 4.0 |
-| String Theory | Andre Jetson | Techno | Home, Finish | 125 | 4:16 | CC BY 4.0 |
-| Club Diver | Kevin MacLeod | Techno | Home | 140 | 2:19 | CC BY 4.0 |
-| Drown in noise | Dancefloor is Lava | Techno | Home, Finish | 140 | 3:04 | CC0 1.0 |
-| system warning | wekont | Techno | Home | 140 | 2:28 | CC BY 4.0 |
-| Irukandji | Woopekken on Babbochjas | Techno | Home | 130 | 3:27 | CC BY 3.0 |
-| Storm Chase | Grumplefunk | Techno | Driving | 164 | 4:43 | CC BY 4.0 |
-| Dreique Le Mar | Grumplefunk | Techno | Driving, Finish | 148 | 4:06 | CC BY 4.0 |
-| Pressurized | Grumplefunk | Techno | Driving | 164 | 5:05 | CC BY 4.0 |
-| Cyborg Ninja | Kevin MacLeod | Techno | Driving | 160 | 3:00 | CC BY 4.0 |
-| Blown Away | Kevin MacLeod | Techno | Driving | 170 | 3:34 | CC BY 4.0 |
-| Kitty Flip | Grumplefunk | Techno | Driving | 175 | 3:11 | CC BY 4.0 |
-| Branky Beat | Grumplefunk | Techno | Driving | 144 | 3:21 | CC BY 4.0 |
-| Tinnitus Dance | Dancefloor is Lava | Techno | Driving | 160 | 3:27 | CC0 1.0 |
-| Heat Grind | TeknoAXE | Techno | Driving, Finish | 180 | 2:53 | CC BY 4.0 |
-| Xteq Nasrex | Sentna | Techno | Driving | 144 | 2:55 | CC BY 3.0 |
-| Triple 10 (Mr.Devo!'s hit it hard mix) | Ekim | Techno | Driving | 140 | 3:34 | CC BY 3.0 |
-| Night City | JMHBM | Hip-hop | Home | 90 | 2:39 | CC BY 4.0 |
-| Heavyweights | JMHBM | Hip-hop | Home | 91 | 3:19 | CC BY 4.0 |
-| Unrighteous | JMHBM | Hip-hop | Home, Finish | 85 | 2:29 | CC BY 4.0 |
-| Broken Hustle | HoliznaCC0 | Hip-hop | Home | 84 | 4:28 | CC0 1.0 |
-| Rogue | JMHBM | Hip-hop | Driving | 150 | 2:41 | CC BY 4.0 |
-| Runnin' | JMHBM | Hip-hop | Driving | 145 | 2:55 | CC BY 4.0 |
-| Dope | JMHBM | Hip-hop | Driving | 140 | 3:37 | CC BY 4.0 |
-| Slick Bypass | ROZKOL | Hip-hop | Driving | 154 | 3:31 | CC BY 4.0 |
-| WOLF | HoliznaCC0 | Hip-hop | Driving | 150 | 2:46 | CC0 1.0 |
-| Invincible | JMHBM | Hip-hop | Finish | 140 | 2:35 | CC BY 4.0 |
-| All-Star | JMHBM | Hip-hop | Finish | 120 | 2:31 | CC BY 4.0 |
-
-- "256x Oversampling" by sdacfn, licence [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/), from [Free Music Archive](https://freemusicarchive.org/music/sdacfn/single/256x-oversampling/). Changes: re-encoded, volume adjusted, silence trimmed.
-- "Blue" from the album Escape by Of Far Different Nature, licence [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), from [archive.org](https://archive.org/details/ofdn-escape). Changes: re-encoded, volume adjusted, silence trimmed, quiet start shortened.
-- "String Theory" by Andre Jetson, licence [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), from [Free Music Archive](https://freemusicarchive.org/music/Andre_Jetson/single/Andre_Jetson_-_String_Theory/). Changes: re-encoded, volume adjusted, silence trimmed.
-- "Club Diver" by Kevin MacLeod (incompetech.com), licence [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), from [incompetech.com](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1200020). Changes: re-encoded, volume adjusted, silence trimmed, quiet start shortened, end shortened.
-- "Drown in noise" from the album La Boum 2020 by Dancefloor is Lava, licence [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/), from [Free Music Archive](https://freemusicarchive.org/music/Dancefloor_is_Lava/La_Boum_2020/Dancefloor_is_Lava_-_La_Boum_2020_-_04_Drown_in_noise/). Changes: re-encoded, volume adjusted, silence trimmed.
-- "system warning" by wekont, licence [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), from [Free Music Archive](https://freemusicarchive.org/music/wekont/single/system-warning/). Changes: re-encoded, volume adjusted, silence trimmed, quiet start shortened, end shortened.
-- "Irukandji" from the album Ban this (a retrospective) by Woopekken on Babbochjas, licence [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), from [archive.org](https://archive.org/details/onmp180). Changes: re-encoded, volume adjusted, silence trimmed, quiet start shortened, a middle part cut out.
-- "Storm Chase" by Grumplefunk, licence [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), from [Free Music Archive](https://freemusicarchive.org/music/grumplefunk/single/storm-chase/). Changes: re-encoded, volume adjusted, silence trimmed.
-- "Dreique Le Mar" by Grumplefunk, licence [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), from [Free Music Archive](https://freemusicarchive.org/music/grumplefunk/single/dreique-le-mar/). Changes: re-encoded, volume adjusted, silence trimmed.
-- "Pressurized" by Grumplefunk, licence [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), from [Free Music Archive](https://freemusicarchive.org/music/grumplefunk/single/pressurized/). Changes: re-encoded, volume adjusted, silence trimmed.
-- "Cyborg Ninja" by Kevin MacLeod (incompetech.com), licence [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), from [incompetech.com](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1600008). Changes: re-encoded, volume adjusted, silence trimmed.
-- "Blown Away" by Kevin MacLeod (incompetech.com), licence [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), from [incompetech.com](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1200100). Changes: re-encoded, volume adjusted, silence trimmed, end shortened.
-- "Kitty Flip" by Grumplefunk, licence [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), from [Free Music Archive](https://freemusicarchive.org/music/grumplefunk/single/kitty-flip/). Changes: re-encoded, volume adjusted, silence trimmed, a middle part cut out.
-- "Branky Beat" by Grumplefunk, licence [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), from [Free Music Archive](https://freemusicarchive.org/music/grumplefunk/single/branky-beat/). Changes: re-encoded, volume adjusted, silence trimmed, quiet start shortened, end shortened.
-- "Tinnitus Dance" from the album La Boum 2020 by Dancefloor is Lava, licence [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/), from [Free Music Archive](https://freemusicarchive.org/music/Dancefloor_is_Lava/La_Boum_2020/Dancefloor_is_Lava_-_La_Boum_2020_-_03_Tinnitus_Dance/). Changes: re-encoded, volume adjusted, silence trimmed, a middle part cut out.
-- "Heat Grind" by TeknoAXE, licence [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), from [teknoaxe.com](https://teknoaxe.com/Link_Code_3.php?q=1743). Changes: re-encoded, volume adjusted, silence trimmed, quiet start shortened, end shortened.
-- "Xteq Nasrex" from the album Tech Nald by Sentna, licence [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), from [archive.org](https://archive.org/details/PSTRO2). Changes: re-encoded, volume adjusted, silence trimmed, quiet start shortened, a middle part cut out, end shortened.
-- "Triple 10 (Mr.Devo!'s hit it hard mix)" from the album Triple 10-The Battle by Ekim, licence [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), from [archive.org](https://archive.org/details/onmp201). Changes: re-encoded, volume adjusted, silence trimmed, a middle part cut out, end shortened.
-- "Night City" by JMHBM (Johnathon M. Horner, Beat Mekanik), licence [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), from [Free Music Archive](https://freemusicarchive.org/music/beat-mekanik/single/night-city/). Changes: re-encoded, volume adjusted, silence trimmed, quiet start shortened.
-- "Heavyweights" by JMHBM (Johnathon M. Horner, Beat Mekanik), licence [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), from [Free Music Archive](https://freemusicarchive.org/music/beat-mekanik/single/heavyweights/). Changes: re-encoded, volume adjusted, silence trimmed.
-- "Unrighteous" by JMHBM (Johnathon M. Horner, Beat Mekanik), licence [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), from [Free Music Archive](https://freemusicarchive.org/music/beat-mekanik/single/unrighteous/). Changes: re-encoded, volume adjusted, silence trimmed.
-- "Broken Hustle" from the album All The Years I've Haunted (Part 3) by HoliznaCC0, licence [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/), from [Free Music Archive](https://freemusicarchive.org/music/holiznacc0/all-the-years-ive-haunted-part-3/broken-hustle/). Changes: re-encoded, volume adjusted, silence trimmed, quiet start shortened.
-- "Rogue" by JMHBM (Johnathon M. Horner, Beat Mekanik), licence [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), from [Free Music Archive](https://freemusicarchive.org/music/beat-mekanik/single/rogue-2/). Changes: re-encoded, volume adjusted, silence trimmed.
-- "Runnin'" by JMHBM (Johnathon M. Horner, Beat Mekanik), licence [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), from [Free Music Archive](https://freemusicarchive.org/music/beat-mekanik/single/runnin/). Changes: re-encoded, volume adjusted, silence trimmed, quiet start shortened.
-- "Dope" by JMHBM (Johnathon M. Horner, Beat Mekanik), licence [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), from [Free Music Archive](https://freemusicarchive.org/music/beat-mekanik/single/dope/). Changes: re-encoded, volume adjusted, silence trimmed.
-- "Slick Bypass" from the album Demos Oneiron by ROZKOL, licence [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), from [Free Music Archive](https://freemusicarchive.org/music/ROZKOL/demos-oneiron/slick-bypass/). Changes: re-encoded, volume adjusted, silence trimmed.
-- "WOLF" from the album After Dark by HoliznaCC0, licence [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/), from [Free Music Archive](https://freemusicarchive.org/music/holiznacc0/after-dark/wolf-1/). Changes: re-encoded, volume adjusted, silence trimmed, quiet start shortened.
-- "Invincible" by JMHBM (Johnathon M. Horner, Beat Mekanik), licence [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), from [Free Music Archive](https://freemusicarchive.org/music/beat-mekanik/single/invincible-1/). Changes: re-encoded, volume adjusted, silence trimmed.
-- "All-Star" by JMHBM (Johnathon M. Horner, Beat Mekanik), licence [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), from [Free Music Archive](https://freemusicarchive.org/music/beat-mekanik/single/all-star/). Changes: re-encoded, volume adjusted, silence trimmed.
-
-None of the artists has anything to do with this game or has endorsed it.
+| Song | Collection | Style | Used for | BPM | Length |
+|---|---|---|---|---|---|
+| Largada | Apex | Phonk | Home, Finish | 135 | 2:02 |
+| Acid Tunnel | Apex | Phonk | Driving, Finish | 144 | 2:00 |
+| Costa Sul | Apex | Phonk | Home | 128 | 2:06 |
+| Parc Fermé | Apex | Phonk | Driving, Finish | 148 | 2:09 |
+| Launch Control | Redline | Techno | Home, Finish | 152 | 2:06 |
+| Caustic | Redline | Techno | Driving | 156 | 2:04 |
+| Overboost | Redline | Techno | Driving, Finish | 154 | 2:04 |
+| Sidewinder | Redline | Techno | Home | 151 | 2:08 |
+| Last Sector | Redline | Techno | Driving, Finish | 155 | 2:03 |
+| Kickback | Afterburn | Techno | Driving | 156 | 1:59 |
+| Downforce | Afterburn | Techno | Driving | 158 | 1:57 |
+| Suncrest | Afterburn | Techno | Home | 153 | 2:07 |
+| Afterburn | Afterburn | Techno | Driving, Finish | 155 | 2:00 |
 
 ## Software
 

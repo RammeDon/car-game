@@ -14,7 +14,7 @@ export const GROUPS: { name: string; list: Setting[] }[] = [
     { key: 'rumble', name: 'Vibration', start: '1', bar: true, most: 1.5 },
   ] },
   { name: 'Picture', list: [LOOKS.get('full')!, LOOKS.get('quality')!, LOOKS.get('feel')!] },
-  { name: 'Sound', list: [{ key: 'volume', name: 'Car and world', start: '0.8', bar: true }, { key: 'music', name: 'Music volume', start: '0.8', bar: true }, { key: 'style', name: 'Soundtrack', start: 'mix', options: [['techno', 'Techno'], ['hiphop', 'Hip-hop'], ['mix', 'Mix']] }, { key: 'musicDrive', name: 'Music while driving', start: '1.25', bar: true, most: 2 }] },
+  { name: 'Sound', list: [{ key: 'volume', name: 'Car and world', start: '0.8', bar: true }, { key: 'music', name: 'Music volume', start: '0.8', bar: true }, { key: 'style', name: 'Soundtrack', start: 'mix', options: [['techno', 'Techno'], ['phonk', 'Phonk'], ['mix', 'Mix']] }, { key: 'musicDrive', name: 'Music while driving', start: '1.25', bar: true, most: 2 }] },
 ];
 /** Chosen on the way to a stage, kept like everything else. */
 const HIDDEN: Setting[] = [{ key: 'dir', name: 'Direction', start: 'forward', options: [['forward', 'Forward'], ['back', 'Backward']] }, { key: 'car', name: 'Car', start: 'car17', options: CARS.map(c => [c.id, c.name] as [string, string]) }, { key: 'night', name: 'Time of day', start: '0', options: [['0', 'Day'], ['1', 'Night']] }, { key: 'rivals', name: 'Rivals', start: 'off', options: [['off', 'Nobody'], ...GRADES.map(l => [l.id, l.name] as [string, string])] }, { key: 'driver', name: 'Your name', start: 'You' }];
@@ -38,6 +38,7 @@ export class Settings {
     try { Object.assign(this.v, JSON.parse(store?.getItem('gravel-settings') ?? '{}')); } catch { /* unreadable: start with the standard ones */ }
     // From the version with one steering help per device
     const v = this.v; if (!v.help) { const old = v.assistKeys ?? v.assistPad2, pad = v.assistPad2 ?? old; v.help = old === '0' || pad === '0' ? 'off' : 'full'; } delete v.assistKeys; delete v.assistPad2; if (v.help !== 'custom') Object.assign(v, PRESET_SETTINGS[v.help] ?? PRESET_SETTINGS.full); if (v.musicDrive === '1') delete v.musicDrive; /* used to be on or off */
+    if (v.style === 'hiphop') v.style = 'mix'; // Retired soundtrack filter.
     this.from = v.gLevel !== undefined ? 'known' : v.quality ? 'before' : 'new';
     if (this.from === 'before') { v.gAdapt = '0'; /* nobody has asked them yet */ if (v.quality === 'custom') v.gHand = lookKeys.filter(k => v[k] !== undefined && v[k] !== LOOKS.get(k)!.start).join(); }
     for (const [k, l] of LOOKS) if (v[k] !== undefined && (l.bar ? !(Number(v[k]) >= (l.least ?? 0) && Number(v[k]) <= (l.most ?? 1)) : !l.options!.some(o => o[0] === v[k]))) delete v[k]; // from another version, or damaged
