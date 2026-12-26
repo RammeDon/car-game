@@ -44,6 +44,8 @@ try {
   assert.equal(await page.evaluate('window.game.input.poll(), window.game.input.raw.up'), 1);
   await page.keyboard.up('ArrowUp');
   await page.evaluate('window.game.tick(1/60)');
+  await page.evaluate('window.game.home()');
+  assert.match(await page.innerText('.next [role=status]'), /only until you reload or close this tab/);
   assert.deepEqual(errors, []);
   console.log('Keyboard, recorded sounds and stage startup work with browser features denied');
 } finally { await browser.close(); }

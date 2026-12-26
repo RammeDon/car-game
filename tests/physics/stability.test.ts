@@ -104,11 +104,18 @@ it('restores a missing personal best from the run list', () => {
 it('keeps new times across stage changes when browser storage is full', () => {
   vi.stubGlobal('localStorage', { getItem: () => null, setItem() { throw new Error('Full'); } });
   const store = gameStorage();
+  expect(store.temporary).toBe(false);
   const first = new Sectors(0, 400, 'a', store);
   for (let i = 1; i <= 4; i++) first.update(i * 100, i * 10);
   first.finish(40);
+  expect(store.temporary).toBe(true);
   expect(listed(saved(store, 'a'))[0].total).toBe(40);
   expect(new Sectors(0, 400, 'a', store).rival).toEqual([10, 10, 10, 10]);
+  vi.stubGlobal('localStorage', storage('{}'));
+  store.setItem('another-key', 'ok');
+  expect(store.temporary).toBe(true);
+  store.setItem('gravel-sectors-1', store.getItem('gravel-sectors-1')!);
+  expect(store.temporary).toBe(false);
 });
 
 it('resets steering, braking and surface history when the car is put back on the road', () => {
