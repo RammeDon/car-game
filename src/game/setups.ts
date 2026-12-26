@@ -24,8 +24,11 @@ export const plain = (t: string): string => t.replace(/[\p{C}<>&"]/gu, '').repla
 /** The setups in this browser. A later database only has to offer the same few calls. */
 export class Setups {
   private all: Kept = { version: 1, own: [], now: {}, roads: 1 }; onChange: (car: string) => void = () => undefined;
-  constructor(private store: Store | null, private clock: () => number = Date.now) {
-    try { const q = JSON.parse(store?.getItem(KEY) ?? 'null') as Kept | null; if (q && typeof q === 'object') { for (const s of Array.isArray(q.own) ? q.own : []) if (s && typeof s.id === 'string' && typeof s.car === 'string') this.all.own.push({ id: s.id, car: s.car, name: plain(String(s.name ?? '')) || 'Setup', tune: clean(s.tune), made: Number(s.made) || 0, changed: Number(s.changed) || 0, version: 1 }); for (const [car, n] of Object.entries(q.now ?? {})) if (n && typeof n.id === 'string') this.all.now[!q.roads && n.id === 'tarmac' ? place(car, 'tarmac') /* chosen when one setup had to do for all roads: it would now bring street tyres onto gravel */ : car] = { id: n.id, ...(n.tune ? { tune: clean({ ...n.tune, ...(!q.roads && n.id === 'tarmac' ? { tyres: 1 } : {}) }) } : {}) }; } } catch { /* damaged or blocked: start with the ready ones */ }
+  constructor(private store: Store | null, private clock: () => number = Date.now) { this.load(); }
+  /** Reads what is stored, also when it has just come from another device. */
+  load(): void {
+    this.all = { version: 1, own: [], now: {}, roads: 1 };
+    try { const q = JSON.parse(this.store?.getItem(KEY) ?? 'null') as Kept | null; if (q && typeof q === 'object') { for (const s of Array.isArray(q.own) ? q.own : []) if (s && typeof s.id === 'string' && typeof s.car === 'string') this.all.own.push({ id: s.id, car: s.car, name: plain(String(s.name ?? '')) || 'Setup', tune: clean(s.tune), made: Number(s.made) || 0, changed: Number(s.changed) || 0, version: 1 }); for (const [car, n] of Object.entries(q.now ?? {})) if (n && typeof n.id === 'string') this.all.now[!q.roads && n.id === 'tarmac' ? place(car, 'tarmac') /* chosen when one setup had to do for all roads: it would now bring street tyres onto gravel */ : car] = { id: n.id, ...(n.tune ? { tune: clean({ ...n.tune, ...(!q.roads && n.id === 'tarmac' ? { tyres: 1 } : {}) }) } : {}) }; } } catch { /* damaged or blocked: start with the ready ones */ }
   }
   private keep(car: string): void { try { this.store?.setItem(KEY, JSON.stringify(this.all)); } catch { /* full or blocked: lasts until the page is closed */ } this.onChange(car); }
   /** The player's own, latest first. */ own(car: string): Setup[] { return this.all.own.filter(s => s.car === car).sort((a, b) => b.changed - a.changed); }

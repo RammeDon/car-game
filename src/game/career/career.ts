@@ -45,8 +45,11 @@ export const lineUp = (field: Drive[], brand: string, total: number): Line[] => 
  */
 export class Career {
   season: Season | null = null; past: Past[] = []; private ahead: { key: string; field: Drive[] } | null = null;
-  constructor(private store: Store | null, private clock: () => number = Date.now, private dice: () => number = Math.random) {
-    try { const q = JSON.parse(store?.getItem(KEY) ?? 'null') as { season?: unknown; past?: unknown } | null; if (q && typeof q === 'object') { this.season = sound(q.season); this.past = (Array.isArray(q.past) ? q.past as Past[] : []).filter(p => p && BRANDS.some(b => b.id === p.brand) && GROUPS.some(g => g.id === p.group) && LEVELS.some(l => l.id === p.level) && whole(p.place) && p.place > 0 && whole(p.points)).slice(-KEPT).map((p, i) => ({ ...p, number: whole(p.number) && p.number > 0 ? p.number : i + 1, team: whole(p.team) && p.team > 0 ? p.team : 1, wins: whole(p.wins) ? p.wins : 0, ended: Number(p.ended) || 0 })); } } catch { /* damaged or blocked: a career starts at the beginning */ }
+  constructor(private store: Store | null, private clock: () => number = Date.now, private dice: () => number = Math.random) { this.load(); }
+  /** Reads what is stored, also when it has just come from another device. */
+  load(): void {
+    this.season = null; this.past = []; this.ahead = null;
+    try { const q = JSON.parse(this.store?.getItem(KEY) ?? 'null') as { season?: unknown; past?: unknown } | null; if (q && typeof q === 'object') { this.season = sound(q.season); this.past = (Array.isArray(q.past) ? q.past as Past[] : []).filter(p => p && BRANDS.some(b => b.id === p.brand) && GROUPS.some(g => g.id === p.group) && LEVELS.some(l => l.id === p.level) && whole(p.place) && p.place > 0 && whole(p.points)).slice(-KEPT).map((p, i) => ({ ...p, number: whole(p.number) && p.number > 0 ? p.number : i + 1, team: whole(p.team) && p.team > 0 ? p.team : 1, wins: whole(p.wins) ? p.wins : 0, ended: Number(p.ended) || 0 })); } } catch { /* damaged or blocked: a career starts at the beginning */ }
   }
   private keep(): void { try { this.store?.setItem(KEY, JSON.stringify({ version: 1, season: this.season, past: this.past })); } catch { /* full or blocked: lasts until the page is closed */ } }
 

@@ -2,6 +2,8 @@
  * The soundtrack: techno and hip-hop, streamed songs with crossfades, and everything a menu needs to show and control them. It knows nothing about the
  * game: tell it the scene, and it plays what fits. Nothing in here throws, a song that cannot be played is skipped.
  */
+import { DRIVE, START } from './start.ts';
+
 const DIR = `${import.meta.env.BASE_URL}assets/music/`, KEY = 'grus-music', /** The first song anyone hears, of the first of these that fits the chosen style: full on from its first second. */ OPENERS = ['club-diver', 'heavyweights'];
 /** Seconds. FADE: one song into the next. SKIP: the same after a press on a button. STOP: falling silent and going on. */
 export const FADE = 1.5, SKIP = 0.6, STOP = 0.3;
@@ -12,7 +14,7 @@ export const PRELOAD = 20, RESTART = 4, TAIL = 20;
 /** How far the music steps back. The songs are at -14 LUFS, the car at speed at about -17: with both volumes at their standard 0.8 and `drive` at 1 the music stays 7 dB behind the engine. */
 export const DRIVE_DB = -6, PAUSE_DB = -14, /** Behind the pause screen it sounds as if from next door. */ PAUSE_HZ = 480;
 /** `Music.drive`: how loud the music is while driving. Standard and most. */
-export const DRIVE = 1.25, DRIVE_MOST = 2;
+export { DRIVE }; export const DRIVE_MOST = 2;
 /** From `Music.drive` to a gain: 1 is DRIVE_DB, above it 8.4 dB more for every whole step, so 1.25 is 2.1 dB louder and 2 is 8.4 dB. Below 1 it falls to silence, squared like the volume. */
 export const driveGain = (v: number): number => 10 ** (DRIVE_DB / 20) * (v < 1 ? v * v : 10 ** (8.4 * (v - 1) / 20));
 
@@ -68,15 +70,20 @@ export class Music {
   /** All songs, for the list and the credits. Filled shortly after the start. */ songs: Song[] = []; readonly ready: Promise<void>;
   /** A new song can be heard: slide in its title. */ onSong: ((song: Song) => void) | null = null; /** Anything but the position has changed: draw the controls again. */ onChange: (() => void) | null = null;
   scene: Scene = 'off'; /** False after the player has paused the music. */ on = true;
-  private loud = 0.8; private driving = true; private force = DRIVE; private off = new Set<string>(); /** Could not be played. Forgotten at the next scene or button, the network may be back. */ private bad = new Set<string>();
+  private loud: number = START.volume; private driving: boolean = START.inDrive; private force: number = START.drive; private off = new Set<string>(); /** Could not be played. Forgotten at the next scene or button, the network may be back. */ private bad = new Set<string>();
   private pools: Record<Use, Pool> = { home: pool('home'), drive: pool('drive'), finish: pool('finish') }; private taste: Taste = 'mix';
   private ctx: AudioContext | null = null; private out!: GainNode; private room!: GainNode; private wall!: BiquadFilterNode; /** Two take turns, the third keeps the next finish song ready. */ private decks: Deck[] = [];
   /** The song you hear, and one that has been asked for and does not sound yet. */ private live: Deck | null = null; private coming: Deck | null = null;
   private before: Scene = 'off'; private away = false; private refused = false; private told: Song | null = null; /** The finish line has been crossed: it needs a song. */ private line = false; /** That song has been chosen and does not sound yet. */ private blow = false;
 
-  constructor(private parts: Parts = browser()) {
+  private parts: Parts;
+  constructor(parts: Partial<Parts> = {}) {
+    this.parts = { ...browser(), ...parts }; this.load(); this.parts.hidden(h => { this.away = h; if (!h) this.resume(); this.sync(); }); this.ready = this.list();
+  }
+  /** Reads what the player has chosen, also when it has just come from another device. */
+  load(): void {
+    const parts = this.parts; this.off = new Set(); this.loud = START.volume; this.force = START.drive; this.driving = START.inDrive; this.on = START.on; this.taste = START.style; // nothing may be left of who was here before
     try { const s = JSON.parse(parts.store?.getItem(KEY) ?? '{}'); if (Number.isFinite(s.volume)) this.loud = Math.max(0, Math.min(1, s.volume)); if (Number.isFinite(s.drive)) this.force = Math.max(0, Math.min(DRIVE_MOST, s.drive)); if (typeof s.inDrive === 'boolean') this.driving = s.inDrive; if (typeof s.on === 'boolean') this.on = s.on; if (TASTES.includes(s.style)) this.taste = s.style; if (Array.isArray(s.off)) this.off = new Set(s.off.filter((i: unknown) => typeof i === 'string')); } catch { /* damaged or blocked storage: start afresh */ }
-    parts.hidden(h => { this.away = h; if (!h) this.resume(); this.sync(); }); this.ready = this.list();
   }
   private async list(): Promise<void> { try { const l = await this.parts.songs(); if (Array.isArray(l)) this.songs = l.map(s => s.uses ? s : { ...s, style: 'techno', uses: [s.use] }); /* a browser may still hold an older list */ } catch (e) { console.error('No music', e); } this.sync(); }
   private save(): void { try { this.parts.store?.setItem(KEY, JSON.stringify({ volume: this.loud, drive: this.force, inDrive: this.driving, on: this.on, style: this.taste, off: [...this.off] })); } catch { /* private window or full: lasts until the page is closed */ } }

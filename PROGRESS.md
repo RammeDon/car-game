@@ -361,3 +361,12 @@ The player liked the engine, the gravel and the handling. To fix: bangs like a b
   Gorges Bleues had 12 % too many until its forest ended lower on the mountain.
 - **A second reader** found eleven mistakes, among them: the pause on the start line threatened a price that was never charged, "The other way" could load another road, a stage that was given up went on being drawn behind the result. All are mended.
 - **Not measured:** whether the times of the three difficulties fit real players. They rest on the simulated one. The pace of each is one line in `LEVELS` (src/game/career/field.ts). Nor has any of this run on a real graphics card.
+
+## Accounts, saves that follow the player, leaderboards
+- **What was asked:** Postgres behind the game, a plain login with name and password, everything that was kept in the browser kept for the player, and leaderboards for every road, direction and car, marked with day or night and default or own tune. How it works is in docs/accounts.md.
+- **The browser stays the first place.** The game reads and writes what it always did and never waits for a connection. A part of the save that has changed is sent when nobody is driving, and two browsers that both went on are put together instead of one winning.
+- **The server reads the time out of the recording**, not out of a number the browser claims. That stops made-up times and broken runs, not somebody who forges a whole recording. For that the server would have to drive the run again.
+- **Graphics settings do not travel.** They fit a computer, not a player.
+- **Mistakes found on the way:** two browsers that had never met both held the standard settings, and those won against a choice made in the other one; from the result of a stage the login led back to that result, with the stage already gone; the table on the result sheet ran out of the bottom of the screen.
+- **A second reader** of the same AI found some twenty mistakes. The worst: a login whose line broke at the wrong moment wrote a guest's championship over the one in the account, an older tab deleted what a newer one had saved, and a database connection lost during an upload ended the whole server. A login now changes the player in one step or not at all, and these cases are tests.
+- **Left as it is:** if the clock of a computer is ahead, a run that has to be sent twice can stand twice among the laps. On the leaderboard everybody counts once anyway.

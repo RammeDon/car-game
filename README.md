@@ -3,9 +3,11 @@
 A rally in the browser: a championship of seven rallies against nineteen rivals, fifteen cars by five makers, 28 stages in both directions, by day and by night, and the ghost of your best run. "Grus" is Swedish for gravel.
 
     npm install
+    cp .env.example .env      the address of your PostgreSQL, see docs/accounts.md
+    npm run db:setup
     npm run dev
 
-Open http://localhost:5173. Needs a recent Chrome or Edge. It uses WebGPU and falls back to WebGL2.
+Open http://localhost:5173. Needs a recent Chrome or Edge. It uses WebGPU and falls back to WebGL2. Without a database everything works but accounts and leaderboards.
 
 See the [sound inventory](docs/audio.md) for the engine, road, menu and spectator effects and their playback checks.
 
@@ -15,6 +17,8 @@ See the [sound inventory](docs/audio.md) for the engine, road, menu and spectato
 quickest on the last stage a few more. The season is kept in the browser. Rules, and where the rivals' times come from: [docs/career.md](docs/career.md).
 
 **Single stage:** any road, any car, both ways, day or night, alone against medals and your own ghost, or against the same nineteen rivals on Easy, Medium, Hard or Extreme. A gold medal takes a near-perfect run. On Extreme, the leaders can beat gold.
+
+**Accounts and leaderboards:** a username and a password, and the save follows the player into every browser. Every finished run, single or championship, goes on the leaderboard of its road, direction and car, marked with day or night and default or own tune. How it works, and how to run the server: [docs/accounts.md](docs/accounts.md).
 
 ## Graphics
 
@@ -90,7 +94,7 @@ sings, the other V8 fires two on the same side in a row and rumbles.
 Every car can be set up, about as deep as in the street racing games of the 2000s: tyre pressure, all gears, boost, engine, springs, dampers, anti-roll bars,
 wheel tilt, ride height, differentials, brakes and steering. Every change has a price. A test track in the background drives the car with the real physics after
 every change and shows what it gained and lost against the factory. Five setups are ready, twenty per car can be saved under own names. They live in the browser, each
-complete with an id of its own (`src/game/setups.ts`), so that a database can take them over later. Times driven with an own setup carry a small wrench.
+complete with an id of its own (`src/game/setups.ts`), and with an account on the server as well. Times driven with an own setup carry a small wrench.
 
 **Tyres.** Every car has rally tyres and street tyres. Street tyres hold a quarter more on tarmac and answer at once, and are lost on gravel, snow and ice. On the tarmac stages, Col du Givre and Kazemori Pass, every car
 stands on them by itself, with the ready setup for tarmac: low, stiff, short gears. Everywhere else it comes as it was built. Tyres and setup can be changed on the way to the start line (Race, stage) or in the workshop,
@@ -123,9 +127,11 @@ See the [stability audit](docs/stability-audit.md) for the scope of the checks a
 The browser scripts need Playwright and its Chromium build. Sound tests also use FFmpeg.
 On machines with software rendering, `GRUS_LOGIC_ONLY=1` skips the final 3D draw in `play.ts` except during the round trip, which measures GPU allocations.
 
-    npm test                                                            physics, stage drives, sound, frame pacing
+    npm test                                                            physics, stage drives, sound, frame pacing, server
+    npm run test:server                                                 accounts, saves and leaderboards against a real Postgres
     npm run build && npx vite preview --port 4173                       needed for the checks below
     npx tsx tests/visual/play.ts                                        plays the game with real key presses (add the address and `menu`, `career`, `team`, `drive`, `pad`, `limits`, `fast`, `round`, `setup`, `tyres`, `shop` or `reach` for one part)
+    npx tsx tests/visual/accounts.ts                                    registers, drives a stage onto the leaderboard and goes on in a second browser
     npx tsx tests/visual/resilience.ts                                  stage startup with restricted browser access, cached tyres and a manual gearbox during benchmarking
     npx tsx tests/visual/recovery.ts                                    retry a failed stage, check countdown and benchmark state, then lose the graphics context
     npx tsx tests/visual/screens.ts                                     pictures of every screen (add names for single ones)
@@ -182,7 +188,7 @@ On machines with software rendering, `GRUS_LOGIC_ONLY=1` skips the final 3D draw
 ## Putting it online
 
 `npm run build` writes the whole game into `dist`, about 370 MB. A first visit loads about 80 MB: the car park first, the materials of the forest while the player looks around. The first stage adds about 20 MB. Songs follow
-one at a time, about 4 MB each, the other landscapes (the mountains about 60 MB, Japan and Greece about 40 MB each, the Swedish winter about 15 MB, or 45 MB without the mountains before it) and the other cars (2.5 MB each) when they are chosen. The browser keeps them for the next visit. It is a static site, any host will do. 100 GB of traffic a month are about 900 first visits.
+one at a time, about 4 MB each, the other landscapes (the mountains about 60 MB, Japan and Greece about 40 MB each, the Swedish winter about 15 MB, or 45 MB without the mountains before it) and the other cars (2.5 MB each) when they are chosen. The browser keeps them for the next visit. With accounts and leaderboards, `npm start` serves it together with its API and needs a host with Node and PostgreSQL: see [docs/accounts.md](docs/accounts.md). Without them it is a static site, any host will do. 100 GB of traffic a month are about 900 first visits.
 
 - **Cloudflare Pages:** `npx wrangler pages deploy dist`. Free plan: no file above 25 MB, which holds here.
 - **Vercel:** connect the repository, build command `npm run build`, output `dist`. An upload by command line stops at 100 MB on the free plan, and that plan is

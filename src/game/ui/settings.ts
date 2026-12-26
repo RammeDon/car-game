@@ -63,9 +63,12 @@ const RULES = ['gAdapt', 'gAim', 'gBeat', 'gCard', 'gAuto', 'gLeast'], number = 
  * quality is a choice about the whole page, so it empties the list, but nothing is lost: a mix of one's own is kept in `gOwn` and comes back with "Custom", what was set by hand under "Automatic" in `gKept` and comes back with that. `gLevel`: what the benchmark found.
  */
 export class Settings {
-  readonly v: Record<string, string> = {}; /** Settings of a version without an automatic were found: they stay as they are until the player says otherwise. */ readonly from: 'new' | 'before' | 'known';
-  constructor(private store: Pick<Storage, 'getItem' | 'setItem'> | null, private changed: (key: string, value: string) => void) {
-    try { Object.assign(this.v, readSettings(store?.getItem('gravel-settings') ?? '{}')); } catch { /* unreadable: start with the standard ones */ }
+  readonly v: Record<string, string> = {}; /** Settings of a version without an automatic were found: they stay as they are until the player says otherwise. */ from: 'new' | 'before' | 'known' = 'new';
+  constructor(private store: Pick<Storage, 'getItem' | 'setItem'> | null, private changed: (key: string, value: string) => void) { this.load(); }
+  /** Another player's settings, or the same ones changed on another device or in another tab. Tells what is different now. Full screen is a matter of this window alone. */
+  reload(): void { const was = { ...this.v }; for (const k of Object.keys(was)) delete this.v[k]; this.load(); if (was.full !== undefined) this.v.full = was.full; for (const k of Object.keys(this.v)) if (this.v[k] !== was[k]) this.changed(k, this.v[k]); }
+  private load(): void {
+    try { Object.assign(this.v, readSettings(this.store?.getItem('gravel-settings') ?? '{}')); } catch { /* unreadable: start with the standard ones */ }
     // From the version with one steering help per device
     const v = this.v; if (!v.help) { const old = v.assistKeys ?? v.assistPad2, pad = v.assistPad2 ?? old; v.help = old === '0' || pad === '0' ? 'off' : 'full'; } delete v.assistKeys; delete v.assistPad2; if (v.help !== 'custom') Object.assign(v, PRESET_SETTINGS[v.help] ?? PRESET_SETTINGS.full); if (v.musicDrive === '1') delete v.musicDrive; /* used to be on or off */
     this.from = v.gLevel !== undefined ? 'known' : v.quality ? 'before' : 'new';

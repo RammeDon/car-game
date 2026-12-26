@@ -50,6 +50,8 @@ export class Input {
   readonly look = { x: 0, y: 0, mouseX: 0, mouseY: 0 };
   constructor(private onAction: (a: string) => void) {
     addEventListener('keydown', e => {
+      // In a field the keys belong to the browser, with its password manager and its clipboard. Only the way out and to the next line is ours
+      if (this.menu && e.target instanceof HTMLInputElement) { const a = e.isComposing ? undefined : ({ ArrowUp: 'menu-up', ArrowDown: 'menu-down', Enter: 'menu-ok', NumpadEnter: 'menu-ok', Escape: 'menu-back' } as Record<string, string>)[e.code]; if (!a) return; e.preventDefault(); if (e.repeat && a !== 'menu-up' && a !== 'menu-down') return; this.onPad('keys'); this.onAction(a); return; }
       if (this.menu && this.typing && !e.ctrlKey && !e.metaKey && !e.altKey && (e.key.length === 1 || e.key === 'Backspace' || e.key === 'Enter')) { e.preventDefault(); this.onPad('keys'); this.typing(e.key); return; }
       if (this.menu) { const a = KEYS_MENU[e.code]; if (a || e.code === 'Tab') e.preventDefault(); if (!e.repeat) { this.keys.add(e.code); this.onPad('keys'); if (this.onAny()) return; } if (a && (!e.repeat || /up|down|left|right/.test(a))) this.onAction(a); return; }
       if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
