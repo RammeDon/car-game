@@ -38,6 +38,7 @@ import { Rumble } from './rumble.ts';
 import { LEVELS } from './speedfeel.ts';
 import { type Choice, runKey } from './run.ts';
 import { type RoadPoint, Stage, type Way } from './stage.ts';
+import { gameStorage } from './storage.ts';
 import { Setups } from './setups.ts';
 import { Recorder, Replay } from './telemetry.ts';
 import { TestBench } from './testbench.ts';
@@ -48,25 +49,29 @@ import { type Meter, type Result, type Row, type Screen, Ui, type Verdict as Fou
 const params = new URLSearchParams(location.search), canvas = document.querySelector<HTMLCanvasElement>('#view')!;
 /** `garage`: any screen of the home menu. `staging`: a stage is being put up. `ready`: a stage without a driver yet, only for tests and the benchmark. */
 type State = 'loading' | 'garage' | 'staging' | 'ready' | 'countdown' | 'driving' | 'finished' | 'paused' | 'demo';
-const store = (): Storage | null => { try { return localStorage; } catch { return null; /* blocked: times and settings last until the page is closed */ } };
+const store = gameStorage();
 const frame = (): Promise<unknown> => new Promise(r => requestAnimationFrame(r));
 
 class Game {
   sound = new Sound(); music = new Music(); readonly rumble = new Rumble(); readonly heat = new Heat(); private full = new FullScreen(on => { const s = this.ui.settings; if (s.v.full !== (on ? '1' : '0')) s.set('full', on ? '1' : '0'); this.ui.refresh(); }); /** For the picture and sound tests. */ readonly debug = { U, THREE, Mixer, fetchClips }; private bench: Bench | null = null; /** The benchmark of the graphics page, while it runs. */ private trial: Trial | null = null;
-  state: State = 'loading'; stage!: Stage; /** The stage as it is driven now, forwards or back. */ way!: Way; /** What is driven. */ choice: Choice = { stage: '', dir: 'forward', car: 'car17', night: false }; readonly vault = new Vault(); /** How each car is set up. */ readonly setups = new Setups(store()); /** The championship. */ readonly career = new Career(store()); /** What the others need on this stage, quickest first. Empty when nobody else drives. */ private field: Drive[] = []; private track = new TestBench(); private recorder = new Recorder(); /** The run to race against. */ replay: Replay | null = null; /** The car on the stage, and the one that stands in the garage. */ sim!: Sim; hall!: Sim; view!: View; control = new Control(); hud: Hud; ui: Ui; input: Input; look = new Look(); sectors!: Sectors; private gains: { time: number; gain: number | null }[] = []; private lockLost = -1e9; auto!: AutoDriver; time = 0; count = 0; private acc = 0; private last = 0; private prev = makePose(); private hallPrev = makePose(); private rp: RoadPoint = { s: 0, d: 0, i: 0, dist: 0 }; s = 0; private before: State = 'driving';  private frames: number[] = []; penalty = 0; limits!: Limits; private back = new Return(); private warned = false; private shifts = 0; manualLoop = params.has('test'); opt: Options;
+  state: State = 'loading'; stage!: Stage; /** The stage as it is driven now, forwards or back. */ way!: Way; /** What is driven. */ choice: Choice = { stage: '', dir: 'forward', car: 'car17', night: false }; readonly vault = new Vault(); /** How each car is set up. */ readonly setups = new Setups(store); /** The championship. */ readonly career = new Career(store); /** What the others need on this stage, quickest first. Empty when nobody else drives. */ private field: Drive[] = []; private track = new TestBench(); private recorder = new Recorder(); /** The run to race against. */ replay: Replay | null = null; /** The car on the stage, and the one that stands in the garage. */ sim!: Sim; hall!: Sim; view!: View; control = new Control(); hud: Hud; ui: Ui; input: Input; look = new Look(); sectors!: Sectors; private gains: { time: number; gain: number | null }[] = []; private lockLost = -1e9; auto!: AutoDriver; time = 0; count = 0; private acc = 0; private last = 0; private prev = makePose(); private hallPrev = makePose(); private rp: RoadPoint = { s: 0, d: 0, i: 0, dist: 0 }; s = 0; private before: State = 'driving';  private frames: number[] = []; penalty = 0; limits!: Limits; private back = new Return(); private warned = false; private shifts = 0; manualLoop = params.has('test'); opt: Options;
   /** Which stage stands, and which one is being loaded. */ on = ''; private coming: { id: string; stop: AbortController; done: Promise<unknown> } | null = null; /** Pictures still wanted although the game is paused. */ private still = 0; private engineOn = 0;
   /** This run so far: top speed (km/h), longest flight (m), small trees. */ private run = { top: 0, jump: 0, air: 0, trees: 0 };
   constructor() {
     this.hud = new Hud(); const M = this.music; document.title = 'GRUS';
     this.ui = new Ui({
-      drive: id => void this.drive(id), resume: () => this.resume(), restart: () => this.restart(), home: to => this.leave(to), career: this.career, setting: (k, v) => this.setting(k, v), sound: k => this.sound.click(k), maker: b => this.makerLight(b), meter: () => this.meter(), benchmark: () => void this.benchmark(), tested: () => this.known.when, runs: (key, dir, car) => listed(saved(store(), runKey(key, dir as Direction, car))), screen: s => this.scene(s), setups: this.setups, test: (car, ground, tune) => this.track.run(car, ground, tune), typing: on => { if (this.input) this.input.typing = on ? k => this.ui.type(k) : null; },
+      drive: id => void this.drive(id), resume: () => this.resume(), restart: () => this.restart(), home: to => this.leave(to), career: this.career, setting: (k, v) => this.setting(k, v), sound: k => this.sound.click(k), maker: b => this.makerLight(b), meter: () => this.meter(), benchmark: () => void this.benchmark(), tested: () => this.known.when, runs: (key, dir, car) => listed(saved(store, runKey(key, dir as Direction, car))), screen: s => this.scene(s), setups: this.setups, test: (car, ground, tune) => this.track.run(car, ground, tune), typing: on => { if (this.input) this.input.typing = on ? k => this.ui.type(k) : null; },
       music: { list: () => M.songs.map(s => ({ id: s.id, title: s.title, artist: s.artist, style: s.style, uses: s.uses, on: M.enabled.has(s.id) })), now: () => M.song ? { id: M.song.id, title: M.song.title, artist: M.song.artist, playing: M.playing, share: M.duration > 0 ? M.position / M.duration : 0 } : null, next: () => M.next(), prev: () => M.prev(), toggle: () => M.toggle(), play: id => M.play(id), allow: (id, on) => M.enable(id, on) },
-    }, store()); M.onSong = s => this.ui.song(s.title, s.artist); const v = this.ui.settings.v; for (const k of ['volume', 'music', 'musicDrive', 'style']) this.setting(k, v[k]);
+    }, store); M.onSong = s => this.ui.song(s.title, s.artist); const v = this.ui.settings.v; for (const k of ['volume', 'music', 'musicDrive', 'style']) this.setting(k, v[k]);
     this.input = new Input(a => this.action(a)); this.input.strength = Number(v.rumble); this.input.onPad = k => this.ui.found(k); this.input.onAny = () => { this.wake(); if (this.finale && !this.ui.open) { this.finale.skip(); return true; } if (this.ui.screen !== 'title') return false; if (v.full === '1') void this.full.set(true); this.ui.nav('menu-ok'); return true; }; addEventListener('pointerdown', () => { if (this.state !== 'loading') this.wake(); });
     // While driving the mouse belongs to the camera. Escape gives it back, which pauses the game as well
     document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && (this.state === 'driving' || this.state === 'countdown')) { this.action('pause'); this.lockLost = performance.now(); } });
     canvas.addEventListener('click', () => { if (!this.ui.open && !document.pointerLockElement) this.capture(); }); // browsers refuse it for a moment after Escape
-    { let t = 0; this.setups.onChange = () => { clearTimeout(t); t = window.setTimeout(() => { if (this.state === 'garage') void this.showCar().catch(e => console.error('Car not shown', e)); }, 160); }; } addEventListener('visibilitychange', () => { this.still = 3; this.sound.hide(document.hidden); });
+    { let t = 0; this.setups.onChange = () => { clearTimeout(t); t = window.setTimeout(() => { if (this.state === 'garage') void this.showCar().catch(e => console.error('Car not shown', e)); }, 160); }; }
+    document.addEventListener('visibilitychange', () => {
+      this.still = 3; this.sound.hide(document.hidden); this.interrupted = true;
+      if (document.hidden && (this.state === 'driving' || this.state === 'countdown')) this.action('pause');
+    });
     this.opt = { ...DEFAULTS, webgl: params.has('webgl'), offscreen: params.has('offscreen') };
     for (const k of ['scale', 'blur', 'ground', 'quality'] as const) if (params.has(k)) this.opt[k] = Number(params.get(k)); if (params.has('notaa')) this.opt.taa = false; if (params.has('shadow')) { const s = Number(params.get('shadow')); this.opt.shadow = { car: s / 4, near: s / 2, far: s }; }
   }
@@ -85,7 +90,7 @@ class Game {
   private limits1(v: Record<string, string> = this.ui.settings.v, fixed = params.has('fixed')) { const n = (k: string) => Number(v[k]), most = params.has('scale') ? Number(params.get('scale')) : n('gMost'); return { most, least: v.gAuto === '1' && !fixed ? most * n('gLeast') : most, card: n('gCard'), beat: n('gBeat'), floor: floorFor(this.view.governor.refresh, v.gAim, n('gBeat')), ease: v.gAdapt === '1' && !fixed && canEase(this.ui.settings.hand) }; }
 
   // ---- What this computer can do ----
-  /** What has been found out about its speed. */ readonly known = new Knowledge(store()); machine: Machine | null = null; /** Said on the home screen once after something was found out. */ private news = '';
+  /** What has been found out about its speed. */ readonly known = new Knowledge(store); machine: Machine | null = null; /** Said on the home screen once after something was found out. */ private news = '';
   /** Real pixels of the window. */
   private get glass(): { w: number; h: number } { return params.has('w') ? { w: Number(params.get('w')), h: Number(params.get('h')) } : { w: innerWidth * devicePixelRatio, h: innerHeight * devicePixelRatio }; }
   private wish(): Wish { const S = this.ui.settings, v = S.v; return { screen: this.glass, refresh: this.view.governor.refresh, rate: v.gAim, beat: Number(v.gBeat), card: Number(v.gCard), own: S.own }; }
@@ -128,7 +133,7 @@ class Game {
     if (this.state === 'staging') return; if (this.running) { if (this.career.left === 0) { this.leave(); return; } this.career.again(); } this.conclude(); if (!this.machine) this.machine = lookAround(this.view.renderer); if (!this.known.from) this.known.guess(`${this.machine.card}, ${this.machine.backend}`, this.machine.power, this.machine.threads);
     this.wake(); this.leaveCar(); this.track.stop(); this.curtain(); this.hud.message(''); this.hud.warn(''); this.back.cancel(); this.hud.fade(0); this.choice = { ...this.choice, stage: 'forest', dir: 'forward', night: false };
     try { this.state = 'staging'; this.hud.place(null); this.ui.loading('forest', '', true); await frame(); await frame(); await this.build('forest'); await this.lay(); this.ui.progress(1, 'Warming up the graphics card'); this.graphics(true); this.view.anew(); await this.view.fetched; for (let i = 0; i < 5; i++) { this.picture(1 / 60); await frame(); } } catch (e) { console.error(e); this.ui.fail(`The benchmark could not be loaded: ${e instanceof Error ? e.message : e}. Reload the page to try again.`); return; }
-    this.replay = null; this.view.place('stage'); this.view.anew(); this.view.dynamic = false; this.view.setScale(Number(this.ui.settings.v.gMost)); this.ui.hide(); this.hud.show(true); this.hud.sectors([], null, 0); this.input.release(); this.input.menu = false; const D = this.way.data, L = D.finishS - D.startS;
+    this.ghostRequest++; this.replay = null; this.view.place('stage'); this.view.anew(); this.view.dynamic = false; this.view.setScale(Number(this.ui.settings.v.gMost)); this.ui.hide(); this.hud.show(true); this.hud.sectors([], null, 0); this.input.release(); this.input.menu = false; const D = this.way.data, L = D.finishS - D.startS;
     this.trial = new Trial([0.02, 0.3, 0.62].map(q => D.startS + L * q), s => { this.place(s, 20); this.view.effects.clear(); }, (what, left) => this.hud.message('Benchmark', `${what}. ${left > 0 ? `${left} s, ` : ''}${this.ui.keys ? 'Esc' : 'pause'} to stop`)); this.state = 'demo';
   }
   /** The drive is over: find the best settings behind a dark screen, and show both. */
@@ -178,30 +183,63 @@ class Game {
   private layout(on = this.on): string { const C = this.choice; return `${on} ${C.dir} ${C.car} ${C.night ? 'night' : 'day'} ${JSON.stringify(this.setups.now(C.car, roadOf(on)).tune)}`; }
   /** Car, direction, limits and times for the stage that stands. */
   private async lay(): Promise<void> {
-    const C = this.choice, name = this.layout(); if (this.laid === name) return; const world = this.view.world; this.way = wayOf(this.stage, C.dir); const D = this.way.data, old = this.sim; this.sim = await Sim.create(this.stage, { obstacles: [...world.scatter.obstacles, ...archLegs(this.way, this.stage.land === 'alps')], car: this.spec }); old?.world.free(); await this.view.loadCar(this.sim.car); this.view.dress(this.stage, this.way, C.night); await this.view.daylight(C.night);
-    this.hud.car(this.car); this.limits = new Limits(this.way); this.sectors = new Sectors(D.startS, D.finishS, this.key(), store()); this.sim.car.autoShift = this.ui.settings.v.gearbox !== 'manual'; this.control.aids = aidsFrom(this.ui.settings.v); this.auto = new AutoDriver(this.way, this.sim.car, 0.86); this.feel(params.get('feel') ?? this.ui.settings.v.feel); this.prev = makePose();
+    const C = this.choice, name = this.layout();
+    // The garage and stage share one model. A different preview may have changed its tyres or ride height.
+    if (this.laid === name) { await this.view.loadCar(this.sim.car); return; }
+    const world = this.view.world; this.way = wayOf(this.stage, C.dir); const D = this.way.data, old = this.sim; this.sim = await Sim.create(this.stage, { obstacles: [...world.scatter.obstacles, ...archLegs(this.way, this.stage.land === 'alps')], car: this.spec }); old?.world.free(); await this.view.loadCar(this.sim.car); this.view.dress(this.stage, this.way, C.night); await this.view.daylight(C.night);
+    this.hud.car(this.car); this.limits = new Limits(this.way); this.sectors = new Sectors(D.startS, D.finishS, this.key(), store); this.sim.car.autoShift = this.ui.settings.v.gearbox !== 'manual'; this.control.aids = aidsFrom(this.ui.settings.v); this.auto = new AutoDriver(this.way, this.sim.car, 0.86); this.feel(params.get('feel') ?? this.ui.settings.v.feel); this.prev = makePose();
     this.sound.feed.place = placeOf(this.stage); this.sound.feed.passing = new Passing([...world.scatter.obstacles.filter(o => o.h > 2 || o.id).map(o => ({ x: o.x, z: o.z, size: o.id ? 0.18 + o.h * 0.07 : Math.min(1, 0.35 + o.r * 4) })), ...this.view.posts.map(o => ({ ...o, size: 0.5 }))]); this.view.place('stage'); this.place(D.startS, 0); this.laid = name;
   }
-  /** Which run the ghost drives: the fastest with this car, with any car, or none. */
+  private ghostRequest = 0;
+  /** A later choice (including Off or a career start) wins even during model loading. */
   private async summon(): Promise<void> {
-    const mode = this.ui.event === 'career' ? 'off' /* there one drives against the others, not against oneself */ : this.ui.settings.v.ghost, keys = mode === 'off' ? [] : mode === 'any' ? CARS.map(c => this.key(c.id)) : [this.key()], name = keys.join(); this.replay = null; if (!keys.length) return; const run = await this.vault.best(keys).catch(() => null); if (!run || name !== (this.ui.settings.v.ghost === 'any' ? CARS.map(c => this.key(c.id)) : [this.key()]).join() || this.ui.settings.v.ghost === 'off') return;
-    const c = carOf(run.info.car); await this.view.ghost.load(c.id, c.physics.vehicle, new THREE.Color(c.neon)).catch((e: unknown) => console.error('No ghost', e)); this.replay = new Replay(run);
+    const request = ++this.ghostRequest, mode = this.ui.settings.v.ghost;
+    this.replay = null;
+    if (this.ui.event === 'career' || mode === 'off') return;
+    const keys = mode === 'any' ? CARS.map(c => this.key(c.id)) : [this.key()];
+    const run = await this.vault.best(keys).catch(() => null);
+    if (!run || request !== this.ghostRequest) return;
+    const c = carOf(run.info.car);
+    try { await this.view.ghost.load(c.id, c.physics.vehicle, new THREE.Color(c.neon)); }
+    catch (e) { console.warn('No ghost', e); return; }
+    if (request === this.ghostRequest) this.replay = new Replay(run);
   }
   /** The chosen car into the car park, if it is not there yet. */
   private hallSet = ''; private turning: { set: string; done: Promise<void> } | null = null;
   /** Asked for twice at once, by a screen and by the way back from a stage, it comes once. */
   showCar(): Promise<void> { this.pick(); const set = `${this.choice.car} ${JSON.stringify(this.setups.now(this.choice.car, this.ui.road).tune)}`; if (this.turning?.set === set) return this.turning.done; const t = { set, done: this.bringCar().finally(() => { if (this.turning === t) this.turning = null; }) }; this.turning = t; return t.done; }
-  private async bringCar(): Promise<void> { const id = this.choice.car, tune = this.setups.now(id, this.ui.road).tune, spec = tuned(this.car.physics, tune), set = `${id} ${JSON.stringify(tune)}`; if (this.hallSet === set || !this.hallSet && this.hall.car.spec === spec) { await this.view.loadCar(this.hall.car); return; } const sim = await Sim.create(new TestGround(0, 0), { car: spec }); sim.car.autoShift = false; sim.car.reset(0, 0, 0, 0, 0); for (let i = 0; i < 160; i++) { sim.car.input.handbrake = sim.car.input.clutch = 1; sim.step(); if (i % 32 === 31) await frame(); } if (!await this.view.loadCar(sim.car)) { sim.world.free(); return; } this.hallSet = set; this.ahead(); const old = this.hall; this.hall = sim; savePose(sim, this.hallPrev); old.world.free(); }
+  private async bringCar(): Promise<void> {
+    const id = this.choice.car, tune = this.setups.now(id, this.ui.road).tune, spec = tuned(this.car.physics, tune), set = `${id} ${JSON.stringify(tune)}`;
+    if (this.hallSet === set || !this.hallSet && this.hall.car.spec === spec) { await this.view.loadCar(this.hall.car); return; }
+    const sim = await Sim.create(new TestGround(0, 0), { car: spec });
+    try {
+      sim.car.autoShift = false; sim.car.reset(0, 0, 0, 0, 0);
+      for (let i = 0; i < 160; i++) {
+        sim.car.input.handbrake = sim.car.input.clutch = 1; sim.step();
+        if (i % 32 === 31) {
+          await frame();
+          if (this.state !== 'garage' || this.turning?.set !== set) return;
+        }
+      }
+      if (!await this.view.loadCar(sim.car)) return;
+      this.hallSet = set; this.ahead(); const old = this.hall; this.hall = sim; savePose(sim, this.hallPrev); old.world.free();
+    } finally { if (this.hall !== sim) sim.world.free(); }
+  }
   /** The cars next to the chosen one come into the browser's cache, so that they stand there at once when asked for. */
   private ahead(): void { const n = CARS.length, i = CARS.findIndex(c => c.id === this.choice.car); this.view.foresee([1, n - 1, 2, n - 2].map(k => CARS[(i + k) % n].id).filter((id, k, l) => id !== this.choice.car && l.indexOf(id) === k)); }
   resize(): void { const w = params.has('w') ? Number(params.get('w')) : innerWidth, h = params.has('h') ? Number(params.get('h')) : innerHeight; this.view.resize(w, h, params.has('w') ? 1 : canvasOf(String(this.view.widest), this.glass).w / w); /* of the picture that is on show, which may be one the benchmark is trying */ this.still = 3; }
-  place(s: number, speed: number, d = 0): void { const p = this.way.place(s, d); this.sim.car.reset(p.x, p.z, p.yaw, speed, speed > 25 ? 4 : speed > 15 ? 3 : speed > 6 ? 2 : 1); savePose(this.sim, this.prev); this.s = s; this.limits.reset(s); this.view?.cameras.reset(); this.view?.cut(); this.control.steer = this.control.intent = this.control.throttle = this.control.brake = 0; this.look.reset(); }
+  place(s: number, speed: number, d = 0): void { const p = this.way.place(s, d); this.sim.car.reset(p.x, p.z, p.yaw, speed, speed > 25 ? 4 : speed > 15 ? 3 : speed > 6 ? 2 : 1); savePose(this.sim, this.prev); this.s = s; this.limits.reset(s); this.view?.cameras.reset(); this.view?.cut(); this.control.reset(); this.look.reset(); }
 
   // ---- From screen to screen ----
   /** From the stage choice: put the stage up if it does not stand yet, then off to the start line. */
   async drive(id: string): Promise<void> {
     if (this.state === 'staging') return; this.conclude(); this.wake(); this.leaveCar(); this.track.stop(); if (this.ui.event === 'single') this.ui.settings.set('stage', id); this.pick(); if (this.on !== id || this.laid !== this.layout(id)) {
       this.state = 'staging'; this.ui.loading(id); await frame(); await frame(); const auto = this.ui.settings.v.quality === 'auto' && !this.tame, land = stageOf(id).land; try { if (auto) { /* what is known already, before pictures are loaded in the wrong size */ this.ui.settings.advise(bestLevel(this.known.speed(this.ground(land)), this.wish())); this.graphics(true); await this.view.fetched; } await this.build(id); await this.lay(); this.ui.progress(1, 'Warming up the engine'); await frame(); for (let i = 0; i < 5; i++) { this.picture(1 / 60); await frame(); } if (auto && !this.known.measured(this.ground(land))) { this.ui.progress(1, 'Trying out the road on your graphics card'); await this.tryRoad(); await frame(); /* the choice reaches the picture */ } await this.view.fetched; /* never while somebody drives */ } catch (e) { console.error(e); this.ui.fail(`This stage could not be loaded: ${e instanceof Error ? e.message : e}. Reload the page to try again.`); return; }
+    } else {
+      this.state = 'staging';
+      if (this.view.car.id !== this.choice.car) this.ui.loading(id);
+      try { await this.lay(); }
+      catch (e) { this.ui.fail(`This car could not be loaded: ${e}. Reload the page to try again.`); return; }
     }
     this.view.place('stage'); this.restart();
   }
@@ -212,7 +250,7 @@ class Game {
     const n = C.next!, field = this.field, t = C.giveUp(this.time + this.penalty), l = C.season!.plan[n.rally].stages.length; this.conclude(); this.state = 'finished'; this.ui.finish({ stage: this.on, dir: this.choice.dir, car: this.choice.car, night: this.choice.night, speed: [], rival: null, time: t, penalty: 0, before: null, record: false, rows: [], top: this.run.top, jump: this.run.jump, average: 0, trees: this.run.trees, field: lineUp(field, C.season!.brand, t), weekend: { rally: n.rally, stage: n.stage, stages: l, last: n.last, after: C.rally(n.rally), given: true } });
   }
   /** Back to the garage. The run is over. */
-  home(to: Screen = 'home'): void { this.conclude(); this.trial = null; this.view.dynamic = !params.has('fixed'); this.leaveCar(); this.curtain(); this.hud.show(false); this.hud.message(''); this.hud.warn(''); this.hud.fade(0); this.state = 'garage'; this.view.place('garage'); this.view.garage.show(to, true); this.view.garage.wake(); savePose(this.hall, this.hallPrev); this.acc = 0; this.ui.show(to); void this.showCar().catch(e => console.error('Car not shown', e)); }
+  home(to: Screen = 'home'): void { this.ghostRequest++; this.replay = null; this.conclude(); this.trial = null; this.view.dynamic = !params.has('fixed'); this.leaveCar(); this.curtain(); this.hud.show(false); this.hud.message(''); this.hud.warn(''); this.hud.fade(0); this.state = 'garage'; this.view.place('garage'); this.view.garage.show(to, true); this.view.garage.wake(); savePose(this.hall, this.hallPrev); this.acc = 0; this.ui.show(to); void this.showCar().catch(e => console.error('Car not shown', e)); }
   /** The garage camera, the music and the engine follow the screen. */
   private scene(s: Screen): void { if (this.state === 'garage' && this.view?.garage) { this.view.garage.show(s); this.view.garage.free = s === 'car'; } if (this.state === 'garage') this.music.enter('home'); else if (this.state === 'finished') this.music.enter('finish'); else if (this.state === 'paused') this.music.enter('pause'); }
   /** Continue after a pause. */
@@ -220,10 +258,10 @@ class Game {
   /** Back to the start line with a fresh clock. */
   restart(): void {
     const C = this.career, race = this.ui.event === 'career'; if (this.running && !C.again()) return; const l = this.ui.rivals; this.field = race ? C.field() : l ? single(this.on, this.choice.dir, this.choice.night, this.choice.car, l) : [];
-    this.wake(); this.conclude(); this.curtain(); void this.summon(); this.place(this.way.data.startS, 0); this.recorder.clear(); this.view.effects.clear(); this.view.flames.clear(); this.view.felled.clear(); this.view.crowd.clear(); this.rumble.clear(); this.heat.clear(); this.sim.regrow(); this.time = 0; this.penalty = 0; this.back.cancel(); this.hud.fade(0); this.hud.warn(''); this.hud.message(''); this.warned = false; this.sectors.start(); this.hud.place(null); this.gains = []; this.run = { top: 0, jump: 0, air: 0, trees: 0 }; this.count = 3.999; U.dirt.value = this.paved ? 0.05 : 0.12; U.salt.value = this.stage.land === 'alps' || this.stage.land === 'midvinter' ? 1 : 0; this.go('countdown');
+    this.wake(); this.conclude(); this.curtain(); this.sim.car.autoShift = this.ui.settings.v.gearbox !== 'manual'; void this.summon(); this.place(this.way.data.startS, 0); this.recorder.clear(); this.view.effects.clear(); this.view.flames.clear(); this.view.felled.clear(); this.view.crowd.clear(); this.rumble.clear(); this.heat.clear(); this.sim.regrow(); this.time = 0; this.penalty = 0; this.back.cancel(); this.hud.fade(0); this.hud.warn(''); this.hud.message(''); this.warned = false; this.sectors.start(); this.hud.place(null); this.gains = []; this.run = { top: 0, jump: 0, air: 0, trees: 0 }; this.count = 3.999; U.dirt.value = this.paved ? 0.05 : 0.12; U.salt.value = this.stage.land === 'alps' || this.stage.land === 'midvinter' ? 1 : 0; this.go('countdown');
   }
   /** Sound may only start after a button has been pressed. */
-  private wake(): void { void this.sound.start(); if (this.sound.ctx) this.music.attach(this.sound.ctx, this.sound.out ?? undefined); }
+  private wake(): void { void this.sound.start().catch(e => console.warn('Sound unavailable', e)); if (this.sound.ctx) this.music.attach(this.sound.ctx, this.sound.out ?? undefined); }
   private go(s: State): void { this.state = s; this.ui.hide(); this.hud.show(true); this.input.release(); this.input.menu = false; this.music.enter('drive'); this.capture(); }
   private capture(): void { if (!params.has('test')) try { void (canvas.requestPointerLock() as unknown as Promise<void> | undefined)?.catch?.(() => undefined); } catch { /* the mouse stays free, everything else works */ } }
   /** The player no longer has the wheel. */
@@ -235,8 +273,8 @@ class Game {
     if (a === 'full') { this.ui.settings.set('full', this.full.on ? '0' : '1'); return; }
     if (a.startsWith('song')) { if (a === 'song-next') this.music.next(); else if (a === 'song-prev') this.music.prev(); else this.music.toggle(); return; }
     if (a.startsWith('menu')) { if (a === 'menu-back' && this.state === 'paused' && performance.now() - this.lockLost < 400) return; /* the same Escape that gave the mouse back */ this.ui.nav(a); return; }
-    const car = this.sim?.car; if (!car || this.ui.open) return;
-    if (a === 'camera') { this.view.cameras.next(); this.view.cut(); this.look.reset(); } else if (a === 'reset') this.comeBack('Back to the road'); else if (a === 'up') car.shift(1); else if (a === 'down') car.shift(-1); else if (a === 'gearbox') car.autoShift = !car.autoShift; else if (a === 'fps') { const l = ['off', 'rate', 'all']; this.ui.settings.set('gShow', l[(l.indexOf(this.ui.settings.v.gShow) + 1) % 3]); } else if (a === 'lamps') U.lamps.value = U.lamps.value ? 0 : 1; else if (a === 'ghost' && this.ui.event === 'career') this.hud.flash('No ghost', 'In the championship you drive against the others', 1.6); else if (a === 'ghost') { const l = ['off', 'car', 'any'], n = l[(l.indexOf(this.ui.settings.v.ghost) + 1) % 3]; this.ui.settings.set('ghost', n); this.hud.flash('Ghost', { off: 'Off', car: 'Your best with this car', any: 'Your best with any car' }[n]!, 1.6); } else if (a === 'assist') { const l = ['full', 'slides', 'off'], n = l[(l.indexOf(this.ui.settings.v.help) + 1) % 3]; this.ui.settings.set('help', n); }
+    const car = this.sim?.car; if (!car || this.ui.open || this.state === 'demo' && a !== 'pause') return;
+    if (a === 'camera') { this.view.cameras.next(); this.view.cut(); this.look.reset(); } else if (a === 'reset') this.comeBack('Back to the road'); else if (a === 'up') car.shift(1); else if (a === 'down') car.shift(-1); else if (a === 'gearbox') this.ui.settings.set('gearbox', car.autoShift ? 'manual' : 'auto'); else if (a === 'fps') { const l = ['off', 'rate', 'all']; this.ui.settings.set('gShow', l[(l.indexOf(this.ui.settings.v.gShow) + 1) % 3]); } else if (a === 'lamps') U.lamps.value = U.lamps.value ? 0 : 1; else if (a === 'ghost' && this.ui.event === 'career') this.hud.flash('No ghost', 'In the championship you drive against the others', 1.6); else if (a === 'ghost') { const l = ['off', 'car', 'any'], n = l[(l.indexOf(this.ui.settings.v.ghost) + 1) % 3]; this.ui.settings.set('ghost', n); this.hud.flash('Ghost', { off: 'Off', car: 'Your best with this car', any: 'Your best with any car' }[n]!, 1.6); } else if (a === 'assist') { const l = ['full', 'slides', 'off'], n = l[(l.indexOf(this.ui.settings.v.help) + 1) % 3]; this.ui.settings.set('help', n); }
     else if (a === 'pause' && this.trial) { this.graphics(true); this.home(); this.ui.show('graphics'); } else if (a === 'pause' && (this.state === 'driving' || this.state === 'countdown')) { this.before = this.state; this.state = 'paused'; this.leaveCar(); this.hud.show(false); this.ui.pause(this.time ? `${clock(this.time + this.penalty)} on the clock.` : 'Not started yet.', this.table(null, null), this.time > 0 && this.before === 'driving'); }
   }
 
@@ -252,7 +290,10 @@ class Game {
   // ---- Time ----
   step(): void {
     const car = this.sim.car, st = this.state; savePose(this.sim, this.prev);
-    if (st === 'demo') this.auto.update(DT); else if (st === 'finished') this.rollOut(car); else { this.control.update(car, this.input.raw, DT); if (st === 'countdown') { car.input.handbrake = 1; car.input.brake = 0; } if (st === 'ready' || st === 'loading') { car.input.throttle = 0; car.input.handbrake = 1; } }
+    if (st === 'demo') {
+      // The benchmark drives itself even if the player normally shifts by hand.
+      car.autoShift = true; car.input.clutch = car.clutchPedal = 0; this.auto.update(DT);
+    } else if (st === 'finished') this.rollOut(car); else { this.control.update(car, this.input.raw, DT); if (st === 'countdown') { car.input.handbrake = 1; car.input.brake = 0; } if (st === 'ready' || st === 'loading') { car.input.throttle = 0; car.input.handbrake = 1; } }
     this.sim.step(); for (const a of car.engine.events.bangs) { this.view.cameras.knock(a * 0.4); this.view.flames.bang(a); } if (car.shiftCount !== this.shifts) { this.shifts = car.shiftCount; this.view.cameras.knock(0.6); } this.rumble.step(this.sim); this.heat.step(car, DT); this.sound.feed.here(this.choice.dir === 'back' ? this.stage.n - 1 - this.s : this.s); this.sound.step(this.sim); if (this.sim.snaps.length) { this.run.trees += this.sim.snaps.length; for (const q of this.sim.snaps) { this.view.snap(q); } this.sim.snaps.length = 0; } this.view.effects.emit(car); const I = this.sim.lastImpact; if (I && I.kind !== 'tree') this.view.effects.scrape(car, I.kind, I.side, I.speed, I.graze); if (st === 'driving') { this.watch(); this.s = this.limits.here; } else if (this.way.project(car.px, car.pz, this.rp)) this.s = this.rp.s;
     // Dirt builds up with distance, faster through mud
     const mud = this.way.at(this.way.mud, this.s); U.dirt.value = Math.min(1, U.dirt.value + car.speed * DT * (this.paved ? 0.00006 : 0.00020 + mud * 0.0011)); U.wet.value += ((mud > 0.3 ? 1 : 0) - U.wet.value) * DT * (mud > 0.3 ? 0.8 : 0.03);
@@ -295,8 +336,13 @@ class Game {
     this.input.rumble(this.state === 'driving' && !this.back.active ? this.rumble.update(this.sim, dt) : null);
   }
   /** A picture has been drawn in this round. */ private drew = false; private beat = 0; /** When the numbers of the music and graphics pages were last brought up to date. */ private told = 0; /** Seconds the controller has been asked for already since the last picture. */ private polled = 0;
+  /** Ignore time spent in another tab without discarding every frame on a slow GPU. */
+  private interrupted = false;
   loop = (now: number): void => {
-    const G = this.view.governor, raw = (now - this.last) / 1000, gap = (now - this.beat) / 1000, calm = this.state === 'garage' && this.ui.screen !== 'car' && this.ui.screen !== 'graphics'; G.tick(gap); this.beat = now; if (!G.due(raw, calm, calm && this.view.garage.still)) { if (calm) { this.input.poll(gap); this.polled += gap; } /* a controller is asked at every refresh, so no press waits for a picture */ requestAnimationFrame(this.loop); return; } this.last = now; const dt = Math.min(0.1, Math.max(0.0005, raw)); if (this.bench) this.view.detail = this.bench.detail; const t0 = performance.now(); this.drew = false; this.tick(dt); if ((this.ui.screen === 'music' || this.ui.screen === 'graphics') && now - this.told > 220) { this.told = now; this.ui.refresh(); } if (this.count1++ % 90 === 0) G.limits.floor = floorFor(G.refresh, this.ui.settings.v.gAim, Number(this.ui.settings.v.gBeat)); /* known only after a while, and another one on another screen */ const busy = performance.now() - t0; this.busy += (busy - this.busy) * 0.08; if (this.drew && this.state !== 'staging') this.view.pace(raw, this.busy / 1000); this.observe(); this.bench?.frame(raw, busy); if (this.trial && this.state === 'demo' && this.trial.frame(raw, this.view.clock.ms, busy)) void this.judge(this.trial).catch(e => { console.error(e); this.home(); }); this.frames.push(raw); if (this.frames.length > 60) this.frames.shift();
+    const G = this.view.governor, raw = (now - this.last) / 1000, gap = (now - this.beat) / 1000, calm = this.state === 'garage' && this.ui.screen !== 'car' && this.ui.screen !== 'graphics'; G.tick(gap); this.beat = now; if (!G.due(raw, calm, calm && this.view.garage.still)) { if (calm) { this.input.poll(gap); this.polled += gap; } /* a controller is asked at every refresh, so no press waits for a picture */ requestAnimationFrame(this.loop); return; } this.last = now; const dt = Math.min(0.1, Math.max(0.0005, raw)); if (this.bench) this.view.detail = this.bench.detail; const t0 = performance.now(); this.drew = false; this.tick(dt); if ((this.ui.screen === 'music' || this.ui.screen === 'graphics') && now - this.told > 220) { this.told = now; this.ui.refresh(); } if (this.count1++ % 90 === 0) G.limits.floor = floorFor(G.refresh, this.ui.settings.v.gAim, Number(this.ui.settings.v.gBeat)); /* known only after a while, and another one on another screen */ const busy = performance.now() - t0; this.busy += (busy - this.busy) * 0.08; if (this.drew && this.state !== 'staging') this.view.pace(raw, this.busy / 1000); this.observe();
+    const sample = !this.interrupted && !document.hidden; this.interrupted = false;
+    if (sample) this.bench?.frame(raw, busy);
+    if (sample && this.trial && this.state === 'demo' && this.trial.frame(raw, this.view.clock.ms, busy)) void this.judge(this.trial).catch(e => { console.error(e); this.home(); }); this.frames.push(raw); if (this.frames.length > 60) this.frames.shift();
     const show = params.has('fps') ? 'all' : this.ui.settings.v.gShow; if (show !== 'off' && !this.bench && !this.ui.open && now - this.said > 200) { this.said = now; const a = this.frames.reduce((x, y) => x + y, 0) / this.frames.length, i = this.view.renderer.info, V = this.view, ease = V.eased; this.hud.fps(show === 'rate' ? `${(1 / a).toFixed(0)} fps` : `${(1 / a).toFixed(0)} fps  ${(a * 1000).toFixed(1)} ms\n${V.backend}  scale ${V.scaleNow.toFixed(2)}${V.clock.ms ? `  graphics card ${V.clock.ms.toFixed(1)} ms` : ''}  processor ${this.busy.toFixed(1)} ms\n${i.render.drawCalls} draws  ${(i.render.triangles / 1e6).toFixed(2)} M triangles${ease > 0.01 ? `\nadaptive graphics ${Math.round(ease * 100)} %` : ''}`); }
     requestAnimationFrame(this.loop);
   };

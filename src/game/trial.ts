@@ -10,7 +10,7 @@ export class Trial {
   private next(): boolean { this.leg++; this.t = 0; if (this.leg >= this.spots.length) return true; this.go(this.spots[this.leg]); return false; }
   /** After every picture: seconds since the one before, milliseconds of card and processor. True when it is over. */
   frame(gap: number, card: number, processor: number): boolean {
-    if (gap > 1) return false; /* another window lay on top */ this.t += gap; const left = Math.ceil((this.spots.length - this.leg) * this.each - this.t); if (left !== this.told) { this.told = left; this.tell('Driving with your settings', left); }
+    this.t += Math.min(gap, 1); const left = Math.ceil((this.spots.length - this.leg) * this.each - this.t); if (left !== this.told) { this.told = left; this.tell('Driving with your settings', left); }
     if (this.t > 0.7) { this.gaps.push(gap); this.processor.push(processor); if (card) this.card.push(card); } return this.t > this.each && this.next();
   }
   result(): Drive { const g = [...this.gaps].sort((a, b) => a - b), worst = g.slice(Math.min(g.length - 1, Math.floor(g.length * 0.99))); return { fps: 1 / (mean(g) || 1), low: 1 / (mean(worst) || 1), card: mid(this.card), processor: mid(this.processor) }; }

@@ -33,3 +33,18 @@ it('Q13 a resolution picked by hand is not adjusted, visibly so, until the switc
 it('Q16 dynamic resolution comes back with the resolution it was switched off for, unless the player has had a say in it', () => { const { s } = make(); s.set('gMost', '0.8'); expect(s.v.gAuto).toBe('0'); s.release('gMost'); expect([s.v.gMost, s.v.gAuto]).toEqual(['1', '1']); s.set('gMost', '0.8'); s.set('quality', 'high'); expect(s.v.gAuto).toBe('1'); s.set('gMost', '0.5'); s.set('gAuto', '1'); s.set('gAuto', '0'); s.set('quality', 'low'); expect(s.v.gAuto).toBe('0'); });
 it('Q17 an old mix and what is set by hand under Automatic are kept apart', () => { const { s, again } = make(); s.set('quality', 'high'); s.set('gBeams', '0'); s.set('quality', 'auto'); s.set('gShadow', '0'); s.set('quality', 'custom'); expect([s.v.gBeams, s.v.gShadow]).toEqual(['0', '2']); s.set('quality', 'auto'); expect([s.v.gBeams, s.v.gShadow]).toEqual(['1', '0']); expect([...s.hand]).toEqual(['gShadow']); const b = again(); b.set('quality', 'custom'); expect(b.v.gBeams).toBe('0'); });
 it('Q14 damaged or unknown values fall back, one by one', () => { const { s } = make({ quality: 'custom', gLevel: '99', gHand: 'gForest', gForest: 'huge', gSharp: 'NaN', gShadow: '3' }); expect([s.v.gForest, s.v.gSharp, s.v.gShadow, s.v.gLevel]).toEqual(['1', '0.55', '3', String(LEVELS.length - 1)]); });
+
+it('recovers valid choices when controls, sound or a saved graphics mix are damaged', () => {
+  const start = { help: 'custom', aidBrake: 'oops', volume: 'oops', rumble: '4', gearbox: 'manual', gHand: [], driver: 1, gOwn: '{}', gKept: 'null' };
+  const s = new Settings({ getItem: () => JSON.stringify(start), setItem() {} }, () => {});
+  expect(s.v).toMatchObject({ aidBrake: '1', volume: '0.8', rumble: '1', driver: 'You', gearbox: 'manual', gOwn: '', gKept: '' });
+  s.set('quality', 'custom'); s.set('quality', 'auto');
+  expect(s.hand.size).toBe(0);
+});
+
+it('restores only supported manual overrides from older graphics mixes', () => {
+  const { s } = make({ gOwn: JSON.stringify({ hand: 'removed,gCrowd,gBeams', set: { gCrowd: 'few', gBeams: 'broken' } }) });
+  s.set('quality', 'custom');
+  expect([...s.hand]).toEqual(['gCrowd']);
+  expect(s.v.gCrowd).toBe('few');
+});

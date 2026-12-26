@@ -5,13 +5,17 @@ export const LATEST = 20;
 interface Row { id?: number; key: string; car: string; total: number; at: number; info: RunInfo; bytes: Uint8Array }
 /**
  * Recorded runs in the browser's own database: the fastest of every stage, direction and car for good, and the latest twenty. When the
- * browser gives no room, in a private window for instance, the game simply runs without a ghost.
+ * browser gives no room, in a private window for instance, the best runs stay available for this visit.
  */
 export class Vault {
   private db: Promise<IDBDatabase | null>; /** The fastest runs of this visit, also when nothing can be stored. */ private here = new Map<string, Run>();
-  constructor(private factory: IDBFactory | null = typeof indexedDB === 'undefined' ? null : indexedDB) { this.db = this.open(); }
-  private open(): Promise<IDBDatabase | null> {
-    return new Promise(done => { if (!this.factory) { done(null); return; } try { const q = this.factory.open('grus', 1); q.onupgradeneeded = () => { const s = q.result.createObjectStore('runs', { keyPath: 'id', autoIncrement: true }); s.createIndex('key', 'key'); }; q.onsuccess = () => done(q.result); q.onerror = q.onblocked = () => done(null); } catch { done(null); } });
+  constructor(factory?: IDBFactory | null) { this.db = this.open(factory); }
+  private open(factory?: IDBFactory | null): Promise<IDBDatabase | null> {
+    return new Promise(done => { try {
+      // Some private or embedded contexts throw even on reading the property.
+      const source = factory === undefined ? globalThis.indexedDB : factory;
+      if (!source) { done(null); return; }
+      const q = source.open('grus', 1); q.onupgradeneeded = () => { const s = q.result.createObjectStore('runs', { keyPath: 'id', autoIncrement: true }); s.createIndex('key', 'key'); }; q.onsuccess = () => done(q.result); q.onerror = q.onblocked = () => done(null); } catch { done(null); } });
   }
   /** Only the runs under these keys: a run is up to a megabyte, and there may be many. */
   private async of(keys: string[]): Promise<Row[]> { const db = await this.db; if (!db) return []; try { const by = db.transaction('runs').objectStore('runs').index('key'); return (await Promise.all(keys.map(k => new Promise<Row[]>(done => { const q = by.getAll(k); q.onsuccess = () => done(q.result as Row[]); q.onerror = () => done([]); })))).flat(); } catch { return []; } }

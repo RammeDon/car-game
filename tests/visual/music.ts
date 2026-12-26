@@ -50,6 +50,10 @@ const FREE = ['--autoplay-policy=no-user-gesture-required'], songs = JSON.parse(
   const cdp = await x.b.newBrowserCDPSession(), mem = async () => { await x.ev('gc()'); await x.wait(0.5); const { processInfo } = await cdp.send('SystemInfo.getProcessInfo'); let kb = 0; for (const q of processInfo) try { kb += Number(/RssAnon:\s+(\d+)/.exec(readFileSync(`/proc/${q.id}/status`, 'utf8'))![1]); } catch { /* gone */ } return [kb / 1024, await x.ev('performance.memory.usedJSHeapSize') / 1048576]; };
   // The browser keeps what it has loaded lately, so the first changes cost memory. After that it has to stay level
   await x.ev(`attach(), m.enter('drive')`); await x.wait(1.5); const row = [await mem()], before = await x.ev('told.length'); let same = 0, last = ''; for (let i = 1; i <= CHANGES; i++) { await x.ev(i % 6 === 5 ? `m.enter(m.scene === 'drive' ? 'home' : 'drive')` : 'm.next()'); await x.wait(0.75); const s = await x.ev('state()'); if (s.id === last || !s.playing) same++; last = s.id; if (i % 20 === 0) row.push(await mem()); }
-  const end = row.slice(-3), up = (k: number) => end[2][k] - end[0][k]; say(same === 0 && await x.ev('told.length') - before >= CHANGES - 1, `${CHANGES} changes, each to another song that plays`); say(up(0) < 20 && up(1) < 1, `memory of the whole browser after every 20 changes: ${row.map(q => q[0].toFixed(0)).join(', ')} MB, scripts ${row[0][1].toFixed(1)} -> ${end[2][1].toFixed(1)} MB`); say(x.errors.length === 0, `no errors ${x.errors.join(' ')}`); await x.b.close();
+  const end = row.slice(-3), up = (k: number) => end[2][k] - end[0][k];
+  say(same === 0 && await x.ev('told.length') - before >= CHANGES - 1, `${CHANGES} changes, each to another song that plays`);
+  if (end.length < 3) console.log('Memory trend needs at least 40 changes. Run with the default 120 for the full check.');
+  else say(up(0) < 20 && up(1) < 1, `memory of the whole browser after every 20 changes: ${row.map(q => q[0].toFixed(0)).join(', ')} MB, scripts ${row[0][1].toFixed(1)} -> ${end[2][1].toFixed(1)} MB`);
+  say(x.errors.length === 0, `no errors ${x.errors.join(' ')}`); await x.b.close();
 }
 await server.close(); console.log(bad ? `${bad} problems` : 'all fine'); process.exit(bad ? 1 : 0);

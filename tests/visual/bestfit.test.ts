@@ -45,3 +45,21 @@ describe('adaptive graphics', () => {
   it('B17 what to expect is held in step with the screen', () => { const e = foresee({ point: 0.1, processor: 5 }, PRESETS.high, FHD, 1 / 60); expect(e.fps).toBeCloseTo(60, 5); expect(e.busy).toBeCloseTo(0.6, 2); expect(foresee({ point: 0.2, processor: 5 }, PRESETS.high, FHD, 1 / 60).fps).toBeCloseTo(30, 5); expect(foresee({ point: 0.05, processor: 9 }, PRESETS.high, FHD, 1 / 144).fps).toBeCloseTo(72, 5); });
   it('B18 the benchmark drives every stretch once, leaves the first moments out, and sums up', () => { const at: number[] = [], t = new Trial([10, 20, 30], s => at.push(s), () => undefined, 2); let n = 0; while (!t.frame(n % 100 === 50 ? 1 / 20 : 1 / 60, 8, 4) && n < 2000) n++; expect(at).toEqual([10, 20, 30]); const r = t.result(); expect(r.fps).toBeGreaterThan(55); expect(r.low).toBeLessThan(27); expect([r.card, r.processor]).toEqual([8, 4]); });
 });
+
+it('finishes every benchmark leg even below one frame per second', () => {
+  const legs: number[] = [];
+  const trial = new Trial([10, 20, 30], s => legs.push(s), () => {});
+  let done = false;
+  for (let i = 0; i < 30 && !done; i++) done = trial.frame(2, 1500, 100);
+  expect(done).toBe(true);
+  expect(legs).toEqual([10, 20, 30]);
+  expect(trial.result().fps).toBe(0.5);
+});
+
+it('ignores a damaged landscape measurement and accepts the next one', () => {
+  const speed = { point: 1, processor: 3 };
+  const k = new Knowledge({ getItem: () => JSON.stringify({ version: 1, speed, lands: { forest: { point: 'bad' } } }), setItem() {} });
+  expect(k.measured('forest')).toBe(false);
+  k.road('forest', speed);
+  expect(k.speed('forest')).toEqual(speed);
+});

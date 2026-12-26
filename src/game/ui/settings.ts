@@ -24,6 +24,36 @@ export const HELP_TEXT: Record<string, string> = {
   off: 'Nothing steers or brakes for you. Full stick is just past the best grip, and in a slide there is always enough opposite lock.', custom: 'Your own mix of the settings below.',
 };
 
+function valid(setting: Setting, value: string): boolean {
+  if (setting.bar) return !!value.trim() && Number(value) >= (setting.least ?? 0) && Number(value) <= (setting.most ?? 1);
+  return !setting.options || setting.options.some(([option]) => option === value);
+}
+
+/** Settings and graphics snapshots are saved separately. A broken snapshot must not spoil the rest. */
+function readSettings(raw: string): Record<string, string> {
+  const values = JSON.parse(raw);
+  if (!values || typeof values !== 'object' || Array.isArray(values)) return {};
+  const v: Record<string, string> = {};
+  for (const [k, x] of Object.entries(values)) if (typeof x === 'string' && k !== '__proto__') v[k] = x;
+  for (const setting of ALL) if (v[setting.key] !== undefined && !valid(setting, v[setting.key])) delete v[setting.key];
+  const manual = (keys: string) => keys.split(',').filter(k => lookKeys.includes(k)).join();
+  v.gHand = manual(v.gHand ?? '');
+  for (const k of ['gOwn', 'gKept']) {
+    if (!v[k]) continue;
+    try {
+      const snapshot = JSON.parse(v[k]), set = k === 'gOwn' ? snapshot?.set : snapshot;
+      const clean = Object.fromEntries(lookKeys.filter(key => typeof set?.[key] === 'string' && valid(LOOKS.get(key)!, set[key])).map(key => [key, set[key]]));
+      if (!Object.keys(clean).length) delete v[k];
+      else if (k === 'gKept') v[k] = JSON.stringify(clean);
+      else {
+        const hand = typeof snapshot.hand === 'string' ? manual(snapshot.hand).split(',').filter(key => key in clean).join() : '';
+        v[k] = JSON.stringify({ hand, held: snapshot.held === '1' ? '1' : '', set: clean });
+      }
+    } catch { delete v[k]; }
+  }
+  return v;
+}
+
 /** Rules that say what the automatic may do. "Recommended" brings them back as well. */
 const RULES = ['gAdapt', 'gAim', 'gBeat', 'gCard', 'gAuto', 'gLeast'], number = (l: string): boolean => LOOKS.has(l) && l !== 'full';
 /**
@@ -35,12 +65,11 @@ const RULES = ['gAdapt', 'gAim', 'gBeat', 'gCard', 'gAuto', 'gLeast'], number = 
 export class Settings {
   readonly v: Record<string, string> = {}; /** Settings of a version without an automatic were found: they stay as they are until the player says otherwise. */ readonly from: 'new' | 'before' | 'known';
   constructor(private store: Pick<Storage, 'getItem' | 'setItem'> | null, private changed: (key: string, value: string) => void) {
-    try { Object.assign(this.v, JSON.parse(store?.getItem('gravel-settings') ?? '{}')); } catch { /* unreadable: start with the standard ones */ }
+    try { Object.assign(this.v, readSettings(store?.getItem('gravel-settings') ?? '{}')); } catch { /* unreadable: start with the standard ones */ }
     // From the version with one steering help per device
     const v = this.v; if (!v.help) { const old = v.assistKeys ?? v.assistPad2, pad = v.assistPad2 ?? old; v.help = old === '0' || pad === '0' ? 'off' : 'full'; } delete v.assistKeys; delete v.assistPad2; if (v.help !== 'custom') Object.assign(v, PRESET_SETTINGS[v.help] ?? PRESET_SETTINGS.full); if (v.musicDrive === '1') delete v.musicDrive; /* used to be on or off */
     this.from = v.gLevel !== undefined ? 'known' : v.quality ? 'before' : 'new';
     if (this.from === 'before') { v.gAdapt = '0'; /* nobody has asked them yet */ if (v.quality === 'custom') v.gHand = lookKeys.filter(k => v[k] !== undefined && v[k] !== LOOKS.get(k)!.start).join(); }
-    for (const [k, l] of LOOKS) if (v[k] !== undefined && (l.bar ? !(Number(v[k]) >= (l.least ?? 0) && Number(v[k]) <= (l.most ?? 1)) : !l.options!.some(o => o[0] === v[k]))) delete v[k]; // from another version, or damaged
     v.quality ??= 'auto'; v.gLevel = String(Math.max(0, Math.min(LEVELS.length - 1, Math.round(Number(v.gLevel ?? HIGH)) || 0))); v.gHand ??= ''; v.gOwn ??= ''; v.gKept ??= ''; v.gHeld ??= ''; for (const s of ALL) v[s.key] ??= s.start; this.fill();
   }
   /** Set by hand, and therefore nobody else's business. */

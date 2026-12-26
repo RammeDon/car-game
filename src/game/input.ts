@@ -32,9 +32,15 @@ const KEYMAP: Record<string, string> = { KeyC: 'camera', KeyR: 'reset', KeyE: 'u
 const KEYS_MENU: Record<string, string> = { ArrowUp: 'menu-up', KeyW: 'menu-up', ArrowDown: 'menu-down', KeyS: 'menu-down', ArrowLeft: 'menu-left', KeyA: 'menu-left', ArrowRight: 'menu-right', KeyD: 'menu-right', Enter: 'menu-ok', Space: 'menu-ok', Escape: 'menu-back', Backspace: 'menu-back', KeyQ: 'menu-prev', KeyE: 'menu-next', KeyT: 'menu-y', KeyX: 'menu-x', KeyP: 'menu-back', KeyF: 'full', KeyN: 'song-next', KeyB: 'song-prev', KeyM: 'song-toggle' };
 const dead = (v: number, d: number) => Math.abs(v) < d ? 0 : (v - Math.sign(v) * d) / (1 - d);
 
+/** The Gamepad API may exist but throw when the page is embedded without permission. */
+function controller(): Gamepad | undefined {
+  try { return navigator.getGamepads?.().find((g): g is Gamepad => !!g && g.connected && g.axes.length >= 2); }
+  catch { return undefined; }
+}
+
 export class Input {
   private keys = new Set<string>(); readonly raw: RawInput = { left: 0, right: 0, up: 0, down: 0, handbrake: 0, clutch: 0, analogue: false, steer: 0, throttle: 0, brake: 0 };
-  private padPrev: boolean[] = []; private stickWait = 0; padName = ''; onPad: (k: PadKind | 'keys') => void = () => undefined;
+  private padPrev: boolean[] = []; private confirmHeld = false; private stickWait = 0; padName = ''; onPad: (k: PadKind | 'keys') => void = () => undefined;
   /** Any button or key while a menu is open. Returns true if that was all it was for. */ onAny: () => boolean = () => false;
   /** While a name is written: letters go there. Only arrows still move, Escape gives up. */ typing: ((key: string) => void) | null = null;
   /** Throttle for the car in the garage, which works although a menu is open. */ rev = 0;
@@ -58,13 +64,20 @@ export class Input {
   /** Once per picture, also while a menu is open. */
   poll(dt = 1 / 60): void {
     const r = this.raw; if (!this.menu) { r.left = this.k('ArrowLeft', 'KeyA'); r.right = this.k('ArrowRight', 'KeyD'); r.up = this.k('ArrowUp', 'KeyW'); r.down = this.k('ArrowDown', 'KeyS'); r.handbrake = this.k('Space'); r.clutch = this.k('KeyX'); }
-    const p = navigator.getGamepads?.().find(g => g && g.connected && g.axes.length >= 2); this.rev = this.menu ? this.k('ArrowUp', 'KeyW') : 0; if (!p) { this.look.x = this.menu ? this.k('ArrowRight', 'KeyD') - this.k('ArrowLeft', 'KeyA') : 0; this.look.y = 0; this.padPrev = []; return; }
-    if (this.padName !== p.id) { this.padName = p.id; this.onPad(padKind(p.id)); }
+    const p = controller(); this.rev = this.menu ? this.k('ArrowUp', 'KeyW') : 0; if (!p) {
+      r.analogue = false; r.steer = r.throttle = r.brake = 0;
+      if (this.padName) { this.padName = ''; this.stickWait = 0; this.onPad('keys'); }
+      this.look.x = this.menu ? this.k('ArrowRight', 'KeyD') - this.k('ArrowLeft', 'KeyA') : 0; this.look.y = 0; this.padPrev = []; this.confirmHeld = false; return;
+    }
+    if (this.padName !== p.id) { this.padPrev = []; this.padName = p.id; this.onPad(padKind(p.id)); }
     const s = readPad(p), on = s.b.map(v => v > 0.5), first = this.padPrev.length === 0, map = this.menu ? PAD_MENU : PAD_ACTIONS;
+    if (this.menu || !on[0]) this.confirmHeld = on[0];
     if (this.menu) { // the left stick also moves through the menu, repeating while held
       this.stickWait -= dt; const a = s.ly < -0.6 ? 'menu-up' : s.ly > 0.6 ? 'menu-down' : s.lx < -0.7 ? 'menu-left' : s.lx > 0.7 ? 'menu-right' : ''; if (!a) this.stickWait = 0; else if (this.stickWait <= 0) { this.stickWait = 0.24; this.onPad(padKind(p.id)); this.onAction(a); } this.look.x = dead(s.rx, 0.15) + this.k('ArrowRight', 'KeyD') - this.k('ArrowLeft', 'KeyA'); this.look.y = dead(s.ry, 0.15); this.rev = Math.max(this.rev, s.b[7]);
     } else {
-      const st = -dead(s.lx, 0.07), th = s.b[7], br = s.b[6]; if (Math.abs(st) > 0.05 || th > 0.05 || br > 0.05) r.analogue = true; if (r.analogue) { r.steer = st; r.throttle = th; r.brake = br; r.handbrake = Math.max(r.handbrake, on[0] ? 1 : 0); } if (on[4]) r.clutch = 1;
+      const st = -dead(s.lx, 0.07), th = s.b[7], br = s.b[6]; if (Math.abs(st) > 0.05 || th > 0.05 || br > 0.05) r.analogue = true; if (r.analogue) { r.steer = st; r.throttle = th; r.brake = br; }
+      if (on[0] && !this.confirmHeld) r.handbrake = 1;
+      if (on[4]) r.clutch = 1;
       this.look.x = dead(s.rx, 0.15); this.look.y = dead(s.ry, 0.15);
     }
     // One press, one action. The button that closed a menu must not act on the road as well
@@ -73,7 +86,10 @@ export class Input {
   /** Strength of the vibration as set by the player, 1 = as intended. */ strength = 1; private sent = 0; private quiet = true;
   /** Hands the vibration to the controller, 30 times a second and at once when something knocks. Triggers join in where the browser can move them. */
   rumble(b: Buzz | null): void {
-    const p = navigator.getGamepads?.().find(g => g && g.connected && g.axes.length >= 2) as (Gamepad & { vibrationActuator?: { effects?: string[]; playEffect(t: string, o: object): Promise<unknown>; reset?(): Promise<unknown> } }) | undefined, a = p?.vibrationActuator; if (!a?.playEffect) return;
+    try { this.vibrate(b); } catch { /* optional actuator disconnected or unsupported */ }
+  }
+  private vibrate(b: Buzz | null): void {
+    const p = controller() as (Gamepad & { vibrationActuator?: { effects?: string[]; playEffect(t: string, o: object): Promise<unknown>; reset?(): Promise<unknown> } }) | undefined, a = p?.vibrationActuator; if (!a?.playEffect) return;
     if (!b || this.strength <= 0 || !this.raw.analogue && !this.menu) { if (!this.quiet) { this.quiet = true; this.level = 0; void a.reset?.()?.catch?.(() => undefined); } return; }
     const q = (x: number) => motor(x, this.strength), low = q(b.low), high = q(b.high), left = q(b.left), right = q(b.right), now = performance.now(), sum = low + high + left + right, knock = sum > this.level + 0.3; if (now - this.sent < 32 && !knock) return; if (sum === 0 && this.quiet) return;
     this.sent = now; this.level = sum; this.quiet = sum === 0; const o = { startDelay: 0, duration: 110, strongMagnitude: low, weakMagnitude: high }; void (a.effects?.includes('trigger-rumble') ? a.playEffect('trigger-rumble', { ...o, leftTrigger: left, rightTrigger: right }) : a.playEffect('dual-rumble', { ...o, strongMagnitude: Math.min(1, low + left * 0.35), weakMagnitude: Math.min(1, high + right * 0.35) }))?.catch?.(() => undefined);

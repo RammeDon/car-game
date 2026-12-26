@@ -20,7 +20,7 @@ import type { Machine } from '../../render/hardware.ts';
 import { ALL, GROUPS, HELP_TEXT, type Setting, Settings } from './settings.ts';
 import { page } from './text.ts';
 import type { Measured } from '../measure.ts';
-import { plain, type Setups } from '../setups.ts';
+import { MOST, plain, type Setups } from '../setups.ts';
 import { type Slider, SLIDERS, type Tune, tuned } from '../tuning.ts';
 import { aboutSetup, bench, letters, picture, setTuneRow, setupName, tabOf, tuneRow, wrench } from './tune.ts';
 import { ends, tabsFor } from '../tuning.ts';
@@ -62,7 +62,7 @@ export class Ui {
   /** How somebody is called in the tables. */ readonly who = (id: string): string => id === YOU ? plain(this.settings.v.driver) || 'You' : driverOf(id)?.name ?? '';
   /** For which kind of road the car is set up now: that of the stage, or the other one if the workshop was asked for it. */
   get road(): Road { return this.shop.road || roadOf(this.place); }
-  constructor(private wish: Wishes, store: Storage | null) {
+  constructor(private wish: Wishes, store: Pick<Storage, 'getItem' | 'setItem'> | null) {
     this.settings = new Settings(store, (k, v) => { if (k === 'car') { this.stands = ''; this.tint(); } wish.setting(k, v); }); if (wish.career.season && !/[?&](test|bench|car|stage)\b/.test(location.search)) this.event = 'career'; this.stage = stageOf(new URLSearchParams(location.search).get('stage') ?? this.settings.v.stage).id; document.documentElement.style.setProperty('--grit', grit()); this.tint();
     document.body.insertAdjacentHTML('beforeend', `${sprite()}<main class="ui"></main><div class="song" aria-live="polite"><div class="eq"><i></i><i></i><i></i><i></i></div><div><b></b><span></span></div></div><div class="wipe"></div>`); this.root = document.querySelector<HTMLElement>('.ui')!;
     this.root.addEventListener('pointermove', e => { const b = (e.target as HTMLElement).closest<HTMLElement>('[data-do],[data-k]'); if (b && !b.classList.contains('sel') && !/^(board|tab|rally) /.test(b.dataset.do ?? '')) this.focus(b); });
@@ -78,6 +78,9 @@ export class Ui {
   // ---- Opening and closing ----
   /** `quiet`: without the passing light. */
   show(s: Screen, quiet = false): void {
+    if (this.screen === 'tune' && s !== 'tune') {
+      clearTimeout(this.shop.timer); this.shop.asked++; this.shop.busy = false;
+    }
     const was = this.event;
     if (['career', 'weekend', 'standings', 'podium', 'champion'].includes(s)) { this.event = 'career'; this.offer = null; this.signing = false; this.from = 'home'; /* the stage behind it is over */ } else if (s === 'stages' || s === 'records' || s === 'brands' && !this.signing) { this.event = 'single'; this.offer = null; } else if (s === 'home') { this.offer = null; this.signing = false; }
     if (this.shop.road && ['home', 'plan', 'stages', 'weekend', 'career'].includes(s)) { this.shop.road = ''; this.wish.setups.onChange(this.car); }
@@ -192,7 +195,7 @@ export class Ui {
   private refreshShop(): void {
     const car = this.car, S = this.wish.setups, n = S.now(car, this.road), c = tuned(this.base, n.tune), k = this.sel()?.dataset.k?.split(' ')[1], on = SLIDERS.find(q => q.key === k), set = this.q('.set')!; for (const e of this.root.querySelectorAll<HTMLElement>('.tuner')) { const key = e.dataset.k!.slice(5); setTuneRow(e, SLIDERS.find(q => q.key === key)!, n.tune[key] ?? 0, c); }
     set.innerHTML = `${plate(car)}&ensp;For ${ROADS[this.road]}: ${setupName(n)}`; this.q('[data-do=road]')!.textContent = this.road === 'tarmac' ? 'For gravel' : 'For tarmac'; if (on) { this.q('.tells h2')!.textContent = on.name; this.q('.tells p')!.textContent = on.say; this.root.querySelectorAll('.hints span')[2].lastChild!.textContent = on.pick ? 'Other tyres' : 'Back to factory'; } this.q('[data-k=ground] u')!.textContent = GROUNDS[this.shop.ground].name; const pic = this.q('.pic')!, key = `${this.shop.tab}${JSON.stringify(n.tune)}`; if (pic.dataset.of !== key) { pic.dataset.of = key; pic.innerHTML = picture(this.shop.tab, this.base, n.tune); }
-    for (const [d, can] of [['save', n.own && n.open], ['save new', true], ['undo', n.open]] as const) this.q(`[data-do="${d}"]`)?.classList.toggle('dim', !can); this.q('.found')!.innerHTML = bench(this.shop.now, this.shop.base, this.shop.busy);
+    for (const [d, can] of [['save', n.own && n.open], ['save new', this.wish.setups.own(this.car).length < MOST], ['undo', n.open]] as const) this.q(`[data-do="${d}"]`)?.classList.toggle('dim', !can); this.q('.found')!.innerHTML = bench(this.shop.now, this.shop.base, this.shop.busy);
   }
   /** Sends the car round the test track a moment after the last change. */
   private tryOut(wait = 350): void {
@@ -273,7 +276,9 @@ export class Ui {
     else if (a === 'tab') { const look = this.screen === 'graphics'; if (look) { this.looks.tab = b; this.looks.on = PAGES.find(p => p.id === b)?.list[0].key ?? 'quality'; this.looks.sure = false; } else this.shop.tab = b; this.root.querySelector('.bay')!.innerHTML = (() => { const t = document.createElement('div'); t.innerHTML = this.draw(look ? 'graphics' : 'tune'); return t.querySelector('.bay')!.innerHTML; })(); const e = this.q(soft ? '.bay .rows .row' : `[data-do="${d}"]`); if (e) this.focus(e as HTMLElement, false); }
     else if (a === 'benchmark') { if (this.from === 'pause' && this.screen === 'graphics' && !this.looks.sure) { this.looks.sure = true; this.refresh(); return; } this.looks.sure = false; this.wish.benchmark(); }
     else if (a === 'advice' || a === 'factory') { this.before('quality'); if (a === 'advice') this.settings.recommended(); else this.settings.defaults(); if (this.screen === 'verdict') this.show('graphics', true); else this.refresh(); } else if (a === 'release') { this.before(this.looks.on); this.settings.release(this.looks.on); this.refresh(); }
-    else if (a === 'save') { const S = this.wish.setups, car = this.car, n = S.now(car, this.road); if (b === 'new') { this.shop.renames = ''; this.shop.name = S.free(car, n.own ? n.stem : 'My setup'); this.show('name', true); } else if (n.own && n.open) { S.update(car, this.road); this.refresh(); } }
+    else if (a === 'save') { const S = this.wish.setups, car = this.car, n = S.now(car, this.road); if (b === 'new') {
+      if (S.own(car).length >= MOST) { this.q('.set')!.textContent = `All ${MOST} setups are in use. Delete one in All setups to save another.`; return; }
+      this.shop.renames = ''; this.shop.name = S.free(car, n.own ? n.stem : 'My setup'); this.show('name', true); } else if (n.own && n.open) { S.update(car, this.road); this.refresh(); } }
     else if (a === 'undo') { this.wish.setups.undo(this.car, this.road); this.tryOut(0); this.refresh(); } else if (a === 'take') { this.wish.setups.choose(this.car, b, this.road); this.show('tune', true); }
     else if (a === 'road') { this.shop.road = this.road === 'tarmac' ? 'loose' : 'tarmac'; this.show('tune', true); this.wish.setups.onChange(this.car); }
     else if (a === 'rename') { this.shop.renames = b; this.shop.name = this.wish.setups.own(this.car).find(q => q.id === b)?.name ?? ''; this.show('name', true); } else if (a === 'delete') { if (this.shop.sure !== b) this.shop.sure = b; else { this.shop.sure = ''; this.wish.setups.remove(this.car, b); } this.last.setups = this.shop.sure ? d : 'take factory'; this.show('setups', true); } else if (a === 'letter') this.type(b);

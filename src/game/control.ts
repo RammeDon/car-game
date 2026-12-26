@@ -23,6 +23,11 @@ export class Control {
   steer = 0; throttle = 0; brake = 0;
   /** Smoothed cornering request, -1 to 1. */
   intent = 0;
+  /** A fresh start must not inherit a slide, clutch slip or the previous surface. */
+  reset(): void {
+    this.steer = this.throttle = this.brake = this.intent = this.aim = this.free = 0;
+    this.foot = this.ease = this.mu = this.slick = 1;
+  }
   /** How far the driver's foot has eased off to keep the wheels turning. */
   foot = 1;
   aids: Aids = { ...PRESETS.full }; private ease = 1; private aim = 0; private mu = 1; private slick = 1; private free = 0;

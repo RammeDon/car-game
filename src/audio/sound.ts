@@ -46,9 +46,13 @@ export class Mixer {
     const echo = ctx.createConvolver(); echo.buffer = forest(ctx); this.wood = g(0); this.hits.connect(echo).connect(this.wood).connect(wall);
   }
   async load(files: Clips | null): Promise<void> {
-    const c = this.ctx as BaseAudioContext & { audioWorklet: AudioWorklet }; await c.audioWorklet.addModule(url); this.node = new AudioWorkletNode(c, 'car-synth', { numberOfInputs: 0, outputChannelCount: [2] }); this.node.connect(this.engine);
-    const last = this.last = new AudioWorkletNode(c, 'master', { numberOfInputs: 2, outputChannelCount: [2] }); this.wool.connect(last, 0, 0); this.side.connect(last, 0, 1); last.connect(c.destination); this.sum.disconnect(c.destination); // instead of the plain sum
-    if (!files) return; // the engine still runs
+    const c = this.ctx;
+    // Keep the plain output and recorded layers if worklets are blocked or unavailable.
+    try {
+      await c.audioWorklet.addModule(url); this.node = new AudioWorkletNode(c, 'car-synth', { numberOfInputs: 0, outputChannelCount: [2] }); this.node.connect(this.engine);
+      const last = this.last = new AudioWorkletNode(c, 'master', { numberOfInputs: 2, outputChannelCount: [2] }); this.wool.connect(last, 0, 0); this.side.connect(last, 0, 1); last.connect(c.destination); this.sum.disconnect(c.destination); // instead of the plain sum
+    } catch (error) { console.warn('Audio worklets unavailable, using recorded sounds', error); }
+    if (!files) return;
     this.picker = new Picker(files.bank);
     await Promise.all([...files.data].map(async ([k, v]) => {
       try { this.clips.set(k, await c.decodeAudioData(v.slice(0))); }
@@ -122,17 +126,20 @@ export class Sound {
   }
   ctx: AudioContext | null = null; mixer: Mixer | null = null; /** Where the music joins in. */ out: AudioNode | null = null; /** The spectators. */ people: CrowdSound | null = null; /** Slow motion: 1 is real time. */ pace = 1; readonly feed = new SoundFeed(); private files: Promise<Clips | null> | null = fetchClips().catch((e: unknown) => { console.error('No recorded sounds', e); return null; }); private mute = 0; private hidden = false;
   async start(): Promise<void> {
-    if (this.ctx) { if (!this.hidden) void this.ctx.resume(); return; } let c = new AudioContext({ latencyHint: 'interactive' }); if (c.sampleRate > 48000) { void c.close(); c = new AudioContext({ latencyHint: 'interactive', sampleRate: 48000 }); } /* a sound card at 96 or 192 kHz would have the engine worked out two or four times as finely as anybody hears */
-    this.ctx = c; const m = new Mixer(c);
+    if (this.ctx) { if (!this.hidden && this.ctx.state === 'suspended') await this.ctx.resume().catch(() => undefined); return; }
+    let c: AudioContext;
+    try {
+      c = new AudioContext({ latencyHint: 'interactive' }); if (c.sampleRate > 48000) { void c.close().catch(() => undefined); c = new AudioContext({ latencyHint: 'interactive', sampleRate: 48000 }); } /* a sound card at 96 or 192 kHz would have the engine worked out two or four times as finely as anybody hears */
+    } catch { return; } // Audio disabled. The next user gesture can try again.
+    const m = new Mixer(c); this.ctx = c;
     this.menuBus = c.createGain();
     this.menuBus.gain.value = this.volume;
     this.menuBus.connect(m.out);
     this.menu = this.menuFile.then(b => b && c.decodeAudioData(b)).catch(() => null);
     this.out = m.side;
     this.people = new CrowdSound(c, m.out);
-    await m.load(await this.files);
-    this.files = null;
-    this.mixer = m;
+    try { await m.load(await this.files); this.mixer = m; }
+    finally { this.files = null; }
   }
   /** The tab goes out of sight: no pictures are drawn there and nothing would tell the engine to be quiet. Everything fades and rests until the player is back. */
   hide(hidden: boolean): void { this.hidden = hidden; const c = this.ctx; if (!c) return; if (!hidden) { void c.resume().catch(() => undefined); return; } this.mixer?.hush(); this.people?.level(0, false); setTimeout(() => { if (this.hidden) void c.suspend().catch(() => undefined); }, 400); }

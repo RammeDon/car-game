@@ -36,3 +36,11 @@ describe('times', () => {
   });
   it('G7 the list keeps the ten best, fastest first', () => { const st = store(), s = new Sectors(0, 400, 'x', st); for (let i = 0; i < 14; i++) go(s, 100 + (i * 7) % 14); const l = listed(saved(st, 'x')); expect(l).toHaveLength(LISTED); for (let i = 1; i < l.length; i++) expect(l[i].total).toBeGreaterThanOrEqual(l[i - 1].total); expect(l[0].total).toBe(100); });
 });
+
+it('rejects damaged ghost metadata before replay', async () => {
+  const { run } = await R;
+  for (const bad of [{ ...run, info: null }, { ...run, n: run.n - 0.5 }]) {
+    const bytes = await pack(bad as Run);
+    await expect(unpack(bytes)).rejects.toThrow('not a recording');
+  }
+});

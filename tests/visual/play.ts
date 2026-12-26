@@ -9,7 +9,22 @@ p.on('pageerror', (e: Error) => bad.push('page: ' + e.message)); p.on('console',
 const g = <T>(f: string): Promise<T> => p.evaluate(`(() => { const g = window.game; return ${f}; })()`) as Promise<T>, until = (f: string, ms = 40_000) => p.waitForFunction(`(() => { const g = window.game; return ${f}; })()`, null, { timeout: ms }).then(() => true, () => false);
 // This checks the game, not the picture (shots.ts and screens.ts do that): small, and without the trees, a machine without a graphics card is several times faster
 const bare = () => g('(g.view.vegetation.group.visible = false)'), key = (k: string) => p.keyboard.press(k), screen = (n: string, ms = 20_000) => until(`g.ui.screen === '${n}'`, ms), sel = () => p.textContent('.ui .sel').catch(() => '');
-await p.goto(url + '?webgl&notaa&blur=0&quality=0.2&ground=256&shadow=1024&w=200&h=112'); check('garage loads', await until("!!g && g.state === 'garage' && g.ui.ready", 70_000)); check('title asks for a button', /Press any button/.test(await p.textContent('.title') ?? '')); await key('KeyX'); check('any key opens the home menu', await screen('home') && await p.locator('.slab').count() === 3 && await p.locator('.foot button').count() === 5);
+// Optional CPU-only workflow checks. Keep the physics, scene updates and HUD running.
+// Rendering and GPU resource usage must be checked separately with the default mode or graphics.ts.
+const logic = process.env.GRUS_LOGIC_ONLY === '1';
+if (logic) {
+  console.log('Logic only: skipping the final 3D render pass');
+  await p.addInitScript(`{
+    const quick = () => {
+      const v = window.game?.view;
+      if (v?.post) Object.getPrototypeOf(v.post).render = () => {};
+      else requestAnimationFrame(quick);
+    };
+    quick();
+  }`);
+}
+const picture = logic ? 'look=low&shadow=256' : 'shadow=1024';
+await p.goto(url + `?webgl&notaa&blur=0&quality=0.2&ground=256&${picture}&w=200&h=112`); check('garage loads', await until("!!g && g.state === 'garage' && g.ui.ready", 70_000)); check('title asks for a button', /Press any button/.test(await p.textContent('.title') ?? '')); await key('KeyX'); check('any key opens the home menu', await screen('home') && await p.locator('.slab').count() === 3 && await p.locator('.foot button').count() === 5);
 /** On the choice of roads: the country first, then the road. */
 const pick = async (id: string): Promise<void> => { await p.click(`[data-do="rally ${rallyOf(id).id}"]`); await p.click(`[data-do="pick ${id}"]`); };
 /** From the home menu to the start line of a stage. */
@@ -68,7 +83,16 @@ const s0 = await g<number>('g.s'); await p.keyboard.down('ArrowUp'); check('thro
 if (part === 'drive') {
 await p.keyboard.down('ArrowLeft'); check('steering reacts', await until('g.sim.car.steerAngle > 0.03')); await p.keyboard.up('ArrowLeft'); check('sound is running', await g<string>("g.sound.ctx && g.sound.ctx.state") === 'running'); const vol = await p.evaluate("(async () => { const s = window.game.sound, a = s.ctx.createAnalyser(); s.mixer.out.connect(a); const d = new Float32Array(a.fftSize); let m = 0; for (let i = 0; i < 40 && m < 0.02; i++) { await new Promise(r => setTimeout(r, 25)); a.getFloatTimeDomainData(d); for (const v of d) m = Math.max(m, Math.abs(v)); } return m; })()") as number; check('sound is audible', vol > 0.02, `peak ${vol.toFixed(2)}`);
 for (const c of ['cockpit', 'bonnet', 'trackside', 'chase']) { await p.keyboard.press('KeyC'); check('camera ' + c, await g<string>('g.view.cameras.mode') === c); } await p.keyboard.up('ArrowUp');
+await key('KeyG'); check('gearbox shortcut updates options and transmission', await g<boolean>("!g.sim.car.autoShift && g.ui.settings.v.gearbox === 'manual'"));
+await key('KeyG'); check('automatic restored', await g<boolean>("g.sim.car.autoShift && g.ui.settings.v.gearbox === 'auto'"));
 await p.keyboard.press('KeyP'); check('pause', await g<string>('g.state') === 'paused'); const t1 = await g<number>('g.time'); await p.waitForTimeout(600); check('clock stops', await g<number>('g.time') === t1); check('pause menu offers to start over and to go home', await p.isVisible('[data-do=restart]') && await p.isVisible('[data-do=home]')); await p.keyboard.press('KeyP'); check('continue', await until("g.state === 'driving'"));
+await p.evaluate(`(() => {
+  Object.defineProperty(document, 'hidden', { value: true, configurable: true });
+  document.dispatchEvent(new Event('visibilitychange'));
+  delete document.hidden; document.dispatchEvent(new Event('visibilitychange'));
+})()`);
+check('switching tabs pauses the run until explicitly resumed', await g<boolean>("g.state === 'paused'"));
+await p.waitForTimeout(500); await key('KeyP'); check('resumes after the tab comes back', await until("g.state === 'driving'"));
 }
 if (part === 'pad') {
 // A controller: real poll loop, made-up device
@@ -86,12 +110,35 @@ await p.keyboard.up('ArrowUp'); await p.evaluate(`(() => { const g = window.game
 check('a small tree breaks and slows the car', await until('g.view.felled.count > 0') && await g<boolean>('g.sim.car.speed < 15.6 && g.sim.felled.size > 0'), `${(await g<number>('g.sim.car.speed * 3.6')).toFixed(0)} km/h after 58`); check('rev counter shows gear, speed and boost', await g<boolean>('g.hud.dial.now.kmh > 5 && g.hud.dial.now.gear > 0 && g.hud.dial.now.boost >= 0 && g.hud.dial.now.rpm > 800') && await p.evaluate("(() => { const c = document.querySelector('.dial'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) n += d[i] > 40 ? 1 : 0; return n / (d.length / 4) > 0.4; })()")); await g('g.place(g.stage.data.finishS - 2, 20)'); check('finish', await until("g.state === 'finished'")); check('finish shows the penalty', /20 s penalty for 2 returns/.test(await p.textContent('.msg') ?? ''));
 await p.keyboard.down('ArrowUp'); check('finish screen with a sector table', await until("g.ui.screen === 'finish' && document.querySelectorAll('.times tr').length === 6", 60_000)); check('speed along the stage is drawn', await p.locator('.speed path').count() > 3); check('and what this run was like', /km\/h/.test(await p.textContent('.facts') ?? '') && /penalty for 2 returns/.test(await p.textContent('.status') ?? '')); check('the picture stands behind the result', await until('g.finale !== null && g.finale.still', 60_000)); const x0 = await g<number>('g.sim.car.px'); await p.waitForTimeout(1500); const loud = await p.evaluate("(async () => { const s = window.game.sound, a = s.ctx.createAnalyser(); s.mixer.out.connect(a); const d = new Float32Array(a.fftSize); let m = 0; for (let i = 0; i < 20; i++) { await new Promise(r => setTimeout(r, 25)); a.getFloatTimeDomainData(d); for (const v of d) m = Math.max(m, Math.abs(v)); } return m; })()") as number; check('and the car is silent, throttle held or not', await g<number>('g.sim.car.px') === x0 && loud < 0.01, `peak ${loud.toFixed(4)}`);
 check('run is stored in the browser', await p.evaluate("Object.values(JSON.parse(localStorage.getItem('gravel-sectors-1'))).some(r => r.best && r.best.sectors.length === 4)")); await p.keyboard.up('ArrowUp'); await p.click('[data-do=restart]'); check('drive again starts at zero, with times to beat', await until("g.state === 'countdown' && g.time === 0 && g.penalty === 0 && g.sectors.rival !== null") && await p.locator('.secs > div').count() === 4 && await g<number>('g.sim.felled.size') === 0);
+check('ghost from last run loads', await until('!!g.replay'));
+check('turning off a ghost while it loads keeps it off', await p.evaluate(`(async () => {
+  const g = window.game, ghost = g.view.ghost, load = ghost.load;
+  let finish;
+  const started = new Promise(resolve => {
+    ghost.load = () => new Promise(done => { finish = done; resolve(); });
+  });
+  const pending = g.summon();
+  await Promise.race([started, new Promise(resolve => setTimeout(resolve, 3000))]);
+  ghost.load = load;
+  if (!finish) return false;
+  g.ui.settings.set('ghost', 'off');
+  finish(); await pending;
+  return g.replay === null;
+})()`));
 }
 if (part === 'fast') {
 // The other stage: chosen in the menu, has its own best times
 check('fast stage loads', await start('fast') && await g<boolean>("!!g.stage.data.origin && g.stage.data.notes.some(n => n.extra === 'big')")); await g('g.count = 0.05'); check('and can be driven, with no best time from the other one', await until("g.state === 'driving'") && await g<boolean>('g.sectors.rival === null && g.sectors.ends[3] > 5000')); await p.evaluate('(() => { const g = window.game, s = g.stage.data.notes.find(n => n.extra === "big").s; g.place(s - 45, 42); g.limits.reset(s - 45); window.__air = 0; const f = g.sim.step.bind(g.sim); g.sim.step = () => { f(); if (g.sim.car.wheels.every(w => !w.contact)) window.__air++; }; })()'); check('the big jump flies', await until('window.__air > 60'));
 }
 if (part === 'round') {
+// Switch away and back before the preview simulation has settled.
+await p.evaluate(`(() => {
+  const g = window.game, original = g.ui.settings.v.car;
+  g.ui.settings.set('car', original === 'car30' ? 'car12' : 'car30');
+  g.ui.settings.set('car', original);
+})()`);
+await p.evaluate(`(async () => { for (let i = 0; i < 12; i++) await new Promise(requestAnimationFrame); })()`);
+check('rapid preview changes keep the selected car', await g<boolean>('g.view.car.id === g.choice.car && g.hall.car.spec.id === g.choice.car'));
 // Garage, stage, garage, other stage: no reload, nothing left behind
 const seen: string[] = [], mem = () => g<{ geo: number; tex: number }>('({ geo: g.view.renderer.info.memory.geometries, tex: g.view.renderer.info.memory.textures })'); await p.evaluate('window.__same = true'); const M: { geo: number; tex: number }[] = [];
 for (const id of ['forest', 'fast', 'forest', 'fast']) { const ok = await start(id); await g('g.count = 0.05'); await until("g.state === 'driving'"); seen.push(await g<string>('g.on')); await p.waitForTimeout(700); M.push(await mem()); await key('KeyP'); await screen('pause'); await p.click('[data-do=home]'); check(`${id} and back to the garage`, ok && await screen('home') && await g<boolean>("g.state === 'garage' && g.view.crew.parent === g.view.garage.scene")); }

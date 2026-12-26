@@ -19,7 +19,15 @@ const KEY = 'gravel-graphics', VERSION = 1;
 /** What is known about the speed of this computer. Kept in the browser, and forgotten when there is another graphics card in it. */
 export class Knowledge {
   private k: Kept | null = null;
-  constructor(private store: Pick<Storage, 'getItem' | 'setItem'> | null) { try { const k = JSON.parse(store?.getItem(KEY) ?? 'null') as Kept | null; if (k?.version === VERSION && k.speed?.point > 0 && k.speed.processor > 0) this.k = { ...k, lands: k.lands ?? {} }; } catch { /* then it is found out again */ } }
+  constructor(private store: Pick<Storage, 'getItem' | 'setItem'> | null) {
+    const valid = (s?: Speed) => !!s && Number.isFinite(s.point) && s.point > 0 && Number.isFinite(s.processor) && s.processor > 0;
+    try {
+      const k = JSON.parse(store?.getItem(KEY) ?? 'null') as Kept | null;
+      if (k?.version !== VERSION || !valid(k.speed)) return;
+      const lands = Object.fromEntries(Object.entries(k.lands ?? {}).filter(([, speed]) => valid(speed)));
+      this.k = { ...k, lands };
+    } catch { /* then it is found out again */ }
+  }
   private save(): void { try { this.store?.setItem(KEY, JSON.stringify(this.k)); } catch { /* until the page is closed */ } }
   /** Has this computer been measured already? */ knows(machine: string): boolean { return this.k?.machine === machine && this.k.from !== 'name'; }
   get from(): Kept['from'] | null { return this.k?.from ?? null; } get when(): number { return this.k?.at ?? 0; }
