@@ -9,9 +9,9 @@ import { attribute, cameraPosition, float, fract, max, mix, normalMap, positionL
 interface Part { geometry: THREE.BufferGeometry; material: string }
 interface Faces { signs: Record<string, { at: [number, number, number, number]; shape: string }>; prints: Record<string, [number, number, number, number]> }
 /** One copy of a thing: which entry it has in each batch, and the shapes to use close by and far away. */
-interface Copy { x: number; y: number; z: number; /** How far it reaches. */ r: number; near2: number; far2: number; level: -1 | 0 | 1; at: { batch: THREE.BatchedMesh; id: number; near: number; far: number; on: boolean }[] }
+interface Copy { x: number; y: number; z: number; bounds: THREE.Sphere; near2: number; far2: number; leaveNear2: number; leaveFar2: number; level: -1 | 0 | 1; at: { batch: THREE.BatchedMesh; id: number; near: number; far: number; on: boolean }[] }
 /** Metres up to which the full model is shown, and up to which any at all, for a thing one metre in size. */
-const NEAR = 26, FAR = 110;
+const NEAR = 26, FAR = 110, PICK_STEP = 3;
 /** Lands with things of their own. */ const OWN = ['midvinter', 'hellas', 'touge'];
 
 /**
@@ -57,15 +57,35 @@ export class RoadThings {
   /** Puts up the things of a stage in place of those before. Names without a model are left out. */
   build(things: Thing[], wires: Wire[]): void {
     this.clear(); if (!this.faces) return; const F = this.faces, by = new Map<string, { near: THREE.BufferGeometry; far: THREE.BufferGeometry | null; thing: Thing; tint: boolean; copy: number }[]>(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), S = new THREE.Vector3(), V = new THREE.Vector3(), C = new THREE.Color(), own = new Map<string, THREE.BufferGeometry>();
+    const matrix = (t: Thing) => M.compose(V.set(t.x, t.y, t.z), Q.setFromEuler(E.set(t.pitch ?? 0, t.yaw, t.roll ?? 0, 'YXZ')), t.size ? S.set(...t.size) : S.set(1, 1, 1));
     // A face cuts its picture out of the sheet: a shape of its own for every sign, shared by all copies of it
     const faced = (g: THREE.BufferGeometry, t: Thing, name: string, mat: string): [THREE.BufferGeometry, string] => { const sg = F.signs[t.face ?? ''], r = sg ? sg.at : F.prints[t.face ?? ''] ?? F.prints.grus, key = `${name}|${t.face}|${t.crop}`; let q = own.get(key); if (!q) { q = g.clone(); const u = q.attributes.uv as THREE.BufferAttribute, [c0, c1] = t.crop ?? [0, 1], pad = 0.004; for (let i = 0; i < u.count; i++) u.setXY(i, r[0] + r[2] * (pad + u.getX(i) * (1 - 2 * pad)), r[1] + r[3] * (c0 + (c1 - c0) * (pad + u.getY(i) * (1 - 2 * pad)))); if (mat === 'flag') { const c = q.attributes.color as THREE.BufferAttribute, v = g.attributes.uv; for (let i = 0; i < c.count; i++) c.setXYZ(i, v.getX(i), v.getY(i), 1); } own.set(key, q); } return [q, mat === 'flag' ? mat : sg ? 'sign' : 'print']; };
-    things.forEach(t => { const near = this.models.get(t.name), simple = this.models.get(`${t.name}_far`); if (!near) return; const k = this.copies.length, size = t.size ? Math.max(...t.size) : 1; let r = 0; for (const p of near) { p.geometry.boundingSphere ?? p.geometry.computeBoundingSphere(); r = Math.max(r, p.geometry.boundingSphere!.radius * size); } this.copies.push({ x: t.x, y: t.y, z: t.z, r: r + 0.5, near2: (NEAR + r * 9) ** 2, far2: (FAR + r * 170) ** 2, level: 0, at: [] });
+    things.forEach(t => {
+      const near = this.models.get(t.name), simple = this.models.get(`${t.name}_far`);
+      if (!near) return;
+      const k = this.copies.length, size = t.size ? Math.max(...t.size.map(Math.abs)) : 1;
+      // Parts can be offset from the pivot (e.g. a sign on top of a pole).
+      // Cull the union of both levels, keeping the original detail distances.
+      const bounds = new THREE.Sphere();
+      let r = 0;
+      for (const parts of [near, simple]) if (parts) for (const p of parts) {
+        p.geometry.boundingSphere ?? p.geometry.computeBoundingSphere();
+        const sphere = p.geometry.boundingSphere!;
+        bounds.union(sphere);
+        if (parts === near) r = Math.max(r, sphere.radius * size);
+      }
+      bounds.radius += 0.15; // allow for the flag animation
+      bounds.applyMatrix4(matrix(t));
+      const fade = NEAR + r * 9, end = FAR + r * 170;
+      this.copies.push({ x: t.x, y: t.y, z: t.z, bounds, near2: fade ** 2, far2: end ** 2,
+        leaveNear2: (fade + PICK_STEP) ** 2, leaveFar2: (end + PICK_STEP) ** 2, level: 0, at: [] });
       for (const p of near) { let g = p.geometry, mat = p.material, f = simple?.find(q => q.material === p.material)?.geometry ?? null; if (mat === 'print' || mat === 'sign' || mat === 'flag') { [g, mat] = faced(g, t, `${t.name}.${near.indexOf(p)}`, mat); f = g; } else if (!simple) f = g; if (this.looks[`arch${mat}`] && t.name.startsWith('arch')) mat = `arch${mat}`; let l = by.get(mat); if (!l) by.set(mat, l = []); l.push({ near: g, far: f, thing: t, tint: mat.endsWith('tint'), copy: k }); } });
     for (const [mat, list] of by) {
       const shapes = new Map<THREE.BufferGeometry, number>(); let v = 0, n = 0; for (const e of list) for (const g of [e.near, e.far]) if (g && !shapes.has(g)) { shapes.set(g, -1); v += g.attributes.position.count; n += g.index!.count; }
       const b = new THREE.BatchedMesh(list.length, v, n, this.looks[mat] ?? this.looks.things); b.name = `road things: ${mat}`; b.sortObjects = false; b.receiveShadow = true; b.castShadow = mat !== 'glass' && mat !== 'sign'; b.layers.enable(LAYER_NEAR); b.frustumCulled = false; if (mat === 'glass') b.renderOrder = 4; for (const g of shapes.keys()) shapes.set(g, b.addGeometry(g));
-      for (const e of list) { const t = e.thing, id = b.addInstance(shapes.get(e.near)!); M.compose(V.set(t.x, t.y, t.z), Q.setFromEuler(E.set(t.pitch ?? 0, t.yaw, t.roll ?? 0, 'YXZ')), t.size ? S.set(...t.size) : S.set(1, 1, 1)); b.setMatrixAt(id, M); if (e.tint) b.setColorAt(id, C.setRGB(...(t.tint ?? [0.5, 0.5, 0.5]))); this.copies[e.copy].at.push({ batch: b, id, near: shapes.get(e.near)!, far: e.far ? shapes.get(e.far)! : -1, on: true }); } b.userData.shown = list.length; this.batches.push(b); this.group.add(b);
+      for (const e of list) { const t = e.thing, id = b.addInstance(shapes.get(e.near)!); b.setMatrixAt(id, matrix(t)); if (e.tint) b.setColorAt(id, C.setRGB(...(t.tint ?? [0.5, 0.5, 0.5]))); this.copies[e.copy].at.push({ batch: b, id, near: shapes.get(e.near)!, far: e.far ? shapes.get(e.far)! : -1, on: true }); } b.userData.shown = list.length; this.batches.push(b); this.group.add(b);
     }
+    this.picked = false;
     this.posts.length = 0; for (const t of things) if (/^(sign_post|board|billboard|pole|banner|flagpole|van|estate|hatch|suv|pickup|camper|gazebo)/.test(t.name)) this.posts.push({ x: t.x, z: t.z });
     for (const g of own.values()) g.dispose(); if (wires.length) { this.lines = new THREE.Mesh(strung(wires), this.wireMat!); this.lines.receiveShadow = false; this.group.add(this.lines); } this.eye.set(1e9, 0, 0);
   }
@@ -74,15 +94,33 @@ export class RoadThings {
     this.pick(eye); this.hide(view);
   }
   /** How far things are shown, against 1. */ private far = 1; set reach(v: number) { if (Math.abs(v - this.far) < 0.02) return; this.far = v; this.eye.set(1e9, 0, 0); }
+  private picked = false;
   private pick(eye: THREE.Vector3): void {
-    if (this.eye.distanceToSquared(eye) < 9) return; this.eye.copy(eye); const k = this.far * this.far; for (const c of this.copies) { const d = (c.x - eye.x) ** 2 + (c.y - eye.y) ** 2 + (c.z - eye.z) ** 2, l = d < c.near2 * k ? 0 : d < c.far2 * k ? 1 : -1; if (l === c.level) continue; for (const a of c.at) { const g = l === 0 ? a.near : a.far, on = l >= 0 && g >= 0; if (on) a.batch.setGeometryIdAt(a.id, g); a.batch.setVisibleAt(a.id, on); if (on !== a.on) { a.on = on; a.batch.userData.shown += on ? 1 : -1; } } c.level = l; }
+    if (this.eye.distanceToSquared(eye) < PICK_STEP ** 2) return;
+    this.eye.copy(eye);
+    const k = this.far * this.far;
+    for (const c of this.copies) {
+      // Keep a visible level for one more selection interval on the way out.
+      // Camera sway at the boundary can no longer repeatedly swap the model.
+      const d = (c.x - eye.x) ** 2 + (c.y - eye.y) ** 2 + (c.z - eye.z) ** 2;
+      const near = this.picked && c.level === 0 ? c.leaveNear2 : c.near2;
+      const far = this.picked && c.level >= 0 ? c.leaveFar2 : c.far2;
+      const l = d < near * k ? 0 : d < far * k ? 1 : -1;
+      if (l === c.level) continue;
+      for (const a of c.at) {
+        const g = l === 0 ? a.near : a.far, on = l >= 0 && g >= 0;
+        if (on && (!a.on || a.near !== a.far)) a.batch.setGeometryIdAt(a.id, g);
+        if (on !== a.on) { a.batch.setVisibleAt(a.id, on); a.on = on; a.batch.userData.shown += on ? 1 : -1; }
+      }
+      c.level = l;
+    }
+    this.picked = true;
   }
   private loading = false; /** While true everything is drawn, so that all drawing programs are ready before the first picture. */ set warm(on: boolean) { this.loading = on; this.hide(null); }
-  private ball = new THREE.Sphere();
   /** A batch with nothing to show would cost the processor as much as any other. */
   private hide(view: THREE.Frustum | null): void {
-    if (this.loading || !view) { for (const b of this.batches) b.visible = this.loading || b.userData.shown > 0; return; } for (const b of this.batches) b.visible = false; let left = this.batches.length; const S = this.ball;
-    for (const c of this.copies) { if (c.level < 0 || !c.at.some(a => a.on && !a.batch.visible)) continue; S.center.set(c.x, c.y + c.r * 0.5, c.z); S.radius = c.r * 1.5; if (!view.intersectsSphere(S)) continue; for (const a of c.at) if (a.on && !a.batch.visible) { a.batch.visible = true; left--; } if (!left) break; }
+    if (this.loading || !view) { for (const b of this.batches) b.visible = this.loading || b.userData.shown > 0; return; } for (const b of this.batches) b.visible = false; let left = this.batches.length;
+    for (const c of this.copies) { if (c.level < 0 || !c.at.some(a => a.on && !a.batch.visible)) continue; if (!view.intersectsSphere(c.bounds)) continue; for (const a of c.at) if (a.on && !a.batch.visible) { a.batch.visible = true; left--; } if (!left) break; }
   }
   private clear(): void { for (const b of this.batches) { b.removeFromParent(); b.dispose(); } this.batches.length = 0; this.copies.length = 0; if (this.lines) { this.lines.removeFromParent(); this.lines.geometry.dispose(); this.lines = null; } }
 }

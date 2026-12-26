@@ -402,3 +402,55 @@ two metres instead of at once, and a shape that has gone or not yet come is take
 first line of the table above.
 
 There was no real graphics card on the machine this was made on: nobody has seen yet what it costs there, nor how it looks at 1440 lines in motion.
+
+## Tree and roadside transitions
+
+The 36–45 m tree transition now hands over the same fraction of pixels per metre. The earlier curve put half as much again into the middle of the change. The two shapes test opposite sides of the same threshold. Pines without a model keep their picture. Zoom and graphics settings still scale the distances.
+
+A flat picture can change texture level across its entire crown at once. Its alpha test now blends the noise from adjacent levels and corrects the distribution to keep the same expected coverage. The 3D branches retain their original alpha test. Applying the same blend to them in an early experiment cost one larch 7.5% of its visible area.
+
+Grass changes over 22–27 m, with distance measured up the slope as well as along the ground. Roadside batches use bounds that include offset and rotated parts. A short margin on departure keeps camera sway from repeatedly switching models. Spectators and props fade in at their existing distance limits. If only one of two spectator models fits, that model gets all the pixels.
+
+### Repeat the checks
+
+Use production previews of the current code on port 4173 and the reference build (`2853a80`) on 4180. Run the tests one at a time for timing comparisons. Repeat the last command against port 4180 with `--out .shots/base`.
+
+```sh
+npm test -- tests/visual
+npx tsx tests/visual/handoff.ts http://localhost:4173/ --compare http://localhost:4180/ --rounds 64
+npx tsx tests/visual/handoff.ts http://localhost:4173/ --gpu --compare http://localhost:4180/ --rounds 64
+npx tsx tests/visual/flicker.ts http://localhost:4173/ --only --drive 26 --out .shots/new midvinter forest neiges
+```
+
+The fixed-camera test uses four trees, steps of 0.5 m, fixed light and no temporal AA. It counts changed pixels and checks each tree's area at both ends of the fade. A separate pine exposes missing trees and measures how many pixels switch between sky and foliage across the third mip level.
+
+| Check | WebGL2 | WebGPU |
+|---|---:|---:|
+| Most pixels changed in a single 0.5 m step | 1,166 → 807 | 1,165 → 806 |
+| Total pixel changes across the fade | 14,452 → 14,454 | 14,449 → 14,452 |
+| Pixels changed by bringing the pine closer in the detail calculation | 2,787 → 0 | 2,786 → 0 |
+| Pixels that flipped between foliage and sky across mip 3 | 60 → 6 | 61 → 6 |
+
+The worst step accounted for about 5.6% of the change, down from 8.1%. All four 3D silhouettes had the same measured area as before. The flat pictures were within 0.7% of the original areas.
+
+### Driving with temporal AA
+
+Each WebGL run covers three stretches per stage with 26 measured frames each, at 480 × 270 and a simulated 100 km/h. Values show the reference build followed by the new build. Lower is better for the three colour measures. The drive score tracks changes over tenths of a second. The 98th percentile is over tracked tree samples. The last colour column measures the size of one-frame changes for trees 32–48 m away. A tree needs at least 200 matched pixels to count.
+
+| Stage | Drive | 98th percentile | 32–48 m change | Mean triangles per frame | Mean draw calls |
+|---|---:|---:|---:|---:|---:|
+| Midvinter | 1.971 → 1.960 | 5.4 → 5.2 | 0.856 → 0.857 | 1,191,271 → 1,173,905 | 99.3 → 98.5 |
+| Forest | 1.387 → 1.368 | 6.7 → 6.2 | 0.669 → 0.667 | 2,053,186 → 2,012,308 | 139.0 → 138.9 |
+| Neiges | 1.077 → 1.094 | 3.7 → 3.6 | 0.740 → 0.838 | 813,074 → 802,895 | 92.7 → 91.8 |
+
+Neiges passed the existing 1.235 drive limit but had larger one-frame changes. Repeating the test with `--out` and matching the tree, stretch and frame gave 230 common pairs. Weighting each by the smaller pixel count produced 0.742 → 0.838, with the median going from 0.303 to 0.292. Nine samples of one turning tree on the third stretch accounted for 95% of the rise in weighted squared error. The remaining 221 pairs went from 0.502 to 0.510.
+
+For a separate check, starting on that third stretch at the same animation phase for both variants, the original angle mask multiplier of 17 scored 1.502 in the transition window. The new multiplier of 19 scored 1.461. Both scored 1.18 on the drive. The new setting avoids the 1.21 Hz beat with temporal AA at 60 and 120 Hz. Some changes remain visible as large trees rotate and change detail together.
+
+A separate sweep sampled geometry selection every 0.463 m with a 58° camera, looking 16 m ahead. Across 10,703 positions on Forest and 11,099 on Midvinter, average tree mesh triangles fell 2.0–5.4% over six combinations of tree detail and distance. No run reduced its automatic draw distance. These counts exclude shadows and the rest of the scene.
+
+### Timing limits
+
+The timing test alternates the order of the two builds and waits for pixel readback after 12 draws. In a short 16-round run, median times increased 3.5% on WebGL2 and 5.3% on WebGPU. The longer run used two warm-up rounds and 64 measured rounds on each backend, with no driving benchmarks running. WebGL2 medians were 297.6 → 298.3 ms per batch. WebGPU medians were 299.6 → 297.0 ms. Both arithmetic means were within 1% of the reference in that longer run.
+
+These software rendering tests used Chromium with SwiftShader. The measurements show no consistent timing change in the isolated scene. They cannot establish frame rates, frame pacing or the cost of the new card shader on physical graphics hardware. Use the in-game benchmark on the target machine.

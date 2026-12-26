@@ -18,6 +18,11 @@ const { varyingProperty, uint, int } = TSL as any;
 const SLOT = { own: 0, jacket: 1, trousers: 2, second: 3, gloves: 4, cloth: 5, glow: 6, shiny: 7, hair: 8 }, WIDE = 11, POSES = 64, MEAN = 0.42, FLOATS = 20;
 /** Height on the screen, in pixels, at which the finest and the middle mesh take over, and from which things in the hand are drawn. */
 const FINE = 100, MIDDLE = 34, HANDS = 17, FLAGS = 7, BUDGET = 330_000;
+// Bring distant silhouettes and carried objects in over a short span of screen
+// sizes. Stay within the existing draw range and never submit a zero mask.
+const PERSON = 3.2;
+const appear = (px: number, threshold: number) => Math.min(1, (px - threshold) / (threshold * 0.18));
+
 
 interface Header { arrays: Record<string, [string, number, number]> }
 interface PeopleFile extends Header { people: { name: string; sex: number; land: 'forest' | 'alps' | 'both'; crew: boolean; /** Two with the same face should not stand side by side. */ face: string; levels: number[] }[]; things: { name: string; levels: number[] }[]; vertices: number[]; triangles: number[]; most: number[]; bones: number }
@@ -157,6 +162,14 @@ export class Crowd {
     D[o] = x; D[o + 1] = L.ox[i] || L.oz[i] ? this.ground(x, z) : S.y; D[o + 2] = z; D[o + 3] = this.size[i * 2]; D[o + 4] = Math.cos(y); D[o + 5] = Math.sin(y); D[o + 6] = L.look[i]; D[o + 7] = first; D[o + 8] = this.row(L.now[i], sex, i, L.began[i]); D[o + 9] = rest > 0.004 ? this.row(L.before[i], sex, i, L.began0[i]) : 0; D[o + 10] = rest; D[o + 11] = this.from[i];
     D[o + 12] = this.paint[p]; D[o + 13] = this.paint[p + 1]; D[o + 14] = this.paint[p + 2]; D[o + 15] = sex; D[o + 16] = fade; D[o + 17] = this.glow[i] * this.lit[S.g] * (0.82 + 0.18 * Math.sin(L.time * 23 + i)); D[o + 18] = this.paint[p + 3]; D[o + 19] = this.size[i * 2 + 1];
   }
+  /** If either batch fills up, leave the other shape intact. A partial mask
+   * with no second shape behind it makes holes in spectators. */
+  private pair(i: number, who: number, sex: number, level: 0 | 1, fraction: number): void {
+    const near = this.low[level], far = this.low[level + 1];
+    const a = near.count < near.cap, b = far.count < far.cap;
+    if (a) this.write(near, i, this.first[level][who], b ? fraction : 1, sex);
+    if (b) this.write(far, i, this.first[level + 1][who], a ? -fraction : 1, sex);
+  }
   /** One picture. `moved`: the map of near shadows is about to be drawn again. `high`: lines of the picture as it is drawn. */
   update(dt: number, cam: THREE.PerspectiveCamera, v: Pick<Vehicle, 'px' | 'pz' | 'vx' | 'vz'>, night: boolean, moved: boolean, high: number, mirror = false): void {
     const L = this.life; if (!L) return; const t0 = performance.now(), C = this.car; C.x = v.px; C.z = v.pz; C.vx = v.vx; C.vz = v.vz; L.step(dt, C); const { x: ex, y: ey, z: ez } = cam.position, S = L.seats, [fine, middle, small] = this.low, F = this.frustum, B = this.ball, warm = this.warm > 0; if (warm) this.warm--;
@@ -166,17 +179,28 @@ export class Crowd {
       const s = S[i], x = s.x + L.ox[i], z = s.z + L.oz[i], dx = x - ex, dz = z - ez, dy = s.y + 1 - ey, d = Math.sqrt(dx * dx + dz * dz + dy * dy), who = this.who[i], sex = people[who].sex;
       if (moved) { const cx = x - v.px, cz = z - v.pz; if (cx * cx + cz * cz < 3600) this.write(this.shade, i, this.first[2][who], 1, sex); }
       if (mirror && d < 110) this.write(this.seen, i, this.first[2][who], 1, sex);
-      const px = scale / Math.max(1, d); if (px < 3.2) continue; B.center.set(x, s.y + 1, z); if (!F.intersectsSphere(B)) continue;
+      const px = scale / Math.max(1, d); if (px <= PERSON) continue; B.center.set(x, s.y + 1, z); if (!F.intersectsSphere(B)) continue;
       // Near the change from one mesh to the next both are drawn, each with its share of the pixels
-      const a = (px / f0 - 0.93) / 0.14, b = (px / f1 - 0.93) / 0.14; if (a >= 1) this.write(fine, i, this.first[0][who], 1, sex); else if (a > 0) { this.write(fine, i, this.first[0][who], a, sex); this.write(middle, i, this.first[1][who], -a, sex); } else if (b >= 1) this.write(middle, i, this.first[1][who], 1, sex); else if (b > 0) { this.write(middle, i, this.first[1][who], b, sex); this.write(small, i, this.first[2][who], -b, sex); } else this.write(small, i, this.first[2][who], 1, sex);
+      const a = (px / f0 - 0.93) / 0.14, b = (px / f1 - 0.93) / 0.14;
+      // A prop must never outlive its owner when a dense crowd fills multiple batches.
+      if (small.count === small.cap && !(b > 0 && middle.count < middle.cap) && !(a > 0 && fine.count < fine.cap)) continue;
+      if (a >= 1 && fine.count < fine.cap) this.write(fine, i, this.first[0][who], 1, sex);
+      else if (a > 0 && (fine.count < fine.cap || middle.count < middle.cap)) this.pair(i, who, sex, 0, a);
+      else if (b >= 1 && middle.count < middle.cap) this.write(middle, i, this.first[1][who], 1, sex);
+      else if (b > 0) this.pair(i, who, sex, 1, b);
+      else this.write(small, i, this.first[2][who], appear(px, PERSON), sex);
       if (px > 24 && blobs < 220) { O[blobs * 4] = x; O[blobs * 4 + 1] = 1.2; O[blobs * 4 + 2] = z; O[blobs * 4 + 3] = Math.min(1, (px - 24) / 20); blobs++; }
       // What is held shows as long as its movement does
-      const now = MOVES[L.now[i]], role = L.role[i], k = L.rest(i) < 0.55 ? L.now[i] : L.before[i], id = this.heldBy(i, k, role, sex); if (id >= 0 && (px > HANDS || px > FLAGS && (k === FLAG || role === 'umbrella'))) { this.write(small, i, this.first[2][id], 1, sex); hands++; }
+      const now = MOVES[L.now[i]], role = L.role[i], k = L.rest(i) < 0.55 ? L.now[i] : L.before[i], id = this.heldBy(i, k, role, sex);
+      const threshold = k === FLAG || role === 'umbrella' ? FLAGS : HANDS;
+      if (id >= 0 && px > threshold && small.count < small.cap) {
+        this.write(small, i, this.first[2][id], appear(px, threshold), sex); hands++;
+      }
       if (night && lights < 139) {
         const kind = now === 'swing' && role === 'flare' ? 2 : now === 'swing' && role === 'torch' ? 1 : (now === 'film' || now === 'film2') && this.led[i] ? 0 : -1, burst = L.time - L.flash[i]; if (kind === 2 && blobs < 220) { O[blobs * 4] = x + Math.sin(L.yaw[i]) * 0.5; O[blobs * 4 + 1] = 9.5; O[blobs * 4 + 2] = z + Math.cos(L.yaw[i]) * 0.5; O[blobs * 4 + 3] = 0.8 + 0.15 * Math.sin(L.time * 27 + i); blobs++; } if (kind >= 0) this.star(Q, lights++, i, sex, kind, kind === 2 ? 0.75 + 0.2 * Math.sin(L.time * 31 + i * 7) : 0.7); if (burst >= 0 && burst < 0.075 && lights < 139) this.star(Q, lights++, i, sex, 3, 0.9);
       }
     }
-    for (const q of this.things) { const dx = q.x - ex, dz = q.z - ez, d = Math.sqrt(dx * dx + dz * dz), px = scale / Math.max(1, d); if (px < HANDS || q.id < 0) continue; B.center.set(q.x, q.y + 0.4, q.z); if (!F.intersectsSphere(B)) continue; const at = small.count, sex = people[this.who[q.seat]].sex; this.write(small, q.seat, this.first[2][q.id], 1, sex); if (small.count === at) continue; const D = small.data, o = at * FLOATS; D[o] = q.x; D[o + 1] = q.y; D[o + 2] = q.z; D[o + 4] = Math.cos(q.yaw); D[o + 5] = Math.sin(q.yaw); D[o + 6] = 0; hands++; }
+    for (const q of this.things) { const dx = q.x - ex, dz = q.z - ez, d = Math.sqrt(dx * dx + dz * dz), px = scale / Math.max(1, d); if (px <= HANDS || q.id < 0) continue; B.center.set(q.x, q.y + 0.4, q.z); if (!F.intersectsSphere(B)) continue; const at = small.count, sex = people[this.who[q.seat]].sex; this.write(small, q.seat, this.first[2][q.id], appear(px, HANDS), sex); if (small.count === at) continue; const D = small.data, o = at * FLOATS; D[o] = q.x; D[o + 1] = q.y; D[o + 2] = q.z; D[o + 4] = Math.cos(q.yaw); D[o + 5] = Math.sin(q.yaw); D[o + 6] = 0; hands++; }
     const T = this.people.most, tri = fine.count * T[0] + middle.count * T[1] + small.count * T[2]; const most = BUDGET * Math.max(1, this.detail); this.strain = tri > most ? Math.min(3, this.strain * 1.04) : tri < most * 0.8 ? Math.max(1, this.strain * 0.99) : this.strain;
     fine.end(warm); middle.end(warm); small.end(warm); this.seen.end(warm); if (moved || warm) this.shade.end(warm); this.show(this.blobs, this.blobData, blobs, warm); this.show(this.sprites, this.spots, lights, warm);
     const W = this.stats; W.fine = fine.count; W.middle = middle.count; W.small = small.count - hands; W.things = hands; W.triangles = tri; W.ms += (performance.now() - t0 - W.ms) * 0.05;

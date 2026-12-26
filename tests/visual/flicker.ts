@@ -20,7 +20,7 @@ const MOST = { hand: 9, map: 0.3, ground: 1.6 };
 const FLOOR: Record<string, number> = { kazemori: 0.83, givre: 1.58, neiges: 0.95 };
 const b = await chromium.launch({ args: gpu ? ['--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader', '--enable-features=Vulkan', '--ignore-gpu-blocklist'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }); let bad = 0;
 /* eslint-disable @typescript-eslint/no-explicit-any */
-async function inPage([W, H, drive, only, still]: [number, number, number, boolean, boolean]): Promise<{ hand: number; map: number; ground: number; drive: number; worst: number; sheets: string[] }> {
+async function inPage([W, H, drive, only, still]: [number, number, number, boolean, boolean]): Promise<{ hand: number; map: number; ground: number; drive: number; worst: number; profile: string; blend: number[][]; sheets: string[] }> {
   const g = (window as any).game, v = g.view, V = v.vegetation, { U, THREE: T } = g.debug, S = T.TSL, st = g.stage, t = v.world.scatter.trees as Float32Array, gl = v.backend !== 'WebGPU', c = g.sim.car, C = v.camera, sheets: string[] = []; type Shot = { c: Uint8Array; d: Float32Array; id: Int32Array; P: Float32Array; vp: number[]; eye: number[] }; type Lab = [number, number, number];
   g.loop = () => undefined; g.state = 'ready'; v.dynamic = false; v.car.root.visible = false; for (const q of ['.ui', '.hud']) document.querySelector<HTMLElement>(q)!.hidden = true;
   if (!v.target) { v.target = new T.RenderTarget(W, H, { type: T.UnsignedByteType, format: T.RGBAFormat, depthBuffer: false }); v.renderer.setOutputRenderTarget(v.target); }
@@ -50,19 +50,38 @@ async function inPage([W, H, drive, only, still]: [number, number, number, boole
     go(n * part, 8.9); v.shadows.renew(); await draw(); go(n * part); await draw(); { const A = await shoot(); v.shadows.renew(); await draw(); const B = await shoot(), [a, f] = same(A, B, 20, 80); map.push(...a); ground.push(...f); if (!turn) paper(A, B); }
     { const A = await zoom(1.35), B = await zoom(0.85); hand.push(...same(A, B, 40, 50)[0]); if (!turn) paper(A, B); V.want.trees = v.opt.quality = 1; V.again(); await draw(); }
   }
+  // Separately track tree-frame pairs around the 36–45 m transition, including
+  // a small shoulder on either side. Use the same distance window for both builds.
+  const blend: number[][] = [];
+  let triangles = 0, calls = 0, frames = 0;
   turn = 0; if (drive) {
     v.opt.taa = true; v.apply({ ...v.want }, v.governor.limits); watch(); const SPAN = 6; for (const part of [0.115, 0.3, 0.6]) { const first = n * part, steps = new Map<number, number[][]>(); let was: Shot | null = null; if (still) delete U.judge.value.copy; go(first); v.shadows.renew(); await draw(1); /* eyes get used to the light of the place */ if (still) { const J = U.judge.value; J.copy(C.position); J.copy = () => J; V.again(); v.shadows.reach(9.5); } v.cut(); for (let k = -10; k < drive; k++) {
-      go(first + k * 27.8 / 60); await draw(1 / 60); if (k < 0) continue; const B = await shoot(); if (was) { const A: Shot = was, m = new Map<number, number[]>(), e = A.vp;
+      go(first + k * 27.8 / 60); await draw(1 / 60); if (k < 0) continue;
+      frames++;
+      triangles += v.renderer.info.render.triangles; calls += v.renderer.info.render.drawCalls;
+      const B = await shoot(); if (was) { const A: Shot = was, m = new Map<number, number[]>(), e = A.vp;
         for (let i = 0; i < W * H; i++) { if (B.id[i] < 0) continue; const x = B.P[i * 3], y = B.P[i * 3 + 1], z = B.P[i * 3 + 2], w = e[3] * x + e[7] * y + e[11] * z + e[15], X = Math.floor(((e[0] * x + e[4] * y + e[8] * z + e[12]) / w * 0.5 + 0.5) * W), Y = Math.floor((0.5 - (e[1] * x + e[5] * y + e[9] * z + e[13]) / w * 0.5) * H); if (X >= 0 && Y >= 0 && X < W && Y < H && A.id[Y * W + X] === B.id[i]) add(m, B.id[i], A, Y * W + X, B, i); }
-        for (const [o, q] of m) { if (q[6] < 200 || Math.hypot(t[o] - B.eye[0], t[o + 2] - B.eye[2]) < 12) continue; /* what rushes past is a blur anyway */ const a = lab(q, 0, q[6]), c = lab(q, 3, q[6]); if (!steps.has(o)) steps.set(o, []); steps.get(o)!.push([k, c[0] - a[0], c[1] - a[1], c[2] - a[2], q[6]]); } } was = B; }
+        for (const [o, q] of m) { if (q[6] < 200 || Math.hypot(t[o] - B.eye[0], t[o + 2] - B.eye[2]) < 12) continue; /* what rushes past is a blur anyway */ const a = lab(q, 0, q[6]), c = lab(q, 3, q[6]); if (!steps.has(o)) steps.set(o, []); const delta = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+          steps.get(o)!.push([k, ...delta, q[6]]);
+          const distance = Math.hypot(t[o] - B.eye[0], t[o + 1] - B.eye[1], t[o + 2] - B.eye[2]);
+          if (distance >= 32 && distance <= 48) blend.push([Math.hypot(...delta), q[6], part, k, o]); } } was = B; }
       for (const l of steps.values()) for (let i = SPAN; i + 2 * SPAN <= l.length; i++) { if (l[i + 2 * SPAN - 1][0] - l[i - SPAN][0] !== 3 * SPAN - 1) continue; const sum = (at: number, e: number): number => { let a = 0; for (let j = 0; j < SPAN; j++) a += l[at + j][e]; return a; }; moving.push([Math.hypot(...[1, 2, 3].map(e => sum(i, e) - (sum(i - SPAN, e) + sum(i + SPAN, e)) / 2)), l[i][4]]); } if (was) paper(was); } }
-  return { hand: rms(hand), map: rms(map), ground: rms(ground), drive: rms(moving), worst: moving.length ? moving.map(q => q[0]).sort((a, b) => b - a)[Math.floor(moving.length * 0.02)] : 0, sheets };
+  const profile = frames ? JSON.stringify({
+    frames, treeFramePairs: blend.length, delta: blend.length ? rms(blend) : null, drive: rms(moving),
+    triangles: Math.round(triangles / frames), calls: calls / frames,
+  }) : '';
+  return { profile, blend, hand: rms(hand), map: rms(map), ground: rms(ground), drive: rms(moving), worst: moving.length ? moving.map(q => q[0]).sort((a, b) => b - a)[Math.floor(moving.length * 0.02)] : 0, sheets };
 }
 for (const stage of stages) {
   const p = await b.newPage({ viewport: { width: W, height: H } }), wrong: string[] = []; p.on('pageerror', (e: Error) => wrong.push(e.message)); p.on('console', (m: { type(): string; text(): string }) => { if (m.type() === 'error') wrong.push(m.text().slice(0, 300)); }); await p.addInitScript('window.__name = f => f');
   await p.goto(`${url}?test&offscreen&w=${W}&h=${H}${gpu ? '' : '&webgl'}&notaa&blur=0&crowd=off&ground=512&stage=${stage}${night ? '&night=1' : ''}`); await p.waitForFunction('window.ready||window.failed', null, { timeout: 200_000 });
   const r = await p.evaluate(inPage, [W, H, drive, only, still] as [number, number, number, boolean, boolean]) as Awaited<ReturnType<typeof inPage>>, over = night ? [] : [...(['hand', 'map', 'ground'] as const).filter(k => !only && r[k] > MOST[k]), ...(drive && !still && r.drive > (FLOOR[stage] ?? Infinity) * 1.3 ? ['drive'] : [])]; if (over.length || wrong.length) bad++;
   console.log(`${stage}${night ? ' night' : ''}, ${gpu ? 'WebGPU' : 'WebGL2'}: ${only ? '' : `model to picture ${r.hand.toFixed(1)}, step of the shadow map ${r.map.toFixed(2)} on trees and ${r.ground.toFixed(2)} on the ground`}${only || !drive ? '' : ', '}${drive ? `on the drive ${r.drive.toFixed(2)}, ${r.worst.toFixed(1)} for the worst fiftieth` : ''}${over.length ? `  FAIL: ${over.join(', ')}` : ''}`); for (const w of wrong.slice(0, 3)) console.log('   ', w);
+  if (r.profile) console.log(r.profile);
+  // The same tree may pass the 200-pixel cutoff in only one build. Keep the
+  // identities so comparisons can use the intersection of both sets of samples.
+  if (out && drive) writeFileSync(`${out}/${stage}${night ? '_night' : ''}_trees.json`, JSON.stringify(r.blend.map(
+    ([delta, pixels, part, frame, tree]) => ({ part, frame, tree, delta, pixels }))));
   if (out) r.sheets.forEach((q, i) => writeFileSync(`${out}/${stage}${night ? '_night' : ''}_${i >= r.sheets.length - (drive ? 3 : 0) ? 'drive' : i % 2 ? 'hand' : 'map'}_${i}.png`, Buffer.from(q, 'base64'))); await p.close();
 }
 await b.close(); process.exit(bad ? 1 : 0);
