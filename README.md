@@ -119,9 +119,14 @@ The options have a setting for the speed effects (strong, normal, off). Their st
 
 ## Checks
 
+See the [stability audit](docs/stability-audit.md) for the scope of the checks and the remaining hardware tests.
+The browser scripts need Playwright and its Chromium build. Sound tests also use FFmpeg.
+On machines with software rendering, `GRUS_LOGIC_ONLY=1` skips the final 3D draw in `play.ts` except during the round trip, which measures GPU allocations.
+
     npm test                                                            physics, stage drives, sound, frame pacing
     npm run build && npx vite preview --port 4173                       needed for the checks below
     npx tsx tests/visual/play.ts                                        plays the game with real key presses (add the address and `menu`, `career`, `team`, `drive`, `pad`, `limits`, `fast`, `round`, `setup`, `tyres`, `shop` or `reach` for one part)
+    npx tsx tests/visual/resilience.ts                                  stage startup with restricted browser access, cached tyres and a manual gearbox during benchmarking
     npx tsx tests/visual/screens.ts                                     pictures of every screen (add names for single ones)
     npx tsx tests/visual/smoothing.ts                                   is the moving car as smooth as the parked one
     npx tsx tests/visual/flicker.ts                                     do trees keep their brightness and colour while one drives past them. After every change to trees or shadows (add an address, `--gpu`, `--night` and stages for a part)
@@ -136,7 +141,7 @@ The options have a setting for the speed effects (strong, normal, off). Their st
     npx tsx tests/visual/weight.ts "stage=givre&car=car41"               how much is downloaded and how much memory a stage takes
     npx tsx tests/visual/tour-lands.ts                                  through all landscapes in one session and back: errors, and memory that stays behind
     npx tsx tests/visual/hitches.ts "stage=forest&car=car12"             script time of every picture along a stage, and the slowest ones
-    npx tsx tests/visual/graphics.ts                                    first visit, graphics pages, adaptive graphics and benchmark (add the address and `first`, `page`, `adapt` or `bench` for one part)
+    npx tsx tests/visual/graphics.ts                                    first visit, graphics pages, adaptive graphics, benchmark and WebGPU resource use (add the address and `first`, `page`, `adapt`, `bench` or `card` for one part)
     npx tsx tests/visual/prices.ts                                      what every graphics setting costs on the software card
     npx tsx tests/visual/varyings.ts                                    does every material fit into what WebGPU promises, in all landscapes by day and night. After every change to a material (add an address and stages for a part)
     npx tsx tests/visual/passes.ts "stage=forest&car=car12" --at 1480    what every pass of a picture costs on the software card, and how many triangles and draw commands it takes
