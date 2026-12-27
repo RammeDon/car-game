@@ -2,14 +2,14 @@
 import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import { cardOf, CARDS, goals, medal } from '../../src/game/ui/cards.ts';
-import { CARS } from '../../src/game/cars.ts';
+import { ALL_CARS, CARS } from '../../src/game/cars.ts';
 import { ALL, Settings } from '../../src/game/ui/settings.ts';
 import { STAGES } from '../../src/game/stages.ts';
 import { fullTorque } from '../../src/physics/engine.ts';
 import { DT, Sim } from '../../src/physics/sim.ts';
 import { accel, brake, flat } from './drives.ts';
 
-for (const c of CARS) it(`U1 the figures of ${c.name.toLowerCase()} are those of the simulation`, async () => {
+for (const c of ALL_CARS) it(`U1 the figures of ${c.name.toLowerCase()} are those of the simulation`, async () => {
   const P = c.physics, F = c.facts, E = P.engine; let hp = 0, nm = 0; for (let r = 1000; r < E.limiter; r += 50) { nm = Math.max(nm, fullTorque(r, E)); hp = Math.max(hp, fullTorque(r, E) * r * Math.PI / 30 / 735.5); } expect(Math.abs(hp - F.hp)).toBeLessThan(4); expect(Math.abs(nm - F.nm)).toBeLessThan(4); expect(P.vehicle.mass).toBe(F.kg);
   expect(Math.abs((await accel(0, P)).t100 - F.to100)).toBeLessThan(0.2); expect(Math.abs((await brake(0, 1, P)).dist - F.stop)).toBeLessThan(2.2);
   const s = await Sim.create(flat(0, 0), { car: P }), v = s.car; v.reset(0, 0, 0, 45, 5); v.input.throttle = 1; for (let i = 0; i < 35 / DT; i++) s.step(); expect(Math.abs(v.speed * 3.6 - F.top)).toBeLessThan(6);

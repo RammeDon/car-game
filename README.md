@@ -1,6 +1,6 @@
 # GRUS
 
-A rally in the browser: a championship of seven rallies against nineteen rivals, fifteen cars by five makers, 28 stages in both directions, by day and by night, and the ghost of your best run. "Grus" is Swedish for gravel.
+Browser racing with 30 cars by nine makers. Drive 28 rally stages or take 15 tuned street cars to ten closed circuits. Both disciplines offer day and night driving in either direction and a ghost of your best run. "Grus" is Swedish for gravel.
 
 [Host the game on Vercel with Render and Neon](docs/hosting.md). Friends can compare times on shared leaderboards. For a local game, use Node 24 and run
 
@@ -13,6 +13,14 @@ Open http://localhost:5173. Needs a recent Chrome or Edge. It uses WebGPU and fa
 
 See the [sound inventory](docs/audio.md) for the engine, road, menu and spectator effects and their playback checks.
 
+## Circuit time attack
+
+Open **Circuits** and pick one of the ten [tracks](docs/circuits.md). Each run is one standing lap. The chequered line marks both the start and the finish. The map follows your progress, and the 100 and 50 boards mark metres to the next braking corner. Stay on the asphalt through the finish. Going more than three metres beyond a track edge costs a reset and ten seconds.
+
+Choose **Street garage** to inspect and tune the [15 builds](docs/streetcars.md). Five come from each scene, Japanese imports, American muscle and German tuners. Mizuchi, Saika, Benton and Rabe join the five returning makers. The garage remembers your street car separately from your rally car.
+
+Select **Records** or **Leaderboard** and open **Circuits I** or **Circuits II** to compare laps by track, direction, performance group or individual car. Use `npm run test:routes -- --circuits` to simulate both directions and check the recordings against the server rules offline.
+
 ## Career and single stages
 
 **Career:** sign for one of five makers, pick a class and a difficulty, and drive seven rallies of four stages against four other teams and your own team-mates, twenty drivers in cars of the same class. The four times of a weekend are added up, the first ten get points, the five
@@ -20,7 +28,7 @@ quickest on the last stage a few more. The season is kept in the browser. Rules,
 
 **Single stage:** any road, any car, both ways, day or night, alone against medals and your own ghost, or against the same nineteen rivals on Easy, Medium, Hard or Extreme. A gold medal takes a near-perfect run. On Extreme, the leaders can beat gold.
 
-**Accounts and leaderboards:** a username and a password, and the save follows the player into every browser. Every finished run, single or championship, goes on the leaderboard of its road, direction and car, marked with day or night and default or own tune. How it works, and how to run the server: [docs/accounts.md](docs/accounts.md).
+**Accounts and leaderboards:** a username and a password, and the save follows the player into every browser. Every finished run, circuit, single stage or championship, goes on the leaderboard of its road, direction and car, marked with day or night and default or own tune. How it works, and how to run the server: [docs/accounts.md](docs/accounts.md).
 
 ## Graphics
 
@@ -67,7 +75,7 @@ Driving help: "Full" keeps the car tidy, "Slides" lets it hang out and holds it 
 Vibration is made of what happens to the car: ground, spinning and locked wheels, gear changes, landings, and hits from the side they came from. Its slider goes to 150 %.
 Xbox triggers vibrate too where the browser allows it. Firefox has no controller vibration.
 
-## Cars
+## Rally cars
 
 Fifteen cars by five invented makers, in three groups. Within a group all are within 1 % of each other over all stages, and each group is about 3 % faster than the one below.
 Makers, emblems, stories and cars are in `src/game/brands.ts` and `src/game/cars.ts`, how the cars drive in `src/physics/fleet.ts`.

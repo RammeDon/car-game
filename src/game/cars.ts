@@ -6,6 +6,7 @@ import FACTS from './carfacts.json';
 export interface CarFacts { hp: number; hpAt: number; nm: number; nmAt: number; kg: number; /** Seconds, metres, km/h. */ to100: number; stop: number; top: number }
 export interface Gauge { top: number; red: number; shift: number; boost: number }
 export interface CarInfo {
+  street?: 'JDM' | 'Muscle' | 'German';
   id: string; number: number; /** Maker and model, and the model alone. */ name: string; model: string; brand: Brand; group: Group['id']; /** Year the works first ran it. */ year: number;
   /** Which wheels are driven, where the engine sits. */ drive: string; engine: string; place: 'Front' | 'Mid' | 'Rear'; /** One line on how it drives, and its story. */ about: string; story: string; tips: string[];
   /** Its light in the menus, as a CSS colour: that of its maker. */ neon: string; /** Rev counter: end of the scale, start of the red, and when to shift; end of the boost scale in bar, 0 without a turbo. */ gauge: Gauge; facts: CarFacts; physics: CarPhysics;
@@ -60,9 +61,79 @@ const LIST: Entry[] = [
     about: 'A flat crank, 8200 rpm and nearly 600 hp for the rear wheels alone. Every other car in its group has twice the driven wheels.',
     story: 'One winter somebody in the forge laid a crankshaft down flat, all the throws in one plane, as they do it in Italy, to show the apprentices why nobody does. It ran. It ran to eight thousand two hundred, and the windows in the pattern shop fell out. The old men went outside, stood in the snow and listened, and one of them is supposed to have said that it did not sound like Ohio. Then he asked how soon.', tips: ['Harlan Diamondback: it lives above 5000 rpm. Below that it is only a very strong car.', 'The Diamondback has two driven wheels against four. Win on the brakes and on the straight, not at the exit.', 'Harlan Diamondback: straighten the wheel before you open the throttle. All of it takes longer than you think.'] },
 ];
+/** The circuit paddock. Track groups stay compatible with the workshop and dash. */
+const STREET: Entry[] = [];
+function build(number: number, model: string, group: Group['id'], year: number, engine: string, place: CarInfo['place'], about: string, story: string, tip: string) {
+  const id = 'car' + number, { engine: e, drive: d } = CAR_PHYSICS[id];
+  const drive = d.frontShare === 1 ? FWD : d.frontShare === 0 ? RWD : AWD;
+  const gauge = { top: Math.ceil((e.limiter + 300) / 1000) * 1000, red: e.limiter - 300, shift: e.shift.up[0] + e.shift.up[1], boost: e.press ? Math.ceil((Math.max(...e.press) - 1) * 2) / 2 : 0 };
+  STREET.push({ id, number, model, group, year, engine, place, drive, gauge, about, story, tips: [model + ' · ' + tip], street: number < 75 ? 'JDM' : number < 80 ? 'Muscle' : 'German' });
+}
+build(70, 'Hibiki', 'Z', 1997, '2.0 straight four, four throttles', 'Front',
+  'Close ratios, wide front track and a second wind at seven thousand.',
+  'A brass band practised above the shop. The first time they heard the new intake they came downstairs to find the other trumpet. Hibiki means resonance.',
+  'Keep it above 6500 and let the front tyres finish turning before you use all four throttles.');
+build(71, 'Taifu', 'X', 1996, '2.0 straight four, turbo', 'Front',
+  'Bigger intercooler, shorter pipes. It hooks up as soon as the wheel is straight.',
+  'Four doors were essential. At the end of the month the whole pit crew drove home in the car, with the old turbo still hot in a biscuit tin.',
+  'Brake early, clip the first kerb and let the centre differential bring the nose round.');
+build(72, 'Kiba', 'S', 1999, '2.6 straight six, twin turbo', 'Front',
+  'Two turbines, a deep front tray and enough sixth gear to chase the horizon.',
+  'At full boost the first bonnet lifted by the width of a finger. They fitted a pair of steel pins and kept the gap to draw hot air out. Kiba is a fang.',
+  'Choose your exit gear before the apex. The long ratios punish a late change.');
+build(73, 'Tobiuo', 'Z', 1992, '2.2 straight four, high cams', 'Mid',
+  'A short wheelbase and a light flywheel. Turns on a breath of throttle.',
+  'The ferry shed built this one around two seats salvaged from a speedboat. Tobiuo is a flying fish. The rear wing went through three revisions before it stopped living up to its name.',
+  'Brake straight and hold a little throttle all the way through the bend.');
+build(74, 'Hachi', 'X', 1995, '1.6 straight four, turbo', 'Mid',
+  'The light shell changes direction twice while the big turbo catches up.',
+  'There were seven test shells. The eighth was the first to clear the tram tracks without leaving its splitter behind. Hachi means eight.',
+  'Wind on the boost in third. Second needs a very straight road.');
+build(75, 'Cottonmouth', 'Z', 1994, '3.8 V6, ported heads', 'Front',
+  'A broad spread of torque under a long, low bonnet. Easy to place on the brakes.',
+  'The apprentice got the six nobody wanted. He spent the winter with a die grinder and a flow bench. In spring there was a queue at his door, all carrying cylinder heads.',
+  'Change up at 5700. It has already done the hard work by then.');
+build(76, 'Boa', 'X', 1998, '5.7 V8, long headers', 'Front',
+  'Half a pedal will turn the rear wheels loose. The tall gears are your friends.',
+  'Every pipe had to be the same length. The one behind the steering box took a very long way round and gave the car its name.',
+  'Let third do the work out of slow corners. Straighten the wheel as the revs climb.');
+build(77, 'Big Bend', 'S', 1999, '5.4 V8, flat crank', 'Front',
+  'Six hundred horses, a deep splitter and a high wing built for the fastest sweepers.',
+  'The two paint stripes were meant to be the width of the county line. The foreman measured the line where the painter had stopped for lunch.',
+  'Get the braking done early. Keep fourth through the long turns and lean on the wing.');
+build(78, 'Six Gun', 'X', 1990, '3.8 V6, turbo', 'Front',
+  'A single big turbo on a square saloon. Docile until the needle swings past three.',
+  'The boost gauge sits where the clock used to be. The owner says he can still tell when it is a quarter past twelve. It is the moment the rear wheels catch up.',
+  'Squeeze the pedal before you want the torque and be ready to unwind the steering.');
+build(79, 'Pike', 'Z', 1991, '5.0 V8, street cam', 'Front',
+  'The short gears and the big engine make it quick from a slow corner.',
+  'The nose came from a parts car. The boot came from another. The number stamped into the block belongs to a pick-up that is still in regular use.',
+  'Short-shift on corner exits. Even at 3000 the rear tyres have their hands full.');
+build(80, 'Spuk', 'S', 1997, '3.8 flat six, individual throttles', 'Rear',
+  'A narrow waist, huge rear tyres and a pendulum beyond the back axle.',
+  'Spuk is a haunting. The first owner paid for a spare set of keys so the mechanic could run the engine in overnight. Nobody has ever seen the second set.',
+  'Trail the brake to settle the nose, then drive it out. A sudden lift swaps ends.');
+build(81, 'Sula', 'S', 1994, '2.2 straight five, turbo', 'Front',
+  'A German hillclimb shop put a five into a Skarv shell. The boost lasts halfway down the next straight.',
+  'They built the intercooler first and took a saw to the front of the car until it fitted. The offcuts hang on the workshop wall in Wolfsgrund.',
+  'Turn in off the gas. Get the nose in place before all four tyres start pulling.');
+build(82, 'Pique', 'Z', 1993, '1.8 straight four, race cams', 'Front',
+  'A French hatch on German coilovers. It nips through gaps the big cars have to go round.',
+  'A Nürburg suspension fitter kept a Pique to collect customers from the station. The detour back to the workshop became so popular that people began taking the train.',
+  'Ask for the next gear at nine thousand. Lifting a fraction tucks the nose in.');
+build(83, 'Krahe', 'X', 1995, '1.8 straight four, turbo', 'Mid',
+  'An engine where the rear seats used to be. An eager tail and a fierce rush on boost.',
+  'The original drawing shows a shopping basket above the gearbox. It survived until the first test, when the milk boiled on the way home.',
+  'Keep your steering quiet over a crest. The short wheelbase magnifies every move.');
+build(84, 'Riss', 'S', 1998, '2.0 straight four, turbo', 'Mid',
+  'Wide tracks, a close six-speed and four driven wheels. The fastest way through a tight chicane.',
+  'Riss means a crack. The first one appeared in the old roller shutter when the car returned with its new arches. The door is wider now.',
+  'Take the first apex gently so you can use full throttle before the second.');
+
 /** Cars whose 3D model is there. */
 const BUILT = ['car17', 'car30', 'car6', 'car12', 'car41', 'car3', 'car2', 'car33', 'car10', 'car63', 'car8', 'car21', 'car38', 'car57', 'car52'];
-export const ALL_CARS: CarInfo[] = LIST.map(e => { const brand = brandOf(e.id); return { ...e, name: `${brand.name} ${e.model}`, brand, neon: brand.neon, facts: (FACTS as Record<string, CarFacts>)[e.id], physics: CAR_PHYSICS[e.id] }; });
+export const ALL_CARS: CarInfo[] = [...LIST, ...STREET].map(e => { const brand = brandOf(e.id); return { ...e, name: `${brand.name} ${e.model}`, brand, neon: brand.neon, facts: (FACTS as Record<string, CarFacts>)[e.id], physics: CAR_PHYSICS[e.id] }; });
 /** In the order of the menu: maker by maker, from Group Z to S. */
 export const CARS = ALL_CARS.filter(c => BUILT.includes(c.id));
-export const carOf = (id: string | null | undefined): CarInfo => CARS.find(c => c.id === id) ?? CARS.find(c => c.id === 'car17')!;
+export const STREET_CARS = ALL_CARS.filter(c => c.street);
+export const carOf = (id: string | null | undefined): CarInfo => ALL_CARS.find(c => c.id === id) ?? CARS.find(c => c.id === 'car17')!;

@@ -14,13 +14,19 @@ export const moon = '<svg class="moon" viewBox="0 0 24 24" role="img" aria-label
 
 const W = 1000, H = 520, line = (p: number[][]) => p.map((q, i) => `${i ? 'L' : 'M'}${q[0].toFixed(1)} ${q[1].toFixed(1)}`).join('');
 /** A stage from above, as large as fits. `pathLength` 100, so that a part of it can be drawn. Ice and snow lie on it where they lie on the road. */
-export function route(c: Card, dir: Direction = 'forward', cls = ''): string {
+export function routePoints(c: Card, dir: Direction): number[][] {
   // Turned so that the long side lies across
   let best = 0, tall = 1e9; for (let k = 0; k < 36; k++) { const a = k * Math.PI / 36, v = c.route.map(([x, z]) => x * Math.sin(a) + z * Math.cos(a)), h = Math.max(...v) - Math.min(...v); if (h < tall) { tall = h; best = a; } }
   const q = c.route.map(([x, z]) => [x * Math.cos(best) - z * Math.sin(best), x * Math.sin(best) + z * Math.cos(best)]), lo = [0, 1].map(i => Math.min(...q.map(p => p[i]))), hi = [0, 1].map(i => Math.max(...q.map(p => p[i]))), k = Math.min((W - 60) / (hi[0] - lo[0]), (H - 60) / (hi[1] - lo[1])), P = q.map(p => [W / 2 + (p[0] - (lo[0] + hi[0]) / 2) * k, H / 2 + (p[1] - (lo[1] + hi[1]) / 2) * k]);
+  return dir === 'back' ? P.reverse() : P;
+}
+export function route(c: Card, dir: Direction = 'forward', cls = ''): string {
+  const P = routePoints(c, 'forward');
   const cover = (v: number[] | undefined, color: string, from: number, wide: number): string => { let o = ''; if (v) for (let i = 1; i < P.length; i++) if (v[i] > from) o += `M${P[i - 1].map(x => x.toFixed(1)).join(' ')}L${P[i].map(x => x.toFixed(1)).join(' ')}`; return o ? `<path d="${o}" stroke="${color}" stroke-width="${wide}"/>` : ''; };
   const over = cover(c.ice, '#78cdff', 0.12, 12) + cover(c.snow, '#ffffff', 0.4, 11), T = dir === 'back' ? [...P].reverse() : P, d = line(T), a = T[0], b = T[T.length - 1];
-  return `<svg viewBox="0 0 ${W} ${H}" class="route ${cls}" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}" stroke="rgba(236,239,241,.13)" stroke-width="21"/><path class="done" d="${d}" pathLength="100" stroke="var(--neon)" stroke-width="5" style="filter:drop-shadow(0 0 5px var(--neon)) drop-shadow(0 0 16px var(--neon))"/>${cls ? '' : over}<circle cx="${a[0]}" cy="${a[1]}" r="11" fill="#050607" stroke="#eceff1" stroke-width="4"/><path d="M${b[0] - 11} ${b[1] - 11}h22v22h-22z" fill="#eceff1"/><path d="M${b[0] - 11} ${b[1] - 11}h11v11h-11zm11 11h11v11h-11z" fill="#050607"/></svg>`;
+  const [x, y] = T[6], angle = Math.atan2(T[7][1] - T[5][1], T[7][0] - T[5][0]) * 180 / Math.PI;
+  const arrow = Math.hypot(a[0] - b[0], a[1] - b[1]) < 1 ? `<path transform="translate(${x} ${y}) rotate(${angle})" d="M22 0L-15 -15L-9 0L-15 15Z" fill="white" stroke="#15191d" stroke-width="3"/>` : '';
+  return `<svg viewBox="0 0 ${W} ${H}" class="route ${cls}" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}" stroke="rgba(236,239,241,.13)" stroke-width="21"/><path class="done" d="${d}" pathLength="100" stroke="var(--neon)" stroke-width="5" style="filter:drop-shadow(0 0 5px var(--neon)) drop-shadow(0 0 16px var(--neon))"/>${cls ? '' : over}<circle cx="${a[0]}" cy="${a[1]}" r="11" fill="#050607" stroke="#eceff1" stroke-width="4"/><path d="M${b[0] - 11} ${b[1] - 11}h22v22h-22z" fill="#eceff1"/><path d="M${b[0] - 11} ${b[1] - 11}h11v11h-11zm11 11h11v11h-11z" fill="#050607"/>${arrow}</svg>`;
 }
 /** Heights from start to finish, and below them what lies on the road. */
 export function hills(c: Card, dir: Direction = 'forward', px = 5.4): string {

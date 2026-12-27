@@ -48,3 +48,13 @@ it('restores only supported manual overrides from older graphics mixes', () => {
   expect([...s.hand]).toEqual(['gCrowd']);
   expect(s.v.gCrowd).toBe('few');
 });
+
+it('keeps a rally pair and a street pair through a reload and drops cross-discipline values', () => {
+  const { s, again } = make({ stage: 'forest', car: 'car12' });
+  s.set('track', 'brume');
+  s.set('streetCar', 'car80');
+  expect(again().v).toMatchObject({ stage: 'forest', car: 'car12', track: 'brume', streetCar: 'car80' });
+  const bad = make({ stage: 'brume', car: 'car80', track: 'forest', streetCar: 'car12' }).s.v;
+  expect(bad).toMatchObject({ car: 'car17', streetCar: 'car70', track: 'sunbank' });
+  expect(bad.stage).toBeUndefined();
+});

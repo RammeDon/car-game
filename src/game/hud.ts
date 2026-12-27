@@ -1,3 +1,6 @@
+import type { Direction } from './course.ts';
+import { routePoints } from './ui/art.ts';
+import { cardOf } from './ui/cards.ts';
 import { clock } from './run.ts';
 import { nth } from './career/field.ts';
 import { CARS, type CarInfo } from './cars.ts';
@@ -6,6 +9,10 @@ import type { Note } from './layout.ts';
 import { type Crossing, signed } from './sectors.ts';
 
 const CSS = `
+.lapmap{position:absolute;left:2.2rem;bottom:9.6rem;width:min(22rem,25vw);filter:drop-shadow(0 1px 3px #000)}
+.lapmap svg{width:100%;overflow:visible}
+.lapmap span{display:block;font-weight:600;letter-spacing:.065em;font-size:1.15rem;text-transform:uppercase}
+@media(max-height:520px){.lapmap{width:15vw;bottom:6.5rem}}
 .hud{font-stretch:62%;position:fixed;inset:0;pointer-events:none;text-shadow:0 0 2px rgba(0,0,0,.65),0 1px .3rem rgba(0,0,0,.6),0 0 1rem rgba(0,0,0,.35);font-variant-numeric:tabular-nums}
 .time,.gap,.notes,.dialbox,.prog,.secs{contain:layout style;will-change:transform}/* each a sheet of its own: a new hundredth on the clock repaints the clock and nothing else */
 .time{position:absolute;left:2.2rem;top:1.5rem;min-width:12rem;font-size:4.1rem;font-weight:600;font-stretch:50%;line-height:.95}.time b{display:block;font-weight:inherit}.time small{display:block;font-size:1.3rem;font-weight:500;font-stretch:68%;opacity:.85;margin-top:.4rem}.time small:empty{display:none}
@@ -31,13 +38,24 @@ export class Hud {
   private q = <T extends HTMLElement>(s: string) => document.querySelector<T>(s)!; private noteKey = ''; private secCount = -1; private splitCount = -1; private splits: number[] | null = null;
   constructor() {
     const st = document.createElement('style'); st.textContent = CSS; document.head.append(st);
-    document.body.insertAdjacentHTML('beforeend', `<div class="fade"></div><div class="hud" hidden><div class="time"><b>0:00.00</b><small></small><small class="pen"></small></div><div class="gap"></div><div class="secs"></div><div class="place"></div><div class="notes"></div><div class="dialbox"></div><div class="prog"><i></i>${[1, 2, 3].map(k => `<b style="left:${k * 25}%"></b>`).join('')}</div><div class="msg"></div><div class="cross"></div><div class="warn"></div><div class="fps"></div><div class="assist"></div></div>`); this.car(CARS[0]);
+    document.body.insertAdjacentHTML('beforeend', `<div class="fade"></div><div class="hud" hidden><div class="lapmap" hidden></div><div class="time"><b>0:00.00</b><small></small><small class="pen"></small></div><div class="gap"></div><div class="secs"></div><div class="place"></div><div class="notes"></div><div class="dialbox"></div><div class="prog"><i></i>${[1, 2, 3].map(k => `<b style="left:${k * 25}%"></b>`).join('')}</div><div class="msg"></div><div class="cross"></div><div class="warn"></div><div class="fps"></div><div class="assist"></div></div>`); this.car(CARS[0]);
   }
   dial!: Dial; private shown = ''; /** Seconds until the words are looked at again: thirty times a second is faster than anybody reads. */ private wait = 0; private far = -1; private said: Record<string, string> = {}; private spans: Element[] = []; private spots: Record<string, Element> = {};
   /** Write something only if it is new. */
   private say(where: string, text: string): void { if (this.said[where] === text) return; this.said[where] = text; (this.spots[where] ??= this.q(where)).textContent = text; }
   /** The rev counter of the car that is driven. */
   car(c: CarInfo): void { if (this.shown === c.id) return; this.shown = c.id; this.dial = new Dial(this.q('.dialbox'), c.gauge, c.neon, { ...FACES[c.brand.id], emblem: c.brand.emblem }); }
+  private marker: SVGCircleElement | null = null;
+  private points: number[][] = [];
+  circuit(id: string | undefined, dir: Direction): void {
+    const map = this.q('.lapmap');
+    map.hidden = !id; this.marker = null;
+    if (!id) return;
+    const c = cardOf(id), points = this.points = routePoints(c, dir);
+    const path = points.map(([x, y]) => Math.round(x) + ',' + Math.round(y)).join(' ');
+    map.innerHTML = `<svg viewBox="0 0 1000 520" fill="none" stroke-linejoin="round"><polyline points="${path}" stroke="#080b10" stroke-width="32"/><polyline points="${path}" stroke="white" stroke-width="15"/><rect x="${points[0][0] - 22}" y="${points[0][1] - 22}" width="44" height="44" stroke="white" stroke-width="8" fill="#080b10"/><circle r="30" fill="var(--neon)" stroke="white" stroke-width="10"/></svg><span>Lap 1 / 1 · ${c.km} km</span>`;
+    this.marker = map.querySelector('circle');
+  }
   show(on: boolean): void { this.q('.hud').hidden = !on; }
   /** The list under the clock: driven sectors with gain or loss, then what there is to beat. */
   sectors(done: { time: number; gain: number | null }[], rival: number[] | null, count: number): void {
@@ -70,6 +88,11 @@ export class Hud {
   fps(t: string): void { this.q('.fps').textContent = t; }
   update(o: { time: number; kmh: number; gear: number; rpm: number; boost: number; throttle: number; brake: number; clutch: boolean; launch: [number, number] | null; dt: number; progress: number; s: number; notes: Note[]; assist: string; best: number; penalty: number }): void {
     this.dial.update(o, o.dt); if ((this.wait -= o.dt) > 0) return; this.wait = Math.max(0, this.wait + 1 / 30);
+    if (this.marker) {
+      const t = o.progress * (this.points.length - 1), i = Math.min(this.points.length - 2, Math.floor(t));
+      const a = this.points[i], b = this.points[i + 1];
+      this.marker.setAttribute('transform', `translate(${a[0] + (b[0] - a[0]) * (t - i)} ${a[1] + (b[1] - a[1]) * (t - i)})`);
+    }
     this.say('.time b', clock(o.time)); this.say('.time small', o.best ? `Best ${clock(o.best)}` : ''); this.say('.time .pen', o.penalty ? `Includes ${o.penalty} s penalty` : ''); this.say('.assist', o.assist); const far = Math.round(o.progress * 2000); if (far !== this.far) { this.far = far; this.q<HTMLElement>('.prog i').style.transform = `scaleX(${far / 2000})`; }
     const N = o.notes; let a = 0; while (a < N.length && N[a].s + (N[a].extra === 'ice' ? N[a].radius /* its length: the warning stands until the last patch */ : 0) <= o.s - 6) a++; const next = N.slice(a, a + 3), key = next.map(n => n.s).join(); const box = this.q('.notes'); if (key !== this.noteKey) { this.noteKey = key; box.innerHTML = next.map((n, i) => `<div class="note${i === 0 ? ' now' : ''}">${arrow(n)}<b>${label(n)}</b><span></span></div>`).join(''); this.spans = [...box.children].map(e => e.lastElementChild!); }
     this.spans.forEach((e, i) => { const d = next[i].s - o.s, t = d > 15 ? `${Math.round(d / 10) * 10} m` : ''; if (e.textContent !== t) e.textContent = t; });

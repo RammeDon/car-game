@@ -16,6 +16,16 @@ export class Limits {
     const st = this.stage, p = this.p, near = st.project(car.px, car.pz, p); this.edge = near ? p.dist - st.at(st.w, p.s) / 2 : 1e3;
     this.upside = car.U[1] < 0.25 ? this.upside + dt : 0; if (this.upside > LIMIT.roof) return 'roof';
     if (this.edge > LIMIT.out) return 'left';
+    if (st.data.circuit) {
+      // A single standing lap. Unwrap against the last on-track point so a
+      // rollback at launch stays at zero and a real crossing reaches the clock.
+      const lap = st.data.finishS;
+      if (p.s > this.s + lap / 2) p.s -= lap;
+      else if (p.s < this.s - lap / 2) p.s += lap;
+      if (p.s < -15 || this.edge > 3) return 'shortcut';
+      if (p.s >= lap && this.edge > 0.3) return 'shortcut';
+      p.s = Math.max(0, Math.min(lap, p.s));
+    }
     // Metres of stage gained (or lost) beyond the way really driven since leaving the road
     this.way += Math.hypot(car.vx, car.vz) * dt; if (Math.abs(p.s - this.s) - this.way > LIMIT.shortcut) return 'shortcut';
     this.here = p.s;

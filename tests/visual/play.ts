@@ -1,10 +1,10 @@
-/** Plays the game like a person: opens the page, clicks Drive, presses real keys, changes camera, pauses. Fails on any error. tsx tests/visual/play.ts [url] [all|menu|career|team|drive|pad|limits|fast|round|setup|tyres|reach|shop]; the parts can run side by side. */
+/** Plays the game like a person: opens the page, clicks Drive, presses real keys, changes camera, pauses. Fails on any error. tsx tests/visual/play.ts [url] [all|menu|circuits|career|team|drive|pad|limits|fast|round|setup|tyres|reach|shop]; the parts can run side by side. */
 import { createRequire } from 'node:module';
 import { rallyOf } from '../../src/game/stages.ts';
 const { chromium } = createRequire(import.meta.url)('playwright'), url = process.argv[2] ?? 'http://localhost:4173/', part = process.argv[3] ?? 'all', t00 = Date.now();
 // All of it: one part after the other, each as if the game had never been opened before. In one go a later part would trip over the cars, setups and songs an earlier one has chosen
-if (part === 'all') { const { spawnSync } = await import('node:child_process'); let failed = 0; for (const q of ['menu', 'career', 'team', 'drive', 'pad', 'limits', 'fast', 'round', 'setup', 'tyres', 'reach', 'shop']) { console.log(`-- ${q}`); if (spawnSync('npx', ['tsx', process.argv[1], url, q], { stdio: 'inherit' }).status) { failed++; console.log(`-- ${q} FAILED`); } } console.log(failed ? `${failed} parts failed` : 'all parts pass'); process.exit(failed ? 1 : 0); }
-const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] }), p = await b.newPage({ viewport: { width: 1100, height: 680 } }); const bad: string[] = [], ok: string[] = [], check = (n: string, v: boolean, d = '') => { console.log(`${v ? 'ok  ' : 'FAIL'} ${((Date.now() - t00) / 1000).toFixed(0).padStart(3)} s  ${n}${d ? '  ' + d : ''}`); ok.push(n); if (!v) bad.push(n); };
+if (part === 'all') { const { spawnSync } = await import('node:child_process'); let failed = 0; for (const q of ['menu', 'circuits', 'career', 'team', 'drive', 'pad', 'limits', 'fast', 'round', 'setup', 'tyres', 'reach', 'shop']) { console.log(`-- ${q}`); if (spawnSync('npx', ['tsx', process.argv[1], url, q], { stdio: 'inherit' }).status) { failed++; console.log(`-- ${q} FAILED`); } } console.log(failed ? `${failed} parts failed` : 'all parts pass'); process.exit(failed ? 1 : 0); }
+const b = await chromium.launch({ executablePath: process.env.CHROME_PATH, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] }), p = await b.newPage({ viewport: { width: 1100, height: 680 } }); const bad: string[] = [], ok: string[] = [], check = (n: string, v: boolean, d = '') => { console.log(`${v ? 'ok  ' : 'FAIL'} ${((Date.now() - t00) / 1000).toFixed(0).padStart(3)} s  ${n}${d ? '  ' + d : ''}`); ok.push(n); if (!v) bad.push(n); };
 p.on('response', (r: { status(): number; url(): string }) => {
   if (r.status() >= 400) bad.push('HTTP ' + r.status() + ' ' + r.url());
 });
@@ -17,6 +17,7 @@ const bare = () => g('(g.view.vegetation.group.visible = false)'), key = (k: str
 // The round trip compares GPU allocations, so it always needs a real draw.
 const logic = process.env.GRUS_LOGIC_ONLY === '1' && part !== 'round';
 if (logic) {
+  p.setDefaultTimeout(90_000);
   console.log('Logic only: skipping the final 3D render pass');
   await p.addInitScript(`{
     const quick = () => {
@@ -28,11 +29,45 @@ if (logic) {
   }`);
 }
 const picture = logic ? 'look=low&shadow=256' : 'shadow=1024';
-await p.goto(url + `?webgl&notaa&blur=0&quality=0.2&ground=256&${picture}&w=200&h=112`); check('garage loads', await until("!!g && g.state === 'garage' && g.ui.ready", 70_000)); check('title asks for a button', /Press any button/.test(await p.textContent('.title') ?? '')); await key('KeyX'); check('any key opens the home menu', await screen('home') && await p.locator('.slab').count() === 3 && await p.locator('.foot button').count() === 7);
+await p.goto(url + `?webgl&notaa&blur=0&quality=0.2&ground=256&${picture}&w=200&h=112`); check('garage loads', await until("!!g && g.state === 'garage' && g.ui.ready", logic ? 300_000 : 70_000)); check('title asks for a button', /Press any button/.test(await p.textContent('.title') ?? '')); await key('KeyX'); check('any key opens the home menu', await screen('home') && await p.locator('.slab').count() === 4 && await p.locator('.foot button').count() === 7);
 /** On the choice of roads: the country first, then the road. */
 const pick = async (id: string): Promise<void> => { await p.click(`[data-do="rally ${rallyOf(id).id}"]`); await p.click(`[data-do="pick ${id}"]`); };
 /** From the home menu to the start line of a stage. */
 const start = async (id: string): Promise<boolean> => { await p.click('[data-do="go stages"]'); await screen('stages'); await pick(id); await screen('plan'); await p.click('.go'); const ok = await until("g.state === 'countdown'", 110_000); await bare(); return ok; };
+if (part === 'circuits') {
+  await p.setViewportSize({ width: 960, height: 768 });
+  await p.mouse.move(0, 0);
+  await key('ArrowRight'); await key('ArrowDown');
+  check('the lower row can be reached on a narrow display', await until("g.ui.sel()?.dataset.do === 'go circuits'"));
+  await key('Enter');
+  await p.setViewportSize({ width: 1100, height: 680 });
+  check('ten tracks with independent outlines', await screen('circuits') && await p.locator('.course .route').count() === 10);
+  await p.click('[data-do="go brands"]');
+  check('nine street makers', await screen('brands') && await p.locator('.makers button').count() === 9);
+  await p.click('[data-do="maker mizuchi"]');
+  check('street car in the garage', await screen('car') && await until("g.view.car.id === 'car73'"));
+  await key('ArrowLeft');
+  check('street cars cycle within the fleet', await until("g.ui.car === 'car72'"));
+  await key('Escape'); await key('Escape');
+  check('the selected build comes to the track', await screen('circuits') && await g("g.ui.car === 'car72'"));
+  await p.click('[data-do="pick locks"]');
+  check('time attack plan', await screen('plan') && await p.locator('[data-k=rivals]').count() === 0);
+  await p.click('[data-k=dir] i:last-child');
+  await p.click('[data-k=night] i:last-child');
+  await p.click('[data-do="stage locks"]');
+  check('reverse night lap', await until("g.state === 'countdown' || g.state === 'driving'", 180_000)
+    && await g("g.choice.car === 'car72' && g.choice.stage === 'locks' && g.choice.dir === 'back' && g.choice.night && !g.field.length"));
+  await bare(); await g('g.count = 0.05');
+  await until("g.state === 'driving'");
+  await p.keyboard.down('ArrowUp');
+  check('clear the timing stripe once without finishing', await until('g.s > 10 && g.s < 150 && !g.penalty', 60_000));
+  await p.keyboard.up('ArrowUp');
+  await key('Escape'); await screen('pause'); await p.click('[data-do=home]');
+  await screen('home'); await p.click('[data-do="go records"]');
+  check('track records', await screen('records') && await p.locator('[data-do="board stage locks"].on').count() === 1);
+  await key('Escape'); await p.click('[data-do="go stages"]');
+  check('rally car is preserved', await screen('stages') && await g("g.ui.car === 'car17'"));
+}
 if (part === 'menu') {
   // Every screen by keyboard alone, and back again
   await p.mouse.move(0, 0); for (const [i, n] of ['stages', 'brands', 'records', 'leaderboard', 'music', 'options', 'controls', 'credits', 'account'].entries()) { const name = new RegExp(['Single stage', 'Garage', 'Records', 'Leaderboard', 'Music', 'Options', 'Controls', 'Credits', 'Log in'][i]); if (i > 1 && await p.locator('.slab.sel').count()) await key('ArrowDown'); for (let k = 0; k < 7 && !name.test(await sel() ?? ''); k++) await key('ArrowRight'); for (let k = 0; k < 7 && !name.test(await sel() ?? ''); k++) await key('ArrowLeft'); await key('Enter'); const there = await screen(n); if (n === 'brands') { check('five makers, each with its story', await p.locator('.makers button').count() === 5 && (await p.textContent('.tale') ?? '').length > 300); const neon = () => p.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--neon').trim()"), first = await neon(), told = await p.textContent('.tale'); await key('ArrowDown'); check('another maker brings its light and its story', await neon() !== first && await p.textContent('.tale') !== told); await key('ArrowUp'); await key('Enter'); check('a maker opens its cars', await screen('car')); await key('KeyX'); check('the car has a story', (await p.textContent('.told') ?? '').length > 500); await key('KeyX'); await p.keyboard.down('ArrowUp'); check('throttle revs the car in the garage', await until('g.hall.car.engine.rpm > 5000')); await p.keyboard.up('ArrowUp'); check('it comes down again, still running', await until('g.hall.car.engine.rpm < 2500 && g.hall.car.engine.rpm > 700')); check('and does not roll away', await g<number>('Math.hypot(g.hall.car.px, g.hall.car.pz)') < 0.2); await key('Escape'); check('back to the makers', await screen('brands')); } await key('Escape'); check(`${n}: opens and closes`, there && await screen('home')); }
@@ -53,7 +88,7 @@ if (part === 'career') {
   await key('KeyP'); await screen('pause'); check('no start left: only giving up', await p.locator('[data-do=restart]').count() === 0 && /Give up/.test(await text('[data-do=back]'))); await key('Escape'); await until("g.state === 'driving'"); for (const k of [1, 2]) { await g(`g.place(g.sectors.ends[${k}] - 4, 20)`); await until(`g.sectors.done.length === ${k + 1}`); } await g('g.time = 201'); await g('g.place(g.way.data.finishS - 6, 18)'); await until("g.state === 'finished' && (g.finale?.t ?? 1) > 0.9"); await key('Enter'); check('twenty names in the result', await screen('finish', 30_000) && await p.locator('.field tr').count() === 20 && /Nobody/.test(await text('.field .me')), await text('.field .me')); check('kept at once', await C<number>('driven(0)') === 1);
   await key('KeyE'); check('the overall result beside it', /Overall/.test(await text('.results .on')) && await p.locator('.field tr').count() === 20); await key('KeyE'); check('and the own run', /km\/h/.test(await text('.results'))); await p.click('[data-do=on]'); check('back in the service area, stage two is next', await screen('weekend') && /Älgpasset/.test(await sel() ?? ''), await sel() ?? '');
   // Closed and opened again
-  await p.reload(); await until("!!g && g.state === 'garage' && g.ui.ready", 70_000); await key('KeyX'); await screen('home'); check('tomorrow it goes on where it stopped', /Stage 2 of 4/.test(await text('.slab')) && await g<string>('g.ui.car') === 'car12', await text('.slab p')); await key('Enter'); await screen('career'); await key('Enter'); await screen('weekend'); await key('Enter'); await screen('plan'); await p.click('.go'); await until("g.state === 'countdown'", 110_000); await bare();
+  await p.reload(); await until("!!g && g.state === 'garage' && g.ui.ready", logic ? 300_000 : 70_000); await key('KeyX'); await screen('home'); check('tomorrow it goes on where it stopped', /Stage 2 of 4/.test(await text('.slab')) && await g<string>('g.ui.car') === 'car12', await text('.slab p')); await key('Enter'); await screen('career'); await key('Enter'); await screen('weekend'); await key('Enter'); await screen('plan'); await p.click('.go'); await until("g.state === 'countdown'", 110_000); await bare();
   await g('g.count = 0.05'); await until("g.state === 'driving' && g.time > 0.2"); await key('KeyP'); await screen('pause'); await p.click('[data-do=back]'); check('given up: last, by a minute', await screen('finish') && /Given up/.test(await text('.verdict')) && /^20/.test(await text('.field .me')), await text('.field .me')); await p.click('[data-do=on]'); await screen('weekend');
   await g("(g.career.finish(230), g.career.finish(205), g.ui.round = 0, g.ui.show('podium'))"); check('after four stages the podium', await p.locator('.steps div').count() === 3 && /Skogslandet/i.test(await text('h1'))); await key('Enter'); check('and the calendar with a result in it', await screen('career') && await p.locator('.cal .over').count() === 1 && /Xerolithia/i.test(await sel() ?? '')); check('one fresh start again', await C<number>('left') === 1); await p.click('[data-do="go standings"]'); check('everybody in the table', await screen('standings') && await p.locator('.wide tr').count() === 21); await key('KeyE'); check('and the makers', await until("document.querySelectorAll('.wide tr').length === 6")); await key('Escape'); await screen('career');
 }
@@ -84,7 +119,7 @@ if (part === 'shop') {
   await p.click('[data-do="save new"]'); await screen('name'); for (let i = 0; i < 9; i++) await key('Backspace'); await p.keyboard.type('Quick one'); check('a name can be typed', await p.textContent('.written') === 'Quick one', await p.textContent('.written') ?? ''); await key('Enter'); check('saved', await screen('tune') && await until("g.setups.now('car17').own && g.setups.now('car17').name === 'Quick one' && !g.setups.now('car17').open")); await p.click('[data-do="go setups"]'); await screen('setups'); check('it stands in the list with the ready ones', await p.locator('.rack').count() === 6); await p.click('[data-do="take drift"]'); await screen('tune'); check('a ready one can be taken', await g<string>("g.setups.now('car17').id") === 'drift'); await p.click('[data-do="go setups"]'); const id = await g<string>("g.setups.own('car17')[0].id"); await p.click(`[data-do="delete ${id}"]`); check('deleting asks first', /Really/.test(await p.textContent(`[data-do="delete ${id}"]`) ?? '') && await g<number>("g.setups.own('car17').length") === 1); await p.click(`[data-do="take ${id}"]`); await key('Escape'); await key('Escape'); check('back from the car to the makers', await screen('brands')); await key('Escape'); await screen('home');
   await p.click('[data-do="go stages"]'); await screen('stages'); await pick('forest'); await screen('plan'); check('chosen for the race too', /Quick one/.test(await p.textContent('[data-k=setup] u') ?? '')); await p.click('.go'); check('the race car has it', await until("g.state === 'countdown'", 110_000) && await g<boolean>('g.sim.car.drive.p.final > 4.5')); await bare(); await g('g.count = 0.05'); await until("g.state === 'driving'"); await g('g.place(g.way.data.finishS - 6, 18)'); await until("g.state === 'finished'"); await key('Enter'); await screen('finish', 30_000); await p.click('[data-do=home]'); await screen('home'); await p.click('[data-do="go records"]'); await screen('records'); check('the record names the setup', /Quick one/.test(await p.textContent('.board') ?? ''));
 }
-if (!['fast', 'menu', 'career', 'team', 'round', 'setup', 'tyres', 'reach', 'shop'].includes(part)) {
+if (!['fast', 'menu', 'circuits', 'career', 'team', 'round', 'setup', 'tyres', 'reach', 'shop'].includes(part)) {
 await p.click('[data-do="go controls"]'); check('controls shown for keyboard and controllers', /Handbrake/.test(await p.textContent('.art') ?? '') && await p.locator('[data-do^=device]').count() === 5); await key('Escape'); check('stage loads and counts down', await start('forest')); await g('g.count = 0.05'); check('stage starts', await until("g.state === 'driving'"));
 // SwiftShader can take several seconds per frame. Bound the launch by the
 // race clock as well as a wall-clock watchdog to distinguish a stall from a slow GPU.

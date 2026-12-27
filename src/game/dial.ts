@@ -7,6 +7,10 @@ export interface Face { /** Number of light bars from 0 to the end of the scale.
 export const FACE: Face = { bars: 72, from: 0.10, to: 0.20, lean: 0.16, fill: 0.62 };
 /** Skarv: straight and even with one line of light. Isegrim: heavy blocks between two rings. Causse: few, long and slanted like tusks. Oroshi: fine blades that grow into a wedge. */
 export const FACES: Record<string, Face> = {
+  mizuchi: { bars: 84, from: 0.06, to: 0.21, lean: 0.42, fill: 0.68, rim: 'line' },
+  saika: { bars: 52, from: 0.19, to: 0.10, lean: -0.24, fill: 0.57, rim: 'notch' },
+  benton: { bars: 34, from: 0.16, to: 0.19, lean: 0.09, fill: 0.85, rim: 'rings' },
+  rabe: { bars: 90, from: 0.11, to: 0.16, lean: 0, fill: 0.49, rim: 'notch' },
   skarv: { bars: 62, from: 0.135, to: 0.135, lean: 0, fill: 0.50, rim: 'line' }, isegrim: { bars: 42, from: 0.115, to: 0.165, lean: 0, fill: 0.80, rim: 'rings' },
   causse: { bars: 40, from: 0.09, to: 0.235, lean: 0.62, fill: 0.60, rim: 'notch' }, oroshi: { bars: 98, from: 0.035, to: 0.235, lean: 0.30, fill: 0.58 }, harlan: { bars: 48, from: 0.17, to: 0.17, lean: 0, fill: 0.72, rim: 'rings' },
 };

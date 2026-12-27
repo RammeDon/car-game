@@ -128,7 +128,7 @@ body.driving .song{bottom:auto;top:9.5rem}
 /* Only the picture, and the setting that is being tried on it */
 .caption{position:absolute;left:0;right:0;bottom:6.4rem;margin:0 auto!important;width:max-content;max-width:none!important;font-size:1.9rem;font-weight:500;padding:.6rem 1.6rem;background:rgba(5,6,8,.72);border-bottom:.2rem solid var(--neon);display:none}.caption b{margin:0 1.2rem;font-weight:650}.peek .caption{display:block}.peek>:is(.page,.track,.shade){opacity:0;pointer-events:none}
 
-/* The front page: three slabs of concrete under the car, the lit one has its tube on */
+/* The front page: four slabs of concrete under the car, the lit one has its tube on */
 .shade.home{background:linear-gradient(0deg,rgba(5,6,8,.94) 0,rgba(5,6,8,.72) 38%,transparent 62%),linear-gradient(90deg,rgba(5,6,8,.72) 0,transparent 34%),linear-gradient(180deg,rgba(5,6,8,.55) 0,transparent 22%)}.shade.thin{background:linear-gradient(0deg,rgba(5,6,8,.86),rgba(5,6,8,.60) 45%,rgba(5,6,8,.70))}
 .front{grid-template-rows:auto minmax(0,1fr) auto auto;padding-bottom:6.8rem}.front .logo{font-size:7.4rem}
 .slabs{display:grid;grid-template-columns:1.5fr 1fr 1fr;gap:1.2rem}.slab{position:relative;display:grid!important;grid-template-rows:auto minmax(0,1fr) auto auto;height:19.6rem;padding:1.5rem 1.9rem 1.5rem!important;overflow:hidden;color:#8d959c!important;background:rgba(9,10,12,.86) var(--grit) 0 0/70rem 70rem!important;background-blend-mode:soft-light!important;transition:color .1s}
@@ -177,3 +177,49 @@ body.driving .song{bottom:auto;top:9.5rem}
 .ranking,.near{transition:opacity .15s}.ranking{margin-top:.5rem}.busy{opacity:.5}
 .world td{white-space:nowrap}.wide.world{max-width:none;font-size:1.5rem}.wide.world td{padding-block:.24rem;width:auto!important}.wide.world :is(td,th){text-align:left!important;padding-right:1.6rem}.wide.world td:first-child{width:4.4rem!important}.wide.world td:nth-child(3){font-weight:700;font-size:1.75rem;color:var(--ink)}.wide.world td:last-child{color:var(--soft);font-weight:500}.wide.world .plate{font-size:1.15rem;margin-left:.8rem}.wide.world .num{margin-left:0}.world .moon{margin-left:0}.world .with{margin-left:0;margin-right:1rem}.world .with.own{color:var(--ink)}.field.world:not(.wide) td:nth-child(2){width:auto}.near .moon{margin-left:.45rem}.near .wrench{color:var(--soft);margin-left:.45rem}.near .field td{padding-block:.2rem}.field.world:not(.wide) td:nth-child(3){text-align:right;font-weight:650}
 .pages{align-items:baseline;margin:.8rem 0 0}.none{margin-top:1rem}
+
+/* Street time attack */
+.slabs{grid-template-columns:1.28fr 1fr 1fr 1fr}
+.slab strong{font-size:min(3.9rem,3.3vw)}
+.slab .plate{font-size:2rem}
+.sprint::before{height:.42rem;background:repeating-conic-gradient(#ddd 0 25%,#15191c 0 50%) 0 0/.84rem .84rem}
+.circuits header{display:flex;align-items:center;justify-content:space-between}
+.circuits header p{margin-top:.7rem;max-width:none}
+.ui .pit{display:flex;gap:1.8rem;align-items:center;border-bottom:2px solid var(--line);padding:.7rem .8rem;font-size:1.7rem;font-weight:600}
+.pit .plate{font-size:2.1rem}
+.pit.sel{border-color:var(--neon);box-shadow:0 .6rem 1rem -.7rem var(--neon)}
+.circuits .choose{grid-template-columns:1.12fr 1fr;gap:3.2rem}
+.courses{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(5,minmax(5.3rem,1fr));gap:.6rem;overflow:auto;scrollbar-width:thin}
+.ui .course{display:grid;grid-template-columns:minmax(0,1fr) 2fr;gap:1rem;align-items:center;padding:.7rem .9rem;background:rgba(12,14,18,.78);border-left:.21rem solid var(--line)}
+.course .route{width:100%;max-height:6rem;opacity:.7}
+.course:not(.sel) .done{stroke:var(--ink);filter:none!important}
+.course.sel{border-color:var(--neon);background:linear-gradient(90deg,color-mix(in srgb,var(--neon) 24%,#08090b),#101319)}
+.course.sel .route{opacity:1}
+.course small,.course strong{display:block;line-height:1.25}
+.course small{color:var(--soft);font-size:1.21rem}
+.course strong{font-size:1.85rem;font-stretch:60%;font-weight:550;margin:.16rem 0}
+.garage-tabs{margin-bottom:0}
+.page:has(.garage-tabs){grid-template-rows:auto auto minmax(0,1fr)}
+.makers{overflow-y:auto;scrollbar-width:thin}
+.makers.tuners{margin-top:.7rem}
+.tuners button{grid-template-columns:5.8rem minmax(0,1fr);padding:.4rem 0 .4rem .4rem}
+.tuners .emblem{height:4.15rem}
+.tuners .word{height:1.95rem}
+.tuners small{font-size:1.12rem;margin-top:.18rem}
+.ui[data-on=records] .tabs,.ui .ranks>.tabs{gap:.2rem 1.25rem}
+@media(max-aspect-ratio:4/3){
+ .circuits .choose{grid-template-columns:minmax(0,1fr)}
+ .front .slabs{grid-template-columns:1fr 1fr}
+ .slab{height:min(17rem,24vh)}
+ .slab strong{font-size:3rem}
+ .circuits .pit{flex-direction:column;gap:.5rem}
+}
+
+@media(max-height:610px){
+ .page.circuits{padding-top:2rem;padding-bottom:5rem}
+ .circuits .choose{margin-top:1rem}
+ .ui .course{padding:.3rem .6rem}
+ .course small{font-size:1.04rem}
+ .course strong{font-size:1.6rem}
+ .course .route{max-height:4.7rem}
+}

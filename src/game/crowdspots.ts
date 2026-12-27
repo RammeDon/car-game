@@ -1,3 +1,4 @@
+import { grandstand } from './paddock.ts';
 import type { Obstacle } from '../physics/sim.ts';
 import { boxRoom, HOUSES, houses, solidEdges } from './edges.ts';
 import { roadWorld } from './roadworld.ts';
@@ -118,7 +119,7 @@ function everybody(stage: Stage, scatter: Pick<Scatter, 'trees' | 'treeStart' | 
 }
 /** Everybody's place for a stage. Works out the same crowd every time; `few` is a part of `many`. */
 export function crowdSpots(stage: Stage, scatter: Pick<Scatter, 'trees' | 'treeStart' | 'plants' | 'plantStart'>, amount: Amount = 'many'): CrowdSpots {
-  if (amount === 'off') return { seats: [], gatherings: [] }; const all = everybody(stage, scatter); if (all.seats.length <= TOTAL[amount]) return all;
+  if (amount === 'off') return { seats: [], gatherings: [] }; const all = stage.data.circuit ? grandstand(stage) : everybody(stage, scatter); if (all.seats.length <= TOTAL[amount]) return all;
   const limit = [...all.seats].map(q => q.rank).sort((a, b) => a - b)[TOTAL[amount]], seats: Seat[] = [], gatherings: Gathering[] = []; for (const q of all.gatherings) { const own = all.seats.slice(q.first, q.first + q.count).filter(o => o.rank < limit); if (own.length) { const g = gatherings.length; gatherings.push({ ...q, first: seats.length, count: own.length }); for (const o of own) seats.push({ ...o, g }); } } return { seats, gatherings };
 }
 export { HOUSES };

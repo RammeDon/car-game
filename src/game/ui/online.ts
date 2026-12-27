@@ -1,7 +1,8 @@
 import { GROUPS } from '../brands.ts';
-import { carOf, CARS } from '../cars.ts';
+import { carOf } from '../cars.ts';
 import type { Board, Cloud, Place, Ranked, Wanted } from '../cloud.ts';
-import { RALLIES, rallyOf, roadOf, stageOf } from '../stages.ts';
+import { grid, meetings, meetingOf } from '../disciplines.ts';
+import { roadOf, stageOf } from '../stages.ts';
 import { moon } from './art.ts';
 import { list, num, plate, way } from './bits.ts';
 import { behind, total } from './career.ts';
@@ -36,7 +37,7 @@ export const LIGHTS: [string, string][] = [['all', 'Day and night'], ['day', 'Da
 export interface World { want: Wanted; board: Board | null; /** Which question `board` answers. */ of: string; busy: boolean; error: string }
 export const question = (w: Wanted): string => JSON.stringify([w.stage, w.dir, w.car, w.light, w.tune, w.offset]);
 const tabs = (l: [string, string, boolean][]): string => l.map(([d, n, on]) => `<button data-do="${d}"${on ? ' class="on"' : ''}>${n}</button>`).join('');
-export const filters = (w: Wanted): string => `<div class="tabs" data-line>${tabs(RALLIES.map(q => [`world rally ${q.id}`, q.short, q === rallyOf(w.stage)]))}</div><div class="tabs" data-line>${tabs(rallyOf(w.stage).stages.map(s => [`world stage ${s.id}`, stageOf(s.id).name, s.id === w.stage]))}</div><div class="tabs" data-line>${tabs(['forward', 'back'].map(d => [`world dir ${d}`, way(w.stage, d), d === w.dir]))}<span class="gap"></span>${tabs(LIGHTS.map(([k, n]) => [`world light ${k}`, n, k === w.light]))}<span class="gap"></span>${tabs(TUNES.map(([k, n]) => [`world tune ${k}`, n, k === w.tune]))}</div><div class="tabs" data-line><button data-do="world car all"${w.car === 'all' ? ' class="on"' : ''}>All cars</button>${tabs(GROUPS.map(g => [`world car ${g.id}`, g.name, g.id === w.car]))}${CARS.map(c => `<button class="car${w.car === c.id ? ' on' : ''}" data-do="world car ${c.id}">${num(c.id)}</button>`).join('')}</div>`;
+export const filters = (w: Wanted): string => `<div class="tabs" data-line>${tabs(meetings.map(q => [`world rally ${q.id}`, q.short, q === meetingOf(w.stage)]))}</div><div class="tabs" data-line>${tabs(meetingOf(w.stage).stages.map(s => [`world stage ${s.id}`, stageOf(s.id).name, s.id === w.stage]))}</div><div class="tabs" data-line>${tabs(['forward', 'back'].map(d => [`world dir ${d}`, way(w.stage, d), d === w.dir]))}<span class="gap"></span>${tabs(LIGHTS.map(([k, n]) => [`world light ${k}`, n, k === w.light]))}<span class="gap"></span>${tabs(TUNES.map(([k, n]) => [`world tune ${k}`, n, k === w.tune]))}</div><div class="tabs" data-line><button data-do="world car all"${w.car === 'all' ? ' class="on"' : ''}>All cars</button>${tabs(GROUPS.map(g => [`world car ${g.id}`, g.name, g.id === w.car]))}${grid(w.stage).map(c => `<button class="car${w.car === c.id ? ' on' : ''}" data-do="world car ${c.id}">${num(c.id)}</button>`).join('')}</div>`;
 /** Own tune with a wrench, as in the records. Tyres are only worth a word if they are not the ones the road asks for. */
 const how = (p: Place, stage: string): string => `${p.tune === 'own' ? `<span class="with own">${wrench}Own tune</span>` : '<span class="with">Default tune</span>'}${(p.tyres === 'street') === (roadOf(stage) === 'tarmac') ? '' : `<span class="with">${p.tyres === 'street' ? 'Street' : 'Rally'} tyres</span>`}`;
 const light = (night: boolean): string => night ? `${moon} Night` : 'Day';

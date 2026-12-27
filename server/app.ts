@@ -1,6 +1,6 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { CARS } from '../src/game/cars.ts';
-import { STAGES } from '../src/game/stages.ts';
+import { grid } from '../src/game/disciplines.ts';
+import { ROADS } from '../src/game/stages.ts';
 import { alike, close, Crowd, hash, Limiter, matches, nameKey, objection, open, PASSWORD, type User, whose } from './auth.ts';
 import { behindProxy, proxySecret } from './config.ts';
 import { connect, type Client, type Db, migrate, transaction } from './db.ts';
@@ -211,8 +211,9 @@ export class Api {
   }
   private async leaderboard(a: Ask): Promise<Answer> {
     const q = a.url.searchParams, stage = q.get('stage') ?? '', dir = q.get('dir') ?? 'forward', car = q.get('car') ?? 'all', light = q.get('light') ?? 'all', tune = q.get('tune') ?? 'all', offset = Number(q.get('offset') ?? 0);
-    const cars = car === 'all' ? null : GROUPS.includes(car) ? CARS.filter(c => c.group === car).map(c => c.id) : CARS.some(c => c.id === car) ? [car] : undefined;
-    if (!STAGES.some(s => s.id === stage) || !['forward', 'back'].includes(dir) || cars === undefined || !['all', 'day', 'night'].includes(light) || !['all', 'default', 'own'].includes(tune) || !Number.isInteger(offset) || offset < 0 || offset > 1e6) throw new Failure(400, 'There is no such leaderboard.');
+    const fleet = grid(stage);
+    const cars = car === 'all' ? null : GROUPS.includes(car) ? fleet.filter(c => c.group === car).map(c => c.id) : fleet.some(c => c.id === car) ? [car] : undefined;
+    if (!ROADS.some(s => s.id === stage) || !['forward', 'back'].includes(dir) || cars === undefined || !['all', 'day', 'night'].includes(light) || !['all', 'default', 'own'].includes(tune) || !Number.isInteger(offset) || offset < 0 || offset > 1e6) throw new Failure(400, 'There is no such leaderboard.');
     const me = await this.maybe(a); return { ...await this.board(a.db, me?.id ?? null, { stage, dir, cars, night: light === 'all' ? null : light === 'night', tune: tune === 'all' ? null : tune }, offset, PAGE), offset, page: PAGE };
   }
   /** Which of the player's best runs have a recording here. The recordings themselves are fetched one by one when they are wanted. */

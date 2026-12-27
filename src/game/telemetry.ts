@@ -1,6 +1,5 @@
 import type { Sim } from '../physics/sim.ts';
-import { CARS } from './cars.ts';
-import { STAGES } from './stages.ts';
+import { circuit, eligible } from './disciplines.ts';
 import type { Choice } from './run.ts';
 
 /** Samples per second. Between them the car moves along a smooth curve. */
@@ -78,7 +77,7 @@ export async function unpack(bytes: Uint8Array): Promise<Run> {
   const len = new DataView(bytes.buffer, bytes.byteOffset).getUint32(0, true); if (len > 20_000 || len + 4 > bytes.length) throw new Error('not a recording'); const h = JSON.parse(new TextDecoder().decode(bytes.subarray(4, 4 + len))) as { info: RunInfo; n: number; names: Channel[] };
   const info = h.info;
   if (!Number.isInteger(h.n) || h.n < 2 || h.n >= RATE * 1801 || info?.version !== 1 ||
-      !CARS.some(c => c.id === info.car) || !STAGES.some(s => s.id === info.stage) ||
+      !eligible(info.stage, info.car) || info.event === 'career' && !!circuit(info.stage) ||
       !['forward', 'back'].includes(info.dir) || typeof info.night !== 'boolean' ||
       typeof info.key !== 'string' || !info.key || !Number.isFinite(info.at) ||
       !Number.isFinite(info.total) || info.total <= 0 || !Number.isFinite(info.penalty) || info.penalty < 0 ||

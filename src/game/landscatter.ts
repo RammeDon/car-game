@@ -1,3 +1,4 @@
+import { barriers } from './paddock.ts';
 import type { Obstacle } from '../physics/sim.ts';
 import { solidEdges } from './edges.ts';
 import { baseHeight, rng, vnoise, WORLD } from './layout.ts';
@@ -35,7 +36,7 @@ const WOODS: Record<'touge' | 'hellas' | 'midvinter', Wood> = {
 
 /** Trees, undergrowth and stones of the lands that came after the winter mountain. */
 export function landScatter(stage: Stage): Scatter {
-  const land = stage.land as keyof typeof WOODS, P = WOODS[land], D = stage.data, R = rng(D.seed + 99), half = WORLD / 2, trees: number[] = [], plants: number[] = [], obstacles: Obstacle[] = solidEdges(stage), p: RoadPoint = { s: 0, d: 0, i: 0, dist: 0 }; let id = 0;
+  const land = stage.land as keyof typeof WOODS, P = WOODS[land], D = stage.data, R = rng(D.seed + 99), half = WORLD / 2, trees: number[] = [], plants: number[] = [], obstacles: Obstacle[] = D.circuit ? barriers(stage) : solidEdges(stage), p: RoadPoint = { s: 0, d: 0, i: 0, dist: 0 }; let id = 0;
   const cs = 16, cn = WORLD / cs, far = new Float32Array(cn * cn).fill(1e9), reach = Math.ceil(P.reach / cs) + 1; for (let i = 0; i < stage.n; i += 6) { const cx = Math.floor((stage.px[i] + half) / cs), cz = Math.floor((stage.pz[i] + half) / cs); for (let b = -reach; b <= reach; b++) for (let a = -reach; a <= reach; a++) { const x = cx + a, z = cz + b; if (x < 0 || z < 0 || x >= cn || z >= cn) continue; const d = Math.hypot(x * cs + 8 - half - stage.px[i], z * cs + 8 - half - stage.pz[i]), k = z * cn + x; if (d < far[k]) far[k] = d; } }
   const crowd = (s: number) => Math.abs(s - D.startS) < 14 || Math.abs(s - D.finishS) < 14, slope = (x: number, z: number, y: number) => Math.hypot(stage.shape(x + 0.6, z) - y, stage.shape(x, z + 0.6) - y) / 0.6, below = (s: number, d: number): boolean => { const q = stage.place(s, Math.sign(d) * (stage.at(stage.w, s) / 2 + 12)); return q.y < stage.at(stage.py, s) - 2.5; };
   const walled = [1, -1].map(sd => { const f = new Uint8Array(stage.n); for (const g of stage.alps!.edges) if (g.kind === 'wall' && g.side === sd) f.fill(1, Math.max(0, Math.round(g.from)), Math.round(g.to) + 1); return f; });
@@ -43,12 +44,16 @@ export function landScatter(stage: Stage): Scatter {
   const drops = [1, -1].map(sd => Uint8Array.from({ length: stage.n }, (_, i) => below(i, sd) ? 1 : 0));
   for (let gz = -half + 8; gz < half - 8; gz += P.step) for (let gx = -half + 8; gx < half - 8; gx += P.step) {
     const fd = far[Math.floor((gz + half) / cs) * cn + Math.floor((gx + half) / cs)]; if (fd > P.reach) continue; const x = gx + (R() - 0.5) * P.step, z = gz + (R() - 0.5) * P.step, u = R(), near = stage.project(x, z, p); if (!near && u > (fd < 150 ? P.far[0] : P.far[1])) continue;
+    if (D.circuit) {
+      const open = ['sunbank', 'duinmeer', 'lagoa', 'locks'].includes(D.circuit);
+      if (near && (p.dist < (crowd(p.s) || Math.min(p.s, stage.n - p.s) < 87 ? 34 : open ? 41 : 18) || open && u > 0.35)) continue;
+    }
     const e = near ? p.dist - stage.at(stage.w, p.s) / 2 : fd; if (e < P.from || near && crowd(p.s) && e < 8) continue; const y = near ? stage.shape(x, z) : baseHeight(x, z), steep = near && e < 26 ? slope(x, z, y) : 0; if (steep > 1.9) continue; const q = P.pick({ x, z, y, e, near, drop: near && drops[p.d >= 0 ? 0 : 1][p.i] === 1, steep, R }); if (!q) continue;
     const small = near && e < SMALL && q.kind >= SMALLS && q.kind < FARS, tall = TREE_HEIGHT[q.kind] * q.scale; if (small) { id++; trees.push(x, y - 0.12 * q.scale, z, q.scale, R() * 6.2832, q.kind, R(), id); obstacles.push({ x, y, z, r: 0.03 + 0.012 * tall, h: tall, id }); continue; }
     trees.push(x, y - 0.14 * q.scale, z, q.scale, R() * 6.2832, q.kind, R(), 0); if (near && e < SOLID) obstacles.push({ x, y: y - 0.5, z, r: q.kind < SMALLS || q.kind >= FARS ? 0.19 * q.scale : 0.095 * q.scale, h: 4 });
   }
   const plant = (x: number, z: number, y: number, kind: number, scale: number) => plants.push(x, y, z, scale, R() * 6.2832, kind, R(), 0), boulder = (x: number, z: number, y: number, size: number, e: number): void => { if (slope(x, z, y) > 0.8) return; let foot = y; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) foot = Math.min(foot, stage.shape(x + a * size * 1.1, z + b * size * 1.1)); if (y - foot > size * 0.9) return; /* it lies as deep as its lowest side asks for: none hangs over an edge */ y = y * 0.35 + foot * 0.65; plant(x, z, y - 0.06 * size - 0.02, 12 + Math.floor(R() * 13), size); if (size > 0.24 && e < SOLID) obstacles.push({ x, y: y - 0.3, z, r: size * 0.75, h: 0.3 + size * 0.9, kind: 'rock' }); };
-  for (let s = 5; s < stage.n - 5; s++) for (const side of [-1, 1]) {
+  for (let s = 5; !D.circuit && s < stage.n - 5; s++) for (const side of [-1, 1]) {
     const w = stage.at(stage.w, s) / 2, k = side > 0 ? 0 : 1, steep = stage.edgeRise({ s, d: side, i: s, dist: 0 }), start = crowd(s), put = (n: number, e0: number, e1: number, f: (x: number, z: number, y: number, e: number, m: number) => void) => { const c = Math.floor(n) + (R() < n % 1 ? 1 : 0); for (let q = 0; q < c; q++) { const e = e0 + (e1 - e0) * R(), a = stage.place(s + R() - 0.5, side * (w + e)); if (!stage.project(a.x, a.z, p) || Math.abs(p.dist - stage.at(stage.w, p.s) / 2 - e) > 0.8) continue; f(a.x, a.z, a.y, e, vnoise(a.x / 7, a.z / 7, 51)); } };
     if (land === 'touge') { // Behind the gutter or the rail everything grows at once
       const e0 = walled[k][s] ? 2.1 : stage.gutter[k][s] ? 0.92 : 0.45, lush = 0.85 + 0.45 * vnoise(s / 50, side * 9.1, 52); put((start ? 3 : 6) * lush, e0, 3.4, (x, z, y, e, m) => { if (m > -0.6) plant(x, z, y - 0.03, R() < 0.55 ? 0 : 1, (0.6 + R() * 0.65) * (e < 1.1 ? 0.75 : 1)); }); if (start) continue;
@@ -60,5 +65,5 @@ export function landScatter(stage: Stage): Scatter {
       put(0.45, 2.1, 7, (x, z, y, _e, m) => { if (m > 0.20) plant(x, z, y - 0.10, R() < 0.5 ? 2 : 3, 0.7 + R() * 0.6); }); put(0.4, 7, 22, (x, z, y, _e, m) => { if (m > 0.25) plant(x, z, y - 0.18, 2, 0.6 + R() * 0.5); }); put(0.10, 2.6, 16, (x, z, y) => plant(x, z, y - 0.12, 8 + Math.floor(R() * 4), 0.45 + R() * 0.7)); put(0.045, WALL + 1.4, 18, (x, z, y) => plant(x, z, y - 0.08, 12 + Math.floor(R() * 13), 0.2 + R() * R() * 0.8)); put(0.015, 5, 16, (x, z, y) => plant(x, z, y - 0.05, 25 + Math.floor(R() * 4), 0.6 + R() * 0.5));
     }
   }
-  cleared(stage, trees, plants, obstacles); const sky = openSky(trees), t = sortChunks(trees), q = sortChunks(plants), out = { trees: t.data, treeStart: t.start, plants: q.data, plantStart: q.start, obstacles, sky }; obstacles.push(...roadWorld(stage, out).solid); return out;
+  if (!D.circuit) cleared(stage, trees, plants, obstacles); const sky = openSky(trees), t = sortChunks(trees), q = sortChunks(plants), out = { trees: t.data, treeStart: t.start, plants: q.data, plantStart: q.start, obstacles, sky }; if (!D.circuit) obstacles.push(...roadWorld(stage, out).solid); return out;
 }

@@ -74,10 +74,10 @@ function rubber(stage: Stage): Float32Array { if (marks?.length === stage.n) ret
 
 /** Road strip with along / across coordinates in the vertices. */
 function strip(stage: Stage): void {
-  const across = stage.land === 'touge' ? [-2.4, -1.4, -0.66, -0.54, -0.42, -0.34, -0.26, -0.14, -0.02, 0.0, 0.12, 0.32, 0.5, 0.68, 0.88, 1.0, 1.02, 1.14, 1.26, 1.34, 1.42, 1.54, 1.66, 2.4, 3.4] : [-2.4, -1.6, -1.05, -0.65, -0.30, 0.0, 0.12, 0.22, 0.32, 0.42, 0.5, 0.58, 0.68, 0.78, 0.88, 1.0, 1.30, 1.65, 2.05, 2.6, 3.4], nA = across.length, ds = 0.5, nS = Math.floor((stage.n - 3) / ds);
+  const across = stage.land === 'touge' ? [-2.4, -1.4, -0.66, -0.54, -0.42, -0.34, -0.26, -0.14, -0.02, 0.0, 0.12, 0.32, 0.5, 0.68, 0.88, 1.0, 1.02, 1.14, 1.26, 1.34, 1.42, 1.54, 1.66, 2.4, 3.4] : [-2.4, -1.6, -1.05, -0.65, -0.30, 0.0, 0.12, 0.22, 0.32, 0.42, 0.5, 0.58, 0.68, 0.78, 0.88, 1.0, 1.30, 1.65, 2.05, 2.6, 3.4], nA = across.length, ds = 0.5, nS = stage.data.circuit ? (stage.n - 1) / ds + 1 : Math.floor((stage.n - 3) / ds);
   const pos = new Float32Array(nS * nA * 3), road = new Float32Array(nS * nA * 4), nor = new Float32Array(nS * nA * 3), p = { s: 0, d: 0, i: 0, dist: 0 };
   for (let j = 0; j < nS; j++) for (let a = 0; a < nA; a++) {
-    const s = 1 + j * ds, w = stage.at(stage.w, s) / 2, u = across[a], d = u <= 0 ? w * -1 + u : u >= 1 ? w + (u - 1) : -w + 2 * w * u;
+    const s = (stage.data.circuit ? 0 : 1) + j * ds, w = stage.at(stage.w, s) / 2, u = across[a], d = u <= 0 ? w * -1 + u : u >= 1 ? w + (u - 1) : -w + 2 * w * u;
     const q = stage.place(s, d), k = (j * nA + a), e = 0.2, dx = (stage.shape(q.x + e, q.z) - stage.shape(q.x - e, q.z)) / (2 * e), dz = (stage.shape(q.x, q.z + e) - stage.shape(q.x, q.z - e)) / (2 * e), l = 1 / Math.sqrt(1 + dx * dx + dz * dz);
     pos.set([q.x, q.y + (a === 0 || a === nA - 1 ? -0.02 : 0.012), q.z], k * 3); nor.set([-dx * l, l, -dz * l], k * 3); road.set([s, d - stage.at(stage.line, s), d, w], k * 4); void p;
   }

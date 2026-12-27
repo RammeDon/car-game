@@ -4,7 +4,7 @@ import { type Alps, baseHeight, type LandName, setTerrain, type StageData, vnois
 
 /** What drivers, cameras, limits and signs need to know about a road: everything along the way it is driven, whichever way round. */
 export interface Way {
-  /** Metres. */ readonly n: number; readonly data: Pick<StageData, 'seed' | 'notes' | 'startS' | 'finishS' | 'origin' | 'land'>;
+  /** Metres. */ readonly n: number; readonly data: Pick<StageData, 'seed' | 'notes' | 'startS' | 'finishS' | 'origin' | 'land' | 'circuit'>;
   /** Per metre: place, heading, curvature (positive turns left), width, mud, driven line and banking. */
   readonly px: ArrayLike<number>; readonly py: ArrayLike<number>; readonly pz: ArrayLike<number>; readonly hd: ArrayLike<number>; readonly kv: ArrayLike<number>; readonly w: ArrayLike<number>; readonly mud: ArrayLike<number>; readonly line: ArrayLike<number>;
   at(a: ArrayLike<number>, s: number): number; project(x: number, z: number, out: RoadPoint): boolean; place(s: number, d: number): { x: number; z: number; yaw: number; y: number }; shape(x: number, z: number): number;
@@ -72,11 +72,12 @@ export class Stage implements Ground, Way {
     const tables = grid ?? this.buildGrid(); this.near = tables.near; this.around = tables.around;
     if (A) this.grip = street => this.winter(street); this.ice = Float64Array.from(A?.ice ?? none); this.snow = Float64Array.from(A?.snow ?? none); this.rise = [Float64Array.from(A?.rise[0] ?? none), Float64Array.from(A?.rise[1] ?? none)]; this.span = [Float64Array.from(A?.span[0] ?? none), Float64Array.from(A?.span[1] ?? none)]; this.banks = [none, none];
     if (A) { this.lumpAt = new Int16Array(n).fill(-1); (A.lumps ?? []).forEach(([s, , l], k) => this.lumpAt.fill(k, Math.max(0, Math.floor(s - l * 1.35)), Math.min(n, Math.ceil(s + l * 1.35) + 1))); }
-    if (this.land === 'touge') for (const k of [0, 1] as const) this.gutter[k] = Float32Array.from({ length: n }, (_, i) => { let far = 9; for (const e of A!.edges) if ((e.side > 0 ? 0 : 1) === k && e.kind === 'rail') far = Math.min(far, Math.max(0, e.from - i, i - e.to)); return sstep(0, 4, far); }); // it rises to the road over a few metres before a rail, a wheel in it must not hit a step
+    if (data.circuit) this.gutter = [new Float32Array(n), new Float32Array(n)];
+    else if (this.land === 'touge') for (const k of [0, 1] as const) this.gutter[k] = Float32Array.from({ length: n }, (_, i) => { let far = 9; for (const e of A!.edges) if ((e.side > 0 ? 0 : 1) === k && e.kind === 'rail') far = Math.min(far, Math.max(0, e.from - i, i - e.to)); return sstep(0, 4, far); }); // it rises to the road over a few metres before a rail, a wheel in it must not hit a step
     if (A) for (const k of [0, 1]) { const b = new Float64Array(n); for (const e of A.edges) if (e.kind === 'bank' && (e.side > 0 ? 0 : 1) === k) for (let i = Math.max(0, Math.round(e.from)); i <= Math.min(n - 1, e.to); i++) b[i] = this.touch.bank[0] + this.touch.bank[1] * vnoise(i / 17, k * 5 + 0.5, 35); this.banks[k as 0 | 1] = this.smooth(b, 3); }
     // Driven line: cut towards the inside of corners, smoothly
     const raw = new Float64Array(n); for (let i = 0; i < n; i++) raw[i] = Math.max(-1, Math.min(1, this.kv[i] * 48)) * (this.w[i] / 2 - (this.land === 'touge' ? 2.25 : 1.75)); /* rails stand close on the pass, nobody cuts across the white line there */
-    this.line = Float32Array.from(this.smooth(raw, 16)); this.bank = Float32Array.from(this.smooth(this.kv.map(k => Math.max(-0.055, Math.min(0.055, k * 1.7))), 10));
+    this.line = Float32Array.from(this.smooth(raw, 16)); this.bank = Float32Array.from(data.bank ?? this.smooth(this.kv.map(k => Math.max(-0.055, Math.min(0.055, k * 1.7))), 10));
     if (!A) { this.lanes = findLanes(this, (x, z) => this.shape(x, z)); this.side = new LaneMap(this.lanes); }
   }
   /** Transfer only after the worker's last job, since it can no longer use this stage afterwards. */
@@ -126,12 +127,22 @@ export class Stage implements Ground, Way {
       const sh = this.hs[i], ch = this.hc[i], dx = x - this.px[i], dz = z - this.pz[i];
       u = dx * sh + dz * ch; d = dx * ch - dz * sh; // left of +Z is +X
       const den = 1 - this.kv[i] * d; u = den > 0.2 ? u / den : u;
-      const j = Math.max(0, Math.min(this.n - 1, i + Math.round(u))); if (j === i || j === was) break; was = i; i = j; // half way between two metres each of them points to the other: stay, or index and offset belong to different ones
+      let j = i + Math.round(u);
+      if (this.data.circuit) {
+        if (j < 0) j += this.n - 1;
+        if (j >= this.n) j -= this.n - 1;
+      } else j = Math.max(0, Math.min(this.n - 1, j));
+      if (j === i || j === was) break; was = i; i = j; // half way between two metres each of them points to the other: stay, or index and offset belong to different ones
     }
     u = Math.max(-0.5, Math.min(0.5, u));
     // Parabolic correction keeps d continuous between samples
     out.i = i; out.s = i + u; out.d = d - 0.5 * this.kv[i] * u * u; out.dist = Math.abs(out.d);
-    if (i === 0 || i === this.n - 1) { const e = Math.hypot(x - this.px[i], z - this.pz[i]); out.dist = Math.max(out.dist, e); }
+    if (this.data.circuit) {
+      // The grid can pick either endpoint of the same straight. Only the
+      // along-track coordinate wraps. A car on the stripe is still on tarmac.
+      if (out.s < 0) out.s += this.n - 1;
+      if (out.s >= this.n - 1) out.s -= this.n - 1;
+    } else if (i === 0 || i === this.n - 1) { const e = Math.hypot(x - this.px[i], z - this.pz[i]); out.dist = Math.max(out.dist, e); }
     return true;
   }
 
@@ -192,9 +203,19 @@ export class Stage implements Ground, Way {
     }
     if (this.gutter[p.d >= 0 ? 0 : 1][p.i] > 0.3 && e < 0.62) { setSurface(out, KIND.asphalt); return; }
     if (this.land === 'hellas') { mixSurface(out, KIND.loose, KIND.grass, sstep(0.8, 2.6, e)); addSurface(out, KIND.rock, this.at(this.rise[p.d >= 0 ? 0 : 1], p.s) > 1.2 ? sstep(WALL, WALL + 0.3, e) * (1 - sstep(6, 10, e)) : 0); out.mu *= T.mu; out.plow *= T.plow; out.roll *= T.roll; /* no better beside the road than on it */ return; }
-    const side = p.d >= 0 ? 0 : 1, bank = this.at(this.banks[side], p.s), A = this.at(this.rise[side], p.s), deep = Math.max(sstep(0.05, 0.3, bank) * (1 - sstep(BANK + 0.5, BANK + 1.2, e)), this.white(x, z, out.height), this.at(this.snow, p.s) * sstep(0, 0.6, e)); setSurface(out, this.land === 'touge' && e > 2.5 ? KIND.forest : KIND.grass); addSurface(out, KIND.deep, deep); addSurface(out, KIND.rock, A > 1.2 ? sstep(WALL, WALL + 0.3, e) * (1 - sstep(6, 10, e)) : 0);
+    const side = p.d >= 0 ? 0 : 1, bank = this.at(this.banks[side], p.s), A = this.at(this.rise[side], p.s), deep = Math.max(sstep(0.05, 0.3, bank) * (1 - sstep(BANK + 0.5, BANK + 1.2, e)), this.white(x, z, out.height), this.at(this.snow, p.s) * sstep(0, 0.6, e)); setSurface(out, this.land === 'touge' && !this.data.circuit && e > 2.5 ? KIND.forest : KIND.grass); addSurface(out, KIND.deep, deep); addSurface(out, KIND.rock, A > 1.2 ? sstep(WALL, WALL + 0.3, e) * (1 - sstep(6, 10, e)) : 0);
   }
   private profile(p: RoadPoint, x: number, z: number): number {
+    if (this.data.circuit) {
+      // A paved cross-section with a smooth run-off, no mountain crown or
+      // ditch. The pit apron stays level as far as the back of the stands.
+      this.look(p.s);
+      const verge = this.here(this.w) / 2 + 1;
+      const road = this.roadY(p.s) - this.here(this.bank) * Math.max(-verge, Math.min(verge, p.d));
+      const pits = 1 - sstep(90, 150, Math.min(p.s, this.n - 1 - p.s));
+      const blend = sstep(12 + pits * 13, 37, p.dist);
+      return blend === 0 ? road : road + (baseHeight(x, z) - road) * blend;
+    }
     if (this.alps) return this.alpine(p, x, z);
     this.look(p.s); const w = this.here(this.w) / 2, yr = this.roadY(p.s), d = p.d, ad = p.dist, side = Math.sign(d);
     const bank = this.here(this.bank);
@@ -268,6 +289,7 @@ export class Stage implements Ground, Way {
 
   /** World position at distance s and lateral offset d. */
   place(s: number, d: number): { x: number; z: number; yaw: number; y: number } {
+    if (this.data.circuit && (s < 0 || s > this.n - 1)) s = (s % (this.n - 1) + this.n - 1) % (this.n - 1);
     const yaw = this.at(this.hd, s), x = this.at(this.px, s) + Math.cos(yaw) * d, z = this.at(this.pz, s) - Math.sin(yaw) * d;
     return { x, z, yaw, y: this.shape(x, z) };
   }

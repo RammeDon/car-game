@@ -1,6 +1,7 @@
 import art from './brandart.json';
+import streetArt from './streetart.json';
 
-/** The five car makers of this world, their stories, and the three groups their cars start in. All invented. */
+/** The rally and street car makers, their stories, and the three groups their cars start in. All invented. */
 export interface Word { d: string; w: number }
 export interface Brand { id: string; name: string; land: string; since: number; town: string; /** Motto and what it means. */ motto: string; means: string; /** Its light, as a CSS colour. */ neon: string; /** One line for the choice of makers. */ line: string; story: string[]; /** How to know its cars. */ sign: string; cars: string[]; emblem: string; word: Word; models: Record<string, Word> }
 type Art = Record<string, { emblem: string; word: Word; cars: Record<string, Word> }>;
@@ -53,7 +54,51 @@ export const BRANDS: Brand[] = [
     sign: 'A long flat bonnet with something on it, a dark nose with the lamps deep inside, broad hips, three bars of light at the back.',
   },
 ];
-export const brandOf = (car: string): Brand => BRANDS.find(b => b.cars.includes(car)) ?? BRANDS[0];
+/** Keep the five works teams and their homologated entries separate from the
+ * street shops. A returning maker keeps its sign and gets a new set of cars. */
+const shops: Record<string, Omit<Brand, 'id' | 'emblem' | 'word' | 'cars' | 'models'>> = {
+  mizuchi: {
+    name: 'Mizuchi', land: 'Japan', town: 'Kawazu', since: 1978, neon: '#29d5ff',
+    motto: 'Mizu no yō ni.', means: 'Like water.', line: 'The river garage. One car for each bank.',
+    story: [
+      'The first thing the brothers built together was a pump to get the river out of the garage. They painted the high water mark on the door. Everything that could get wet went below the line, everything electrical went above it.',
+      'After the new bridge went in, one brother kept the shop. The other took the ferry shed across the water. They still test on the same road, setting off from opposite ends. There is a river dragon on both doors.',
+    ],
+    sign: 'A coiled river dragon, pearl paint, twin blades at the corners of the nose.',
+  },
+  saika: {
+    name: 'Saika', land: 'Japan', town: 'Asahino', since: 1986, neon: '#ff54ab',
+    motto: 'Asa made.', means: 'Until morning.', line: 'A hillclimb team that pays the bills with paint.',
+    story: [
+      'The workshop opens at dusk. On one side of the glass they paint helmets and motorcycle tanks. On the other they make little cars to carry them over the ridge.',
+      'On a clear morning the sun first appears between the two summits at the top of the pass. Make it up there in time and the owner paints the sunrise on your key.',
+    ],
+    sign: 'A rising sun between two peaks, high roof, deep sill and one broad blade over the back.',
+  },
+  benton: {
+    name: 'Benton', land: 'USA', town: 'Larkspur', since: 1967, neon: '#ffa168',
+    motto: 'Run what you brung.', means: 'Drive it home too.', line: 'From the closing bell at the mill to the first light on the strip.',
+    story: [
+      'The night foreman of a Texas stamping mill bought the quarter mile of concrete between the loading dock and the county line. On Fridays he used it to find out who had done the best work on the line that week.',
+      'The trophy was a spur punched out of a scrap of sheet steel. A few have made it into display cases. Most are still screwed to the cars.',
+    ],
+    sign: 'A steel spur, cut-off tail, wide rear tyres and a dark stripe over the bonnet.',
+  },
+  rabe: {
+    name: 'Rabe', land: 'Germany', town: 'Schieferau', since: 1981, neon: '#b5ef50',
+    motto: 'Spät bremsen.', means: 'Brake late.', line: 'Rear seats out, engine in. The family firm has two seats left.',
+    story: [
+      'On the way back from a hillclimb the mechanic stopped at a breaker’s yard for a gearbox. She left with a whole delivery car. Its little engine went into the yard crane and her race engine into the space behind the front seats.',
+      'In Schieferau a raven drops walnuts over the tram lines to split them. The bird on the boot is that raven, an instant before it lets go.',
+    ],
+    sign: 'A diving raven, broad shoulders, vents behind the doors and a wing that almost hides the roof.',
+  },
+};
+export const STREET_BRANDS: Brand[] = Object.entries(streetArt).map(([id, a]) => {
+  const b = BRANDS.find(r => r.id === id);
+  return { ...(b ?? shops[id]), id, emblem: b?.emblem ?? a.emblem, word: b?.word ?? a.word, models: a.cars, cars: Object.keys(a.cars) };
+});
+export const brandOf = (car: string): Brand => BRANDS.find(b => b.cars.includes(car)) ?? STREET_BRANDS.find(b => b.cars.includes(car)) ?? BRANDS[0];
 
 export interface Group { id: 'Z' | 'X' | 'S'; name: string; about: string }
 export const GROUPS: Group[] = [

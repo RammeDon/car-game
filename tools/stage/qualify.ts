@@ -1,20 +1,21 @@
 /**
  * Replay qualifying.json in the game physics. Run from the repository root.
  * node --import tsx tools/stage/qualify.ts [stage,...] [--write]
+ * Add --circuits for the separate collection of timed laps.
  * To try other lines and speeds, change the corresponding recipes before running.
  * Only --write replaces times, and only after every requested run qualifies.
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
+import { CARS, STREET_CARS } from '../../src/game/cars.ts';
 import { AutoDriver } from '../../src/game/autodriver.ts';
-import { CARS } from '../../src/game/cars.ts';
 import { type Direction, wayOf } from '../../src/game/course.ts';
 import { Limits } from '../../src/game/limits.ts';
 import { archLegs } from '../../src/game/roadworld.ts';
 import { buildScatter } from '../../src/game/scatter.ts';
 import { usualCar } from '../../src/game/setups.ts';
 import { Stage, type Way } from '../../src/game/stage.ts';
-import { STAGES, roadOf } from '../../src/game/stages.ts';
+import { CIRCUITS, STAGES, roadOf } from '../../src/game/stages.ts';
 import { pedalFor } from '../../src/physics/engine.ts';
 import { DT, type Obstacle, Sim } from '../../src/physics/sim.ts';
 import { CAR_PHYSICS } from '../../src/physics/vehicle.ts';
@@ -38,7 +39,7 @@ export async function qualify(id: string, dir: Direction, { car, pace, line, lif
   // Only the driver sees the different racing line. The ruts, ice and grip stay in place.
   const way: Way = line === 1 ? road : Object.assign(Object.create(road), { line: Float32Array.from(road.line, d => d * line) });
   const { startS, finishS } = way.data, p = way.place(startS, 0);
-  const obstacles = [...scenery, ...archLegs(way, ground.land === 'alps')];
+  const obstacles = way.data.circuit ? scenery : [...scenery, ...archLegs(way, ground.land === 'alps')];
   const sim = await Sim.create(ground, { obstacles, car: usualCar(CAR_PHYSICS[car], roadOf(id)) });
   try {
     const c = sim.car, bot = new AutoDriver(way, c, pace), limits = new Limits(way);
@@ -76,17 +77,19 @@ export async function qualify(id: string, dir: Direction, { car, pace, line, lif
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const file = new URL('./qualifying.json', import.meta.url);
+  const circuits = process.argv.includes('--circuits');
+  const roads = circuits ? CIRCUITS : STAGES, fleet = circuits ? STREET_CARS : CARS;
+  const file = new URL(circuits ? './circuitQualifying.json' : './qualifying.json', import.meta.url);
   const runs: Record<string, Recipe & { ticks: number }> = JSON.parse(readFileSync(file, 'utf8'));
-  const selected = process.argv.slice(2).find(a => a !== '--write')?.split(',') ?? STAGES.map(s => s.id);
+  const selected = process.argv.slice(2).find(a => !a.startsWith('--'))?.split(',') ?? roads.map(s => s.id);
   const write = process.argv.includes('--write');
   for (const id of selected) {
-    const stage = STAGES.find(s => s.id === id);
+    const stage = roads.find(s => s.id === id);
     if (!stage) throw new Error('Unknown stage ' + id);
     const { ground, scenery } = loadRoad(stage.file);
     for (const dir of ['forward', 'back'] as const) for (const group of ['Z', 'X', 'S']) {
       const key = `${id}/${dir}/${group}`, run = runs[key];
-      if (!run || !CARS.some(c => c.id === run.car && c.group === group)) throw new Error(key + ' has the wrong car');
+      if (!run || !fleet.some(c => c.id === run.car && c.group === group)) throw new Error(key + ' has the wrong car');
       const result = await qualify(id, dir, run, ground, scenery);
       console.log(key, result);
       if (result.reason || (!write && run.ticks !== result.ticks)) process.exitCode = 1;

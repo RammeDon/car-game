@@ -1,10 +1,11 @@
+import { circuitFurniture, circuitSky } from './circuit.ts';
 import * as THREE from 'three/webgpu';
 import type { Amount } from '../game/crowdspots.ts';
 import { eased, type Picture } from '../game/graphics.ts';
 import type { Stage, Way } from '../game/stage.ts';
 import { DT, type Sim } from '../physics/sim.ts';
 import { mountainMaterial, tarmacMaterial } from './alps.ts';
-import { dryHill, dryRoad, passHill, passRoad, snowHill, snowRoad } from './newlands.ts';
+import { dryHill, dryRoad, lapLength, passHill, passRoad, snowHill, snowRoad } from './newlands.ts';
 import { BASE, blankWorld, finer, type GroundTextures, loadGround, loadSky, noiseTexture, packOn, pictures, type Progress, sharpen, type SkyInfo, tex, type World } from './assets.ts';
 import { Cameras } from './cameras.ts';
 import { Crowd } from './crowd.ts';
@@ -78,14 +79,16 @@ export class View {
   /** How edges are smoothed. Switched off in the address for some tests. */ private get smooth(): Picture['smooth'] { return !this.opt.taa ? 'off' : this.want?.smooth ?? 'taa'; } private made: Picture['smooth'] = 'taa';
   /** Points a side that the ground on show has. */ private grain = 0;
   private heaven!: Dome; private skies = new Map<LandId | 'night', Promise<SkyInfo>>(); private land: LandId = 'forest'; private lit = 'forest day'; /** Which picture of mountains hangs on the horizon. */ private horizon = ''; /** The car's lamps in the dark, street lamps and stars. */ night!: Night; private soil: LandId | '' = ''; private earth: GroundTextures | null = null; /** The mountains on the horizon, once they were needed. */ private range: THREE.Texture | null = null; /** Hills and road of every land that has been driven so far. The forest's own come with the terrain. */ private soils = new Map<string, { hill: RoughMaterial; road: RoughMaterial }>();
-  private soilOf(land: Stage['land']): { hill: RoughMaterial; road: RoughMaterial } | null { if (land === 'forest') return null; let s = this.soils.get(land); if (!s) this.soils.set(land, s = land === 'touge' ? { hill: passHill(), road: passRoad() } : land === 'hellas' ? { hill: dryHill(), road: dryRoad() } : land === 'midvinter' ? { hill: snowHill(), road: snowRoad() } : { hill: mountainMaterial(), road: tarmacMaterial() }); return s; }
+  private soilOf(land: Stage['land'], circuit = false): { hill: RoughMaterial; road: RoughMaterial } | null { if (land === 'forest') return null; const key = circuit ? 'circuit' : land; let s = this.soils.get(key); if (!s) this.soils.set(key, s = land === 'touge' ? { hill: passHill(), road: passRoad(circuit) } : land === 'hellas' ? { hill: dryHill(), road: dryRoad() } : land === 'midvinter' ? { hill: snowHill(), road: snowRoad() } : { hill: mountainMaterial(), road: tarmacMaterial() }); return s; }
   private skyOf(id: LandId | 'night'): Promise<SkyInfo> { let s = this.skies.get(id); if (!s) this.skies.set(id, s = loadSky(id === 'night' ? NIGHT : LANDS[id])); return s; }
   /** Sky, light, air and ground of a landscape. The textures are written over those of the one before, so none needs memory of its own. */
   /** Pictures of the ground of a landscape. */ private soiling: Promise<void> = Promise.resolve(); private soften(L: typeof LANDS['forest'], id: LandId, progress: Progress): Promise<void> { /* one after the other: they all write into the same pictures */ return this.soiling = this.soiling.catch(() => undefined).then(() => this.till(L, id, progress)); }
   private async till(L: typeof LANDS['forest'], id: LandId, progress: Progress): Promise<void> { const n = this.opt.ground, g = L.ground.join(); if (this.soil && LANDS[this.soil].ground.join() === g && this.grain === n) return; this.grain = n; this.earth = await loadGround(n, progress, L.ground, this.earth ?? undefined); setGround(this.earth); this.soil = id; }
   private async landscape(id: LandId, progress: Progress): Promise<void> {
-    const L = LANDS[id], [sky] = await Promise.all([this.skyOf(id), this.soften(L, id, progress), L.peaks && this.horizon !== (L.horizon ?? 'peaks') ? tex(`sky/${L.horizon ?? 'peaks'}.webp`, false).then(t => { this.range?.dispose(); this.range = t; this.horizon = L.horizon ?? 'peaks'; this.heaven.mountains(t); }) : null]);
-    this.land = id; await this.daylight(this.night.on);
+    const track = this.stage?.data.circuit, light = track ? circuitSky(track) : id;
+    const L = LANDS[light];
+    await Promise.all([this.skyOf(light), this.soften(LANDS[id], id, progress), L.peaks && this.horizon !== (L.horizon ?? 'peaks') ? tex(`sky/${L.horizon ?? 'peaks'}.webp`, false).then(t => { this.range?.dispose(); this.range = t; this.horizon = L.horizon ?? 'peaks'; this.heaven.mountains(t); }) : null]);
+    this.land = light; await this.daylight(this.night.on);
   }
   /** Turn day into night or back, for the landscape that stands. */
   async daylight(dark: boolean): Promise<void> {
@@ -131,14 +134,34 @@ export class View {
     if (first) { await this.soften(L, id, progress); this.terrain = new Terrain(); this.road = new Road(); S.add(this.terrain.group, this.road.group, (this.stones = new Pebbles()).mesh); await this.vegetation.load(this.impTex, this.backend === 'WebGPU' ? p => this.shadows.cornerLight(p) : null, L.grove); S.add(this.vegetation.group); this.felled = new Felled(this.vegetation, this.ground); }
     await this.vegetation.grove(L.grove ?? ''); await this.landscape(id, progress); /* only now the sun stands where it belongs */ this.area = box; this.shadows.cover(box);
     if (this.audience !== 'off') await this.crowd.load().catch((e: unknown) => console.warn('No spectators', e));
-    if (!this.wayside.ready) await this.wayside.load().then(() => { S.add(this.wayside.group); }, (e: unknown) => console.warn('No road things', e)); await this.wayside.settle(stage.land); if (stage.alps) { const r = this.roadside ?? new Roadside(); await r.load(stage.land).then(() => { this.roadside = r; }, (e: unknown) => console.warn('No roadside', e)); } const soil = this.soilOf(stage.land); this.stones.here = stage.land === 'forest' || stage.land === 'hellas'; this.terrain.wear(soil?.hill ?? null, box.min.y - 260, box.max.y + 260); progress('ground', 1); this.road.lay(world.strip, soil?.road ?? null); progress('forest', 0.4); await pause(); this.vegetation.plant(); this.felled.clear(); this.effects.clear(); this.flames.clear(); progress('forest', 1);
+    if (!this.wayside.ready) await this.wayside.load().then(() => { S.add(this.wayside.group); }, (e: unknown) => console.warn('No road things', e)); await this.wayside.settle(stage.land); if (stage.alps && !stage.data.circuit) { const r = this.roadside ?? new Roadside(); await r.load(stage.land).then(() => { this.roadside = r; }, (e: unknown) => console.warn('No roadside', e)); } lapLength.value = stage.n - 1; const soil = this.soilOf(stage.land, !!stage.data.circuit); this.stones.here = stage.land === 'forest' || stage.land === 'hellas'; this.terrain.wear(soil?.hill ?? null, box.min.y - 260, box.max.y + 260); progress('ground', 1); this.road.lay(world.strip, soil?.road ?? null); progress('forest', 0.4); await pause(); this.vegetation.plant(); this.felled.clear(); this.effects.clear(); this.flames.clear(); progress('forest', 1);
     if (first) this.cameras = new Cameras(this.camera, stage, (x, z) => this.clearance(x, z)); if (this.want) { this.cameras.wide = this.want.view; this.terrain.fine = this.want.fineGround; this.stones.reach = this.want.stones; } this.cameras.stage = way; this.cameras.eye = this.car.shape.eye; this.cameras.bonnet = this.car.shape.bonnetCam;
     Mirror.show(this.dome, this.terrain.group, this.road.group, this.vegetation.far, this.effects.group, this.flames.group, this.sun, this.sun.target, this.night.halos); this.built = true; this.settling = 4; this.wayside.warm = this.vegetation.warm = this.effects.warm = this.streaks.warm = true; this.cut();
   }
   /** Metres to the nearest tree or its lowest branches, below 0 inside them. */
   clearance(x: number, z: number): number { const sc = this.world.scatter; let m = 99; const c = Math.floor((x + 1024) / 32), r = Math.floor((z + 1024) / 32); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const k = (r + a) * 64 + c + b; for (let i = sc.treeStart[k]; i < sc.treeStart[k + 1]; i++) { const h = sc.trees[i * 8 + 3]; m = Math.min(m, Math.hypot(sc.trees[i * 8] - x, sc.trees[i * 8 + 2] - z) - (sc.trees[i * 8 + 5] > 2 ? 2.4 * Math.min(1.3, h) : 0.4)); } } return m; }
   /** Signs, start and finish for the way the stage is driven, and everything else beside the road. */
-  dress(stage: Stage, way: Way, dark = this.night.on): void { if (this.things) { drop(this.things); } { const w = roadWorld(stage, this.world.scatter); this.wayside.build([...w.things, ...rallyBoards(way, stage.land === 'alps')], w.wires); } this.crowd.build(stage, this.world.scatter, this.audience, dark); this.scene.add(this.crowd.group, this.things = furniture(stage, way, this.crowd.places.gatherings)); this.still = [...this.things.userData.still]; this.shadows.renew(); if (stage.alps && this.roadside) { const g = this.roadside.build(stage); this.things.add(g); this.still.push(...g.userData.still); } this.night.lay([...(stage.alps ? this.roadside?.lamps ?? [] : []), ...(this.things.userData.lamps as Lamp[] | undefined ?? [])]); this.posts = [...this.things.userData.posts, ...this.wayside.posts, ...this.crowd.posts]; if (this.cameras) this.cameras.stage = way; }
+  dress(stage: Stage, way: Way, dark = this.night.on): void {
+    if (this.things) drop(this.things);
+    const track = stage.data.circuit, scatter = this.world.scatter;
+    if (track) this.wayside.build([], []);
+    else {
+      const w = roadWorld(stage, scatter);
+      this.wayside.build([...w.things, ...rallyBoards(way, stage.land === 'alps')], w.wires);
+    }
+    this.crowd.build(stage, scatter, this.audience, dark);
+    this.things = track ? circuitFurniture(stage, way, scatter.obstacles) : furniture(stage, way, this.crowd.places.gatherings);
+    this.scene.add(this.crowd.group, this.things);
+    this.still = [...this.things.userData.still];
+    this.shadows.renew();
+    if (!track && stage.alps && this.roadside) {
+      const g = this.roadside.build(stage);
+      this.things.add(g); this.still.push(...g.userData.still);
+    }
+    this.night.lay([...(!track && stage.alps ? this.roadside?.lamps ?? [] : []), ...(this.things.userData.lamps as Lamp[] | undefined ?? [])]);
+    this.posts = [...this.things.userData.posts, ...this.wayside.posts, ...this.crowd.posts];
+    if (this.cameras) this.cameras.stage = way;
+  }
   /** Signs, barriers, parked cars, billboards. */ readonly wayside = new RoadThings();
   /** Spectators, and how many. After a change on a stage that stands, call `dress` again. */ readonly crowd = new Crowd(); audience: Amount = (['off', 'few', 'many'] as const).find(a => a === new URLSearchParams(location.search).get('crowd')) ?? 'many';
   readonly ghost = new Ghost(); private roadside: Roadside | null = null; private things: THREE.Group | null = null;

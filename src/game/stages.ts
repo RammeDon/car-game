@@ -3,7 +3,7 @@ import type { LandName } from './layout.ts';
 /** What a car has to be set up for. Everything that is not tarmac nearly all the way belongs to rally tyres: with snow on the upper third they win on the Route des Neiges, too. */
 export type Road = 'loose' | 'tarmac';
 /** The stages to choose from. The file holds road and hills, see tools/stage. */
-export interface StageInfo { id: string; file: string; name: string; short: string; about: string; /** Which landscape has to be loaded. */ land: LandName; /** Missing: loose. */ road?: Road }
+export interface StageInfo { id: string; file: string; name: string; short: string; about: string; /** Which landscape has to be loaded. */ land: LandName; /** Missing: loose. */ road?: Road; circuit?: boolean }
 /**
  * A weekend: four roads through one landscape, driven in this order. The one it is named after comes last and gives extra points. `night`: driven in the dark in the championship.
  * `month` is only for the calendar on the screens.
@@ -56,7 +56,25 @@ export const RALLIES: RallyInfo[] = [
   { id: 'neiges', name: 'Rallye des Neiges', short: 'Neiges', place: 'Hautes-Alpes', country: 'France', month: 'December', surface: 'Tarmac to snow', about: 'One set of tyres for tarmac and for deep snow. They are wrong for both, and that is the point.', stages: [{ id: 'glacier' }, { id: 'colblanc' }, { id: 'refuge' }, { id: 'neiges' }] },
   { id: 'midvinter', name: 'Rally Midvinter', short: 'Midvinter', place: 'Värmland', country: 'Sweden', month: 'January', surface: 'Snow', about: 'The last one, in the deepest cold. Long studs, white walls, and somebody becomes champion.', stages: [{ id: 'isalven' }, { id: 'vargsparet' }, { id: 'norrsken', night: true }, { id: 'midvinter' }] },
 ];
-export const stageOf = (id: string | null | undefined): StageInfo => STAGES.find(s => s.id === id) ?? STAGES.find(s => s.id === 'forest')!;
+// A closed lap belongs in the time trial list, never in the rally calendar.
+export interface CircuitInfo extends StageInfo { circuit: true; country: string }
+function circuit(id: string, name: string, country: string, short: string, about: string): CircuitInfo {
+  return { id, file: id + '.json', name, country, short, about, land: 'touge', road: 'tarmac', circuit: true };
+}
+export const CIRCUITS: CircuitInfo[] = [
+  circuit('sunbank', 'Sunbank Speedway', 'United States', 'Banking, infield', 'Off the banking and straight into the infield. Save some road on the way out of the horseshoe for the long run back up the bank.'),
+  circuit('duinmeer', 'Duinmeer', 'Netherlands', 'Dunes, banked turns', 'A tight turn at the end of the straight, then up into the dunes. The last bend leans so far over you can get on the power halfway round.'),
+  circuit('torrente', 'Autodromo Torrente', 'Italy', 'Chicanes, fast sweepers', 'A pair of chicanes on the way out and two quick bends on the way home. Leave the brakes alone through the big curve by the pits.'),
+  circuit('locks', 'Écluse Saint-Paul', 'Canada', 'Stop and go', 'Along the old lock gates. The hairpin is so slow you can see the other end of the island before you get the wheel straight.'),
+  circuit('highrock', 'High Rock', 'Australia', 'Mountain, long straights', 'All the way up the mountain in a handful of turns. Over the top the road folds back on itself, then drops into the longest straight of the lap.'),
+  circuit('lagoa', 'Lagoa Alta', 'Brazil', 'Downhill S, uphill finish', 'Down the steps to the lake, then back up through the infield. Save some road for the last right. Its exit sets up the climb back to the stripe.'),
+  circuit('aubiers', 'Les Aubiers', 'France', 'Long straight, heavy braking', 'Two chicanes break up the old highway. Brake while the car is straight. At the far end of the lap the bends come in pairs.'),
+  circuit('mizuki', 'Mizuki Circuit', 'Japan', 'Linked esses, double apex', 'One turn too deep in the esses and you pay for it three corners later. Two bites at the far bend, then hold your nerve on the run back.'),
+  circuit('brume', 'Val de Brume', 'Belgium', 'Steep climb, fast valley', 'The road plunges from a hairpin into a hollow. Pick a line up the other side before the crest hides the turn.'),
+  circuit('falkenwald', 'Falkenwald', 'Germany', 'Endurance, blind crests', 'One long ribbon of tarmac over the forest ridges. Remember where the road goes after the crests. The reward is the long straight home.'),
+];
+export const ROADS: StageInfo[] = [...STAGES, ...CIRCUITS];
+export const stageOf = (id: string | null | undefined): StageInfo => ROADS.find(s => s.id === id) ?? STAGES.find(s => s.id === 'forest')!;
 export const roadOf = (id: string | null | undefined): Road => stageOf(id).road ?? 'loose';
 /** The weekend a stage belongs to. */
 export const rallyOf = (stage: string | null | undefined): RallyInfo => RALLIES.find(r => r.stages.some(s => s.id === stage)) ?? RALLIES[0];

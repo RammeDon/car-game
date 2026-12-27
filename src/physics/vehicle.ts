@@ -1,3 +1,4 @@
+import { streetCars } from './street.ts';
 import type RAPIER from '@dimforge/rapier3d-compat';
 import { FLEET } from './fleet.ts';
 import { Drivetrain, type DrivetrainParams, FRONT_DRIVE, RALLY_DRIVETRAIN, REAR_DRIVE } from './drivetrain.ts';
@@ -111,6 +112,7 @@ export const CAR6: CarPhysics = {
   },
 };
 export const CAR_PHYSICS: Record<string, CarPhysics> = { car17: CAR17, car30: CAR30, car6: CAR6, ...FLEET };
+Object.assign(CAR_PHYSICS, streetCars(CAR_PHYSICS));
 
 export class Vehicle {
   engine: Engine; drive: Drivetrain; tyre: TyreParams; private rearTyre: TyreParams; private hull: Points;

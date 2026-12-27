@@ -6,6 +6,7 @@ import { migrate } from '../../server/db.ts';
 import { readLap, tuneOf } from '../../server/laps.ts';
 import { pack, type Run } from '../../src/game/telemetry.ts';
 import { READY } from '../../src/game/tuning.ts';
+import { driveRoute } from './drive.ts';
 import { Browser, database, lap, like, serve } from './help.ts';
 
 const base = await database('api');
@@ -119,6 +120,20 @@ describe.skipIf(!base)('accounts and leaderboards', () => {
     const data = { name: '🚘 \\u0000' };
     expect((await call(a, 'PUT', 'saves/settings', { base: 0, data })).status).toBe(200);
     expect((await call(a, 'GET', 'saves')).q.saves.settings.data).toEqual(data);
+  });
+  it('ranks a street recording by build and group only at its circuit', async () => {
+    const driver = await join('Pitlane'), lap = await driveRoute('locks', 'back', 'car72');
+    expect((await send(driver, lap)).q).toMatchObject({ rank: 1, players: 1 });
+    const board = (query: string) => call(driver, 'GET', 'leaderboard?dir=back&' + query);
+    for (const car of ['all', 'car72', 'S']) {
+      const { q } = await board('stage=locks&car=' + car);
+      expect(q.me).toMatchObject({ name: 'Pitlane', car: 'car72', mode: 'single', tyres: 'street' });
+    }
+    expect((await board('stage=locks&car=Z')).q.players).toBe(0);
+    expect((await board('stage=locks&car=car17')).status).toBe(400);
+    expect((await board('stage=forest&car=car72')).status).toBe(400);
+    expect((await send(driver, like(lap, { event: 'career' }))).status).toBe(422);
+    expect((await send(driver, like(lap, { car: 'car17' }))).status).toBe(422);
   });
   it('ranks everybody once with the best time, for every road, direction, car, light and tune', async () => {
     const r = await run, [a, b, c] = [await join('Anna'), await join('Bosse'), await join('Cilla')], own = { name: 'Mine', tune: { final: 2 } }, t = (x: number) => Math.round((r.info.total - x) * 1000), board = async (q: string, who = new Browser()) => (await call(who, 'GET', `leaderboard?stage=forest&dir=forward&${q}`)).q;

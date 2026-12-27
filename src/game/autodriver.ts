@@ -29,7 +29,8 @@ export class AutoDriver {
     }
     for (let i = n - 2; i >= 0; i--) v[i] = Math.min(v[i], Math.sqrt(v[i + 1] ** 2 + 2 * (winter ? Math.max(0.5, aBrake * winter[i] * 0.92 + 9.81 * (stage.py[i + 1] - stage.py[i])) : aBrake * (1 - 0.4 * stage.mud[i])))); // downhill the slope pushes
     for (let i = 1; i < n; i++) v[i] = Math.min(v[i], Math.sqrt(v[i - 1] ** 2 + 2 * aAcc) + 3);
-    for (let i = n - 60; i < n; i++) v[i] = Math.min(v[i], Math.max(0, (n - 25 - i)) * 0.6);
+    // Rally stages end in a stop control. On a closed lap the line is on a straight.
+    if (!stage.data.circuit) for (let i = n - 60; i < n; i++) v[i] = Math.min(v[i], Math.max(0, (n - 25 - i)) * 0.6);
   }
 
   update(dt: number): void {

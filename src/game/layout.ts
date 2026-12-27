@@ -17,7 +17,8 @@ export interface Alps {
   /** Heights above which the trees end, and above which everything beside the road is white. */ treeline: number; snowline: number;
 }
 export interface StageData {
-  seed: number; length: number;
+  seed: number; length: number; /** On a circuit the final sample repeats the first. */ circuit?: string;
+  /** Superelevation, positive where the inside of a left turn is lower. */ bank?: number[];
   /** One sample per metre. */
   x: number[]; z: number[]; y: number[]; heading: number[]; curv: number[]; width: number[]; mud: number[];
   notes: Note[]; startS: number; finishS: number;

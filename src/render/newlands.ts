@@ -1,6 +1,6 @@
 import { snowy } from './alps.ts';
 import { finish, hblend, hollow, layer, lum, noiseAt, nrm, type Surface, where } from './ground.ts';
-import { carShade, mapNormal, mapUV, type N, RoughMaterial, skyAt, W } from './shared.ts';
+import { common, carShade, mapNormal, mapUV, type N, RoughMaterial, skyAt, W } from './shared.ts';
 import { attribute, cameraPosition, float, max, mix, normalize, positionWorld, smoothstep, step, texture, varying, vec2, vec3, vec4 } from './tsl.ts';
 
 /**
@@ -38,11 +38,12 @@ function woods(p: N, nMap: N, sf: N, sky: N, share: N = float(1)): Ground {
 export const passHill = (): RoughMaterial => hill(woods);
 
 /** Grey tarmac of a mountain prefecture: one amber line, two white ones, hatched where the bends are wide, damp under the trees, and a gutter of concrete on the side of the slope. */
-export function passRoad(): RoughMaterial {
+export const lapLength = common(0);
+export function passRoad(circuit = false): RoughMaterial {
   const m = Object.assign(new RoughMaterial(), { glossy: true }), { s, x, d, w, e } = lane(), p = positionWorld.xz, sf = texture(W.surfTex, mapUV(p)).toVar(), nMap = mapNormal(p).toVar(), sky = skyAt(p).toVar(), n2 = noiseAt(vec2(s.mul(0.045), x.mul(1.9)));
   const edge = smoothstep(-0.03, 0.05, e.add(n2.w.sub(0.5).mul(0.05))).toVar(), on = edge.oneMinus().toVar(), stone = smoothstep(0.45, 0.55, sf.x).mul(smoothstep(-0.01, 0.03, e))/* up to the wall where there is one, see world.worker.ts */ .mul(smoothstep(0.04, 0, e.sub(mix(float(0.64), float(1.90), smoothstep(0.24, 0.10, sf.w))))).toVar(), past = edge.mul(stone.oneMinus()).toVar();
   // Where paint can be, and the noise that only some places need: none of it beside the road
-  const mid = d.abs().toVar(), wide = smoothstep(3.72, 3.95, w).toVar(), band = w.sub(3.45).mul(0.62).max(0.09), line = (at: N, half: number): N => smoothstep(half + 0.012, half - 0.012, at.abs()), amber0 = max(line(mid, 0.065).mul(wide.oneMinus()), wide.mul(max(line(mid.sub(band), 0.055), step(mid, band).mul(step(0.62, s.add(mid.mul(1.1)).div(1.5).fract()))))).mul(on).toVar(), white0 = line(e.add(0.30), 0.070).toVar(), drawn = amber0.add(white0).greaterThan(0);
+  const mid = d.abs().toVar(), wide = smoothstep(3.72, 3.95, w).toVar(), band = w.sub(3.45).mul(0.62).max(0.09), line = (at: N, half: number): N => smoothstep(half + 0.012, half - 0.012, at.abs()), amber0 = circuit ? float(0) : max(line(mid, 0.065).mul(wide.oneMinus()), wide.mul(max(line(mid.sub(band), 0.055), step(mid, band).mul(step(0.62, s.add(mid.mul(1.1)).div(1.5).fract()))))).mul(on).toVar(), white0 = line(e.add(0.30), 0.070).toVar(), drawn = amber0.add(white0).greaterThan(0);
   const [n3, n4] = where(past.lessThan(0.996), () => [noiseAt(p.mul(0.09)), noiseAt(p.mul(0.011))], past), [n1] = where(stone.add(sf.z.mul(on)).greaterThan(0), () => [noiseAt(vec2(s.mul(0.0031), x.mul(0.19)))], stone, sf), [fine] = where(past.lessThan(0.996).and(drawn.or(e.greaterThan(-0.95))), () => [noiseAt(p.mul(0.61))]), [dust] = where(drawn, () => [noiseAt(p.mul(2.7))]);
   const tar = layer(0, p, 2.2, true, on), con = layer(1, vec2(s, e.mul(1.0).add(0.2)), 2.4, false, stone), le = layer(LEAVES, p, 1.7, false, smoothstep(-0.95, -0.2, e).mul(past.oneMinus())), beside = where(past.greaterThan(0.004), () => packed(woods(p, nMap, sf, sky, past)), nMap, sf, sky), vg = unpacked(beside);
   const g = (c: number, wd: number): N => x.sub(c).div(wd).pow(2).pow(1.6).negate().exp(), lines = g(0.80, 0.46).add(g(-0.80, 0.46)).clamp(0, 1).toVar(), rel = tar.a.w.div(T_MEAN[0]).toVar();
@@ -55,7 +56,19 @@ export function passRoad(): RoughMaterial {
   const painted = mix(mix(dry, vec3(0.50, 0.235, 0.030).mul(rel.mul(0.25).add(0.75)), amber), vec3(0.47, 0.47, 0.445).mul(rel.mul(0.25).add(0.75)), white), wetC = painted.mul(damp.mul(0.42).oneMinus());
   // Leaves the wind has blown against the edge, and into the gutter
   const channel = smoothstep(0.17, 0.10, e.sub(0.34).abs()).toVar(), litter = smoothstep(0.52, 0.72, n3.x.mul(0.5).add(fine.y.mul(0.3)).add(smoothstep(-0.9, -0.05, e).mul(0.28)).add(channel.mul(stone).mul(0.20)).add(le.a.w.sub(0.5).mul(0.25))).mul(smoothstep(-0.95, -0.35, e)).mul(past.oneMinus()).mul(white0.mul(0.75).oneMinus()).mul(0.9).toVar();
-  const conC = con.a.xyz.mul(mix(vec3(1.12), vec3(0.42, 0.46, 0.34), max(smoothstep(0.45, 0.85, n1.y.add(fine.x.mul(0.3))).mul(0.45), channel.mul(0.80)))), c0 = mix(mix(wetC, conC, stone), le.a.xyz.mul(1.25), litter), color = mix(c0, vg.color, past);
+  const conC = con.a.xyz.mul(mix(vec3(1.12), vec3(0.42, 0.46, 0.34), max(smoothstep(0.45, 0.85, n1.y.add(fine.x.mul(0.3))).mul(0.45), channel.mul(0.80)))), c0 = mix(mix(wetC, conC, stone), le.a.xyz.mul(1.25), litter), base = mix(c0, vg.color, past);
+  let color = base;
+  if (circuit) {
+    // All markings live on the road strip. They take its normals, shadows and headlights.
+    const dist = s.min(lapLength.sub(s)), finish = step(0.72, dist).oneMinus().mul(on);
+    const check = step(0.5, s.lessThan(1).select(s, s.sub(lapLength)).div(0.48).floor().add(d.div(0.48).floor()).mul(0.5).fract());
+    const gridS = dist.add(step(0, d).mul(4)).div(8).fract().mul(8);
+    const gridD = mid.sub(2.6).abs();
+    const box = max(line(gridD.sub(1.3), 0.06).mul(step(gridS, 2.2)), line(gridS.sub(0.12), 0.07).mul(step(gridD, 1.35))).mul(step(dist, 64)).mul(step(3, dist));
+    const kerb = smoothstep(-0.02, 0.02, e).mul(smoothstep(1.02, 0.98, e));
+    const paint = mix(vec3(0.63, 0.025, 0.018), vec3(0.8), step(0.5, s.div(4).fract()));
+    color = mix(mix(mix(base, paint.mul(rel.mul(0.22).add(0.78)), kerb), vec3(0.75), box), mix(vec3(0.012), vec3(0.86), check), finish);
+  }
   const nt = nrm(nMap, tar.b, mix(float(0.75), float(0.40), damp).mul(max(amber, white).mul(0.4).oneMinus())), nc = nrm(nMap, con.b, float(0.6)), nl = nrm(nMap, le.b, float(1.0)), normal = normalize(mix(mix(mix(nt, nc, stone), nl, litter), vg.normal, past)), rough = mix(mix(mix(mix(tar.b.z.mul(0.26).add(0.62).sub(lines.mul(0.08)).sub(rubber.mul(0.14)), float(0.30), damp), float(0.80), stone), float(0.78), litter), vg.rough, past);
   finish(m, { color, normal, rough, ao: mix(mix(tar.b.w, float(1), stone.mul(0.5)), vg.ao, past), low: mix(mix(rel, float(1), stone), vg.low!, past), sky }, p, carShade(positionWorld), mix(mix(float(0.40).add(damp.mul(0.50)), float(0.3), max(stone, litter)), vg.shine, past)); return m;
 }

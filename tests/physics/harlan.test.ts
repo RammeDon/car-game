@@ -1,14 +1,14 @@
 /** The three American cars: much weight, much torque, two driven wheels at the back, and what comes of it. */
 import { expect, it } from 'vitest';
 import { VOICES } from '../../src/audio/synth.ts';
-import { ALL_CARS } from '../../src/game/cars.ts';
+import { CARS } from '../../src/game/cars.ts';
 import { fullTorque } from '../../src/physics/engine.ts';
 import { DT, Sim } from '../../src/physics/sim.ts';
 import { TestGround } from '../../src/physics/surface.ts';
 import { CAR_PHYSICS } from '../../src/physics/vehicle.ts';
 const IDS = ['car38', 'car57', 'car52'], keep: Sim[] = [], torque = (id: string, r: number) => fullTorque(r, CAR_PHYSICS[id].engine), hp = (id: string, r: number) => torque(id, r) * r / 9549 * 1.36, best = (f: (r: number) => number) => { let at = 0, v = 0; for (let r = 800; r < 9500; r += 50) if (f(r) > v) { v = f(r); at = r; } return { at, v }; };
 const make = async (id: string, surface = 0) => { const s = await Sim.create(new TestGround(surface, 0.6), { car: CAR_PHYSICS[id] }); keep.push(s); return s; };
-const mates = (id: string) => ALL_CARS.filter(c => c.group === ALL_CARS.find(q => q.id === id)!.group && !IDS.includes(c.id)).map(c => c.id);
+const mates = (id: string) => CARS.filter(c => c.group === CARS.find(q => q.id === id)!.group && !IDS.includes(c.id)).map(c => c.id);
 /** A corner of 38 m radius, then the pedal goes down and the wheel stays where it is. How far does the tail come round, and which wheels spin? */
 async function power(id: string, pedal: number): Promise<{ slide: number; front: number; rear: number }> {
   const s = await make(id), c = s.car; c.reset(0, 0, 0, 62 / 3.6, 2); let st = 0; for (let i = 0; i < 4 / DT; i++) { st = Math.max(-1, Math.min(1, st + Math.max(-0.02, Math.min(0.02, (1 / 38 - c.yawRate / Math.max(3, c.speed)) * 1.2)))); c.input.steer = st; c.input.throttle = Math.max(0, Math.min(1, 0.25 + (62 / 3.6 - c.speed) * 0.35)); s.step(); }

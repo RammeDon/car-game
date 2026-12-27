@@ -22,6 +22,8 @@ The effects live in [public/assets/sound](../public/assets/sound). The game play
 
 ## Cars
 
+The street fleet adds 15 exhaust and intake profiles. Their firing patterns, header lengths, collector delays, cabin resonances and valve noise are defined in [synth.ts](../src/audio/synth.ts). Run `node --import tsx tools/car/street/motors.ts` with FFmpeg on the path to generate their loop layers at 4,800 rpm. The script discards spin-up and crossfades ten crank cycles.
+
 Each car has a separate generated recording at `drive/car<number>.flac`. Steady portions were pitch corrected, crossfaded and aligned to a common 4,800 rpm reference. Playback rate follows RPM. The engine worklet retains the individual firing orders, resonances, throttle response and ignition cuts. Shared layers add valve chatter, shaft whine and turbo spool according to the simulated drivetrain.
 
 | Number | Car | Engine character |

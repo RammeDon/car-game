@@ -24,8 +24,16 @@ describe('street tyres', () => {
     for (const id of ['car17', 'car6', 'car8']) { const [a, b] = await Promise.all([measure(C[id], 'tarmac'), measure(usualCar(C[id], 'tarmac'), 'tarmac')]); expect(b.grip / a.grip, id).toBeGreaterThan(1.07); expect(b.stop / a.stop, id).toBeLessThan(0.90); }
     for (const on of ['gravel', 'snow']) { const [a, b] = await Promise.all([measure(C.car17, on), measure(street('car17'), on)]); expect(b.grip / a.grip, on).toBeLessThan(0.85); expect(b.stop / a.stop, on).toBeGreaterThan(1.08); }
   }, 60_000);
-  it('R1b every car leaves the line and reaches 100 km/h sooner with what it brings to tarmac', async () => { for (const id of Object.keys(C)) expect((await measure(usualCar(C[id], 'tarmac'), 'tarmac')).to100, id).toBeLessThan((await measure(C[id], 'tarmac')).to100); }, 90_000);
-  it('R2 no car tips over, whatever the stick does', async () => { for (const id of Object.keys(C)) for (const car of [street(id), usualCar(C[id], 'tarmac')]) for (const kmh of [60, 95, 130]) for (const weave of [false, true]) expect((await hold(car, KIND.asphalt, 1, kmh, weave)).lean, `${id} ${kmh} ${weave}`).toBeLessThan(13); }, 90_000);
+  it.each(Object.keys(C))('R1b %s reaches 100 km/h sooner with its tarmac setup', async id => {
+    const tuned = await measure(usualCar(C[id], 'tarmac'), 'tarmac');
+    expect(tuned.to100, id).toBeLessThan((await measure(C[id], 'tarmac')).to100);
+  }, 90_000);
+  it.each(Object.keys(C))('R2 %s stays upright at full lock and while weaving', async id => {
+    for (const car of [street(id), usualCar(C[id], 'tarmac')]) for (const kmh of [60, 95, 130]) for (const weave of [false, true]) {
+      const turn = await hold(car, KIND.asphalt, 1, kmh, weave);
+      expect(turn.lean, `${id} ${kmh} ${weave}`).toBeLessThan(13);
+    }
+  }, 90_000);
   it('R2b nor when the workshop has lifted it as far as it goes, on soft springs and hard tyres', async () => {
     const T = READY.find(r => r.id === 'tarmac')!.tune, worst: Tune[] = [{ ...T, ride: 10 }, { tyres: 1, ride: 10 }, { tyres: 1, ride: 10, springF: -10, springR: -10, barF: -10, barR: -10, dampF: -10, dampR: -10 }, { tyres: 1, ride: 10, pressF: 10, pressR: 10, tiltF: 10, tiltR: 10, lock: 10, quick: 10 }];
     for (const id of ['car6', 'car8', 'car21', 'car38', 'car41', 'car52']) for (const [n, t] of worst.entries()) for (const kmh of [60, 100]) for (const weave of [false, true]) expect((await hold(tuned(C[id], t), KIND.asphalt, 1, kmh, weave)).lean, `${id} ${n} ${kmh} ${weave}`).toBeLessThan(25);

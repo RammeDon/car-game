@@ -78,6 +78,38 @@ const SIDEWINDER_VOICE: Voice = { order: eight, pipes: banks('LRLRRLRL', [0.70, 
 /** Number 52: the same angles on a flat crank. Both banks beat evenly against each other, an octave up it is one hard, metallic scream. */
 const DIAMONDBACK_VOICE: Voice = { order: eight, pipes: banks('LRLRLRLR', [0.52, 0.54, 0.53, 0.55], [0.60, 0.62, 0.61, 0.63]), gain: banks('LRLRLRLR', [1.0, 0.95, 0.98, 0.93], [0.80, 0.76, 0.82, 0.78]), dull: banks('LRLRLRLR', [5000, 4700, 4900, 4800], [3900, 3700, 3800, 3600]), top: 8250, turbine: 0.05, open: 1.38, floor: 64, tail: [0.0088, 0.0038], rasp: [2300, 1.9], bark: [620, 560, 1.8], intake: { low: [128, 134], roar: [380, 620], out: 2.6, in: 2.4, pulse: 2.2 }, body: [76, 150, 282, 590, 1160], gears: 0.95, valves: 1.4, level: 0.46 };
 export const VOICES: Record<string, Voice> = { car17: BOXER_VOICE, car30: HOWL_VOICE, car6: SCREAM_VOICE, car41: ANVIL_VOICE, car33: NAGI_VOICE, car63: FANG_VOICE, car8: RAGOT_VOICE, car12: NOWAKI_VOICE, car2: REV_VOICE, car10: HEULER_VOICE, car21: SOLITAIRE_VOICE, car3: KOGARASHI_VOICE, car38: COPPERHEAD_VOICE, car57: SIDEWINDER_VOICE, car52: DIAMONDBACK_VOICE };
+/** Street exhausts. Keep each crank's firing angles and bank order. Runner lengths,
+ * collector delays, muffler cutoff and the two intake resonances are specific to the build. */
+function street(v: Voice, top: number, header: number, collector: number, tone: number,
+                throat: number, rasp: number, bark: number, level: number): Voice {
+  return {
+    ...v, top, floor: throat * 0.72,
+    gain: v.gain.map((gain, i) => gain * (i % 2 ? Math.min(1.42, header * 0.72) : 1)),
+    pipes: v.pipes.map((p, i) => p * header + (i % 3) * 0.021),
+    tail: [collector * 0.001, collector * 0.00042], dull: v.dull.map(hz => hz * tone),
+    open: v.open * Math.sqrt(tone), rasp: [rasp, 1.52], bark: [bark, 210, 1.75],
+    intake: { low: [throat, throat * 0.6], roar: [throat * 3, throat * 2.8], out: 1.18, in: 1.1, pulse: 1.04 },
+    body: v.body.map(f => f * (0.7 + 0.3 * header)), gears: v.gears * 0.69, level,
+  };
+}
+const inlineSix = { ...FANG_VOICE, turbine: 0.85, pipes: [0.42, 0.45, 0.43, 0.44, 0.46, 0.41], gain: [1, 0.94, 0.96, 0.98, 0.92, 0.97] };
+Object.assign(VOICES, {
+  car70: street(NAGI_VOICE, 9000, 1.75, 12.2, 0.63, 117, 1390, 740, 0.517),
+  car71: street({ ...NOWAKI_VOICE, pipes: [0.31, 1.25, 0.62, 1.39], gain: [1, 0.45, 0.82, 0.52] }, 7500, 1.23, 8.9, 0.63, 135, 3400, 1250, 0.882),
+  car72: street(inlineSix, 7900, 1.28, 8.2, 0.74, 164, 2200, 1340, 0.603),
+  car73: street(HOWL_VOICE, 8300, 0.63, 5.4, 1.47, 218, 3500, 2200, 0.883),
+  car74: street({ ...RAGOT_VOICE, pipes: [0.55, 0.33, 1.08, 0.76] }, 7600, 0.85, 6.7, 1.2, 204, 2740, 2020, 0.829),
+  car75: street(COPPERHEAD_VOICE, 6300, 0.73, 6.4, 1.48, 150, 3200, 1900, 0.752),
+  car76: street(SIDEWINDER_VOICE, 6500, 0.68, 7.5, 1.7, 136, 2700, 1550, 0.793),
+  car77: street(DIAMONDBACK_VOICE, 8250, 2.1, 15.1, 0.35, 83, 1220, 510, 0.481),
+  car78: street({ ...COPPERHEAD_VOICE, turbine: 0.93 }, 6800, 1.37, 13.8, 0.68, 85, 1120, 630, 0.582),
+  car79: { ...street(SIDEWINDER_VOICE, 6500, 1.78, 16.4, 1.48, 65, 1950, 420, 0.603), pipes: [0.65, 0.78, 0.62, 0.86, 0.72, 0.68, 0.78, 0.64], gain: [1, 0.9, 0.98, 0.89, 0.86, 0.92, 0.95, 0.81], bark: [960, 200, 1.45], floor: 80 },
+  car80: street(FANG_VOICE, 8300, 1.75, 6.3, 1.9, 240, 4420, 2670, 0.592),
+  car81: street(HEULER_VOICE, 8000, 0.59, 5.1, 1.75, 192, 3350, 1960, 0.736),
+  car82: street(SCREAM_VOICE, 9600, 2.12, 9.4, 0.87, 136, 2950, 1590, 0.507),
+  car83: { ...street(NOWAKI_VOICE, 7600, 1.43, 9.5, 2.4, 253, 4100, 2700, 0.662), pipes: [0.37, 0.47, 0.29, 0.45], gain: [1, 0.9, 0.98, 0.89], bark: [960, 200, 1.45], floor: 80 },
+  car84: { ...street(SOLITAIRE_VOICE, 7900, 0.83, 12.6, 0.92, 178, 2150, 1370, 0.723), pipes: [0.34, 0.35, 0.72, 0.71], gain: [1, 0.9, 0.98, 0.89], bark: [960, 200, 1.45], floor: 80 },
+});
 class Rand { s = 22222; next(): number { this.s = (Math.imul(this.s, 1664525) + 1013904223) | 0; return this.s / 2147483648; } }
 /** One-pole low-pass. */
 class LP { y = 0; a = 0; constructor(sr: number, f: number) { this.set(sr, f); } set(sr: number, f: number): void { this.a = 1 - Math.exp(-TAU * Math.min(f, sr * 0.45) / sr); } run(x: number): number { return this.y += this.a * (x - this.y); } }
