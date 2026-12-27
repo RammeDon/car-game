@@ -22,11 +22,11 @@ The effects live in [public/assets/sound](../public/assets/sound). The game play
 
 ## Cars
 
-The street fleet adds 18 exhaust and intake profiles. Their firing patterns, header lengths, collector delays, cabin resonances and valve noise are defined in [synth.ts](../src/audio/synth.ts). Run `node --import tsx tools/car/street/motors.ts` with FFmpeg on the path to generate their loop layers at 4,800 rpm. The script discards spin-up and crossfades ten crank cycles. Append car IDs such as `car86 car87 car88` to rebuild only those layers. The [street engine plan](street-audio.md) covers the three new voices and the remaining upgrades.
+The [street engine guide](street-audio.md) describes the mechanical references, calibration and listening tests for all 18 builds. Numbers 70–84 use individual [street profiles](../src/audio/street.ts), with crank-synchronized valve layers generated when a car is selected. Numbers 86–88 keep their separate inlet and turbine models in [synth.ts](../src/audio/synth.ts).
 
 On paved roads the game compares wheel speed with road speed at each loaded contact patch. Power slip, sideways scrub and a locked wheel excite different blends of two rubber resonances and noise. The left and right sides respond independently. The same effect applies to a paved rally stage.
 
-Each car has a separate generated recording at `drive/car<number>.flac`. Steady portions were pitch corrected, crossfaded and aligned to a common 4,800 rpm reference. Playback rate follows RPM. The engine worklet retains the individual firing orders, resonances, throttle response and ignition cuts. Shared layers add valve chatter, shaft whine and turbo spool according to the simulated drivetrain.
+Each car has a loop at `drive/car<number>.flac` aligned to a common 4,800 rpm reference. For builds 70–84 the mixer downloads and plays that loop only as a fallback if the engine worklet is unavailable. The 15 rally cars and builds 86–88 retain their recorded and synthesized layers together. Shared layers add valve chatter, shaft whine and turbo spool according to the simulated drivetrain.
 
 | Number | Car | Engine character |
 |---|---|---|
@@ -52,7 +52,7 @@ The 152 entries in [bank.json](../public/assets/sound/bank.json) blend generated
 
 The older `tools/assets/sounds.py`, `crashes.py` and `crowdsounds.py` build the source layers. Running them in place will overwrite mastered files. Keep the final FLACs under version control. The [credits](../CREDITS.md#sounds) identify the original material.
 
-Run `npm run build` and the non-music tests below. FFmpeg enables waveform checks. With a preview on port 4173 and Playwright installed, the second command renders 26 scenes through the browser mixer. Append `tsuru arashi hayate tyres` to hear just the new cars and a wheelspin and lock-up test. Each of the three engine scenes also has a `_cockpit` version.
+Run `npm run build` and the non-music tests below. FFmpeg enables waveform checks. With a preview on port 4173 and Playwright installed, the second command renders 26 scenes through the browser mixer. Append `street` to render 30 additional pulls for builds 70–84, or `tsuru arashi hayate tyres` for the three later builds and a wheelspin and lock-up test. Each engine scene also has a `_cockpit` version.
 
 ```sh
 npx vitest run tests/audio --exclude tests/audio/music.test.ts --exclude tests/audio/loud.test.ts

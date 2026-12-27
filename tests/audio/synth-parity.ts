@@ -3,6 +3,7 @@
  * release, changing grip, blow-off events and different audio block sizes.
  * git show b447430:src/audio/synth.ts > /tmp/old-synth.mts
  * node --import tsx tests/audio/synth-parity.ts /tmp/old-synth.mts
+ * Add --preserved for the 15 rally cars and three unchanged street builds.
  */
 import assert from 'node:assert/strict';
 import { resolve } from 'node:path';
@@ -13,13 +14,16 @@ type Audio = typeof current;
 assert.ok(process.argv[2], 'Supply the previous synth module as the first argument');
 const baseline: Audio = await import(pathToFileURL(resolve(process.argv[2])).href);
 const stereo = (length: number) => [new Float32Array(length), new Float32Array(length)] as const;
+const preserved = process.argv.includes('--preserved');
+const ids = Object.keys(current.VOICES).filter(id => !preserved || !/^car(7\d|8[0-4])$/.test(id));
+if (preserved) assert.equal(ids.length, 18);
 let samples = 0;
 for (const rate of [44100, 48000, 96000]) {
   const block = 128, sources = [baseline, current].map(m => ({
     voices: m.VOICES, synth: new m.CarSynth(rate), mix: new m.Master(rate), car: [...stereo(block)], output: [...stereo(block)],
   }));
   const transient = [...stereo(block)];
-  for (const voice of Object.keys(current.VOICES)) {
+  for (const voice of ids) {
     for (const source of sources) source.synth.voice(source.voices[voice]);
     for (let b = 0; b < 192; b++) {
       const n = [128, 128, 64, 97][b % 4];
@@ -48,7 +52,8 @@ for (const rate of [44100, 48000, 96000]) {
     }
   }
 }
-console.log(samples, 'identical channel samples');
+console.log(samples, 'identical channel samples across', ids.length, 'cars');
+if (preserved) process.exit(0);
 
 function bench(m: Audio, voice: string, tar: number, muted: boolean) {
   const synth = new m.CarSynth(48000, m.VOICES[voice]), master = new m.Master(48000), car = [...stereo(128)], side = [...stereo(128)];

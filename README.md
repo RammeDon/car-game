@@ -11,7 +11,7 @@ Browser racing with 33 cars by nine makers. Drive 28 rally stages or take 18 tun
 
 Open http://localhost:5173. Needs a recent Chrome or Edge. It uses WebGPU and falls back to WebGL2. Without a database everything works but accounts and leaderboards.
 
-See the [sound inventory](docs/audio.md) for the engine, road, menu and spectator effects and their playback checks. The [street engine plan](docs/street-audio.md) lists the sound targets for the 18 builds.
+See the [sound inventory](docs/audio.md) for the engine, road, menu and spectator effects and their playback checks. The [street engine guide](docs/street-audio.md) explains the 18 builds and how to compare their sounds.
 
 ## Circuit time attack
 

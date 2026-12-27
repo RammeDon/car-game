@@ -2,7 +2,9 @@ import type { Sim } from '../physics/sim.ts';
 import { type Bank, Crowd, Picker, type Voice } from './bank.ts';
 import { CrowdSound } from './crowd.ts';
 import { type ClipEvent, SoundFeed } from './feed.ts';
-import { driveFiles, DriveSound, type DriveFrame } from './drive.ts';
+import { driveFiles, DriveSound, fallbackMotors, type DriveFrame } from './drive.ts';
+import { streetProfile } from './street.ts';
+import { ValveTrain } from './valvetrain.ts';
 import type { SoundEvent } from './synth.ts';
 import url from './engine.worklet.ts?worker&url';
 
@@ -35,26 +37,66 @@ function cliff(ctx: BaseAudioContext): AudioBuffer {
  */
 export class Mixer {
   private drive: DriveSound;
+  private motorBytes = new Map<string, ArrayBuffer>();
+  private retryMotor = new Map<string, number>();
   readonly out: GainNode; private engine: GainNode; /** The gearbox sits in the car: clear for the driver, faint from outside. */ private box: GainNode; private bangs: GainNode; private hits: GainNode; private filters: BiquadFilterNode[] = []; private clips = new Map<string, AudioBuffer>(); private picker: Picker | null = null; private node: AudioWorkletNode | null = null; private wasInside = -1; private crowd = new Crowd(24); private wood: GainNode; /** Where the music joins in: behind the curve that rounds off shots and crashes, so neither roughens the other. */ readonly side: GainNode; private sum: GainNode; private wool: BiquadFilterNode; private pace = 1; private last: AudioWorkletNode | null = null; private yields = 0;
   constructor(readonly ctx: BaseAudioContext) {
     const g = (v: number) => { const n = ctx.createGain(); n.gain.value = v; return n; }, f = (type: BiquadFilterType, freq: number, gain = 0) => { const n = ctx.createBiquadFilter(); n.type = type; n.frequency.value = freq; n.gain.value = gain; n.Q.value = 0.6; this.filters.push(n); return n; };
     // The curve covers -3 to 3, so the signal is scaled to fit it
     this.out = g(1 / 3); const shape = ctx.createWaveShaper(); shape.curve = knee(); this.wool = ctx.createBiquadFilter(); this.wool.type = 'lowpass'; this.wool.frequency.value = 20000; this.wool.Q.value = 0.5; this.sum = g(1); this.side = g(1); this.out.connect(shape).connect(this.wool).connect(this.sum); this.side.connect(this.sum); this.sum.connect(ctx.destination);
     this.engine = g(1); this.engine.connect(this.out); this.box = g(0); this.box.connect(this.out); this.bangs = g(0); this.hits = g(0);
-    this.drive = new DriveSound(ctx, this.clips, this.engine);
+    this.drive = new DriveSound(ctx, this.clips, this.engine, file => {
+      if (ctx.currentTime >= (this.retryMotor.get(file) ?? 0)) void this.loadMotor(file);
+    });
     this.bangs.connect(f('lowpass', 20000)).connect(f('lowshelf', 170)).connect(this.out); const wall = this.wall = f('lowpass', 20000); this.hits.connect(wall).connect(f('lowshelf', 150)).connect(this.out);
     const echo = ctx.createConvolver(); echo.buffer = forest(ctx); this.wood = g(0); this.hits.connect(echo).connect(this.wood).connect(wall);
+  }
+  /** One request per audible fallback. Populate the cache only. The next
+   * frame decides whether this car is still selected and audible. */
+  private async loadMotor(file: string): Promise<void> {
+    this.retryMotor.set(file, Infinity);
+    try {
+      // Discard any supplied bytes after one try, even if they are corrupt.
+      const supplied = this.motorBytes.get(file);
+      this.motorBytes.delete(file);
+      const bytes = supplied?.slice(0) ?? await (await get(file)).arrayBuffer();
+      this.clips.set(file, await this.ctx.decodeAudioData(bytes));
+      this.retryMotor.delete(file);
+    } catch (error) {
+      // Avoid issuing a request on every frame during a network failure.
+      this.retryMotor.set(file, this.ctx.currentTime + 5);
+      console.warn('Cannot load engine sound', file, error);
+    }
   }
   async load(files: Clips | null): Promise<void> {
     const c = this.ctx;
     // Keep the plain output and recorded layers if worklets are blocked or unavailable.
     try {
-      await c.audioWorklet.addModule(url); this.node = new AudioWorkletNode(c, 'car-synth', { numberOfInputs: 0, outputChannelCount: [2] }); this.node.connect(this.engine);
-      const last = this.last = new AudioWorkletNode(c, 'master', { numberOfInputs: 2, outputChannelCount: [2] }); this.wool.connect(last, 0, 0); this.side.connect(last, 0, 1); last.connect(c.destination); this.sum.disconnect(c.destination); // instead of the plain sum
-    } catch (error) { console.warn('Audio worklets unavailable, using recorded sounds', error); }
+      await c.audioWorklet.addModule(url);
+      const engine = new AudioWorkletNode(c, 'car-synth', { numberOfInputs: 0, outputChannelCount: [2] });
+      engine.onprocessorerror = () => {
+        // A processor that throws outputs silence for the rest of its life.
+        engine.disconnect();
+        this.node = null;
+      };
+      engine.connect(this.engine);
+      this.node = engine;
+      const last = new AudioWorkletNode(c, 'master', { numberOfInputs: 2, outputChannelCount: [2] });
+      last.onprocessorerror = () => {
+        last.disconnect();
+        this.last = null;
+        this.sum.connect(c.destination);
+      };
+      this.wool.connect(last, 0, 0); this.side.connect(last, 0, 1); last.connect(c.destination);
+      this.sum.disconnect(c.destination);
+      this.last = last;
+    } catch (error) {
+      console.warn(this.node ? 'Audio master unavailable, using plain mix' : 'Audio worklets unavailable, using recorded sounds', error);
+    }
     if (!files) return;
     this.picker = new Picker(files.bank);
     await Promise.all([...files.data].map(async ([k, v]) => {
+      if (fallbackMotors.has(k)) { this.motorBytes.set(k, v); return; }
       try { this.clips.set(k, await c.decodeAudioData(v.slice(0))); }
       catch (error) { console.warn('Cannot decode sound', k, error); }
     }));
@@ -82,8 +124,16 @@ export class Mixer {
   private car = 'car17'; /** What a level was last told to go to. An order that changes nothing still costs the sound thread a look at every sample. */ private told = new Map<AudioParam, number>();
   private go(p: AudioParam, v: number, t: number): void { if (this.told.get(p) === v) return; this.told.set(p, v); p.setTargetAtTime(v, t, 0.01); }
   frame(state: DriveFrame, synth: SoundEvent[], clips: ClipEvent[], inside: boolean, car = 'car17'): void {
-    this.drive.frame(state, synth, car, inside, this.pace ** 0.6);
-    this.node?.port.postMessage({ s: state, e: synth, ...(car !== this.car && this.node ? { car: this.car = car } : {}) }); const y = Math.round(Math.min(1, Math.abs(Number(state.speed) || 0) / 10) * 10) / 10; if (y !== this.yields) this.last?.port.postMessage(this.yields = y); this.seat(inside); const t = this.ctx.currentTime, vol = state.volume; this.go(this.bangs.gain, vol * (inside ? 1.0 : 1.12), t); this.go(this.hits.gain, vol * 1.15, t); this.go(this.box.gain, vol * (inside ? 0.62 : 0.30), t); if (!this.picker || vol <= 0) return;
+    this.drive.frame(state, synth, car, inside, this.pace ** 0.6, this.node !== null);
+    if (this.node && car !== this.car) {
+      this.car = car;
+      const profile = streetProfile(car);
+      const waves = profile && ValveTrain.build(profile);
+      this.node.port.postMessage({ s: state, e: synth, car, waves }, waves ? [waves.buffer] : []);
+    } else {
+      this.node?.port.postMessage({ s: state, e: synth });
+    }
+    const y = Math.round(Math.min(1, Math.abs(Number(state.speed) || 0) / 10) * 10) / 10; if (y !== this.yields) this.last?.port.postMessage(this.yields = y); this.seat(inside); const t = this.ctx.currentTime, vol = state.volume; this.go(this.bangs.gain, vol * (inside ? 1.0 : 1.12), t); this.go(this.hits.gain, vol * 1.15, t); this.go(this.box.gain, vol * (inside ? 0.62 : 0.30), t); if (!this.picker || vol <= 0) return;
     for (const e of clips) {
       const at = t + 0.004 + e.at, bang = e.type === 'bang'; if (e.type === 'shift') { for (const v of this.picker.shift(e.up, e.gap, car).voices) this.play(v, this.box, at); continue; } const r = bang ? this.picker.bang(e.amount) : this.picker.hit(e.kind, e.speed, e.side, e); for (const v of r.voices) this.play(v, bang ? this.bangs : this.hits, at);
       // The engine steps back for a moment, as an ear or a microphone does after a shot
@@ -104,6 +154,7 @@ export interface Clips { bank: Bank; data: Map<string, ArrayBuffer> }
 export async function fetchClips(): Promise<Clips> {
   const bank = await (await get('bank.json')).json() as Bank, data = new Map<string, ArrayBuffer>();
   await Promise.all([...driveFiles, ...Object.values(bank).flat()].map(async f => {
+    if (fallbackMotors.has(f)) return;
     try { data.set(f, await (await get(f)).arrayBuffer()); }
     catch (error) { console.warn('Cannot load sound', f, error); }
   }));

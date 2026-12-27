@@ -1,3 +1,4 @@
+import { streetProfile } from './street.ts';
 import type { Sim } from '../physics/sim.ts';
 import { KIND, SURFACES } from '../physics/surface.ts';
 import { FEEL, rush } from '../game/speedfeel.ts';
@@ -31,7 +32,17 @@ export class SoundFeed {
   /** After every physics step: catch short events. */
   step(sim: Sim): void {
     const c = sim.car, e = c.engine.events, push = (type: SoundEvent['type'], amount: number) => { if (this.events.length < 12) this.events.push({ type, amount }); }, clip = (q: ClipEvent) => { if (this.clips.length < 16) this.clips.push(q); }, at = this.n++ * STEP;
-    for (const a of e.bangs) clip({ at, type: 'bang', amount: a }); e.bangs.length = 0;
+    if (e.bangs.length) {
+      // The road cars retain silencers. Keep the crackle on a hard shift
+      // without ducking the engine for a full rally anti-lag burst.
+      const build = streetProfile(c.spec.id);
+      const gain = build ? (build.turbo ? 0.14 + build.release * 0.22 : 0.31) : 1;
+      for (const a of e.bangs) {
+        const amount = a * gain;
+        if (!build || amount > 0.05) clip({ at, type: 'bang', amount });
+      }
+      e.bangs.length = 0;
+    }
     if (e.blowOff > 0) { push('blowoff', e.blowOff); e.blowOff = 0; } if (c.shiftCount !== this.lastShift) { this.lastShift = c.shiftCount; clip({ at, type: 'shift', up: c.targetGear > c.gear, gap: Math.max(0, c.shiftTimer) }); }
     if (c.wheels.every(w => !w.contact)) { this.air += STEP; this.fall = Math.max(this.fall, -c.vy); } else { if (this.air > 0.12 && this.fall > 0.3) this.hit('land', this.fall, 0); this.air = this.fall = 0; }
     for (let i = 0; i < 4; i++) { const w = c.wheels[i]; if (w.comp > 0.115 && w.compVel > 0.9) { this.hit('bottom', w.compVel, i % 2 ? 0.7 : -0.7); break; } }

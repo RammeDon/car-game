@@ -8,8 +8,8 @@ class CarProcessor extends AudioWorkletProcessor {
     this.synth.s.volume = 0;
     this.synth.set({ volume: 0 });
     this.port.onmessage = e => {
-      const m = e.data as { s?: Partial<SoundState>; e?: SoundEvent[]; car?: string };
-      if (m.car && VOICES[m.car]) this.synth.voice(VOICES[m.car]);
+      const m = e.data as { s?: Partial<SoundState>; e?: SoundEvent[]; car?: string; waves?: Float32Array<ArrayBuffer> };
+      if (m.car && VOICES[m.car]) this.synth.voice(VOICES[m.car], m.waves);
       if (m.s) this.synth.set(m.s);
       if (m.e) for (const x of m.e) this.synth.event(x);
     };

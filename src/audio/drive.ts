@@ -1,7 +1,13 @@
 import { VOICES, type SoundEvent, type SoundState } from './synth.ts';
+import { streetProfile, type StreetProfile } from './street.ts';
 
 const beds = ['valves', 'whine', 'spool', 'air', 'gravel', 'slide', 'mud', 'brush', 'road', 'skid', 'ice', 'snow'] as const;
 export const driveFiles = [...Object.keys(VOICES), ...beds, 'release'].map(name => `drive/${name}.flac`);
+/** Keep the full manifest for offline checks. The browser only needs these
+ * motor beds when the corresponding crank model cannot run. */
+export const fallbackMotors: ReadonlySet<string> = new Set(
+  Object.keys(VOICES).filter(streetProfile).map(id => `drive/${id}.flac`)
+);
 export type DriveFrame = Partial<SoundState> & { volume: number; verge?: number };
 type Layer = 'motor' | typeof beds[number];
 type SetLayer = (layer: Layer, gain: number, rate: number, pan?: number) => void;
@@ -60,10 +66,13 @@ export class DriveSound {
   private tone: BiquadFilterNode;
   private release: GainNode;
   private car = '';
+  private profile?: StreetProfile;
+  private motor = true;
   private volume = 0;
   private inside = false;
 
-  constructor(private ctx: BaseAudioContext, private clips: Map<string, AudioBuffer>, bus: AudioNode) {
+  constructor(private ctx: BaseAudioContext, private clips: Map<string, AudioBuffer>, bus: AudioNode,
+              private requestMotor?: (file: string) => void) {
     this.tone = ctx.createBiquadFilter();
     this.tone.type = 'lowpass';
     this.tone.frequency.value = 16000;
@@ -90,6 +99,10 @@ export class DriveSound {
   }
 
   private set: SetLayer = (layer, gain, rate, side = 0) => {
+    if (layer === 'motor' && !this.motor) return;
+    // The valve train already supplies the engine-specific seating impulses.
+    if (layer === 'valves' && this.profile && !this.motor) gain *= 0.32 * this.profile.lift[0] / 0.1;
+    if (layer === 'spool') gain *= this.profile?.spool ?? 1;
     const name = layer === 'motor' ? this.car : layer, t = this.ctx.currentTime;
     let v = this.active.get(name);
     const level = gain * this.volume;
@@ -104,8 +117,11 @@ export class DriveSound {
     }
     rate = Math.max(0.1, Math.min(3, rate));
     if (!v) {
-      const buffer = this.clips.get(`drive/${name}.flac`);
-      if (!buffer) return;
+      const file = `drive/${name}.flac`, buffer = this.clips.get(file);
+      if (!buffer) {
+        if (layer === 'motor' && this.profile) this.requestMotor?.(file);
+        return;
+      }
       const source = this.ctx.createBufferSource(), gain = this.ctx.createGain(), pan = this.ctx.createStereoPanner();
       source.buffer = buffer;
       source.loop = true;
@@ -123,13 +139,16 @@ export class DriveSound {
     if (Math.abs(side - v.side) > 0.01) v.pan.pan.setTargetAtTime(v.side = side, t, 0.026);
   };
 
-  frame(s: DriveFrame, events: SoundEvent[], car: string, inside: boolean, pace: number): void {
+  frame(s: DriveFrame, events: SoundEvent[], car: string, inside: boolean, pace: number, worklet = false): void {
     if (s.volume <= 0) { this.hush(); return; }
     const t = this.ctx.currentTime;
-    if (car !== this.car) {
+    if (car !== this.car) this.profile = streetProfile(car);
+    const motor = !worklet || !this.profile;
+    if (car !== this.car || motor !== this.motor) {
       const previous = this.active.get(this.car);
       if (previous) this.stop(this.car, previous);
       this.car = car;
+      this.motor = motor;
     }
     if (this.inside !== inside) {
       this.inside = inside;
@@ -139,13 +158,17 @@ export class DriveSound {
     if (this.volume !== volume) this.release.gain.setTargetAtTime(volume, t, 0.008);
     this.volume = volume;
     driveLevels(s, inside, pace, this.set);
+    const release = this.profile?.release ?? 1;
+    // A quick dump or recirculation is already over at the peak of the
+    // shared release recording. Let the live valve alone handle these.
+    if (release === 0 || (worklet && (this.profile?.turbo?.decay ?? 1) < 0.08)) return;
     for (const event of events) {
       const buffer = this.clips.get('drive/release.flac');
       if (!buffer) continue;
       const source = this.ctx.createBufferSource(), gain = this.ctx.createGain();
       source.buffer = buffer;
       source.playbackRate.value = (0.83 + event.amount * 0.25) * pace;
-      gain.gain.value = event.amount * 0.29;
+      gain.gain.value = event.amount * 0.29 * release;
       source.connect(gain).connect(this.release);
       source.start(t);
     }

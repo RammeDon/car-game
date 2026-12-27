@@ -1,3 +1,6 @@
+import { streetVoices, type StreetProfile } from './street.ts';
+import { ValveTrain } from './valvetrain.ts';
+
 /**
  * Engine, turbo, gears, tyres on gravel and wind, computed sample by sample. Bangs and collisions are recordings, see bank.ts.
  * Runs in an AudioWorklet in the game and as plain code in tests.
@@ -27,6 +30,8 @@ export const OFF = { base: 0.50, revs: 0.18, uneven: 0.30, rare: 0.93, lift: 0.2
 export const ROAD = { top: 0.75, wind: 1.05, slide: 0.55, outside: 0.92, inside: 0.62 };
 /** What makes one engine sound unlike another. */
 export interface Voice {
+  /** Optional street valvetrain and induction system for builds 70–84. */
+  street?: StreetProfile;
   /** Crank angle of each exhaust pulse (0-720), length of each header pipe (m), strength, and how much of the highs it lets through (Hz). */
   order: number[]; pipes: number[]; gain: number[]; dull: number[];
   /** Red line, and rpm at which a rev-dependent sound is at its fullest. */ top: number;
@@ -87,21 +92,6 @@ const SIDEWINDER_VOICE: Voice = { order: eight, pipes: banks('LRLRRLRL', [0.70, 
 /** Number 52: the same angles on a flat crank. Both banks beat evenly against each other, an octave up it is one hard, metallic scream. */
 const DIAMONDBACK_VOICE: Voice = { order: eight, pipes: banks('LRLRLRLR', [0.52, 0.54, 0.53, 0.55], [0.60, 0.62, 0.61, 0.63]), gain: banks('LRLRLRLR', [1.0, 0.95, 0.98, 0.93], [0.80, 0.76, 0.82, 0.78]), dull: banks('LRLRLRLR', [5000, 4700, 4900, 4800], [3900, 3700, 3800, 3600]), top: 8250, turbine: 0.05, open: 1.38, floor: 64, tail: [0.0088, 0.0038], rasp: [2300, 1.9], bark: [620, 560, 1.8], intake: { low: [128, 134], roar: [380, 620], out: 2.6, in: 2.4, pulse: 2.2 }, body: [76, 150, 282, 590, 1160], gears: 0.95, valves: 1.4, level: 0.46 };
 export const VOICES: Record<string, Voice> = { car17: BOXER_VOICE, car30: HOWL_VOICE, car6: SCREAM_VOICE, car41: ANVIL_VOICE, car33: NAGI_VOICE, car63: FANG_VOICE, car8: RAGOT_VOICE, car12: NOWAKI_VOICE, car2: REV_VOICE, car10: HEULER_VOICE, car21: SOLITAIRE_VOICE, car3: KOGARASHI_VOICE, car38: COPPERHEAD_VOICE, car57: SIDEWINDER_VOICE, car52: DIAMONDBACK_VOICE };
-/** Street exhausts. Keep each crank's firing angles and bank order. Runner lengths,
- * collector delays, muffler cutoff and the two intake resonances are specific to the build. */
-function street(v: Voice, top: number, header: number, collector: number, tone: number,
-                throat: number, rasp: number, bark: number, level: number): Voice {
-  return {
-    ...v, top, floor: throat * 0.72,
-    gain: v.gain.map((gain, i) => gain * (i % 2 ? Math.min(1.42, header * 0.72) : 1)),
-    pipes: v.pipes.map((p, i) => p * header + (i % 3) * 0.021),
-    tail: [collector * 0.001, collector * 0.00042], dull: v.dull.map(hz => hz * tone),
-    open: v.open * Math.sqrt(tone), rasp: [rasp, 1.52], bark: [bark, 210, 1.75],
-    intake: { low: [throat, throat * 0.6], roar: [throat * 3, throat * 2.8], out: 1.18, in: 1.1, pulse: 1.04 },
-    body: v.body.map(f => f * (0.7 + 0.3 * header)), gears: v.gears * 0.69, level,
-  };
-}
-const inlineSix = { ...FANG_VOICE, turbine: 0.85, pipes: [0.42, 0.45, 0.43, 0.44, 0.46, 0.41], gain: [1, 0.94, 0.96, 0.98, 0.92, 0.97] };
 // Short-stroke 16-valve four. Each number is in firing order (1-3-4-2).
 // The primaries from 1/4 and 3/2 pair up at slightly different distances.
 // The second inlet on each cylinder opens in the middle of the rev range.
@@ -135,21 +125,7 @@ const HAYATE_VOICE: Voice = {
 };
 Object.assign(VOICES, {
   car86: TSURU_VOICE, car87: ARASHI_VOICE, car88: HAYATE_VOICE,
-  car70: street(NAGI_VOICE, 9000, 1.75, 12.2, 0.63, 117, 1390, 740, 0.517),
-  car71: street({ ...NOWAKI_VOICE, pipes: [0.31, 1.25, 0.62, 1.39], gain: [1, 0.45, 0.82, 0.52] }, 7500, 1.23, 8.9, 0.63, 135, 3400, 1250, 0.882),
-  car72: street(inlineSix, 7900, 1.28, 8.2, 0.74, 164, 2200, 1340, 0.603),
-  car73: street(HOWL_VOICE, 8300, 0.63, 5.4, 1.47, 218, 3500, 2200, 0.883),
-  car74: street({ ...RAGOT_VOICE, pipes: [0.55, 0.33, 1.08, 0.76] }, 7600, 0.85, 6.7, 1.2, 204, 2740, 2020, 0.829),
-  car75: street(COPPERHEAD_VOICE, 6300, 0.73, 6.4, 1.48, 150, 3200, 1900, 0.752),
-  car76: street(SIDEWINDER_VOICE, 6500, 0.68, 7.5, 1.7, 136, 2700, 1550, 0.793),
-  car77: street(DIAMONDBACK_VOICE, 8250, 2.1, 15.1, 0.35, 83, 1220, 510, 0.481),
-  car78: street({ ...COPPERHEAD_VOICE, turbine: 0.93 }, 6800, 1.37, 13.8, 0.68, 85, 1120, 630, 0.582),
-  car79: { ...street(SIDEWINDER_VOICE, 6500, 1.78, 16.4, 1.48, 65, 1950, 420, 0.603), pipes: [0.65, 0.78, 0.62, 0.86, 0.72, 0.68, 0.78, 0.64], gain: [1, 0.9, 0.98, 0.89, 0.86, 0.92, 0.95, 0.81], bark: [960, 200, 1.45], floor: 80 },
-  car80: street(FANG_VOICE, 8300, 1.75, 6.3, 1.9, 240, 4420, 2670, 0.592),
-  car81: street(HEULER_VOICE, 8000, 0.59, 5.1, 1.75, 192, 3350, 1960, 0.736),
-  car82: street(SCREAM_VOICE, 9600, 2.12, 9.4, 0.87, 136, 2950, 1590, 0.507),
-  car83: { ...street(NOWAKI_VOICE, 7600, 1.43, 9.5, 2.4, 253, 4100, 2700, 0.662), pipes: [0.37, 0.47, 0.29, 0.45], gain: [1, 0.9, 0.98, 0.89], bark: [960, 200, 1.45], body: [112, 213, 367, 756, 1470], floor: 80 },
-  car84: { ...street(SOLITAIRE_VOICE, 7900, 0.83, 12.6, 0.92, 178, 2150, 1370, 0.723), pipes: [0.34, 0.35, 0.72, 0.71], gain: [1, 0.9, 0.98, 0.89], bark: [960, 200, 1.45], floor: 80 },
+  ...streetVoices,
 });
 class Rand { s = 22222; next(): number { this.s = (Math.imul(this.s, 1664525) + 1013904223) | 0; return this.s / 2147483648; } }
 /** One-pole low-pass. */
@@ -208,7 +184,7 @@ export class Master {
   }
 }
 
-interface Cylinder { phase: number; delay: number; gain: number; age: number; amp: number; rise: number; fall: number; line: Delay; lp: LP; jitter: number }
+interface Cylinder { right: boolean; phase: number; delay: number; gain: number; age: number; amp: number; rise: number; fall: number; line: Delay; lp: LP; jitter: number }
 
 /** Normalised shaft speed of the second turbo. The sequential exhaust
  * bypass starts opening before changeover. On lift the shaft can coast
@@ -232,6 +208,7 @@ export class CarSynth {
     this.cyl = this.cylinders(v0);
     this.compressor = new SVF(sr, 3700, 9); this.throat = new SVF(sr, 1420, 1.6);
     this.plenum = new SVF(sr, 415, 3.8); this.trumpet = new SVF(sr, 1830, 2.4);
+    this.streetMotor(v0);
     this.pipe = new Delay(sr * 0.05); this.pipe2 = new Delay(sr * 0.05); this.pLP = new LP(sr, 1500); this.p2LP = new LP(sr, 2400); this.turboLP = new LP(sr, 1500); this.out = new LP(sr, 5200); this.outHP = new LP(sr, v0.floor);
     this.body = [2.4, 3.0, 3.2, 2.0, 1.6].map((q, i) => new SVF(sr, v0.body[i], q)); this.flowBP = new SVF(sr, 900, 0.7); this.raspBP = new SVF(sr, 2700, 0.9); this.intakeA = new SVF(sr, 165, 2.2); this.intakeB = new SVF(sr, 620, 1.1); this.mechBP = new SVF(sr, 3400, 1.2); this.inLP = new LP(sr, 900); this.inLP2 = new LP(sr, 1500); this.bark = new SVF(sr, 1050, 0.9);
     this.boBP = new SVF(sr, 1900, 0.9); this.wnBP = new SVF(sr, 7000, 9); this.wnLow = new SVF(sr, 3500, 7); this.boHi = new SVF(sr, 6000, 0.7); this.air2.s = 4242; this.gearLP = new LP(sr, 3800);
@@ -249,9 +226,26 @@ export class CarSynth {
   // The small four's resonant airbox has a fixed frequency and bandwidth.
   private plenum: SVF;
   private trumpet: SVF;
-  private cylinders(v: Voice): Cylinder[] { return v.order.map((o, i) => ({ phase: o / 720, delay: v.pipes[i] / 520 * this.sr, gain: v.gain[i], age: 1e9, amp: 0, rise: 1, fall: 1, line: new Delay(this.sr * 0.01), lp: new LP(this.sr, v.dull[i]), jitter: 0 })); }
+  private valves?: ValveTrain;
+  private collectors?: { line: Delay; delay: number; bleed: number; farGain: number };
+  private streetMotor(v: Voice, waves?: Float32Array<ArrayBuffer>): void {
+    if (this.valves || v.street) {
+      this.bo = this.boAge = this.boPhase = this.boSize = 0;
+      const inlet = v.street?.inlet;
+      this.plenum.set(this.sr, inlet?.[0] ?? 415, inlet ? 3.2 : 3.8);
+      this.trumpet.set(this.sr, inlet?.[1] ?? 1830, inlet ? 2.45 : 2.4);
+    }
+    this.valves = v.street ? new ValveTrain(v.street, v.top, waves) : undefined;
+    const m = v.street?.manifold;
+    this.collectors = m ? { line: new Delay(this.sr * 0.003), delay: this.sr * m.extra / 520, bleed: m.bleed, farGain: m.farGain ?? 1 } : undefined;
+  }
+  private cylinders(v: Voice): Cylinder[] { return v.order.map((o, i) => ({ right: v.street?.manifold?.banks[i] === 'R', phase: o / 720, delay: v.pipes[i] / 520 * this.sr, gain: v.gain[i], age: 1e9, amp: 0, rise: 1, fall: 1, line: new Delay(this.sr * 0.01), lp: new LP(this.sr, v.dull[i]), jitter: 0 })); }
   /** Another car. */
-  voice(v: Voice): void { if (v === this.v) return; this.v = v; this.spool2 = 0;
+  voice(v: Voice, waves?: Float32Array<ArrayBuffer>): void {
+    if (v === this.v) return;
+    this.v = v;
+    this.spool2 = 0;
+    this.streetMotor(v, waves);
     this.compressor.a = this.compressor.b = this.throat.a = this.throat.b = 0;
     this.plenum.a = this.plenum.b = this.trumpet.a = this.trumpet.b = 0; this.cyl = this.cylinders(v); this.outHP.set(this.sr, v.floor); [2.4, 3.0, 3.2, 2.0, 1.6].forEach((q, i) => this.body[i].set(this.sr, v.body[i], q)); }
   set(s: Partial<SoundState>): void {
@@ -261,6 +255,42 @@ export class CarSynth {
     if (s.slipR !== undefined && (s.rubR ?? -1) < 0) this.t.rubR = Math.max(0, Math.min(1, (s.slipR - 1.3) / 6));
   }
   event(e: SoundEvent): void { this.bo = this.boSize = Math.max(this.bo, e.amount); this.boPhase = this.boAge = 0; }
+
+  // Keep the irregular ignition and pressure-release events separate
+  // from the continuous loop so a new cut or vent needn't recompile it.
+  private openValve(c: Cylinder, rpm: number, dph: number, fire: number, lowRev: number,
+                    load: number, off: number, pressure: number, noise: number): void {
+    const { rnd, sr, valves } = this, cut = this.s.cut;
+    const miss = cut && (cut >= 1 || Math.abs(rnd.next()) < cut) ? 0.05 : 1;
+    const uneven = (this.v.secondary ? 0.135 : 0.07) + 0.22 * lowRev + OFF.uneven * off;
+    c.age = 0;
+    c.amp = c.gain * miss * fire * (1 + rnd.next() * uneven) * (off > 0.3 && !cut && rnd.next() > OFF.rare ? 1.7 : 1);
+    const deg = 1 / (rpm * 6) * sr;
+    c.rise = Math.max(3, deg * (13 - 7 * Math.min(1, load)));
+    c.fall = deg * 27 + sr * 0.00038;
+    c.jitter = rnd.next() * (0.7 + 3 * lowRev) * 0.004 / Math.max(1e-7, dph) * 0.02;
+    if (valves) {
+      // Long cams make low-speed filling uneven while preserving crank order.
+      c.amp *= pressure * (1 + valves.overlap * (0.53 * Math.sin(TAU * c.phase) + noise * 0.71));
+      c.rise *= 1 + valves.overlap * 0.4;
+    }
+  }
+
+  private vent(i: number): number {
+    const p = this.bo, sr = this.sr, build = this.v.street, turbo = build?.turbo;
+    this.boAge += 1 / sr;
+    const noise = this.air2.next(), open = Math.min(1, this.boAge / 0.006);
+    if ((i & 31) === 0) {
+      this.boBP.set(sr, turbo ? turbo.vent * (0.36 + 0.64 * p) : 1500 + 3600 * p, 0.55);
+      this.boHi.set(sr, 4200 + 4300 * p, 0.7);
+    }
+    this.boPhase += (15 + 13 * p) / sr;
+    const flutter = this.boSize < 0.5 ? 0.30 + 0.70 * Math.max(0, Math.sin(TAU * this.boPhase + 1.2)) ** 0.7 : 1;
+    const blow = (this.boBP.band(noise) + this.boHi.band(noise) * 0.62) * open * p * flutter;
+    const decay = turbo ? turbo.decay * (0.63 + 0.37 * this.boSize) : 0.10 + 0.13 * this.boSize;
+    this.bo -= (this.bo + 0.05) / (sr * decay);
+    return build && turbo ? blow * (0.3 + 0.81 * build.release) : blow;
+  }
 
   render(L: Float32Array, R: Float32Array, n = L.length): void {
     // Turned down completely, in the menus and in a pause: once the last of it has died away nothing is worked out until somebody listens again
@@ -273,6 +303,20 @@ export class CarSynth {
       // the sound falls by only 2 to 4 dB while the revs drop
       off = Math.max(0, 1 - load / 0.30), pump = (OFF.base + OFF.revs * rev) * (1 + (V.overrun ?? 0) * off * rev) * Math.min(1, 0.35 + Math.max(0, s.rpm - 1000) / 2600 * 7000 / V.top), fire = 0.12 + 0.88 * load + pump * Math.max(0, 1 - load) ** 1.5;
     this.turboLP.set(sr, 520 + 2300 * load + (1500 - 500 * off) * rev); this.out.set(sr, (1500 - 500 * off + 5200 * load + (2400 - 1100 * off) * rev) * V.open); this.flowBP.set(sr, 520 + 1100 * rev, 0.7); this.raspBP.set(sr, V.rasp[0] + V.rasp[0] * 0.895 * rev, 0.9); this.intakeA.set(sr, I.low[0] + I.low[1] * rev, 2.2); this.intakeB.set(sr, I.roar[0] + I.roar[1] * rev, 1.0); if (V.bark[1]) this.bark.set(sr, V.bark[0] + V.bark[1] * rev, 0.9);
+    const valves = this.valves, routed = this.collectors, boost = V.street?.turbo;
+    const line = routed?.line, delay = routed?.delay ?? 0, bleed = routed?.bleed ?? 0;
+    const farGain = routed?.farGain ?? 1, twinVent = V.twins?.vent ?? 1;
+    const fan = V.street?.fan, detailGain = 0.82 + 0.54 * ins;
+    // More air through the compressor brings out the intake edge under boost.
+    const demand = load * (0.29 + 0.71 * s.throttle) * (boost ? 1 + 0.18 * Math.min(1.6, Math.max(0, s.boost)) : 1);
+    // Part throttle reduces the pressure pulse even while the engine is
+    // spinning freely. Leave pumping on a closed throttle intact.
+    const pressure = valves ? 1 - (0.3 + valves.profile.lope) * Math.min(0.7, 1 - s.throttle) * Math.min(1, load * 3) : 1;
+    let shaft = s.turbo;
+    if (valves) {
+      valves.update(s.rpm, load, s.throttle, s.turbo, n / sr);
+      shaft = valves.shaft;
+    }
     // Crossfade the second runner as the changeover valves open. Pulses
     // are phase-locked to the crank. Only an open throttle excites the roar.
     const inlet = V.secondary;
@@ -289,14 +333,14 @@ export class CarSynth {
     let secondary = 0;
     if (twins) {
       const charge = Math.min(1, Math.max(0, s.boost / 1.2));
-      this.spool2 = secondarySpool(this.spool2, s.turbo, s.rpm, twins.changeover, n / sr);
+      this.spool2 = secondarySpool(this.spool2, shaft, s.rpm, twins.changeover, n / sr);
       secondary = this.spool2 * (0.32 + 0.68 * charge);
       this.compressor.set(sr, 1800 + twins.spool * this.spool2 * twins.split, 8);
       this.throat.set(sr, twins.inlet * (0.85 + 0.18 * rev), 1.9);
     }
     // Tyres and wind get louder up to about 120 km/h and then hardly any more: beyond that they used to drown the engine, sliding at 200 km/h by 5 dB
     // outside and 8 dB inside. What still tells of speed is their pitch
-    const sp = s.speed, spN = Math.min(1.4, sp / 40), ride = spN / Math.cbrt(1 + (spN / ROAD.top) ** 3), blast = spN / Math.sqrt(Math.sqrt(1 + (spN / ROAD.wind) ** 4)), con = s.contact, whistle = (twins ? 1800 : 2500) + (twins?.spool ?? 8300) * Math.min(1.05, s.turbo), wAmp = Math.max(0, s.turbo - 0.16) ** 1.5 * (0.30 + 0.70 * load) * 0.050; this.wnBP.set(sr, whistle, 11); this.wnLow.set(sr, whistle * 0.5, 7); this.wander += (rnd.next() * 0.016 - this.wander) * 0.12;
+    const sp = s.speed, spN = Math.min(1.4, sp / 40), ride = spN / Math.cbrt(1 + (spN / ROAD.top) ** 3), blast = spN / Math.sqrt(Math.sqrt(1 + (spN / ROAD.wind) ** 4)), con = s.contact, whistle = (twins ? 1800 : 2500) + (boost?.peak ?? twins?.spool ?? 8300) * Math.min(1.05, shaft), wAmp = Math.max(0, shaft - 0.16) ** 1.5 * (0.30 + 0.70 * load) * 0.050 * (V.street?.spool ?? 1); this.wnBP.set(sr, whistle, 11); this.wnLow.set(sr, whistle * 0.5, 7); this.wander += (rnd.next() * 0.016 - this.wander) * 0.12;
     const mesh = Math.abs(s.shaft) * 19 / TAU, diff = Math.abs(s.shaft) * 9 / TAU, gAmp = Math.min(1, Math.abs(s.shaft) / 120) * (0.25 + 0.75 * Math.min(1, Math.abs(s.torque))) * (s.ratio > 2.8 ? 1.5 : 1), hitRate = con * s.loose * (0.4 + 1.6 * ride) * ride * 46 / sr, crunchRate = con * (0.25 + s.loose) * ride * 1040 / sr;
     const dryness = 1 - 0.75 * s.wet; this.wind.set(sr, 160 + 520 * spN);
     // Air: own noise source, so that everything else sounds exactly the same with and without it
@@ -327,14 +371,25 @@ export class CarSynth {
     for (let i = 0; i < n; i++) {
       const rpm = rpm0 + (s.rpm - rpm0) * i / n, w = rnd.next(), dph = rpm / 120 / sr; let ph = this.crank + dph; if (ph >= 1) ph -= 1; const last = this.crank; this.crank = ph;
       // ---- Exhaust pulses ----
-      let ex = 0, flow = 0, inEv = 0;
+      let ex = 0, right = 0, flow = 0, inEv = 0;
       for (let j = 0; j < this.cyl.length; j++) {
         const c = this.cyl[j]; let p = c.phase + c.jitter * dph; if (p >= 1) p -= 1; else if (p < 0) p += 1;
         if (last <= ph ? (p > last && p <= ph) : (p > last || p <= ph)) { // exhaust valve opens
-          const miss = s.cut && (s.cut >= 1 || Math.abs(rnd.next()) < s.cut) ? 0.05 : 1; c.age = 0; c.amp = c.gain * miss * fire * (1 + rnd.next() * ((inlet ? 0.135 : 0.07) + 0.22 * lowRev + OFF.uneven * off)) * (off > 0.3 && !s.cut && rnd.next() > OFF.rare ? 1.7 : 1); const deg = 1 / (rpm * 6) * sr; c.rise = Math.max(3, deg * (13 - 7 * Math.min(1, load))); c.fall = deg * 27 + sr * 0.00038; c.jitter = rnd.next() * (0.7 + 3 * lowRev) * 0.004 / Math.max(1e-7, dph) * 0.02;
+          this.openValve(c, rpm, dph, fire, lowRev, load, off, pressure, w);
         }
         let v = 0; if (c.age < c.rise + c.fall * 7) { const a = c.age++; v = a < c.rise ? 0.5 - 0.5 * Math.cos(Math.PI * a / c.rise) : Math.exp(-(a - c.rise) / c.fall) * (1 - 0.35 * Math.sin(Math.min(3, (a - c.rise) / c.fall))); v *= c.amp; flow += v; if (a < c.rise * 2) inEv += c.amp; }
-        c.line.push(v); ex += c.lp.run(c.line.read(c.delay));
+        c.line.push(v);
+        const pulse = c.lp.run(c.line.read(c.delay));
+        if (c.right) right += pulse;
+        else ex += pulse;
+      }
+      if (line) {
+        // Each collector saturates before the crossover. Adjacent firings
+        // in one bank hit the same pressure column. The far outlet arrives
+        // later, with some of both paths arriving via the balance pipe.
+        const left = Math.tanh(ex * 1.22), far = Math.tanh(right * 1.22);
+        line.push(far);
+        ex = left + line.read(delay) * farGain * (1 - bleed) + far * bleed;
       }
       let x = this.turboLP.run(ex) * 0.75 * V.turbine + ex * (1 - 0.75 * V.turbine); // the turbine smooths the pulses
       x += this.flowBP.band(w) * flow * (0.30 + 0.75 * load); // turbulent gas, loudest inside each pulse
@@ -344,10 +399,16 @@ export class CarSynth {
       const cab = this.body[0].band(e) * 1.15 + this.body[1].band(e) * 0.95 + this.body[2].band(e) * 0.62 + this.body[3].band(e) * 0.46 + this.body[4].band(e) * 0.62;
       // ---- Intake, valve gear, turbo ----
       let intake = (this.intakeA.band(inEv * 0.5 * I.pulse + w * 0.25) * 0.9 + this.intakeB.band(w * (0.3 + inEv) + inEv * (0.35 * (I.pulse - 1) + 1.12 * induction)) * (0.9 + 0.45 * induction)) * (0.10 + 0.90 * load + 0.22 * off) * (0.25 + 0.75 * rev); const mech = this.mechBP.band(w * (0.35 + 1.4 * inEv)) * (0.030 + 0.075 * rev) * V.valves;
-      if (inlet) {
+      if (inlet && !valves) {
         const mouth = this.plenum.band(inEv + 0.42 * flow * w);
         const edge = this.trumpet.band(w * (0.32 + flow) + inEv * 0.26);
         intake += (mouth * 1.52 + edge * (0.28 + 0.87 * induction)) * load * (0.46 + 0.86 * rev);
+      }
+      if (valves) {
+        const air = this.plenum.band(inEv + 0.5 * w * flow);
+        const lip = this.trumpet.band(0.31 * inEv + (0.16 + flow) * w);
+        intake += demand * (air * 1.24 + lip * (0.39 + 1.51 * induction)) * (0.45 + rev);
+        intake *= valves.breathing;
       }
       if (twins) {
         const opened = load * (0.28 + 0.72 * s.throttle);
@@ -356,10 +417,9 @@ export class CarSynth {
       }
       // The whistle is mostly rushing air at the pitch of the shaft, with a thin unsteady tone inside, not a clean sine
       const wf = whistle * (1 + this.wander); this.wp1 += wf / sr; if (this.wp1 > 1) this.wp1 -= 1; this.wp2 += wf * 0.5 / sr; if (this.wp2 > 1) this.wp2 -= 1; let blow = 0; const tb = wAmp <= 0 ? 0 : (Math.sin(TAU * this.wp1) * 0.26 + Math.sin(TAU * this.wp2) * 0.12 + this.wnBP.band(w) * 2.9 + this.wnLow.band(w) * 0.9) * wAmp;
-      // Blow-off valve: a hard hiss that opens at once, falls in pitch and dies away as the pressure drops. With little pressure the valve flutters
-      if (this.bo > 0.004) { const p = this.bo; this.boAge += 1 / sr; const n = this.air2.next(), open = Math.min(1, this.boAge / 0.006); if ((i & 31) === 0) { this.boBP.set(sr, 1500 + 3600 * p, 0.55); this.boHi.set(sr, 4200 + 4300 * p, 0.7); } this.boPhase += (15 + 13 * p) / sr; const fl = this.boSize < 0.5 ? 0.30 + 0.70 * Math.max(0, Math.sin(TAU * this.boPhase + 1.2)) ** 0.7 : 1; blow = (this.boBP.band(n) * 1.0 + this.boHi.band(n) * 0.62) * open * p * fl; this.bo -= (this.bo + 0.05) / (sr * (0.10 + 0.13 * this.boSize)); }
+      if (this.bo > 0.004) blow = this.vent(i);
       if (twins) {
-        blow *= twins.vent;
+        blow *= twinVent;
         blow += this.compressor.band(w) * secondary * (0.024 + 0.072 * load);
       }
       // Compressor: its lobes chop the air in step with the crank, so it sings at a fixed interval above the engine
@@ -394,7 +454,12 @@ export class CarSynth {
       // ---- Wind ----
       const wd = (this.wind.run(w) * 1.6 + this.wind2.band(w) * 0.12) * blast * blast * (0.126 + 0.050 * ins) * (1 + s.gale * (1 + this.gust)) * this.windLevel; const pl = flow ? this.rushL.band(this.air.next()) * s.passL * blast * (0.62 - 0.22 * ins) : 0, pr = flow ? this.rushR.band(this.air.next()) * s.passR * blast * (0.62 - 0.22 * ins) : 0;
       // ---- Mix ----
-      const bk = this.bark.band(e) * (1 - 0.5 * off) * V.bark[2], exOut = e * 0.95 + bk * 1.5 + rasp * 0.55, engIn = this.inLP.run(e) * 0.42 + bk * 2.0 + cab * 0.85 + this.inLP2.run(intake) * 0.55 * I.in + rasp * 0.10, eng = (exOut * (1 - ins) + engIn * ins + intake * (0.32 * (1 - ins)) * I.out + mech * (0.14 + 0.60 * ins)) * (1 + OFF.lift * off) * V.level, common = eng * 0.66 + tb * (2.6 - 1.45 * ins) + blow * (0.45 - 0.06 * ins) + gear * (0.045 + 0.155 * ins) * V.gears + belt * (0.085 + 0.045 * ins) + wd;
+      let detail = 0;
+      if (valves) {
+        detail = valves.sample(ph) * (1 + w * 0.11) * detailGain;
+        if (fan) detail += valves.fan(dph * 2, rev, w);
+      }
+      const bk = this.bark.band(e) * (1 - 0.5 * off) * V.bark[2], exOut = e * 0.95 + bk * 1.5 + rasp * 0.55, engIn = this.inLP.run(e) * 0.42 + bk * 2.0 + cab * 0.85 + this.inLP2.run(intake) * 0.55 * I.in + rasp * 0.10, eng = (exOut * (1 - ins) + engIn * ins + intake * (0.32 * (1 - ins)) * I.out + mech * (0.14 + 0.60 * ins) + detail) * (1 + OFF.lift * off) * V.level, common = eng * 0.66 + tb * (2.6 - 1.45 * ins) + blow * (0.45 - 0.06 * ins) + gear * (0.045 + 0.155 * ins) * V.gears + belt * (0.085 + 0.045 * ins) + wd;
       // Trees around the road scatter the sound back, only heard outside
       let wet = 0; const dry = (exOut * 0.5 + (rl + rr) * 0.12) * (1 - ins); for (let q = 0; q < 4; q++) { const y = this.tailLP[q].run(this.tail[q].read(this.away[q])); this.tail[q].push(dry * 0.5 + y * 0.46 * (q & 1 ? -1 : 1) + wet * 0.12); wet += y * (q < 2 ? 1 : 0.8); }
       const around = wet * s.echo; let l = common + rl * 0.80 + rr * 0.30 + around * 0.11 + pl + pr * 0.18, r = common + rr * 0.80 + rl * 0.30 + around * -0.09 + pr + pl * 0.18;
