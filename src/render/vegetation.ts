@@ -319,12 +319,36 @@ export class Vegetation {
       const kind = this.kinds[all[o + 5]];
       if (kind) this.crownMargin = Math.max(this.crownMargin, kind.radius * all[o + 3] + SWAY);
     }
-    { const C = this.cardRows = this.plantRows.slice(); for (let i = 0; i < P.length / STRIDE; i++) { const k = P[i * STRIDE + 5]; if (k >= 12) continue; const v = CARD_OF[k][i & 1]; C[i * ROW + 3] *= CARD_W[v] * (k === 3 ? 0.42 : k > 3 ? 0.95 : 0.9); C[i * ROW + 7] = v; }
-      const S = W.scatter.plantStart, list: number[] = [], start = [0]; for (let q = 0; q < S.length - 1; q++) { for (let i = S[q]; i < S[q + 1]; i++) if (P[i * STRIDE + 5] >= 12) list.push(i); start.push(list.length); } this.big = Uint32Array.from(list); this.bigStart = Uint32Array.from(start);
-      this.meadow?.dispose(); this.meadow = null; if (commandsAllowed()) { const own: number[] = []; for (let i = 0; i < P.length / STRIDE; i++) { const k = P[i * STRIDE + 5]; if (k < 12 && (i % 5 < 2 || k > 3)) for (let q = 0; q < ROW; q++) own.push(C[i * ROW + q]); } if (own.length) { this.meadow = new Cells(quad(2), this.cardMat, Float32Array.from(own), 0, 1, () => 1.2, 32, 136); this.meadow.mesh.renderOrder = 3; this.group.add(this.meadow.mesh); } } }
+    const S = W.scatter.plantStart, list: number[] = [], start = [0];
+    for (let q = 0; q < S.length - 1; q++) {
+      for (let i = S[q]; i < S[q + 1]; i++) if (P[i * STRIDE + 5] >= 12) list.push(i);
+      start.push(list.length);
+    }
+    this.big = Uint32Array.from(list); this.bigStart = Uint32Array.from(start);
+    this.meadow?.dispose(); this.meadow = null;
+    // The WebGL herd addresses cards by plant index. WebGPU only needs the rows selected
+    // for the static meadow. Compact them in place before sorting, then release the source.
+    const C = this.plantRows.slice(), fixed = commandsAllowed();
+    let used = 0;
+    for (let i = 0; i < P.length / STRIDE; i++) {
+      const k = P[i * STRIDE + 5];
+      if (k >= 12 || fixed && i % 5 >= 2 && k <= 3) continue;
+      const v = CARD_OF[k][i & 1], from = i * ROW;
+      C[from + 3] *= CARD_W[v] * (k === 3 ? 0.42 : k > 3 ? 0.95 : 0.9);
+      C[from + 7] = v;
+      if (fixed) {
+        C.copyWithin(used, from, from + ROW);
+        used += ROW;
+      }
+    }
+    if (fixed && used) {
+      this.meadow = new Cells(quad(2), this.cardMat, C.subarray(0, used), 0, 1, () => 1.2, 32, 136);
+      this.meadow.mesh.renderOrder = 3; this.group.add(this.meadow.mesh);
+    }
+    this.cardRows = fixed ? C.slice(0, ROW) : C; // one row for shader warmup
     const remember = (c: Fixed | Cells, slot: number, i: number) => { const id = all[i * STRIDE + 7]; if (id) { let l = this.spots.get(id); if (!l) this.spots.set(id, l = { i, at: [] }); l.at.push([c, slot]); } }; for (let i = 0; i < n; i++) remember(sh, i, i);
     // Eight copies of the list, each sorted along one compass direction. Drawn front to back, hidden trees cost next to nothing; in storage order the screen was shaded up to 15 times over
-    this.lists = Array.from({ length: 8 }, (_, k) => { const f = new Cells(treeCard(), farMat, R, Math.sin(k * Math.PI / 4), Math.cos(k * Math.PI / 4), r => this.tall[R[r + 7]], 64, Infinity, { near: CUT, far: PLAIN, from: PLAIN_FROM }); f.order.forEach((i, slot) => remember(f, slot, i)); f.mesh.renderOrder = 4; this.far.add(f.mesh); return f; }); sh.mesh.layers.set(LAYER_FAR); sh.mesh.castShadow = true; sh.mesh.receiveShadow = false; this.group.add(sh.mesh); this.face(0, 1);
+    this.lists = Array.from({ length: 8 }, (_, k) => { const f = new Cells(treeCard(), farMat, R, Math.sin(k * Math.PI / 4), Math.cos(k * Math.PI / 4), r => this.tall[R[r + 7]], 64, Infinity, { near: CUT, far: PLAIN, from: PLAIN_FROM }, remember); f.mesh.renderOrder = 4; this.far.add(f.mesh); return f; }); sh.mesh.layers.set(LAYER_FAR); sh.mesh.castShadow = true; sh.mesh.receiveShadow = false; this.group.add(sh.mesh); this.face(0, 1);
   }
 
   private chunks(c: THREE.Vector3, r: number, cull: boolean, f: (chunk: number) => void, margin = 4): void {

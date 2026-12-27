@@ -24,8 +24,23 @@ export class Upscaler extends (TAAUNode as unknown as new (color: N, depth: N, v
     const resolve = Fn(() => {
       const at = uv(), size = ivec2(this.beautyNode.size()).toVar(), sizeF = vec2(size).toVar(), p = at.mul(sizeF).toVar(), tapF = p.sub(vec2(0.5).add(this._jitterOffset)).round().toVar(), tap = ivec2(tapF).toVar(), zero = ivec2(0), top = size.sub(1).toVar();
       // Nearest and farthest of the nine around it, and where the nearest is
-      const near = vec3(2, 0, 0).toVar(), far = float(-1).toVar(), D = (x: number, y: number): void => { const q = tap.add(ivec2(x, y)).clamp(zero, top).toVar(), d = projectionDepth(this.depthNode.load(q).r, nf.x, nf.y).toVar(); near.assign(d.lessThan(near.x).select(vec3(d, vec2(q)), near)); far.assign(far.max(d)); };
-      for (let y = -1; y <= 1; y++) for (let x = -1; x <= 1; x++) D(x, y);
+      const near = vec3(2, 0, 0).toVar(), far = float(-1).toVar();
+      // WebGPU gathers four neighbours at a texel boundary, in BL, BR, TR, TL
+      // order. The sampler clamps at the edge, just like the WebGL integer loads.
+      // Visit in the original order so a depth tie keeps the same motion vector.
+      const gather = (x: number, y: number): N => this.depthNode.sample(tapF.add(vec2(x, y)).div(sizeF)).gather(0).toVar();
+      let depths: N[][] | undefined;
+      if (b.renderer.backend.isWebGPUBackend) {
+        const a = gather(0, 0), b = gather(1, 0), c = gather(0, 1), d = gather(1, 1);
+        depths = [[a.w, a.z, b.z], [a.x, a.y, b.y], [c.x, c.y, d.y]];
+      }
+      for (let y = -1; y <= 1; y++) for (let x = -1; x <= 1; x++) {
+        const q = tap.add(ivec2(x, y)).clamp(zero, top).toVar();
+        const raw = depths ? depths[y + 1][x + 1] : this.depthNode.load(q).r;
+        const d = projectionDepth(raw, nf.x, nf.y).toVar();
+        near.assign(d.lessThan(near.x).select(vec3(d, vec2(q)), near));
+        far.assign(far.max(d));
+      }
       const flow = this.velocityNode.load(ivec2(near.yz)).xy, was = at.sub(flow.mul(vec2(0.5, -0.5))).toVar(), inside = was.greaterThanEqual(0).all().and(was.lessThanEqual(1).all()).toVar(), share = near.x.oneMinus().toVar(), most = share.mul(0.009).add(2e-6).toVar(), before = this.depthBefore(R, was, nf).toVar();
       const edge = far.sub(near.x).greaterThan(share.mul(0.12).add(3e-6)), known = inside.and(edge.or(near.x.sub(before).greaterThan(most).not())).toVar();
       // The nine colours, weighted by how close they came to the middle of this pixel
@@ -49,12 +64,12 @@ export class Upscaler extends (TAAUNode as unknown as new (color: N, depth: N, v
    * four pixels keeps it sharp (Catmull-Rom, the corners left out, five looks for sixteen). Never beyond what the five say, or bright lines would grow a dark rim. What rushes past is blurred anyway.
    */
   private history(H: N, at: N, rush: N): N {
-    const out = safeHalfFloat(H.sample(at).level(0)).xyz.toVar(); If(rush.lessThan(0.30), () => {
+    const out = vec3(0).toVar(); If(rush.lessThan(0.30), () => {
       const size = vec2(H.size()).toVar(), p = at.mul(size).toVar(), c = p.sub(0.5).floor().add(0.5).toVar(), f = p.sub(c).toVar(), f2 = f.mul(f).toVar(), f3 = f2.mul(f).toVar(), w0 = f2.sub(f3.add(f).mul(0.5)).toVar(), w1 = f3.mul(1.5).sub(f2.mul(2.5)).add(1).toVar(), w3 = f3.sub(f2).mul(0.5).toVar(), w2 = w0.add(w1).add(w3).oneMinus().toVar(), w12 = w1.add(w2).toVar();
       const m = c.add(w2.div(w12)).div(size).toVar(), a = c.sub(1).div(size).toVar(), b = c.add(2).div(size).toVar(), t = (x: N, y: N): N => safeHalfFloat(H.sample(vec2(x, y)).level(0)).xyz.toVar(), mid = t(m.x, m.y), up = t(m.x, a.y), down = t(m.x, b.y), left = t(a.x, m.y), right = t(b.x, m.y);
       const kc = w12.x.mul(w12.y), ku = w12.x.mul(w0.y), kd = w12.x.mul(w3.y), kl = w0.x.mul(w12.y), kr = w3.x.mul(w12.y), sum = mid.mul(kc).add(up.mul(ku)).add(down.mul(kd)).add(left.mul(kl)).add(right.mul(kr)).div(kc.add(ku).add(kd).add(kl).add(kr));
       out.assign(sum.clamp(mid.min(up).min(down).min(left).min(right), mid.max(up).max(down).max(left).max(right)));
-    }); return out;
+    }).Else(() => { out.assign(safeHalfFloat(H.sample(at).level(0)).xyz); }); return out;
   }
   /** Depth that the surface of the last picture should have now. Whatever was inside the car has moved along with it. */
   private depthBefore(r: N, at: N, nf: N): N {

@@ -65,6 +65,42 @@ function wild(p: N, nMap: N, grassW: N, extra?: { stones: N; lane?: N; /** Share
 /** Stones spilled over the road edge. The same on both sides of the seam between road strip and terrain. */
 const verge = (road: N): N => smoothstep(0.0, 0.7, road).mul(0.5);
 
+// The shader blends odd grid points into their even neighbours at the edge of a ring.
+// Once the blend reaches one they are identical, including the sampled height and rock
+// displacement. Weld only those points. Keep the original diagonals through the blend.
+const JOIN = 0.94;
+export function terrainQuarter(h: number, hole: number, qx: number, qz: number): THREE.BufferGeometry {
+  const side = 2 * h + 1, start = Math.ceil(h * JOIN), ids = new Int32Array(side * side).fill(-1);
+  const points: number[] = [], indices: number[] = [];
+  function vertex(x: number, z: number): number {
+    if (Math.max(Math.abs(x), Math.abs(z)) >= start) {
+      x -= x % 2;
+      z -= z % 2;
+    }
+    const key = (z + h) * side + x + h;
+    if (ids[key] < 0) {
+      ids[key] = points.length / 3;
+      points.push(x, 0, z);
+    }
+    return ids[key];
+  }
+  function triangle(a: number, b: number, c: number): void {
+    if (a !== b && b !== c && a !== c) indices.push(a, b, c);
+  }
+  for (let z = (qz - 1) * h; z < qz * h; z++) for (let x = (qx - 1) * h; x < qx * h; x++) {
+    if (Math.abs(x + 0.5) < hole && Math.abs(z + 0.5) < hole) continue;
+    const a = vertex(x, z), b = vertex(x, z + 1), c = vertex(x + 1, z), d = vertex(x + 1, z + 1);
+    if ((x + z) & 1) { triangle(a, b, c); triangle(c, b, d); }
+    else { triangle(a, b, d); triangle(a, d, c); }
+  }
+  const g = new THREE.BufferGeometry(), normals = new Float32Array(points.length);
+  for (let i = 1; i < normals.length; i += 3) normals[i] = 1;
+  g.setAttribute('position', new THREE.Float32BufferAttribute(points, 3));
+  g.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
+  g.setIndex(indices);
+  return g;
+}
+
 /** Rings of terrain around the camera, finer near it. Vertices read the height map. Every quarter of a ring is a copy: where it lies, and how large its cells are. */
 export class Terrain {
   readonly group = new THREE.Group(); private herd: Herd; private rows: Float32Array; private rings: { cell: number; qx: number; qz: number; shape: number }[] = []; private box = new THREE.Box3(); private forest: RoughMaterial; /** Where a corner of the net lies: for every material that is laid over the hills. */ private corner: (rocky: boolean) => N; /** Lowest and highest ground, to skip what is out of view. */ private low = -70; private high = 80; private sum = -1;
@@ -72,7 +108,7 @@ export class Terrain {
   constructor(private levels = 8, private half = 64) {
     const m = this.forest = new RoughMaterial(), at = (): N => attribute('ia', 'vec4');
     const wp = (rocky: boolean): N => Fn(() => {
-      const g = positionGeometry.toVar(), d = max(g.x.abs(), g.z.abs()).div(half), t = smoothstep(0.72, 0.94, d), odd = fract(vec2(g.x, g.z).mul(0.5)).mul(2), q = vec2(g.x, g.z).sub(odd.mul(t).mul(vec2(g.x, g.z).sign())).toVar(), cell = at().w;
+      const g = positionGeometry.toVar(), d = max(g.x.abs(), g.z.abs()).div(half), t = smoothstep(0.72, JOIN, d), odd = fract(vec2(g.x, g.z).mul(0.5)).mul(2), q = vec2(g.x, g.z).sub(odd.mul(t).mul(vec2(g.x, g.z).sign())).toVar(), cell = at().w;
       const w = q.mul(cell).add(at().xz).toVar(), road = texture(W.surfTex, mapUV(w)).level(cell.max(0.5).log2().add(1)).y;
       // Tuck the terrain under the road strip
       const sink = mix(smoothstep(0.30, 0.80, road), smoothstep(0.01, 0.18, road), smoothstep(0.3, 0.9, cell)).mul(cell.mul(0.24).add(0.20));
@@ -85,17 +121,11 @@ export class Terrain {
     const p = positionWorld.xz, nMap = mapNormal(p).toVar(), sf = texture(W.surfTex, mapUV(p)).toVar(), w = wild(p, nMap, sf.w, { stones: max(verge(sf.y), sf.x), lane: sf.x }), cav = texture(W.normalTex, mapUV(p)).z;
     finish(m, { color: w.a, normal: nrm(nMap, w.b, float(0.9)), rough: w.rough, ao: w.b.w.mul(cav.mul(0.9).add(0.55).min(1)), low: w.rel }, p, carShade(positionWorld));
     // Quarters, so the part behind the camera is skipped. The innermost net has no hole
-    const Q = [[0, 0], [1, 0], [0, 1], [1, 1]], shapes = [0, half / 2 - 3].flatMap(hole => Q.map(([qx, qz]) => this.ring(hole, qx, qz))); for (let l = 0; l < levels; l++) Q.forEach(([qx, qz], i) => this.rings.push({ cell: 0.25 * 2 ** l, qx, qz, shape: (l ? 4 : 0) + i })); this.rows = new Float32Array(this.rings.length * 8);
+    const Q = [[0, 0], [1, 0], [0, 1], [1, 1]], shapes = [0, half / 2 - 3].flatMap(hole => Q.map(([qx, qz]) => terrainQuarter(half, hole, qx, qz))); for (let l = 0; l < levels; l++) Q.forEach(([qx, qz], i) => this.rings.push({ cell: 0.25 * 2 ** l, qx, qz, shape: (l ? 4 : 0) + i })); this.rows = new Float32Array(this.rings.length * 8);
     this.herd = new Herd(new Flock(shapes), m, shapes.map((_, i) => i < 4 ? 1 : levels - 1)).each(o => { o.renderOrder = 2; o.castShadow = false; }).addTo(this.group);
   }
   /** Cover the hills with another material, null for the forest floor. `low`, `high`: how far they reach. */
   wear(m: RoughMaterial | null, low = -70, high = 80): void { if (m && !m.positionNode) m.positionNode = this.corner(true); this.herd.each(o => { o.material = m ?? this.forest; }); this.low = low; this.high = high; this.sum = -1; }
-  private ring(hole: number, qx: number, qz: number): THREE.BufferGeometry {
-    const h = this.half, n = 2 * h + 1, pos = new Float32Array(n * n * 3), idx: number[] = [], used = new Map<number, number>(), pts: number[] = [];
-    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { pos[(j * n + i) * 3] = i - h; pos[(j * n + i) * 3 + 2] = j - h; } const v = (k: number): number => { let u = used.get(k); if (u === undefined) { u = pts.length / 3; used.set(k, u); pts.push(pos[k * 3], 0, pos[k * 3 + 2]); } return u; };
-    for (let j = qz * h; j < h + qz * h; j++) for (let i = qx * h; i < h + qx * h; i++) { if (hole && Math.abs(i - h + 0.5) < hole && Math.abs(j - h + 0.5) < hole) continue; const a = j * n + i; for (const k of (i + j) & 1 ? [a, a + n, a + 1, a + 1, a + n, a + n + 1] : [a, a + n, a + n + 1, a, a + n + 1, a + 1]) idx.push(v(k)); }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(Float32Array.from(pts), 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(pts.length).map((_, i) => i % 3 === 1 ? 1 : 0), 3)); g.setIndex(idx); return g;
-  }
   update(cam: THREE.Vector3, view: THREE.Frustum): void {
     const h = this.half, R = this.rows, seen: number[] = []; let sum = 7; const net = this.net, last = 0.25 * 2 ** (this.levels - 1); this.rings.forEach(({ cell: c, qx, qz }, i) => { if (net > 1 && c === last) return; const cell = c * net, s = cell * 2, x = Math.round(cam.x / s) * s, z = Math.round(cam.z / s) * s; this.box.min.set(x + (qx - 1) * h * cell, this.low, z + (qz - 1) * h * cell); this.box.max.set(x + qx * h * cell, this.high, z + qz * h * cell); if (!view.intersectsBox(this.box)) return; seen.push(i); R[i * 8] = x; R[i * 8 + 2] = z; R[i * 8 + 3] = cell; sum = (sum * 31 + i * 7919 + x * 13 + z * 101) % 1e12; });
     if (sum === this.sum) return; this.sum = sum; this.herd.begin(R); for (const i of seen) this.herd.push(this.rings[i].shape, i); this.herd.end();

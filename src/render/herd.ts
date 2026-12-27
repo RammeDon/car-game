@@ -14,7 +14,9 @@ export class Flock {
   constructor(list: THREE.BufferGeometry[], less: { of: number; index: Uint32Array }[] = []) {
     const names = Object.keys(list[0].attributes), points = list.reduce((a, g) => a + g.attributes.position.count, 0); let at = 0, from = 0;
     for (const n of names) { const a = list[0].attributes[n] as THREE.BufferAttribute, C = a.array.constructor as new (n: number) => Float32Array, out = new C(points * a.itemSize); let o = 0; for (const g of list) { const b = g.attributes[n] as THREE.BufferAttribute | undefined, m = g.attributes.position.count * a.itemSize; if (b) { if (b.itemSize !== a.itemSize || b.array.constructor !== C) throw new Error(`Shapes of one herd differ in ${n}`); out.set(b.array as Float32Array, o); } o += m; } this.attributes[n] = new THREE.BufferAttribute(out, a.itemSize, a.normalized); }
-    const idx = new Uint32Array(list.reduce((a, g) => a + g.index!.count, 0) + less.reduce((a, l) => a + l.index.length, 0)), first: number[] = []; for (const g of list) { first.push(at); const s = g.index!.array; for (let i = 0; i < s.length; i++) idx[from + i] = s[i] + at; this.shapes.push({ start: from, count: s.length }); from += s.length; at += g.attributes.position.count; } for (const { of, index: s } of less) { for (let i = 0; i < s.length; i++) idx[from + i] = s[i] + first[of]; this.shapes.push({ start: from, count: s.length }); from += s.length; } this.index = new THREE.BufferAttribute(idx, 1);
+    // 0xffff is reserved for primitive restart on WebGL2.
+    const Index = points <= 65535 ? Uint16Array : Uint32Array;
+    const idx = new Index(list.reduce((a, g) => a + g.index!.count, 0) + less.reduce((a, l) => a + l.index.length, 0)), first: number[] = []; for (const g of list) { first.push(at); const s = g.index!.array; for (let i = 0; i < s.length; i++) idx[from + i] = s[i] + at; this.shapes.push({ start: from, count: s.length }); from += s.length; at += g.attributes.position.count; } for (const { of, index: s } of less) { for (let i = 0; i < s.length; i++) idx[from + i] = s[i] + first[of]; this.shapes.push({ start: from, count: s.length }); from += s.length; } this.index = new THREE.BufferAttribute(idx, 1);
   }
 }
 
@@ -26,7 +28,7 @@ function useCommands(): void {
 }
 /** Set once the graphics card is known: WebGL2 cannot start a draw in the middle of the copies, there every shape stays an object of its own. */
 let commands = false;
-export function allowCommands(on: boolean): void { commands = on; if (on) { useCommands(); skipping(); } }
+export function allowCommands(on: boolean): void { commands = on; useCommands(); if (on) skipping(); }
 /** three.js counts copies on from one command to the next. A command without triangles therefore jumps over copies, see cells.ts; it need not reach the browser. */
 function skipping(): void {
   const P = (globalThis as unknown as { GPURenderPassEncoder?: { prototype: { drawIndexed(...a: number[]): void; skips?: boolean } } }).GPURenderPassEncoder?.prototype; if (!P || P.skips) return; P.skips = true; const own = P.drawIndexed; P.drawIndexed = function (n, copies, first, base, from) { if (n > 0) own.call(this, n, copies, first, base, from); };
@@ -85,15 +87,54 @@ export class Herd {
  * sent to the graphics card while driving.
  */
 export class Pieces {
-  readonly mesh: THREE.Mesh; private one: Commands | null = null; private parts: { start: number; count: number; ball: THREE.Sphere }[]; triangles = 0;
-  constructor(geometry: THREE.BufferGeometry, material: THREE.Material, parts: { start: number; count: number; ball: THREE.Sphere }[], readonly far = 1e9) {
-    this.parts = parts; const n = parts.length; this.mesh = new THREE.Mesh(geometry, material); this.mesh.frustumCulled = false;
-    if (commands) { this.one = commandList(this.mesh, n); this.one._mergedDrawInstanceCounts.fill(1); }
+  readonly mesh: THREE.Mesh;
+  private list: Commands & { _multiDrawStarts?: Int32Array; _multiDrawCounts?: Int32Array; _multiDrawCount?: number };
+  private stride: number;
+  private readonly webgl = !commands;
+  triangles = 0;
+
+  constructor(geometry: THREE.BufferGeometry, material: THREE.Material, private parts: { start: number; count: number; ball: THREE.Sphere }[], readonly far = 1e9) {
+    this.mesh = new THREE.Mesh(geometry, material);
+    this.mesh.frustumCulled = false;
+    const list = this.list = commandList(this.mesh, parts.length);
+    list._mergedDrawInstanceCounts.fill(1);
+    // Unlike instanced herds these ranges all start at instance zero. Three can
+    // use WEBGL_multi_draw (or its drawElements fallback), which takes byte offsets.
+    this.stride = commands ? 1 : geometry.index?.array.BYTES_PER_ELEMENT ?? 1;
+    if (!commands) {
+      this.list._multiDrawStarts = list._mergedDrawStarts;
+      this.list._multiDrawCounts = list._mergedDrawCounts;
+    }
   }
   /** Which pieces are in view and near enough. Neighbours in the list become one command. */
   update(eye: THREE.Vector3, view: THREE.Frustum | null): void {
-    const o = this.one; let k = 0, tri = 0, first = Infinity, last = 0; for (const p of this.parts) { if (p.ball.center.distanceTo(eye) - p.ball.radius > this.far || view && !view.intersectsSphere(p.ball)) continue; tri += p.count / 3; if (o) { if (k && o._mergedDrawStarts[k - 1] + o._mergedDrawCounts[k - 1] === p.start) o._mergedDrawCounts[k - 1] += p.count; else { o._mergedDrawStarts[k] = p.start; o._mergedDrawCounts[k++] = p.count; } } else { first = Math.min(first, p.start); last = Math.max(last, p.start + p.count); } }
-    if (o) o._mergedDrawCount = k; else if (last > first) this.mesh.geometry.setDrawRange(first, last - first); this.mesh.visible = tri > 0; this.triangles = tri;
+    const { _mergedDrawStarts: starts, _mergedDrawCounts: counts } = this.list;
+    let k = 0, total = 0, end = -1;
+    // WebGL used one continuous range. Keep its exact endpoints, including
+    // distant switchbacks between them that are still inside the frustum.
+    let first = 0, last = this.parts.length - 1;
+    if (this.webgl) {
+      while (first <= last && !this.selected(first, eye, view)) first++;
+      while (last > first && !this.selected(last, eye, view)) last--;
+    }
+    for (let i = first; i <= last; i++) {
+      const p = this.parts[i];
+      if (this.webgl ? view && !view.intersectsSphere(p.ball) : !this.selected(i, eye, view)) continue;
+      if (p.start === end) counts[k - 1] += p.count;
+      else {
+        starts[k] = p.start * this.stride;
+        counts[k++] = p.count;
+      }
+      end = p.start + p.count;
+      total += p.count;
+    }
+    this.list._mergedDrawCount = this.list._multiDrawCount = k;
+    this.mesh.visible = k > 0;
+    this.triangles = total / 3;
+  }
+  private selected(i: number, eye: THREE.Vector3, view: THREE.Frustum | null): boolean {
+    const { ball } = this.parts[i];
+    return ball.center.distanceTo(eye) - ball.radius <= this.far && (!view || view.intersectsSphere(ball));
   }
   dispose(): void { drop(this.mesh); }
 }
