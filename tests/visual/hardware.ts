@@ -19,7 +19,7 @@ interface Report {
   graphicsCardMs: Sample | 'not available'; processorMs: Sample; trianglesMillion: Sample; memoryMB: number;
 }
 export interface Capture {
-  report: Report; entry: string; adapter: string; fallback: boolean; hidden: boolean; elapsed: number;
+  report: Report; entry: string; adapter: string; compatibility: boolean; fallback: boolean; hidden: boolean; elapsed: number;
   picture: Picture; night: boolean; camera: string; dynamic: boolean; eased: number; metres: number;
   choice: { night: boolean; stage: string; car: string; dir: string };
 }
@@ -36,11 +36,14 @@ export const order = (i: number): Build[] => i % 2 ? ['candidate', 'baseline'] :
 const defaults = Object.fromEntries([...LOOKS].map(([key, setting]) => [key, setting.start]));
 export const high = pictureOf({ ...defaults, ...PRESETS.high, gPixels: 'full' }); // explicit w overrides the width cap
 
-export function validate(c: Capture, cfg: ReturnType<typeof config>, adapter?: string) {
+export function validate(c: Capture, cfg: ReturnType<typeof config>, previous?: Pick<Capture, 'adapter' | 'compatibility'>) {
   const r = c.report;
   const identified = /intel|nvidia|geforce|amd|radeon|apple|adreno|qualcomm|\barm\b|mali|powervr|xclipse|broadcom/i.test(c.adapter);
   assert(identified && !c.fallback && !/unknown|swiftshader|llvmpipe|lavapipe|software|basic render|warp\b|virtualbox|vmware|virgl|softpipe|swrast|\bcpu\b/i.test(c.adapter), `Unverified or software adapter ${c.adapter}`);
-  if (adapter) assert.equal(c.adapter, adapter, 'GPU changed between visits');
+  if (previous) {
+    assert.equal(c.adapter, previous.adapter, 'GPU changed between visits');
+    assert.equal(c.compatibility, previous.compatibility, 'WebGPU feature level changed between visits');
+  }
   assert.equal(r.backend, cfg.backend);
   assert.equal(r.stage, cfg.stage);
   assert.deepEqual(c.choice, { stage: cfg.stage, night: cfg.night, car: 'car17', dir: 'forward' });
@@ -100,7 +103,7 @@ async function main() {
   console.log(out, cfg);
   const browser = await chromium.launch({ headless: false, executablePath: process.env.CHROME_PATH, args: ['--disable-software-rasterizer'] });
   const entries: Partial<Record<Build, string>> = {};
-  let adapter: string | undefined;
+  let device: Pick<Capture, 'adapter' | 'compatibility'> | undefined;
   try {
     for (let i = 0; i < cfg.pairs; i++) {
       const pair = {} as Pair, metres = {} as Record<Build, number>;
@@ -132,6 +135,7 @@ async function main() {
             const ext = gl?.getExtension('WEBGL_debug_renderer_info'), a = b.device?.adapterInfo ?? b.adapter?.info;
             return { report: window.benchReport, elapsed: window.bench.t, hidden: !!window.wasHidden || document.hidden,
               entry: new URL(document.querySelector('script[type=module][src]').src).pathname,
+              compatibility: v.backend === 'WebGPU' && !!b.compatibilityMode,
               metres: window.benchReport.alongStage.at(-1)?.s - g.way.data.startS,
               choice: g.choice, camera: v.cameras.mode, picture: v.now, night: v.night.on, dynamic: v.dynamic, eased: v.eased,
               adapter: v.backend === 'WebGPU'
@@ -141,9 +145,9 @@ async function main() {
           })()`);
           save(`${i + 1}-${build}`, { url, browser: browser.version(), errors, ...c });
           assert.deepEqual(errors, []);
-          validate(c, cfg, adapter);
+          validate(c, cfg, device);
           trackBuild(entries, build, c.entry);
-          adapter = c.adapter;
+          device = { adapter: c.adapter, compatibility: c.compatibility };
           pair[build] = c.report;
           metres[build] = c.metres;
         } finally { await context.close(); }
@@ -152,7 +156,7 @@ async function main() {
       pairs.push(pair);
     }
     const summary = summarize(pairs);
-    save('summary', { cfg, entries, adapter, browser: browser.version(), summary });
+    save('summary', { cfg, entries, ...device, browser: browser.version(), summary });
     console.table(summary);
   } finally { await browser.close(); }
 }

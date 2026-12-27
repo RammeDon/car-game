@@ -23,7 +23,8 @@ const builds = await build({
 });
 const result = Array.isArray(builds) ? builds[0] : builds;
 assert('output' in result && result.output[0].type === 'chunk');
-for (const webgl of [true, false]) {
+for (const mode of ['WebGL2', 'WebGPU', 'WebGPU compatibility']) {
+  const webgl = mode === 'WebGL2';
   const b = await chromium.launch({ args: webgl ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader']
     : ['--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader', '--enable-features=Vulkan', '--ignore-gpu-blocklist'] });
   try {
@@ -36,9 +37,9 @@ for (const webgl of [true, false]) {
     await p.route('http://localhost/**', (route: { fulfill(o: object): void }) => route.fulfill({ contentType: 'text/html', body: '<html></html>' }));
     await p.goto('http://localhost/');
     await p.addScriptTag({ content: result.output[0].code });
-    const frames = await p.evaluate((gl: boolean) => (window as any).probe.compare(gl), webgl);
+    const frames = await p.evaluate((mode: string) => (window as any).probe.compare(mode), mode);
     assert.deepEqual(errors, []);
     assert.equal(frames, 16);
-    console.log(webgl ? 'WebGL2' : 'WebGPU', frames, 'identical frames');
+    console.log(mode, frames, 'identical frames');
   } finally { await b.close(); }
 }

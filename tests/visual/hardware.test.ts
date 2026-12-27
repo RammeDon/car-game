@@ -4,7 +4,7 @@ import { type Capture, checkDistance, config, high, order, summarize, trackBuild
 
 const cfg = config([]), sample = { middle: 2, of: 900 };
 const shot: Capture = {
-  entry: '/assets/index-xyz.js',
+  entry: '/assets/index-xyz.js', compatibility: false,
   adapter: 'intel gen-12lp', fallback: false, elapsed: 90.01, picture: high, night: false, camera: 'chase', metres: 1750,
   hidden: false, dynamic: false, eased: 0, choice: { night: false, stage: 'forest', car: 'car17', dir: 'forward' },
   report: {
@@ -55,7 +55,8 @@ it('rejects fallback drivers, adapter changes, wrong settings and incomplete rep
   for (const adapter of ['', 'unknown', 'Google SwiftShader', 'Mesa llvmpipe', 'WARP', 'Apple Software Renderer', 'AMD lavapipe']) {
     expect(() => validate({ ...shot, adapter }, cfg)).toThrow();
   }
-  expect(() => validate(shot, cfg, 'intel gen-11')).toThrow();
+  expect(() => validate(shot, cfg, { adapter: 'intel gen-11', compatibility: false })).toThrow();
+  expect(() => validate(shot, cfg, { adapter: shot.adapter, compatibility: true })).toThrow();
   for (const bad of [{ fallback: true }, { hidden: true }, { dynamic: true }, { elapsed: 7 }, { night: true }, { picture: { ...high, forest: 0.6 } }]) {
     expect(() => validate({ ...shot, ...bad }, cfg)).toThrow();
   }

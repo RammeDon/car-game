@@ -4,11 +4,15 @@ import { Upscaler } from '../../src/render/upscale.ts';
 // @ts-expect-error The runner supplies this module from the reference checkout.
 import { Upscaler as Previous } from 'reference-upscaler';
 
-export async function compare(webgl: boolean): Promise<number> {
+export async function compare(mode: string): Promise<number> {
+  const webgl = mode === 'WebGL2';
   const width = 321, height = 181, renderer = new T.WebGPURenderer({ forceWebGL: webgl });
   renderer.setSize(width, height);
   await renderer.init();
   if (!!(renderer.backend as any).isWebGPUBackend === webgl) throw Error('Unexpected backend');
+  // Exercise the compatibility shader generator on the same software device.
+  if (mode === 'WebGPU compatibility') (renderer.backend as any).compatibilityMode = true;
+  else if (!webgl && (renderer.backend as any).compatibilityMode) throw Error('Core WebGPU unavailable');
   const target = new T.RenderTarget(width, height, { depthBuffer: false });
   renderer.setOutputRenderTarget(target);
   const speed = uniform(0);

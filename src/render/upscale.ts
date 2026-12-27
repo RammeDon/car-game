@@ -30,7 +30,9 @@ export class Upscaler extends (TAAUNode as unknown as new (color: N, depth: N, v
       // Visit in the original order so a depth tie keeps the same motion vector.
       const gather = (x: number, y: number): N => this.depthNode.sample(tapF.add(vec2(x, y)).div(sizeF)).gather(0).toVar();
       let depths: N[][] | undefined;
-      if (b.renderer.backend.isWebGPUBackend) {
+      // In compatibility mode Three declares this depth as texture_2d<f32>.
+      // Its depth gather lacks the component argument that float textures need.
+      if (b.renderer.backend.isWebGPUBackend && !b.renderer.backend.compatibilityMode) {
         const a = gather(0, 0), b = gather(1, 0), c = gather(0, 1), d = gather(1, 1);
         depths = [[a.w, a.z, b.z], [a.x, a.y, b.y], [c.x, c.y, d.y]];
       }
