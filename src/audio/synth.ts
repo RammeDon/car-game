@@ -15,6 +15,7 @@ export interface SoundState {
   tar: number; ice: number; snow: number; /** How much the surroundings throw back, 1 = forest. */ echo: number;
 }
 export const defaultState = (): SoundState => ({ rpm: 1100, load: 0.1, throttle: 0, boost: 0, turbo: 0.1, cut: 0, shaft: 0, torque: 0, ratio: 1, speed: 0, slipL: 0, slipR: 0, loose: 0.4, wet: 0, contact: 1, rough: 0, inside: 0, volume: 0.8, gale: 0, passL: 0, passR: 0, tar: 0, ice: 0, snow: 0, echo: 1 });
+const STATE_KEYS = Object.keys(defaultState()) as (keyof SoundState)[];
 export type SoundEvent = { type: 'blowoff'; amount: number };
 
 const TAU = 2 * Math.PI;
@@ -101,9 +102,16 @@ export class Limiter {
   run(L: Float32Array, R: Float32Array, k: number): void {
     const n = this.n, m = n + 2, a = L[k], b = R[k], pk = Math.max(Math.abs(a), Math.abs(b)), g = pk > this.ceiling ? this.ceiling / pk : 1, t = this.t++;
     // Smallest gain wanted by anything that is still on its way: a queue with rising values
-    while (this.tail !== this.head && this.need[(this.tail + m - 1) % m] >= g) this.tail = (this.tail + m - 1) % m; this.need[this.tail] = g; this.at[this.tail] = t; this.tail = (this.tail + 1) % m; if (this.at[this.head] <= t - n) this.head = (this.head + 1) % m;
+    let tail = this.tail;
+    while (tail !== this.head) {
+      const prev = tail === 0 ? m - 1 : tail - 1;
+      if (!(this.need[prev] >= g)) break;
+      tail = prev;
+    }
+    this.need[tail] = g; this.at[tail] = t; this.tail = tail + 1 === m ? 0 : tail + 1;
+    if (this.at[this.head] <= t - n) this.head = this.head + 1 === m ? 0 : this.head + 1;
     const low = this.need[this.head]; this.slow = low < this.slow ? low : this.slow + (low - this.slow) * this.back; const i = this.i; this.sum += this.slow - this.box[i]; this.box[i] = this.slow; this.gain = Math.min(1, this.sum / n);
-    L[k] = this.l[i] * this.gain; R[k] = this.r[i] * this.gain; this.l[i] = a; this.r[i] = b; this.i = i + 1 === n ? 0 : i + 1; if (i === 0) { let q = 0; for (const v of this.box) q += v; this.sum = q; } // no drift
+    L[k] = this.l[i] * this.gain; R[k] = this.r[i] * this.gain; this.l[i] = a; this.r[i] = b; this.i = i + 1 === n ? 0 : i + 1; if (i === 0) { let q = 0; for (let j = 0; j < n; j++) q += this.box[j]; this.sum = q; } // no drift
   }
 }
 
@@ -134,7 +142,7 @@ export class CarSynth {
   windLevel = 1;
   s = defaultState(); private t = defaultState(); private rnd = new Rand(); private crank = 0; private cyl: Cylinder[]; private pipe: Delay; private pipe2: Delay; private pLP: LP; private p2LP: LP; private turboLP: LP; private out: LP; private outHP: LP; private body: SVF[]; private flowBP: SVF; private raspBP: SVF; private intakeA: SVF; private intakeB: SVF; private mechBP: SVF; private inLP: LP; private inLP2: LP; private bark: SVF;
   private bo = 0; private boPhase = 0; private boBP: SVF; private wp1 = 0; private wp2 = 0; private wnBP: SVF; private wnLow: SVF; private wander = 0; private boHi: SVF; private boAge = 0; private boSize = 0; private air2 = new Rand(); private gp = 0; private dp = 0; private lobe = 0; private gearLP: LP;
-  private roll: { lo: SVF; mid: SVF; hi: SVF; scrub: SVF; pan: Modes; tick: SVF; hit: number; crunch: number; lp: LP; hum: SVF; whine: SVF; cry: SVF; hiss: SVF; scratch: SVF; press: SVF; grain: LP; wp: number; cp: number; sway: number; crush: number }[]; private wind: LP; private wind2: SVF; private air = new Rand(); private rushL: SVF; private rushR: SVF; private gust = 0; private gustTo = 0; private tail: Delay[]; /** Samples until the trees answer, for each of the four echoes. */ private away: number[]; private tailLP: LP[]; private hush = 0; private dcL = 0; private dcR = 0; private dxL = 0; private dxR = 0; private limiter: Limiter; private idleHunt = 0; /** What the limiter does right now, 1 = nothing. */ get lim(): number { return this.limiter.gain; }
+  private roll: { lo: SVF; mid: SVF; hi: SVF; scrub: SVF; pan: Modes; tick: SVF; hit: number; crunch: number; lp: LP; hum: SVF; whine: SVF; cry: SVF; hiss: SVF; scratch: SVF; press: SVF; grain: LP; grip: number; cryStep: number; cp: number; sway: number; crush: number }[]; private wind: LP; private wind2: SVF; private air = new Rand(); private rushL: SVF; private rushR: SVF; private gust = 0; private gustTo = 0; private tail: Delay[]; /** Samples until the trees answer, for each of the four echoes. */ private away: number[]; private tailLP: LP[]; private hush = 0; private dcL = 0; private dcR = 0; private dxL = 0; private dxR = 0; private limiter: Limiter; private idleHunt = 0; /** What the limiter does right now, 1 = nothing. */ get lim(): number { return this.limiter.gain; }
 
   constructor(readonly sr: number, private v: Voice = BOXER_VOICE) {
     this.limiter = new Limiter(sr, 0.72); const v0 = v;
@@ -144,7 +152,7 @@ export class CarSynth {
     this.boBP = new SVF(sr, 1900, 0.9); this.wnBP = new SVF(sr, 7000, 9); this.wnLow = new SVF(sr, 3500, 7); this.boHi = new SVF(sr, 6000, 0.7); this.air2.s = 4242; this.gearLP = new LP(sr, 3800);
     // Stones against the floor: short and dry. Long ringing here sounds like someone hitting a bucket, most of all off the throttle
     const pan = (k: number): [number, number, number][] => [[172 * k, 0.0085, 0.8], [318 * k, 0.0065, 0.7], [540 * k, 0.0050, 0.6], [910 * k, 0.0040, 0.5], [1650 * k, 0.0030, 0.4]];
-    this.roll = [1, 1.09].map(k => ({ lo: new SVF(sr, 105 * k, 0.8), mid: new SVF(sr, 760 * k, 0.6), hi: new SVF(sr, 3100 * k, 0.7), scrub: new SVF(sr, 520 * k, 0.9), pan: new Modes(sr, pan(k)), tick: new SVF(sr, 4300 * k, 1.4), hit: 0, crunch: 0, lp: new LP(sr, 6500), hum: new SVF(sr, 240, 0.8), whine: new SVF(sr, 330, 7), cry: new SVF(sr, 900, 9), hiss: new SVF(sr, 5200, 0.6), scratch: new SVF(sr, 2600, 1.1), press: new SVF(sr, 520, 0.7), grain: new LP(sr, 1500), wp: 0, cp: 0, sway: 0, crush: 0 }));
+    this.roll = [1, 1.09].map(k => ({ lo: new SVF(sr, 105 * k, 0.8), mid: new SVF(sr, 760 * k, 0.6), hi: new SVF(sr, 3100 * k, 0.7), scrub: new SVF(sr, 520 * k, 0.9), pan: new Modes(sr, pan(k)), tick: new SVF(sr, 4300 * k, 1.4), hit: 0, crunch: 0, lp: new LP(sr, 6500), hum: new SVF(sr, 240, 0.8), whine: new SVF(sr, 330, 7), cry: new SVF(sr, 900, 9), hiss: new SVF(sr, 5200, 0.6), scratch: new SVF(sr, 2600, 1.1), press: new SVF(sr, 520, 0.7), grain: new LP(sr, 1500), grip: 0, cryStep: 0, cp: 0, sway: 0, crush: 0 }));
     this.air.s = 777; this.rushL = new SVF(sr, 600, 0.8); this.rushR = new SVF(sr, 600, 0.8); this.wind = new LP(sr, 420); this.wind2 = new SVF(sr, 1100, 0.5);
     this.away = [1511, 1867, 2293, 2777].map(n => Math.round(n * sr / 48000)); this.tail = this.away.map(n => new Delay(n + 8)); this.tailLP = this.tail.map((_, i) => new LP(sr, 2600 - i * 300));
   }
@@ -158,7 +166,7 @@ export class CarSynth {
     // Turned down completely, in the menus and in a pause: once the last of it has died away nothing is worked out until somebody listens again
     if (this.t.volume === 0 && this.s.volume < 1e-5) { if ((this.hush += n) > this.sr * 0.2) { L.fill(0, 0, n); R.fill(0, 0, n); Object.assign(this.s, this.t); this.bo = 0; return; } } else this.hush = 0;
     const s = this.s, t = this.t, sr = this.sr, rnd = this.rnd, V = this.v, I = V.intake, k = 1 - Math.exp(-n / sr / 0.018), kf = 1 - Math.exp(-n / sr / 0.010); const rpm0 = s.rpm;
-    for (const q of Object.keys(s) as (keyof SoundState)[]) s[q] += (t[q] - s[q]) * (q === 'rpm' ? kf : k); s.cut = t.cut;
+    for (const q of STATE_KEYS) s[q] += (t[q] - s[q]) * (q === 'rpm' ? kf : k); s.cut = t.cut;
     // Combustion never repeats exactly; idle hunts a little
     this.idleHunt += (rnd.next() - this.idleHunt) * 0.05; const lowRev = Math.max(0, 1 - (s.rpm - 900) / 1800), load = Math.max(0, Math.min(1.15, s.load)), rev = s.rpm / V.top, ins = s.inside,
       // Off the throttle there is no fire, but the pistons still pump air: a duller, deeper and uneven burble. In a recording of a real Impreza WRX
@@ -174,7 +182,19 @@ export class CarSynth {
     const flow = s.gale + s.passL + s.passR > 1e-4 ? 1 : 0; if (flow) { if (this.air.next() > 0.93) this.gustTo = this.air.next() * 0.35; this.gust += (this.gustTo - this.gust) * 0.03; this.rushL.set(sr, 330 + 1000 * s.passL, 0.75); this.rushR.set(sr, 330 + 1000 * s.passR, 0.75); }
     // Other ground than gravel. Tarmac: a deep hum and the tread blocks singing at the pitch of the wheel, a cry when it slides. Ice: hardly
     // anything, a hiss and a scratch. Snow: creaking and pressing, all highs swallowed
-    const winter = s.tar + s.ice + s.snow > 0.004, gravel = Math.max(0, 1 - s.tar - s.ice - s.snow * 0.92), tread = 40 + sp * 10.5; if (winter) for (let q = 0; q < 2; q++) { const z = this.roll[q], k = q ? 1.05 : 1, slip = q ? s.slipR : s.slipL; z.sway += (rnd.next() * 0.09 - z.sway) * 0.10; z.hum.set(sr, (130 + 5.5 * sp) * k, 0.8); z.whine.set(sr, tread * k, 9); z.cry.set(sr, Math.max(380, 1130 - 26 * slip) * k * (1 + z.sway), 14); z.press.set(sr, 420 + 7 * sp + 40 * slip, 0.8); }
+    const winter = s.tar + s.ice + s.snow > 0.004, gravel = Math.max(0, 1 - s.tar - s.ice - s.snow * 0.92), tread = 40 + sp * 10.5;
+    // Controls are smoothed once per audio block. Keep those coefficients outside
+    // the sample loop, preserving the order of the filter and random updates.
+    if (winter) for (let q = 0; q < 2; q++) {
+      const z = this.roll[q], k = q ? 1.05 : 1, slip = q ? s.slipR : s.slipL;
+      z.sway += (rnd.next() * 0.09 - z.sway) * 0.10;
+      const pitch = Math.max(380, 1130 - 26 * slip) * k * (1 + z.sway);
+      z.cryStep = pitch / sr;
+      z.grip = s.tar > 0.004 ? (Math.max(0, Math.min(1, (slip - 1.8) / 6)) * s.tar * con) ** 1.3 : 0;
+      z.hum.set(sr, (130 + 5.5 * sp) * k, 0.8); z.whine.set(sr, tread * k, 9);
+      z.cry.set(sr, pitch, 14); z.press.set(sr, 420 + 7 * sp + 40 * slip, 0.8);
+    }
+    const beltRevs = V.blower ? Math.min(1, 0.12 + rev) ** 1.2 : 0;
     for (let i = 0; i < n; i++) {
       const rpm = rpm0 + (s.rpm - rpm0) * i / n, w = rnd.next(), dph = rpm / 120 / sr; let ph = this.crank + dph; if (ph >= 1) ph -= 1; const last = this.crank; this.crank = ph;
       // ---- Exhaust pulses ----
@@ -200,7 +220,7 @@ export class CarSynth {
       // Blow-off valve: a hard hiss that opens at once, falls in pitch and dies away as the pressure drops. With little pressure the valve flutters
       if (this.bo > 0.004) { const p = this.bo; this.boAge += 1 / sr; const n = this.air2.next(), open = Math.min(1, this.boAge / 0.006); if ((i & 31) === 0) { this.boBP.set(sr, 1500 + 3600 * p, 0.55); this.boHi.set(sr, 4200 + 4300 * p, 0.7); } this.boPhase += (15 + 13 * p) / sr; const fl = this.boSize < 0.5 ? 0.30 + 0.70 * Math.max(0, Math.sin(TAU * this.boPhase + 1.2)) ** 0.7 : 1; blow = (this.boBP.band(n) * 1.0 + this.boHi.band(n) * 0.62) * open * p * fl; this.bo -= (this.bo + 0.05) / (sr * (0.10 + 0.13 * this.boSize)); }
       // Compressor: its lobes chop the air in step with the crank, so it sings at a fixed interval above the engine
-      let belt = 0; if (V.blower) { this.lobe += rpm / 60 * V.blower[0] / sr; if (this.lobe > 1) this.lobe -= 1; const p = TAU * this.lobe; belt = (Math.sin(p + 0.5 * Math.sin(p * 0.5)) * 0.42 + Math.sin(2 * p + 0.7) * 0.40 + Math.sin(3 * p) * 0.17 + Math.sin(4 * p + 1.1) * 0.10 + w * 0.05) * V.blower[1] * (0.35 + 0.65 * load) * Math.min(1, 0.12 + rev) ** 1.2 * (1 - 0.35 * Math.min(1, s.turbo)); }
+      let belt = 0; if (V.blower) { this.lobe += rpm / 60 * V.blower[0] / sr; if (this.lobe > 1) this.lobe -= 1; const p = TAU * this.lobe; belt = (Math.sin(p + 0.5 * Math.sin(p * 0.5)) * 0.42 + Math.sin(2 * p + 0.7) * 0.40 + Math.sin(3 * p) * 0.17 + Math.sin(4 * p + 1.1) * 0.10 + w * 0.05) * V.blower[1] * (0.35 + 0.65 * load) * beltRevs * (1 - 0.35 * Math.min(1, s.turbo)); }
       // ---- Straight-cut gears ----
       this.gp += mesh / sr; if (this.gp > 1) this.gp -= 1; this.dp += diff / sr; if (this.dp > 1) this.dp -= 1; const g1 = Math.sin(TAU * this.gp + 0.35 * Math.sin(TAU * this.dp)), gear = this.gearLP.run((g1 * 0.55 + Math.sin(TAU * 2 * this.gp + 0.6) * 0.30 + Math.sin(TAU * 3 * this.gp) * 0.13 + Math.sin(TAU * this.dp) * 0.35) * gAmp);
       // ---- Road: rolling roar, crunch, stones against the floor ----
@@ -210,8 +230,8 @@ export class CarSynth {
         const h = z.hit; z.hit = 0; const lo = z.lo.band(wn) * ride * (0.9 + 1.2 * s.rough) * con, md = z.mid.band(z.crunch * 1.6 + wn * 0.22) * (0.16 + 0.9 * ride) * Math.min(1, sp / 3) * con, hi = z.hi.band(z.crunch) * ride * dryness * con, sc = z.scrub.band(wn * 0.7 + z.crunch) * sl * ROAD.slide * con * (0.55 + 0.45 * s.loose), pan = z.pan.run(h * 5.2), tick = z.tick.band(h * 9) * dryness;
         const out = (lo * (0.50 + 0.75 * ins) + md * (0.60 - 0.22 * ins) + hi * (0.55 - 0.35 * ins) + sc * 0.95 + pan * (0.085 + 0.09 * ins) + tick * (0.40 + 0.25 * ins)) * (ROAD.outside + (ROAD.inside - ROAD.outside) * ins); let all = out * gravel;
         if (winter) {
-          const wn2 = rnd.next(), pull = Math.max(0, Math.min(1, (slip - 1.8) / 6)), grab = pull * s.tar * con; z.cp += Math.max(380, 1130 - 26 * slip) * (q ? 1.05 : 1) * (1 + z.sway) / sr; if (z.cp > 1) z.cp -= 1; const saw = z.cp * 2 - 1, cry = z.cry.band(saw * 0.55 + wn2 * 0.5) * 1.15 + z.scratch.band(saw * 0.10 + wn2 * 0.16) * 0.5;
-          const tar = s.tar > 0.004 ? s.tar * con * (z.hum.band(wn) * ride * (0.36 + 0.5 * s.rough) + z.whine.band(wn2) * ride * ride * 0.30) + cry * grab ** 1.3 * 0.47 : 0, ice = s.ice > 0.004 ? s.ice * con * (z.hiss.band(wn2) * ride * 0.13 + z.hum.band(wn) * ride * 0.10 + z.scratch.band(wn) * Math.min(1, slip / 7) * 0.34) : 0;
+          const wn2 = rnd.next(); z.cp += z.cryStep; if (z.cp > 1) z.cp -= 1; const saw = z.cp * 2 - 1, cry = z.cry.band(saw * 0.55 + wn2 * 0.5) * 1.15 + z.scratch.band(saw * 0.10 + wn2 * 0.16) * 0.5;
+          const tar = s.tar > 0.004 ? s.tar * con * (z.hum.band(wn) * ride * (0.36 + 0.5 * s.rough) + z.whine.band(wn2) * ride * ride * 0.30) + cry * z.grip * 0.47 : 0, ice = s.ice > 0.004 ? s.ice * con * (z.hiss.band(wn2) * ride * 0.13 + z.hum.band(wn) * ride * 0.10 + z.scratch.band(wn) * Math.min(1, slip / 7) * 0.34) : 0;
           if (Math.abs(rnd.next()) < con * s.snow * ride * 900 / sr) z.crush = rnd.next(); z.crush *= 0.90; const snow = s.snow > 0.004 ? s.snow * con * (z.grain.run(z.crush * 0.85 + wn * 0.07) * (0.35 + 0.65 * ride) * Math.min(1, sp / 2) + z.press.band(wn2) * (ride * 0.07 + sl * 0.52)) : 0; all += (tar + ice * 1.0 + snow) * (0.95 - 0.25 * ins);
         }
         if (q) rr = z.lp.run(all); else rl = z.lp.run(all);
