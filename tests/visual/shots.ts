@@ -1,6 +1,6 @@
 /**
  * Fixed camera spots, rendered in a real browser.
- * tsx tests/visual/shots.ts [--gpu] [--out dir] [--size 960x540] [--taa] [name...]
+ * tsx tests/visual/shots.ts [--gpu | --no-multi] [--out dir] [--size 960x540] [--taa] [name...]
  * --gpu uses WebGPU and reads the picture back from an off-screen target, because presenting a WebGPU canvas crashes on machines without a GPU.
  */
 import { execFileSync } from 'node:child_process';
@@ -51,16 +51,21 @@ export const SPOTS: Record<string, Spot> = {
   forest: { s: 3900, cam: 'chase', kmh: 90, run: 1.2, dirt: 0.5, note: 'Dense forest' },
 };
 const args = process.argv.slice(2), opt = (k: string, d: string) => { const i = args.indexOf(k); return i < 0 ? d : args.splice(i, 2)[1]; }, flag = (k: string) => { const i = args.indexOf(k); if (i >= 0) args.splice(i, 1); return i >= 0; };
-const gpu = flag('--gpu'), taa = flag('--taa'), move = flag('--move') || taa, frames = Number(opt('--frames', taa ? '10' : '2')), out = opt('--out', '.shots'), [w, h] = opt('--size', '960x540').split('x').map(Number), url = opt('--url', 'http://localhost:4173/'), extra = opt('--extra', ''), own = opt('--spot', ''), names = args.length ? args : Object.keys(SPOTS), t0 = Date.now(), sec = () => ((Date.now() - t0) / 1000).toFixed(1) + 's';
+const noMulti = flag('--no-multi'), gpu = flag('--gpu'), taa = flag('--taa'), move = flag('--move') || taa, frames = Number(opt('--frames', taa ? '10' : '2')), out = opt('--out', '.shots'), [w, h] = opt('--size', '960x540').split('x').map(Number), url = opt('--url', 'http://localhost:4173/'), extra = opt('--extra', ''), own = opt('--spot', ''), names = args.length ? args : Object.keys(SPOTS), t0 = Date.now(), sec = () => ((Date.now() - t0) / 1000).toFixed(1) + 's';
 if (own) { Object.assign(SPOTS, JSON.parse(own)); if (!args.length) names.splice(0, names.length, ...Object.keys(JSON.parse(own))); }
 mkdirSync(out, { recursive: true });
 const browser = await chromium.launch({ args: gpu ? ['--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader', '--enable-features=Vulkan', '--ignore-gpu-blocklist'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const page = await browser.newPage({ viewport: { width: w, height: h } }); const bad: string[] = [], seen = new Set<string>();
 page.on('console', (m: { type(): string; text(): string }) => { const t = m.text(); if (/GPU stall|GL Driver Message|\[vite\]|deprecat/i.test(t)) return; if (m.type() === 'error' || m.type() === 'warning') { const k = t.slice(0, 160); if (!seen.has(k)) { seen.add(k); bad.push(`${m.type()}: ${t.slice(0, 700)}`); } } }); page.on('pageerror', (e: Error) => bad.push('page: ' + (e.stack ?? e.message).slice(0, 700)));
 await page.addInitScript('window.__name = f => f');
+if (noMulti) await page.addInitScript(`{
+  const P = WebGL2RenderingContext.prototype, get = P.getExtension, list = P.getSupportedExtensions;
+  P.getExtension = function (k) { return k === 'WEBGL_multi_draw' ? null : get.call(this, k); };
+  P.getSupportedExtensions = function () { return list.call(this)?.filter(k => k !== 'WEBGL_multi_draw') ?? null; };
+}`);
 await page.goto(`${url}?test&w=${w}&h=${h}${gpu ? '' : '&webgl'}${taa ? '' : '&notaa'}${extra ? '&' + extra : ''}`); let code = 0;
 try {
-  await page.waitForFunction('window.ready||window.failed', null, { timeout: 100_000 }); const failed = await page.evaluate('window.failed'); if (failed) throw new Error(failed as string); console.log('loaded', sec());
+  await page.waitForFunction('window.ready||window.failed', null, { timeout: 240_000 }); const failed = await page.evaluate('window.failed'); if (failed) throw new Error(failed as string); console.log('loaded', sec());
   for (const n of names) {
     const r = await page.evaluate(async ([spot, frames, off, moving]: [Spot, number, boolean, boolean]) => {
       const g = (window as any).game, st = g.stage, car = g.sim.car, v = g.view, W2 = window as any; let s = spot.s; { const D = g.way.data; if (s === -1) s = D.startS; if (s === -2) s = D.finishS - 26; if (s === -3) s = D.finishS - 6; }
@@ -74,6 +79,7 @@ try {
       if (off) { const d = await v.renderer.readRenderTargetPixelsAsync(v.target, 0, 0, v.target.width, v.target.height); res.px = btoa(Array.from(d as Uint8Array, (x: number) => String.fromCharCode(x)).join('')); res.size = [v.target.width, v.target.height]; } else { res.png = W2.grab.toDataURL('image/png').split(',')[1]; }
       return res;
     }, [SPOTS[n], frames, gpu, move] as [Spot, number, boolean, boolean]);
+    if (r.backend !== (gpu ? 'WebGPU' : 'WebGL2')) throw new Error('Unexpected backend ' + r.backend);
     if (r.png) writeFileSync(`${out}/${n}.png`, Buffer.from(r.png, 'base64')); else { const { width, height, raw } = { width: r.size[0], height: r.size[1], raw: Buffer.from(r.px, 'base64') }; writeFileSync(`${out}/${n}.rgba`, raw); execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${width}x${height}`, '-i', `${out}/${n}.rgba`, `${out}/${n}.png`]); rmSync(`${out}/${n}.rgba`); }
     delete r.png; delete r.px; console.log(n.padEnd(8), sec(), JSON.stringify(r, (_k, x) => typeof x === 'number' ? Math.round(x * 100) / 100 : x));
   }
