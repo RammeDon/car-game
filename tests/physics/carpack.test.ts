@@ -41,4 +41,55 @@ describe.each(ALL_CARS.map(c => c.id))('packed car %s', async id => {
     expect(diffuser).toBeGreaterThan(4);
     for (const n of [...skirts, ...wing]) expect(n).toBeGreaterThan(10);
   });
+  if (carOf(id).street) it('C8 keeps the tyre lettering, rotor and fixed caliper on their own assemblies', () => {
+    expect(shape.streetTread).toBe(true);
+    expect(p.own).toContain('sidewall_ink');
+    const ink = MATERIALS.length + p.own.indexOf('sidewall_ink') * 2 + 1;
+    const wheel = new Set<number>(), upright = new Set<number>();
+    let markings = 0, dark = 0, bright = 0;
+    for (let i = 0; i < p.points; i++) {
+      const shade = p.info[i * 4], material = p.info[i * 4 + 1], bone = p.info[i * 4 + 2];
+      if (bone === BONE.spin) wheel.add(material);
+      if (bone === BONE.hub) upright.add(material);
+      if (material === ink && bone === BONE.spin) {
+        const [x, y, z] = at(i);
+        const radius = Math.hypot(y, z);
+        if (Math.abs(x) > shape.tyreWidth * 0.44 && radius > shape.tyreRadius * 0.7 && radius < shape.tyreRadius) markings++;
+      }
+      if (bone === BONE.body && material === MATERIALS.indexOf('carbon') && at(i)[1] < 0.3) {
+        if (shade < 95) dark++;
+        if (shade > 185) bright++;
+      }
+    }
+    expect(markings).toBeGreaterThan(100);
+    for (const m of ['disc', 'tyre', 'chrome', 'steel']) expect(wheel.has(MATERIALS.indexOf(m)), m).toBe(true);
+    expect(upright.has(MATERIALS.indexOf('disc'))).toBe(false);
+    expect(upright.has(MATERIALS.indexOf('red')) || upright.has(MATERIALS.indexOf('yellow'))).toBe(true);
+    // Both contact shadows and exposed edges must survive the kit bake.
+    expect(Math.min(dark, bright)).toBeGreaterThan(10);
+  });
+  if (carOf(id).street) it('C9 ships a complete 4K paint atlas with a material mask', () => {
+    const paint = readFileSync(`public/assets/car/${id}.webp`);
+    // The WebP extended header stores the alpha flag and both dimensions minus one.
+    expect(paint.toString('ascii', 8, 16)).toBe('WEBPVP8X');
+    expect(paint.readUInt32LE(4) + 8).toBe(paint.length);
+    expect(paint[20] & 0x10).toBeTruthy();
+    expect([paint.readUIntLE(24, 3) + 1, paint.readUIntLE(27, 3) + 1]).toEqual([4096, 4096]);
+  });
+  if (carOf(id).street) it('C10 gives the helmet and suit patches separate, legible regions', () => {
+    const material = MATERIALS.indexOf('helmet');
+    const helmet = { left: 4096, right: 0, bottom: 0 }, suit = { left: 4096, right: 0, top: 4096 };
+    for (let i = 0; i < p.points; i++) {
+      if (p.info[i * 4 + 1] !== material) continue;
+      const u = p.tex[i * 2] * 4096 / 65535, v = p.tex[i * 2 + 1] * 4096 / 65535;
+      const part = p.info[i * 4 + 2] === BONE.head ? helmet : suit;
+      part.left = Math.min(part.left, u);
+      part.right = Math.max(part.right, u);
+      if ('bottom' in part) part.bottom = Math.max(part.bottom, v);
+      else part.top = Math.min(part.top, v);
+    }
+    expect(helmet.right - helmet.left).toBeGreaterThan(540);
+    expect(suit.right - suit.left).toBeGreaterThan(540);
+    expect(suit.top - helmet.bottom).toBeGreaterThan(8);
+  });
 });

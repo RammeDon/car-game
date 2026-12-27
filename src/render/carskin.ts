@@ -5,10 +5,10 @@ import type { CarShape } from './carshape.ts';
 import { noiseAt } from './ground.ts';
 import { mirrorLight } from './mirror.ts';
 import { dither, moved, type N, toView, U } from './shared.ts';
-import { abs, attribute, cameraPosition, float, Fn, frontFacing, If, int, luminance, max, metalness, mix, mrt, normalGeometry, normalize, normalLocal, normalWorld, clearcoatRoughness, pmremTexture, positionGeometry, roughness, sharedUniformGroup, positionWorld, smoothstep, step, texture, uniform, uniformArray, varying, vec2, vec3, vec4 } from './tsl.ts';
+import { abs, attribute, cameraPosition, dFdx, dFdy, float, Fn, frontFacing, If, int, luminance, max, metalness, mix, mrt, normalGeometry, normalize, normalLocal, normalWorld, clearcoatRoughness, pmremTexture, positionGeometry, roughness, sharedUniformGroup, positionWorld, sin, smoothstep, step, texture, uniform, uniformArray, varying, vec2, vec3, vec4 } from './tsl.ts';
 
 /** One material: colour, roughness, metal; then lacquer, how much dirt sticks, gain of the surroundings, and what is special about it. */
-interface Look { c: [number, number, number]; r: number; m?: number; coat?: number; dirt?: number; gain?: number; /** 1 takes its colour from the livery with metal under lacquer, 2 from the livery without (helmets). */ livery?: number; /** 1 cloth and worn panels in the cabin, 2 smooth, 3 overalls, 4 gloves. */ cloth?: number; /** 1 tyre, 2 metal: the dust of wheels. */ dust?: number; /** See GLOW. */ glow?: number }
+interface Look { c: [number, number, number]; r: number; m?: number; coat?: number; dirt?: number; gain?: number; /** 1 takes its colour from the livery with metal under lacquer, 2 from the livery without (helmets), 3 lacquer and vinyl on a street build. */ livery?: number; /** Glass shares the livery slot for its lens flute pitch in cycles per metre. */ flutes?: number; /** 1 cloth and worn panels in the cabin, 2 smooth, 3 overalls, 4 gloves, 5 external carbon twill. */ cloth?: number; /** 1 tyre, 2 metal: the dust of wheels. */ dust?: number; /** See GLOW. */ glow?: number }
 const GLOW = { none: 0, head: 1, tail: 2, brake: 3, disc: 4, pipe: 5, screen: 6, mirror: 7, lensRed: 8, trip: 9 };
 const LOOKS: Record<string, Look> = {
   paint: { c: [1, 1, 1], r: 0.42, coat: 1, livery: 1 }, black_plastic: { c: [0.016, 0.016, 0.016], r: 0.62 }, black_gloss: { c: [0.014, 0.014, 0.014], r: 0.20, coat: 0.6 }, rubber: { c: [0.021, 0.020, 0.019], r: 0.88 }, gold: { c: [0.62, 0.40, 0.13], r: 0.34, m: 0.95 }, steel: { c: [0.40, 0.40, 0.41], r: 0.36, m: 1 }, alu: { c: [0.68, 0.68, 0.70], r: 0.40, m: 1 },
@@ -20,6 +20,18 @@ const LOOKS: Record<string, Look> = {
   // Glass: colour of the tint, and in place of metal how solid it is
   glass: { c: [0.004, 0.004, 0.004], r: 0.03, m: 0.42, dirt: 0.6 }, glass_front: { c: [0.006, 0.006, 0.006], r: 0.03, m: 0.10, dirt: 0.5 }, lens: { c: [0.02, 0.02, 0.02], r: 0.03, m: 0.10, dirt: 0.6 }, lens_red: { c: [0.16, 0.003, 0.003], r: 0.03, m: 0.55, dirt: 0.6, glow: GLOW.lensRed }, lens_orange: { c: [0.8, 0.22, 0.02], r: 0.03, m: 0.7, dirt: 0.6 },
 };
+// Only the rebuilt cars have moulded sidewalls, clear-coated exterior
+// carbon and a separate vinyl mask. The rally finishes remain unchanged.
+const STREET: Record<string, Look> = {
+  paint: { ...LOOKS.paint, livery: 3 },
+  carbon: { c: [0.020, 0.023, 0.026], r: 0.38, m: 0.26, coat: 0.54, cloth: 5 },
+  tyre: { ...LOOKS.tyre, r: 0.78 },
+  glass: { ...LOOKS.glass, c: [0.003, 0.009, 0.012], m: 0.30 },
+  lens: { ...LOOKS.lens, c: [0.013, 0.017, 0.022], m: 0.16, flutes: 88 },
+  lens_red: { ...LOOKS.lens_red, c: [0.105, 0.0015, 0.0025], m: 0.64, flutes: 112 },
+  lens_orange: { ...LOOKS.lens_orange, flutes: 118 },
+};
+
 const ROOM = MATERIALS.length + OWN * 2, V4 = () => new THREE.Vector4(), M4 = () => new THREE.Matrix4();
 
 /** One tile of the noise is this share of a metre long: 55.6 m of trees, then the same again. */ export const NOISE = 0.018;
@@ -28,7 +40,7 @@ export class CarValues {
   /** The table of materials only goes to the graphics card when another car brings another one, not with every picture. */ private readonly once: N = sharedUniformGroup('look'); readonly a = this.table(); readonly b = this.table(); readonly c = this.table(); private table(): N { return uniformArray(Array.from({ length: ROOM }, V4), 'vec4').setGroup(this.once); }
   /** Where every moving thing is, in the space of the body: now, for normals, and in the last picture. */ readonly bones = uniformArray(Array.from({ length: BONE.count }, M4), 'mat4'); readonly turns = uniformArray(Array.from({ length: BONE.count }, M4), 'mat4'); readonly before = uniformArray(Array.from({ length: BONE.count }, M4), 'mat4');
   /** Heat of the four discs and the tailpipe, 0-1. */ readonly heat = uniformArray([0, 0, 0, 0, 0], 'float');
-  /** Street tyres on (1) or off, radius and half the width of a tyre. */ readonly shod = uniform(new THREE.Vector3(0, 0.32, 0.11));
+  /** Street tyre conversion on a rally mesh (1 or 0), radius and half the width of a tyre. */ readonly shod = uniform(new THREE.Vector3(0, 0.32, 0.11));
   readonly lo = uniform(new THREE.Vector3()); readonly size = uniform(new THREE.Vector3(1, 1, 1));
   /** Front and rear axle, half the length, and the end of the tailpipe, along the car. */ readonly spots = uniform(new THREE.Vector4()); readonly wiperA = uniform(new THREE.Vector3()); readonly wiperB = uniform(new THREE.Vector3());
   /** The livery, and what stands on the driver's displays: main one above, trip meter below. */ livery: N; screen: N; readonly canvas = document.createElement('canvas');
@@ -37,7 +49,9 @@ export class CarValues {
   /** The livery as every shader reads it: pointing it at another picture changes all of them. */ get paint(): N { return this.node ??= texture(this.livery, vec2(0)); }
   /** Take over the numbers of a car. */
   wear(p: Pick<CarPack, 'lo' | 'hi' | 'own'>, s: CarShape, livery: THREE.Texture): void {
-    const put = (i: number, L: Look) => { this.a.array[i].set(...L.c, L.r); this.b.array[i].set(L.m ?? 0, L.coat ?? 0, L.dirt ?? 1, L.gain ?? 1); this.c.array[i].set(L.livery ?? 0, L.cloth ?? 0, L.dust ?? 0, L.glow ?? 0); }; MATERIALS.forEach((n, i) => put(i, LOOKS[n]));
+    const put = (i: number, L: Look) => { this.a.array[i].set(...L.c, L.r); this.b.array[i].set(L.m ?? 0, L.coat ?? 0, L.dirt ?? 1, L.gain ?? 1); this.c.array[i].set(L.livery ?? L.flutes ?? 0, L.cloth ?? 0, L.dust ?? 0, L.glow ?? 0); };
+    const preset = s.streetTread ? STREET : LOOKS;
+    MATERIALS.forEach((n, i) => put(i, preset[n] ?? LOOKS[n]));
     p.own.slice(0, OWN).forEach((n, i) => { const q = s.materials[n], L: Look = { c: q.color, r: q.roughness, m: q.metalness, ...(LOOKS[n]?.cloth ? { cloth: LOOKS[n].cloth, gain: 1.6, dirt: 0 } : {}) }; put(MATERIALS.length + i * 2, L); put(MATERIALS.length + i * 2 + 1, { ...L, dirt: 0, dust: 2 }); });
     this.lo.value.fromArray(p.lo); this.size.value.set(p.hi[0] - p.lo[0], p.hi[1] - p.lo[1], p.hi[2] - p.lo[2]); this.spots.value.set(s.arches.front, s.arches.rear, s.length / 2, s.tailpipes[0][2]); this.shod.value.y = s.tyreRadius; this.shod.value.z = s.tyreWidth / 2; this.wiperA.value.set(...s.wipers[0]); this.wiperB.value.set(...s.wipers[1]); this.livery = livery; this.paint.value = livery; this.once.needsUpdate = true;
   }
@@ -45,7 +59,7 @@ export class CarValues {
 
 /** The position of a point in the car, with everything that moves. Fills in the normal for whoever asks. */
 const info = (): N => attribute('info', 'vec4'), boneOf = (): N => int(info().z.mul(255).add(0.5)), raw = (V: CarValues): N => shod(V, positionGeometry.mul(V.size).add(V.lo));
-/** Street tyres are the same model: the deep blocks of the rally tyre are pressed flat, down to fine cuts in a smooth tread with round shoulders. */
+/** On rally models, press the blocks flat for a street compound. Dedicated road meshes keep their own grooves and shoulder blocks. */
 const shod = (V: CarValues, at: N): N => Fn(() => {
   const p = at.toVar(); If(V.shod.x.mul(step(0.5, V.c.element(int(info().y.mul(255).add(0.5))).z)).mul(step(V.c.element(int(info().y.mul(255).add(0.5))).z, 1.5)).greaterThan(0.5), () => {
     const r = p.yz.length().toVar(), low = V.shod.y.sub(0.024); If(r.greaterThan(low), () => { const crown = V.shod.y.sub(0.0015).sub(smoothstep(V.shod.z.mul(0.80), V.shod.z.mul(1.03), p.x.abs()).mul(0.013)), high = r.sub(low).div(0.022).clamp(0, 1); p.assign(vec3(p.x, p.yz.mul(crown.sub(high.oneMinus().mul(0.0024)).div(r)))); });
@@ -92,20 +106,30 @@ export class CarSkin {
   private table(V: CarValues) { const m = int(info().y.mul(255).add(0.5)); return { A: varying(V.a.element(m)), B: varying(V.b.element(m)), C: varying(V.c.element(m)), own: varying(raw(V)), /** Shade, heat of this wheel's disc, and the place on the livery. */ mix4: varying(vec4(info().x, V.heat.element(boneOf().sub(BONE.spin).clamp(0, 3)), attribute('tex', 'vec2'))) }; }
   private solid(V: CarValues, side: THREE.Side): THREE.Material {
     const m = new THREE.MeshPhysicalNodeMaterial({ side }), L = U.carInv.mul(vec4(positionWorld, 1)).xyz.toVar(), { A, B, C, own: P, mix4 } = this.table(V), ao = mix4.x, at = mix4.zw, is = (v: N, k: number): N => step(k - 0.5, v).mul(step(v, k + 0.5)), { n2, amount, dirt, mud } = this.dirt(V, L); m.positionNode = posed(V);
-    const paint = is(C.x, 1).toVar(), lid = is(C.x, 2).toVar(), print = step(0.5, C.x).toVar(), cabin = step(0.5, C.y).toVar(), rough = cabin.mul(is(C.y, 2).oneMinus()).toVar(), suit = is(C.y, 3).toVar(), glove = is(C.y, 4).toVar(), tyre = is(C.z, 1).toVar(), rim = is(C.z, 2).toVar(), disc = is(C.w, GLOW.disc).toVar(), pipe = is(C.w, GLOW.pipe).toVar(), k = dirt.mul(B.z).toVar();
+    const street = is(C.x, 3).toVar(), carbon = is(C.y, 5).toVar();
+    const paint = is(C.x, 1).add(street).toVar(), lid = is(C.x, 2).toVar(), print = step(0.5, C.x).toVar(), cabin = step(0.5, C.y).sub(carbon).toVar(), rough = cabin.mul(is(C.y, 2).oneMinus()).toVar(), suit = is(C.y, 3).toVar(), glove = is(C.y, 4).toVar(), tyre = is(C.z, 1).toVar(), rim = is(C.z, 2).toVar(), disc = is(C.w, GLOW.disc).toVar(), pipe = is(C.w, GLOW.pipe).toVar(), k = dirt.mul(B.z).toVar();
     // Metallic base under lacquer: darker and deeper at glancing angles; stickers stay flat colour
     const lt = V.paint.sample(at), metal = lt.w.sub(0.25).div(0.75).clamp(0, 1).toVar(), facing = abs(normalWorld.dot(normalize(cameraPosition.sub(positionWorld)))), livery = lt.xyz.mul(mix(float(1), mix(float(1.0), facing.mul(0.7875).add(0.5775), metal), paint));
     // Cloth, flock and worn paint: fine grain, scuffs, and road dust on everything that faces up. One lookup serves whatever this material needs
     const gp = vec2(P.x.add(P.z.mul(0.7)), P.y.sub(P.z.mul(0.6))).toVar(), wv = mix(noiseAt(gp.mul(5.3)), noiseAt(gp.yx.mul(17.9)), 0.5).toVar(), big = noiseAt(vec2(P.z.add(P.y.mul(0.4)), P.x.sub(P.y.mul(0.8))).mul(1.7)).toVar(), extra = noiseAt(disc.greaterThan(0.5).select(P.yz.mul(2.6), pipe.greaterThan(0.5).select(L.xz.mul(2.1), vec2(P.x.add(P.y).mul(2.3), P.z.mul(1.1))))).x.toVar();
     const dye = A.xyz.mul(mix(float(1), extra.mul(0.6).add(0.70), suit)), palm = mix(mix(A.xyz, vec3(0.115, 0.112, 0.108), smoothstep(0.010, 0.024, P.z)), vec3(0.36, 0.028, 0.022), smoothstep(-0.124, -0.121, P.z).mul(float(1).sub(smoothstep(-0.107, -0.104, P.z)))), cloth = mix(dye, palm, glove);
     const settled = smoothstep(0.35, 0.95, normalWorld.y).mul(big.x.mul(0.9).add(0.15)).mul(U.dirt.mul(0.7).add(0.30)).clamp(0, 0.6), worn = smoothstep(0.68, 0.82, big.y.mul(0.5).add(wv.x.mul(0.5))).mul(0.25), inside = mix(mix(cloth.mul(mix(float(1), wv.x.mul(0.45).add(0.78), rough)), vec3(0.16, 0.155, 0.15), worn.mul(0.35)), vec3(0.150, 0.128, 0.098), settled);
+    // Two diagonals form the reflection of a woven carbon sheet in the
+    // part's own coordinates. Fade the weave before it aliases at distance.
+    const warp = vec2(P.x.add(P.z).add(P.y.mul(0.6)), P.z.sub(P.x).sub(P.y)).mul(155).toVar();
+    const span = max(dFdx(warp).length(), dFdy(warp).length());
+    const weave = sin(warp.x.mul(6.283)).mul(sin(warp.y.mul(6.283))).mul(smoothstep(0.12, 0.47, span).oneMinus()).mul(carbon).toVar();
+    const finish = A.xyz.mul(weave.mul(0.34).add(1));
     // Tyres pick up the road colour on the tread, wheels get dusty
-    const dusty = U.dirt.mul(n2.x.mul(0.6).add(0.45)).min(0.85).mul(rim).toVar(), tread = smoothstep(0.70, 0.95, at.y).mul(0.55).add(0.28).mul(U.dirt.mul(0.8).add(0.35)).min(0.9).mul(n2.x.mul(0.6).add(0.55)).min(1).mul(tyre), worn0 = mix(mix(mix(A.xyz, livery, print), inside, cabin), mud.mul(mix(float(1), float(0.85), tyre)), max(dusty, tread));
-    // Street tyres: three grooves all the way round, and a pale marking on the flanks that tells them from afar
+    const dusty = U.dirt.mul(n2.x.mul(0.6).add(0.45)).min(0.85).mul(rim).toVar(), tread = smoothstep(0.70, 0.95, at.y).mul(0.55).add(0.28).mul(U.dirt.mul(0.8).add(0.35)).min(0.9).mul(n2.x.mul(0.6).add(0.55)).min(1).mul(tyre), worn0 = mix(mix(mix(finish, livery, print), inside, cabin), mud.mul(mix(float(1), float(0.85), tyre)), max(dusty, tread));
+    // Street compound on a rally mesh gets three grooves and pale flank markings.
     const shoe = (c: N): N => { const r = P.yz.length(), w = P.x.abs().div(V.shod.z), on = V.shod.x.mul(tyre).toVar(), top = smoothstep(V.shod.y.sub(0.020), V.shod.y.sub(0.012), r), cut = float(1).sub(smoothstep(0.028, 0.050, w.sub(0.40).abs())).max(float(1).sub(smoothstep(0.028, 0.050, w))).mul(top), h = r.div(V.shod.y), arc = smoothstep(0.30, 0.34, P.y.div(r).abs()), line = smoothstep(0.782, 0.788, h).mul(float(1).sub(smoothstep(0.822, 0.828, h))).mul(arc).max(smoothstep(0.862, 0.866, h).mul(float(1).sub(smoothstep(0.872, 0.876, h)))).mul(smoothstep(0.55, 0.75, w)); return mix(c.mul(cut.mul(on).mul(0.75).oneMinus()), vec3(0.50, 0.49, 0.45), line.mul(on).mul(0.85)); }, base = shoe(worn0);
     const ml = mirrorLight(L), glass = is(C.w, GLOW.mirror).toVar(); m.colorNode = vec4(mix(base.mul(ml.on.mul(0.94).mul(glass).oneMinus()), mud, k), 1); m.roughnessNode = mix(mix(mix(mix(A.w, float(0.88), lid.mul(lt.w.oneMinus())) /* cloth, skin and paper of the crew share the helmets' picture */, float(0.30), metal.mul(paint)), float(0.9), dusty), float(0.93), k); m.metalnessNode = mix(B.x, metal.mul(0.78), paint).mul(k.oneMinus()); m.aoNode = mix(ao.mul(0.86).add(0.14), ao.mul(0.72).add(0.26), cabin).mul(U.ambient);
     const flip = side === THREE.DoubleSide ? frontFacing.select(float(1), float(-1)) : float(1), n = varying(normalize(U.carNow.mul(vec4(Fn(() => V.turns.element(boneOf()).mul(vec4(unfold(), 0)).xyz)(), 0)).xyz)).mul(flip); m.normalNode = toView(normalize(n).add(vec3(wv.x.sub(0.5), wv.y.sub(0.5), wv.z.sub(0.5)).mul(mix(float(0.03), float(0.38), rough)).mul(cabin)));
-    m.clearcoatNormalNode = toView(n); m.envNode = new Surroundings(B.w) as N; m.clearcoatNode = B.y.mul(k.oneMinus()).mul(mix(float(1), lt.w, lid)); m.clearcoatRoughnessNode = mix(float(0.035), float(0.5), dirt.add(amount.mul(0.12)).min(1));
+    // Lower gloss on cut vinyl and satin carbon than on the painted panels.
+    const vinyl = street.mul(smoothstep(0, 0.18, metal).oneMinus()).toVar();
+    const gloss = float(0.035).add(street.mul(0.039)).add(vinyl.mul(0.15)).add(carbon.mul(0.11)).add(weave.mul(0.055));
+    m.clearcoatNormalNode = toView(n); m.envNode = new Surroundings(B.w) as N; m.clearcoatNode = B.y.mul(k.oneMinus()).mul(mix(float(1), lt.w, lid)).mul(vinyl.mul(0.62).oneMinus()); m.clearcoatRoughnessNode = mix(gloss, float(0.5), dirt.add(amount.mul(0.12)).min(1));
     // What shines by itself. Metal that starts to glow: dark red first, then orange
     const ember = (h: N): N => mix(vec3(1, 0.018, 0.002), vec3(1, 0.20, 0.022), h.pow(1.4)).mul(h.pow(1.35)).mul(2.3), hub = P.yz.length(), ring = smoothstep(0.070, 0.112, hub).mul(float(1).sub(smoothstep(0.138, 0.158, hub)).mul(0.55).add(0.45)).mul(extra.mul(0.75).add(0.55)); /* hottest where the pads run, uneven, cool at the hub */
     const warm = mix4.y, hot = V.heat.element(int(4)), end = float(1).sub(smoothstep(0.02, 0.36, L.z.sub(V.spots.w).abs())), glowing = ember(warm.mul(ring.min(1.15)).mul(disc).add(hot.mul(end).mul(extra.mul(0.35).add(0.75)).mul(pipe)).clamp(0, 1).max(1e-4)).mul(disc.add(pipe.mul(0.8)));
@@ -113,13 +137,20 @@ export class CarSkin {
     (m as unknown as { mrtNode: N }).mrtNode = mrt({ velocity: vec4(motion(V), 0, 1) }); return m;
   }
   private clear(V: CarValues): THREE.Material {
-    const m = new THREE.MeshStandardNodeMaterial({ transparent: true, side: THREE.DoubleSide, depthWrite: false }), L = U.carInv.mul(vec4(positionWorld, 1)).xyz.toVar(), { A, B, C } = this.table(V), { amount, dirt, mud } = this.dirt(V, L), nv = varying(normalize(U.carNow.mul(vec4(Fn(() => V.turns.element(boneOf()).mul(vec4(unfold(), 0)).xyz)(), 0)).xyz)).mul(frontFacing.select(float(1), float(-1))); m.positionNode = posed(V); m.normalNode = toView(nv);
+    const m = new THREE.MeshStandardNodeMaterial({ transparent: true, side: THREE.DoubleSide, depthWrite: false }), L = U.carInv.mul(vec4(positionWorld, 1)).xyz.toVar(), { A, B, C } = this.table(V), { amount, dirt, mud } = this.dirt(V, L), nv = varying(normalize(U.carNow.mul(vec4(Fn(() => V.turns.element(boneOf()).mul(vec4(unfold(), 0)).xyz)(), 0)).xyz)).mul(frontFacing.select(float(1), float(-1))); m.positionNode = posed(V);
+    // Moulded headlight and tail lenses. Keep the optical ridges on the
+    // vehicle as it turns and filter them out before they can shimmer.
+    const prism = L.x.add(L.z.mul(0.58)).mul(C.x).toVar();
+    const footprint = max(abs(dFdx(prism)), abs(dFdy(prism)));
+    const ridges = sin(prism.mul(6.283)).mul(smoothstep(0.1, 0.48, footprint).oneMinus()).toVar();
+    const relief = U.carNow.mul(vec4(ridges.mul(0.045), 0, ridges.mul(0.026), 0)).xyz;
+    m.normalNode = toView(nv.add(relief));
     // Seen from inside the glass is nearly clear
     const f = float(1).sub(abs(normalize(nv).dot(normalize(cameraPosition.sub(positionWorld))))).max(0).pow(5).mul(0.96).add(0.04), k = dirt.mul(B.z).add(amount.mul(0.10)).min(0.8).toVar(), out = frontFacing.select(float(1), float(0.12)).toVar(), body = max(max(f.mul(out), B.x.mul(out.mul(0.75).add(0.25))), k.mul(0.75)).toVar();
     // Windscreen (its solidity is 0.10 and its tint darker than that of the lamps): two clean fans left by the wipers, fine arcs inside them, dust and dried drops everywhere else
     const screen = varying(step(info().y.mul(255), MATERIALS.indexOf('glass_front') + 0.5).mul(step(MATERIALS.indexOf('glass_front') - 0.5, info().y.mul(255)))), fan = (w: N): N => vec2(L.x.sub(w.x), L.y.sub(w.y).mul(1.12)).length(), fa = fan(V.wiperA), fb = fan(V.wiperB), clean = (d: N, r: N): N => float(1).sub(smoothstep(r.sub(0.01), r.add(0.01), d)), wiped = max(clean(fa, V.wiperA.z), clean(fb, V.wiperB.z)), arcs = noiseAt(vec2(fa.min(fb).mul(5.5), 0.37)).x, spots = noiseAt(vec2(L.x, L.y).mul(2.3)).y, drops = smoothstep(0.66, 0.80, spots), film = noiseAt(vec2(L.x, L.y).mul(0.9)).x;
     const soil = mix(film.mul(0.26).add(0.10).add(drops.mul(0.30)), smoothstep(0.50, 0.85, arcs).mul(0.050).add(drops.mul(0.10)).add(0.012), wiped).mul(U.dirt.mul(1.6).add(0.35)).min(0.75).mul(screen).toVar(), share = soil.div(body.add(soil).max(0.001)).toVar();
-    m.colorNode = vec4(mix(mix(A.xyz, mud, k), mud, share), body.add(soil).min(mix(float(1), float(0.85), screen))); m.roughnessNode = mix(float(0.03), float(0.9), k); m.metalnessNode = float(0); m.envNode = new Surroundings(out) as N; m.aoNode = U.ambient; m.emissiveNode = U.haze.mul(vec3(0.62, 0.56, 0.47)).mul(share).mul(0.42).add(vec3(1, 0.012, 0.006).mul(U.brake.mul(0.10).add(U.lamps.mul(0.022))).mul(step(GLOW.lensRed - 0.5, C.w)));
+    m.colorNode = vec4(mix(mix(A.xyz.mul(ridges.mul(0.17).add(1)), mud, k), mud, share), body.add(soil).min(mix(float(1), float(0.85), screen))); m.roughnessNode = mix(float(0.03), float(0.9), k); m.metalnessNode = float(0); m.envNode = new Surroundings(out) as N; m.aoNode = U.ambient; m.emissiveNode = U.haze.mul(vec3(0.62, 0.56, 0.47)).mul(share).mul(0.42).add(vec3(1, 0.012, 0.006).mul(U.brake.mul(0.10).add(U.lamps.mul(0.022))).mul(step(GLOW.lensRed - 0.5, C.w)));
     (m as unknown as { mrtNode: N }).mrtNode = mrt({ velocity: vec4(0, 0, 0, 0) }); /* what is behind the glass keeps its own motion */ return m;
   }
 }

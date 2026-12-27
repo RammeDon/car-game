@@ -5,10 +5,10 @@
  "trackR": 1.55104,
  "tyreRadius": 0.318,
  "tyreWidth": 0.2358,
- "length": 4.0296805511811025,
+ "length": 3.9989505511811023,
  "width": 1.866488,
  "height": 1.30689,
- "heightWing": 1.663,
+ "heightWing": 1.5448,
  "steering": {
   "at": [
    0.36156,
@@ -36,7 +36,7 @@
   [
    0.0,
    0.405,
-   -1.94774
+   -1.96774
   ]
  ],
  "headlamps": [
@@ -448,8 +448,18 @@
     0.231,
     0.231
    ],
-   "roughness": 0.24,
-   "metalness": 0.76
+   "roughness": 0.28,
+   "metalness": 0.83
+  },
+  "sidewall_ink": {
+   "color": [
+    0.205,
+    0.204,
+    0.197
+   ],
+   "roughness": 0.81,
+   "metalness": 0.02
   }
- }
+ },
+ "streetTread": true
 }

@@ -10,16 +10,16 @@ The scene describes the people who built the car. A German shop can start with a
 | --- | --- | --- | --- | --- | --- | --- |
 | 70 | Oroshi Hibiki | 1997 | Z | FWD | Ivory coupe, red slashes, six spokes, pedestal wing | Keep the four throttles singing above 6,500 rpm. |
 | 71 | Oroshi Taifu | 1996 | X | AWD | Blue saloon, gold five-spokes, a high bridge across the boot | Use the front axle to pull the car out of a bend. |
-| 72 | Mizuchi Kiba | 1999 | S | AWD | Violet paint, turquoise endplates, twin dive planes | Build boost at the line. Sixth is for the longest straights. |
+| 72 | Mizuchi Kiba | 1999 | S | AWD | Deep violet paint, turquoise pinstripes, five pairs of split spokes | Build boost at the line. Sixth is for the longest straights. |
 | 73 | Mizuchi Tobiuo | 1992 | Z | RWD | Sea green, swept side graphics, a low bridge wing | Balance the mid-engine chassis with a little throttle. |
-| 74 | Saika Hachi | 1995 | X | RWD | Pink hatch, sunrise on the rear quarters, carbon blade | Point it down the exit before boost comes in. |
-| 75 | Harlan Cottonmouth | 1994 | Z | RWD | Green coupe, two black fangs on the bonnet, short ducktail | The ported V6 likes an early upshift. |
+| 74 | Saika Hachi | 1995 | X | RWD | Berry pink wedge, sunrise graphics, carbon wing on twin airboxes | Point it down the exit before boost comes in. |
+| 75 | Harlan Cottonmouth | 1994 | Z | RWD | Green coupe, two black fangs on the bonnet, short raised spoiler | The ported V6 likes an early upshift. |
 | 76 | Harlan Boa | 1998 | X | RWD | Red fastback, broad black stripe, six-spoke alloys | Roll the power on in third. |
 | 77 | Benton Big Bend | 1999 | S | RWD | Twin stripes on yellow, graphite wheels and a tall GT wing | Settle the car before asking it to change direction. |
 | 78 | Benton Six Gun | 1990 | X | RWD | Charcoal saloon with gold pinstripes and ten-spoke rims | Anticipate the turbo and unwind the wheel on boost. |
 | 79 | Benton Pike | 1991 | Z | RWD | Wine red, squared shoulders, compact pedestal spoiler | Use the low end of the V8 on tight exits. |
 | 80 | Isegrim Spuk | 1997 | S | RWD | Wide yellow rear arches and a deep whale tail | Ease off the brakes slowly and leave the rear weight settled. |
-| 81 | Skarv Sula | 1994 | S | AWD | Cyan body, white alloys, twin planes and a high wing | Set the nose first. The five-cylinder engine pulls hard. |
+| 81 | Skarv Sula | 1994 | S | AWD | Cyan body, white alloys, front dive planes and a high wing | Set the nose first. The five-cylinder engine pulls hard. |
 | 82 | Causse Pique | 1993 | Z | FWD | Red hatch, cream rims and a short kick over the tail | Use a small lift to bring the nose in. |
 | 83 | Rabe Krahe | 1995 | X | RWD | Lime mid-engine hatch, charcoal wheels, full-width spoiler | Keep steering inputs small over crests. |
 | 84 | Rabe Riss | 1998 | S | AWD | Pearl paint, green accents and a tall rear blade | Sacrifice a little entry speed to get the power down early. |
@@ -38,6 +38,10 @@ These references include present-day enthusiast documentation of period platform
 
 The 15 street cars each use a different underlying platform from the game's Blender library. The shop strips out the co-driver, notes, auxiliary lamp pods, mud flaps and old wings. It changes the wheelbase, track widths and upper body dimensions in the same coordinate system as the collision points. Each kit has its own dimensions, paint and wheel design. The air dam, splitter, ties, skirts, rear diffuser, wing supports, aerofoil and rims are solid meshes. The [physics table](../src/physics/street.json) supplies both the new dimensions and the engine, gearing, grip balance, drag and downforce. The street packs include independently simplified near, far and shadow models.
 
+The street wheels have their own tread blocks, rain channels and raised sidewall lettering. The `streetTread` flag keeps the renderer from flattening this mesh when the driver selects street tyres. The rim, hardware and rotor turn together while the caliper stays with the upright. Changing the compound still changes grip through the setup.
+
+The [light bake](../tools/car/street/lighting.py) runs after the body kit, badging and wheel assembly are fitted. Cycles traces occlusion separately on the body over a ground plane and on the local wheel assembly. The renderer reads the fourth channel of the 4096 × 4096 WebP as a material mask. A value of 64 marks matte vinyl, higher values describe metallic paint and foil. The driver has a separate 608 × 216 helmet panel and 608 × 126 suit panel. Both use the build’s own colours, number and branding. [The cut list](../tools/car/street/styles.py) records their placement and each platform’s original eye and visor coordinates. The weave on the carbon parts fades as the fibres get too small to resolve.
+
 Use the project's Node dependencies, Blender 4.3 with NumPy, SciPy, Numba, Shapely and FontTools, and Python with Pillow, FontTools and Shapely. The existing Blender tools use the OFL typefaces in [Credits](../CREDITS.md). Place these TTFs in `.cache/fonts` using the names in `tools/brands/words.py` plus `saira-condensed-latin-500-normal.ttf`. Blender can load its additional Python dependencies from `.cache/street/python`.
 
 From the repository root, rebuild one street car with the matching donor shell. For this example the Hibiki is car 70 and its base shell is 33. The other pairs are in `src/physics/street.json`.
@@ -45,14 +49,12 @@ From the repository root, rebuild one street car with the matching donor shell. 
 ```sh
 mkdir -p .cache/street
 python tools/brands/street.py
-node --import tsx tools/car/street/light.ts
 blender -b -t 2 --python-exit-code 1 -P tools/car/street/chassis.py -- 33
 blender -b -t 2 --python-exit-code 1 -P tools/car/street/build.py -- 70
 python tools/car/street/paint.py 70
 node --import tsx tools/car/pack.ts car70
-node --import tsx tools/car/street/finish.ts car70
 node --import tsx tools/car/facts.ts car70
 npm test -- tests/physics/streetcars.test.ts tests/physics/carpack.test.ts tests/physics/facts.test.ts
 ```
 
-The example writes the finished trio under `public/assets/car`. Intermediate Blender files, source lighting and GLBs stay under `.cache`. Changing a qualifying car's setup also calls for another [timed lap check](circuits.md).
+The example writes the finished trio under `public/assets/car`. Intermediate Blender files and GLBs stay under `.cache`. Changing a qualifying car's setup also calls for another [timed lap check](circuits.md).
