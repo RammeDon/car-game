@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { loadWorld, MAP_N, type World } from '../../src/render/assets.ts';
 import { WORLD } from '../../src/game/layout.ts';
+import { CHUNKS } from '../../src/game/scatter.ts';
 
 type Job = { job: string; r0?: number; last?: boolean; stage?: unknown };
 const workers: FakeWorker[] = [];
@@ -22,7 +23,7 @@ const grid = { near: new Int16Array(cells), around: new Float32Array(cells) };
 const height = new Float32Array(size + MAP_N).subarray(MAP_N), surface = new Uint8Array(size * 4);
 const raster = (r0 = 0, last = false) => ({ type: 'raster', r0, height, surface, normal: surface, grid: last ? grid : undefined });
 const scatter = { type: 'scatter', sky: new Uint8Array(cells), trees: new Float32Array(), plants: new Float32Array(),
-  treeStart: new Uint32Array(4097), plantStart: new Uint32Array(4097), obstacles: [] };
+  treeStart: new Uint32Array(CHUNKS ** 2 + 1), plantStart: new Uint32Array(CHUNKS ** 2 + 1), obstacles: [] };
 const strip = { type: 'strip', pos: new Float32Array(12), nor: new Float32Array(12), road: new Float32Array(16), nA: 2, nS: 2 };
 const texture = () => ({ image: { data: { set: vi.fn() } }, needsUpdate: false });
 const makeWorld = () => ({ heightTex: texture(), normalTex: texture(), surfTex: texture(), skyTex: texture() });
@@ -116,4 +117,27 @@ it('stops before allocating workers if the stage was cancelled during fetch', as
   stop.abort();
   await expect(task).rejects.toMatchObject({ name: 'AbortError' });
   expect(workers).toHaveLength(0);
+});
+
+it.each([
+  { treeStart: new Uint32Array() },
+  { plants: new Float32Array(8) },
+  { treeStart: scatter.treeStart.slice().fill(1, 2, 3) },
+])('rejects invalid scenery chunk boundaries', async invalid => {
+  const { task, closed } = begin();
+  await ready();
+  workers[0].send({ ...scatter, ...invalid });
+  await expect(task).rejects.toThrow('Invalid scenery');
+  closed();
+});
+
+it('rejects a truncated road grid on the last job', async () => {
+  const { task, closed } = begin();
+  await ready();
+  const [a] = workers;
+  a.send(scatter);
+  while (!a.job.last) a.send(raster(a.job.r0));
+  a.send({ ...raster(a.job.r0), grid: { ...grid, near: grid.near.subarray(1) } });
+  await expect(task).rejects.toThrow('Invalid road grid');
+  closed();
 });

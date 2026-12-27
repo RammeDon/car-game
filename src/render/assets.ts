@@ -4,7 +4,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { WORLD } from '../game/layout.ts';
 import type { StageData } from '../game/layout.ts';
 import type { RoadGrid } from '../game/stage.ts';
-import type { Scatter } from '../game/scatter.ts';
+import { CHUNKS, STRIDE, type Scatter } from '../game/scatter.ts';
 import type { Land } from './lands.ts';
 import { Press } from './press.ts';
 import type { SkyNumbers } from './skymath.ts';
@@ -40,6 +40,13 @@ export function blankWorld(): World {
     heightTex: once(dataTexture(new Float32Array(N * N), N, N, THREE.RedFormat, THREE.FloatType, false, 'height')), normalTex: once(dataTexture(new Uint8Array(N * N * 4), N, N, THREE.RGBAFormat, THREE.UnsignedByteType, true, 'normal')),
     surfTex: once(dataTexture(new Uint8Array(N * N * 4), N, N, THREE.RGBAFormat, THREE.UnsignedByteType, true, 'surface')), skyTex: once(dataTexture(new Uint8Array(half * half), half, half, THREE.RedFormat, THREE.UnsignedByteType, true, 'sky')),
   };
+}
+/** Chunk boundaries must partition all rows, with a final one-past-the-end entry. */
+function validChunks(rows: unknown, start: unknown): boolean {
+  if (!(rows instanceof Float32Array) || !(start instanceof Uint32Array) ||
+      start.length !== CHUNKS * CHUNKS + 1 || start[0] !== 0 || start[start.length - 1] * STRIDE !== rows.length) return false;
+  for (let i = 1; i < start.length; i++) if (start[i] < start[i - 1]) return false;
+  return true;
 }
 /** Builds a stage in parallel workers and writes it into `world`. Calling `stop` gives up half-way, for when the player picks another one. */
 export async function loadWorld(world: World, progress: Progress, file = 'stage.json', stop?: AbortSignal): Promise<World> {
@@ -94,8 +101,7 @@ export async function loadWorld(world: World, progress: Progress, file = 'stage.
             strip = m;
           } else {
             if (!(m.sky instanceof Uint8Array) || m.sky.length !== WORLD * WORLD / 4 || !Array.isArray(m.obstacles) ||
-                !(m.trees instanceof Float32Array) || !(m.treeStart instanceof Uint32Array) ||
-                !(m.plants instanceof Float32Array) || !(m.plantStart instanceof Uint32Array)) throw new Error('Invalid scenery');
+                !validChunks(m.trees, m.treeStart) || !validChunks(m.plants, m.plantStart)) throw new Error('Invalid scenery');
             scatter = m;
           }
           progress('stage', ++done / total); next(w);
