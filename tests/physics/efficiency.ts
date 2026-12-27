@@ -1,10 +1,10 @@
 /**
- * node --import tsx tests/physics/efficiency.ts [checkout] [stage ...]
+ * node --import tsx tests/physics/efficiency.ts [checkout] [stage ... | --verify-all]
  * Run once per revision, using the same assets from this working tree. A second checkout
  * only needs src, package.json and installed dependencies. Compare hashes before timings.
  */
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { RoadGrid } from '../../src/game/stage.ts';
@@ -16,7 +16,10 @@ const { Stage }: typeof import('../../src/game/stage.ts') = await import(source(
 const { AutoDriver }: typeof import('../../src/game/autodriver.ts') = await import(source('game/autodriver'));
 const { DT, Sim }: typeof import('../../src/physics/sim.ts') = await import(source('physics/sim'));
 const { Recorder, pack }: typeof import('../../src/game/telemetry.ts') = await import(source('game/telemetry'));
-const stages = process.argv.slice(3);
+const verifyAll = process.argv[3] === '--verify-all';
+const stages = verifyAll
+  ? readdirSync('public/assets/stage').filter(f => f.endsWith('.json')).sort().map(f => f.slice(0, -5))
+  : process.argv.slice(3);
 const time = () => process.threadCpuUsage().user / 1000;
 const elapsed = (start: number) => +(time() - start).toFixed(3);
 const worker = {
@@ -39,12 +42,14 @@ const digest = (...arrays: NodeJS.ArrayBufferView[]) => {
 
 for (const name of stages.length ? stages : ['stage', 'givre', 'kazemori', 'midvinter', 'xerolithia']) {
   const data = JSON.parse(readFileSync('public/assets/stage/' + name + '.json', 'utf8'));
-  const builds = [], handoffs = [];
+  const builds: number[] = [], handoffs: number[] = [];
   let stage = new Stage(data);
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < (verifyAll ? 1 : 4); i++) {
     let start = time();
-    stage = new Stage(data);
-    builds.push(elapsed(start));
+    if (!verifyAll) {
+      stage = new Stage(data);
+      builds.push(elapsed(start));
+    }
     const grid = stage.roadGrid?.();
     if (grid) {
       const transfer = structuredClone(grid, { transfer: [grid.near.buffer, grid.around.buffer] });
@@ -73,7 +78,9 @@ for (const name of stages.length ? stages : ['stage', 'givre', 'kazemori', 'midv
   for (const r0 of [0, row, 4092]) {
     worker.onmessage({ data: { job: 'raster', stage: r0 ? undefined : data, r0, r1: r0 + 4, last: r0 === 4092 } });
   }
-  console.log({ name, buildUserMs: builds, handoffUserMs: handoffs, heightCalls: calls, trace: digest(trace), tables, raster: digest(...raster) });
+  const result = { name, trace: digest(trace), tables, raster: digest(...raster) };
+  if (verifyAll) console.log(JSON.stringify(result));
+  else console.log({ ...result, buildUserMs: builds, handoffUserMs: handoffs, heightCalls: calls });
 }
 
 // Synthetic long runs with repeatable data. Batch finishes to make sub-millisecond costs measurable.
@@ -93,6 +100,8 @@ for (const n of [4800, 36_001]) {
   const count = n === 4800 ? 50 : 10, start = time();
   for (let i = 0; i < count; i++) run = rec.finish(info);
   const finishUserMs = (time() - start) / count;
-  console.log({ n, finishUserMs, recording: digest(...Object.values(run.data), await pack(run)) });
+  const result = { n, recording: digest(...Object.values(run.data), await pack(run)) };
+  if (verifyAll) console.log(JSON.stringify(result));
+  else console.log({ ...result, finishUserMs });
 }
 sim.world.free();

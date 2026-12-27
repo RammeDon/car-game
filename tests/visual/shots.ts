@@ -66,13 +66,25 @@ if (noMulti) await page.addInitScript(`{
 await page.goto(`${url}?test&w=${w}&h=${h}${gpu ? '' : '&webgl'}${taa ? '' : '&notaa'}${extra ? '&' + extra : ''}`); let code = 0;
 try {
   await page.waitForFunction('window.ready||window.failed', null, { timeout: 240_000 }); const failed = await page.evaluate('window.failed'); if (failed) throw new Error(failed as string); console.log('loaded', sec());
+  // Engine vibration uses wall time. Advance it by one simulated frame per picture
+  // so slow renderers don't capture different positions of the body and pillars.
+  await page.evaluate(() => {
+    const model = (window as any).game.view.car, update = model.update;
+    let frame = 0;
+    model.update = function (...args: unknown[]) {
+      const now = performance.now, time = ++frame * 1000 / 60;
+      performance.now = () => time;
+      try { return update.apply(this, args); } finally { performance.now = now; }
+    };
+  });
   for (const n of names) {
     const r = await page.evaluate(async ([spot, frames, off, moving]: [Spot, number, boolean, boolean]) => {
       const g = (window as any).game, st = g.stage, car = g.sim.car, v = g.view, W2 = window as any; let s = spot.s; { const D = g.way.data; if (s === -1) s = D.startS; if (s === -2) s = D.finishS - 26; if (s === -3) s = D.finishS - 6; }
       if (!s) { let b = 0; for (let i = 200; i < st.n - 300; i++) if (st.mud[i] > b) { b = st.mud[i]; s = i - 26; } }
       document.querySelector<HTMLElement>('.ui')!.hidden = true; document.querySelector<HTMLElement>('.hud')!.hidden = true; v.effects.clear(); g.place(s, (spot.kmh ?? 0) / 3.6, spot.side ? st.at(st.w, s) / 2 + spot.side : 0); g.state = spot.side ? 'wild' : spot.kmh ? 'demo' : 'ready'; const { U, THREE: T } = g.debug; v.dynamic = false; U.dirt.value = spot.dirt ?? 0.2;
       for (let i = 0; i < Math.round((spot.run ?? 0.6) * 120); i++) g.step(); if (spot.dirt !== undefined) U.dirt.value = spot.dirt; if (spot.heat) v.car.setHeat([1, 1, 0.8, 0.8].map(k => k * spot.heat!), spot.heat); for (let i = 0; i < (spot.run ?? 0) * 60; i++) v.effects.update(1 / 60, v.camera.position);
-      if (spot.cam === 'closeup' || spot.cam === 'free') { v.cameras.set('chase'); const c = v.camera; const orig = v.cameras.update; v.cameras.update = (cc: any, p: any, q: any) => { const E = spot.eye ?? [2.6, 1.05, 4.0], A = spot.at ?? [0, 0.62, -0.1], w3 = (a: number[]) => p.clone().set(a[0], a[1] - 0.5, a[2] - 0.1).applyQuaternion(q).add(p); c.position.copy(w3(E)); c.up.set(0, 1, 0); c.lookAt(w3(A)); c.fov = spot.fov ?? 38; c.near = 0.1; c.updateProjectionMatrix(); c.updateMatrixWorld(true); }; W2.restore = () => { v.cameras.update = orig; }; } else { W2.restore?.(); W2.restore = null; v.cameras.set(spot.cam); for (let i = 0; i < 40; i++) v.cameras.update(car, v.car.root.position.clone().set(car.px, car.py, car.pz), v.car.root.quaternion.clone().set(car.qx, car.qy, car.qz, car.qw), g.s, 1 / 60); }
+      W2.restore?.(); W2.restore = null;
+      if (spot.cam === 'closeup' || spot.cam === 'free') { v.cameras.set('chase'); const c = v.camera; const orig = v.cameras.update; v.cameras.update = (cc: any, p: any, q: any) => { const E = spot.eye ?? [2.6, 1.05, 4.0], A = spot.at ?? [0, 0.62, -0.1], w3 = (a: number[]) => p.clone().set(a[0], a[1] - 0.5, a[2] - 0.1).applyQuaternion(q).add(p); c.position.copy(w3(E)); c.up.set(0, 1, 0); c.lookAt(w3(A)); c.fov = spot.fov ?? 38; c.near = 0.1; c.updateProjectionMatrix(); c.updateMatrixWorld(true); }; W2.restore = () => { v.cameras.update = orig; }; } else { v.cameras.set(spot.cam); for (let i = 0; i < 40; i++) v.cameras.update(car, v.car.root.position.clone().set(car.px, car.py, car.pz), v.car.root.quaternion.clone().set(car.qx, car.qy, car.qz, car.qw), g.s, 1 / 60); }
       if (off && !v.target) { v.target = new T.RenderTarget(v.renderer.domElement.width, v.renderer.domElement.height, { type: T.UnsignedByteType, format: T.RGBAFormat, depthBuffer: false }); v.renderer.setOutputRenderTarget(v.target); }
       const t = performance.now(); for (let i = 0; i < frames; i++) { await new Promise(q => requestAnimationFrame(q)); /* three.js counts browser frames: without this pause, upscaling would see a single one */ if (spot.bang && i === frames - 3) v.flames.bang(spot.bang); if (moving && spot.kmh) { g.step(); g.step(); } v.frame(g.sim, g.prev, 1, 1 / 60, { distance: g.s - 45, time: 83.4, s: g.s }); if (off) await v.renderer.backend.device.queue.onSubmittedWorkDone(); else { const gl = v.renderer.backend.gl; gl.finish(); if (i === frames - 1) { const c = W2.grab = document.createElement('canvas'); c.width = v.renderer.domElement.width; c.height = v.renderer.domElement.height; c.getContext('2d')!.drawImage(v.renderer.domElement, 0, 0); } } await new Promise(r => setTimeout(r, i === 0 && !W2.warm ? 3000 : 60)); W2.warm = true; }
       const I = v.renderer.info.render, res: any = { ms: (performance.now() - t) / frames, draws: I.drawCalls, tris: I.triangles, veg: v.vegetation.stats, fx: v.effects.counts, s: Math.round(g.s), kmh: Math.round(car.speed * 3.6), exp: v.post.exposure.value, backend: v.backend };

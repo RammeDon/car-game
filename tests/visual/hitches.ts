@@ -5,8 +5,9 @@
 import { createRequire } from 'node:module';
 const { chromium } = createRequire(import.meta.url)('playwright'), extra = process.argv[2] ?? '', url = process.argv[3] ?? 'http://localhost:4173/', count = Number(process.argv[4] ?? 700);
 const b = await chromium.launch({ args: ['--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader', '--enable-features=Vulkan', '--ignore-gpu-blocklist', '--js-flags=--expose-gc'] }), p = await b.newPage({ viewport: { width: 160, height: 90 } }); await p.addInitScript('window.__name = f => f'); p.on('pageerror', (e: Error) => console.log('ERROR', e.message));
-await p.goto(`${url}?test&offscreen&w=64&h=36&ground=256&shadow=512&blur=0&notaa&${extra}`); await p.waitForFunction('window.ready||window.failed', null, { timeout: 100_000 });
+await p.goto(`${url}?test&offscreen&w=64&h=36&ground=256&shadow=512&blur=0&notaa&${extra}`); await p.waitForFunction('window.ready||window.failed', null, { timeout: 240_000 });
 const r = await p.evaluate(async (count: number) => {
+  if ((window as any).failed) throw Error((window as any).failed);
   const g = (window as any).game, v = g.view, part: Record<string, number> = {}, log: { ms: number; s: number; part: Record<string, number>; prog: number }[] = []; let deep = 0; g.state = 'demo'; v.dynamic = false; g.loop = () => undefined;
   const wrap = (o: any, m: string, k: string) => { if (typeof o?.[m] !== 'function') return; const f = o[m]; o[m] = function (...a: unknown[]) { const t = performance.now(); deep++; try { return f.apply(this, a); } finally { deep--; part[k] = (part[k] ?? 0) + performance.now() - t; } }; };
   wrap(v.vegetation, 'update', 'plants'); wrap(v.wayside, 'update', 'roadside'); wrap(v.crowd, 'update', 'people'); wrap(v.effects, 'update', 'dust'); wrap(v.car, 'update', 'car'); wrap(v.shadows, 'follow', 'shadow place'); wrap(v.shadows, 'updateBefore', 'shadow maps'); wrap(v.mirror, 'render', 'mirror'); wrap(g, 'step', 'physics'); wrap(v.post, 'render', 'drawing'); wrap(v.night, 'update', 'night'); wrap(v.streaks, 'update', 'streaks');

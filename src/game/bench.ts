@@ -2,6 +2,7 @@ import type { GpuSample } from '../render/gpuclock.ts';
 import type { Game } from './main.ts';
 
 const avg = (a: number[]) => a.reduce((x, y) => x + y, 0) / Math.max(1, a.length), sorted = (a: number[]) => [...a].sort((x, y) => x - y), at = (s: number[], p: number) => s[Math.min(s.length - 1, Math.floor(s.length * p))] ?? 0, r2 = (v: number) => +v.toFixed(2);
+type AdapterInfo = { vendor?: string; architecture?: string; description?: string };
 const three = (a: number[]) => { const s = sorted(a); return a.length ? { middle: r2(at(s, 0.5)), p95: r2(at(s, 0.95)), most: r2(s[s.length - 1]), of: a.length } : null; };
 /** Passes under the names their pictures have in three.js, put into words. */
 const PASS: [RegExp, string][] = [[/^TAAU/, 'smoothing and enlarging'], [/^Unreal Bloom/, 'glow'], [/^Shadow/, 'shadow'], [/^output/, 'the scene, with shadows drawn inside it'], [/^screen|^offscreen/, 'last pass to the screen']];
@@ -47,7 +48,9 @@ export class Bench {
     const q = this.lab[this.job]; this.g.hud.fps(`Benchmark, part ${this.job + 1} of ${this.lab.length}\n${q.place}, ${q.trial.name}`); if (this.wait > 0) { this.wait--; return; } this.seen.push(1); if (q.ms.length >= 40 || this.seen.length > 90) this.nextJob();
   }
   report(): Record<string, unknown> {
-    const s = sorted(this.ms), worst = s.slice(Math.floor(s.length * 0.99)), v = this.g.view, i = v.renderer.info, M = i.memory as unknown as Record<string, number>, info = (v.renderer.backend as unknown as { adapter?: { info?: { vendor?: string; architecture?: string; description?: string } } }).adapter?.info, gl = document.createElement('canvas').getContext('webgl2'), ext = gl?.getExtension('WEBGL_debug_renderer_info');
+    const s = sorted(this.ms), worst = s.slice(Math.floor(s.length * 0.99)), v = this.g.view, i = v.renderer.info, M = i.memory as unknown as Record<string, number>, backend = v.renderer.backend as unknown as { device?: { adapterInfo?: AdapterInfo }; adapter?: { info?: AdapterInfo }; gl?: WebGL2RenderingContext };
+    // Three keeps the WebGPU device after setup. The adapter itself can be local to init().
+    const info = backend.device?.adapterInfo ?? backend.adapter?.info, gl = backend.gl ?? document.createElement('canvas').getContext('webgl2'), ext = gl?.getExtension('WEBGL_debug_renderer_info');
     return { version: 2, date: new Date().toISOString(), stage: this.g.on, backend: v.backend, graphics: ext ? gl!.getParameter(ext.UNMASKED_RENDERER_WEBGL) : 'unknown', adapter: info ? [info.vendor, info.architecture, info.description].filter(Boolean).join(' ') : 'unknown', cores: navigator.hardwareConcurrency, canvas: `${v.renderer.domElement.width}x${v.renderer.domElement.height}`, screen: `${screen.width}x${screen.height} at ${devicePixelRatio}`, fastestMs: r2(at(s, 0.02)),
       frames: s.length, averageFps: +(1000 / avg(this.ms)).toFixed(1), onePercentLowFps: +(1000 / avg(worst)).toFixed(1), medianMs: r2(at(s, 0.5)), p95Ms: r2(at(s, 0.95)), p99Ms: r2(at(s, 0.99)), framesOver17ms: +(this.ms.filter(x => x > 17.4).length / Math.max(1, s.length) * 100).toFixed(1) + ' %',
       graphicsCardMs: three(this.gpu) ?? 'not available', processorMs: three(this.cpu), passesMs: Object.fromEntries(Object.entries(this.passes).map(([k, a]) => [k, three(a)])), resolutionScaleAverage: +avg(this.scales).toFixed(3), resolutionScaleLowest: Math.min(...this.scales), drawCalls: three(this.draws), trianglesMillion: three(this.tris), memoryMB: Math.round((M.total ?? 0) / 1e6), textures: M.textures,
