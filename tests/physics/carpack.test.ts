@@ -92,4 +92,27 @@ describe.each(ALL_CARS.map(c => c.id))('packed car %s', async id => {
     expect(suit.right - suit.left).toBeGreaterThan(540);
     expect(suit.top - helmet.bottom).toBeGreaterThan(8);
   });
+  if (id === 'car86') it('C11 keeps both lamp buckets, glass and lids on the shaft at every detail level', () => {
+    const { at: [, y0, z0], close } = shape.popups;
+    const lamps = [0, 0], glass = [0, 0], lids = [0, 0];
+    let span = 0;
+    for (let i = 0; i < p.points; i++) {
+      if (p.info[i * 4 + 2] !== BONE.popups) continue;
+      const [x, y, z] = at(i), side = x < 0 ? 0 : 1;
+      const material = MATERIALS[p.info[i * 4 + 1]];
+      if (material === 'emit_head') lamps[side]++;
+      if (material === 'lens') glass[side]++;
+      if (material === 'paint') {
+        lids[side]++;
+        const low = y0 + Math.cos(close) * (y - y0) - Math.sin(close) * (z - z0);
+        span = Math.max(span, y - low);
+      }
+    }
+    expect(Math.min(...lamps, ...glass, ...lids)).toBeGreaterThan(3);
+    expect(span).toBeGreaterThan(0.10);
+    expect(span).toBeLessThan(0.25);
+    for (const mesh of [p.lists.front, p.lists.front1, p.lists.front2, p.lists.shadow]) {
+      expect(mesh.some(i => p.info[i * 4 + 2] === BONE.popups)).toBe(true);
+    }
+  });
 });

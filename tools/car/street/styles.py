@@ -35,6 +35,9 @@ KITS = {
     82: Kit('PIQUE', 'CAUSSE', 'b72835', '242d3d', 'efe3c9', 'e8d1a1', 8, 'duck', .091, .215, .75, 'offset', 170, 'AW  PI 82'),
     83: Kit('KRAHE', 'RABE', '719331', '191f20', 'e8e6d9', '2b3136', 6, 'whale', .182, .315, .84, 'checker', 201, 'B  KR 83'),
     84: Kit('RISS', 'RABE', 'c7c9cd', '222b35', '90b530', '798383', 10, 'gt', .253, .292, .92, 'raven', 216, 'B  RS 84'),
+    86: Kit('TSURU', 'SAIKA', 'eceadf', '171a20', 'be322c', '303137', 8, 'duck', .080, .150, .71, 'panda', 155, '86'),
+    87: Kit('ARASHI', 'MIZUCHI', '1748a6', '101d39', 'e2edf4', '515560', 6, 'gt', .263, .242, .88, 'bolt', 210, '87'),
+    88: Kit('HAYATE', 'OROSHI', 'e4641c', '35212b', 'ffdfa6', 'bbb6ac', 10, 'bridge', .224, .198, .76, 'gust', 194, '88'),
 }
 
 OUT = Path('public/assets/car')

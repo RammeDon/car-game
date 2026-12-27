@@ -7,6 +7,8 @@ export interface CarShape {
   id: string; wheelbase: number; trackF: number; trackR: number; tyreRadius: number; tyreWidth: number; length: number; width: number; height: number;
   /** Grooved road tread is already present in the mesh. */ streetTread?: boolean;
   steering: { at: P3; tilt: number }; /** Half the distance between the driver's shoulders, their height and place. */ shoulder: P3; eye: P3; bonnetCam: P3;
+  /** Shared X axis of the raised headlamps, and travel to the closed position in radians. */
+  popups?: { at: P3; close: number };
   tailpipes: P3[]; headlamps: P3[]; pods: P3[]; arches: { front: number; rear: number }; /** The fans the wipers keep clean: x, y of the pivot and reach. */ wipers: P3[];
   materials: Record<string, { color: P3; roughness: number; metalness: number }>; touch?: Points; lower?: Points; cabin?: Points;
 }

@@ -93,10 +93,12 @@ def forged(n, k, s, badge):
     """The centre sits inboard of the lip. Three patterns use split forgings,
     tapering turbine blades and broad relieved muscle spokes respectively."""
     R, W = s['tyreRadius'],s['tyreWidth']*.5
-    bead = (.235,.244,.248,.232,.235,.238,.246,.253,.235,.229,.244,.242,.226,.229,.242)[n-70]
+    bead = {70:.235,71:.244,72:.248,73:.232,74:.235,75:.238,76:.246,77:.253,
+            78:.235,79:.229,80:.244,81:.242,82:.226,83:.229,84:.242,
+            86:.222,87:.239,88:.246}[n]
     letters = tyres(R,W,bead)
     face = W-.027
-    depth = (.020 if n in (71,72,78,79,80) else .009)
+    depth = (.020 if n in (71,72,78,79,80,86,88) else .009)
     lip = W-.003
     end = bead-.019
     barrel = lathe([(bead-.009,-W*.92),(bead,-W*.94),(bead+.002,-W*.87),
@@ -118,12 +120,18 @@ def forged(n, k, s, badge):
         p[...,1] += face+(lip-.016-depth-face)*rise+.008*np.sin(rise*pi)
         return Soup(p,q.N,q.U)
     count=k.spokes
-    if n in (72,78,84):
+    if n in (72,78,84,88):
         branch = forged_blade([(.049,-.003),(.094,-.004),(.153,.017),(end+.006,.032),
                                (end+.008,.058),(.158,.039),(.098,.021),(.054,.021)])
         split = cat(branch,branch.scale(1,1,-1))
         pattern = around(split,count//2,8)
-    elif n in (75,76,77,79,80):
+    elif n==87:
+        # Broad forged six-spokes with a flat, angled outer shoulder.
+        spoke = forged_blade([(.050,-.017),(.105,-.023),(end-.015,-.017),
+                             (end+.006,-.030),(end+.009,.024),(end-.022,.022),
+                             (.105,.029),(.05,.022)])
+        pattern = around(spoke,count,30)
+    elif n in (75,76,77,79,80,86):
         shoulder = .039 if count<=5 else .028
         relief_spoke = forged_blade([(.043,-.022),(.08,-.027),(.115,-.019),
                                   (end+.008,-shoulder),(end+.007,shoulder),(.115,.019),
@@ -136,7 +144,7 @@ def forged(n, k, s, badge):
         pattern = around(spoke.scale(1,1,sweep),count,17)
     bowl = lathe([(.068,face+.0003),(.064,face+.0006),(.062,face-.0008)],60)
     # Recessed bores, tapered seats, hex wheel nuts and a separate centre cap.
-    lugs=4 if n in (70,74,79,82) else 5
+    lugs=4 if n in (70,74,79,82,86) else 5
     def lug(q): return around(q.move(.050,0,0),lugs,19)
     holes = lug(lathe([(0,face+.005),(.012,face+.005),(.0147,face+.003),(.016,face-.005)],18))
     seats = lug(lathe([(.009,face+.006),(.0127,face+.006),(.0139,face+.003),(.013,face+.002)],16))

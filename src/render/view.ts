@@ -218,7 +218,7 @@ export class View {
     U.time.value += dt; U.wake.value = Math.min(1.2, (c.speed / 40) ** 2); U.travel.value = (U.travel.value + c.speedForward * dt + 1 / NOISE) % (1 / NOISE); this.car.update(c, P, Q, c.wheels.map((w, i) => prev.comp[i] + (w.comp - prev.comp[i]) * a), c.wheels.map((w, i) => prev.spin[i] + (w.spin - prev.spin[i]) * a), dt, info);
     if (sim.lastImpact) this.cameras.bump(sim.lastImpact.speed * 0.2); this.cameras.update(c, P, Q, info.s, real); this.car.setView(this.cameras.cockpit); if (this.settling > 0) this.car.use(this.settling % 3); else this.car.detail(this.camera.position, this.sharp()); this.felled.update(dt, this.camera.position); this.flames.update(dt, this.car.body.matrixWorld, this.vel.set(c.vx, c.vy, c.vz)); const k = this.cameras.amount; this.post.rush.value = this.effects.amount = k; this.streaks.update(dt, this.camera, this.car.body.matrixWorld, c.speed, k, U.brake.value, this.cameras.mode === 'chase' && !this.cameras.shot);
     { const L = LANDS[this.land]; this.streaks.snow = L.flakes ? L.flakes * Math.max(0, Math.min(1, (P.y - U.snowline.value + 30) / 90)) : 0; }
-    this.night.update(this.car.body.matrixWorld, U.lamps.value, this.cameras.cockpit);
+    this.night.update(this.car.body.matrixWorld, this.car.headlights, this.cameras.cockpit);
     // After a camera change the smoothing starts afresh: every frame counts equally until enough have been collected
     const cam = this.camera; this.motion(cam); this.post.beamStrength.value = this.beamsBase;
     this.renderer.info.reset(); this.clock.begin(this.detail); if (!this.detail && this.settling === 0) this.parcel?.begin(); // not while a stopwatch runs on every pass, nor while programs are being built

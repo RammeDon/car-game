@@ -77,6 +77,7 @@ class Coachwork:
     def __init__(self,n,k,b,s):
         self.n,self.k,self.b,self.s=n,k,b,s
         self.hatch=n in (74,82,83,84)
+        self.rebate=n in (70,71,75,76)
         self.w=s['width']/2
         self.wb=s['wheelbase']/2
         # The older two-doors have separate bonnet and bumper meshes.
@@ -192,10 +193,11 @@ class Coachwork:
         # fence and a full row of countersunk screws. Set the offset using the
         # actual doors rather than the widest part of either wheel arch.
         w=self.w
-        a=self.wb-.391
+        a=self.wb-(.414 if self.rebate else .391)
         y=max(self.side(0,.31,w-.086),self.side(.40,.27,w-.086))
         y=min(w-.011,max(w-.112,y+.013))
-        skirt=[(-a,.14),(a,.14),(a,.255),(a-.11,.231),(-a+.21,.235),(-a,.309)]
+        b=a-.008 if self.rebate else a
+        skirt=[(-b,.14),(b,.14),(b,.255),(b-.11,.231),(-b+.21,.235),(-b,.309)]
         add('skirt',extrude(skirt,y-.18,y,.008).both(),'paint')
         add('floor_edge',extrude([(-a,.122),(a,.122),(a,.146),(-a+.21,.146),(-a,.183)],y-.11,max(y+.017,w*.967),.003).both(),'carbon')
         add('sill_insert',extrude([(-a+.062,.161),(a-.082,.160),(a-.017,.198),(-a+.104,.193)],y-.002,y+.006,.003).both(),'black_gloss')
@@ -226,14 +228,16 @@ class Coachwork:
             fins.append(extrude(pts,Y[i]-.004,Y[i]+.004,.0017))
         add('diffuser',batch(fins).both(),'black_gloss')
         add('diffuser_bolts',batch(bolt(.004,.003).rot('y',-90).move(*face[i]) for i in (3,10,16,24)).both(),'steel')
+
+    def exhaust(self):
         # Hand-rolled stainless finishers, dark internal baffles and a fine weld.
         outer=[]
         inside=[]
         weld=[]
         for j,(y,z,x) in enumerate(self.s['tailpipes']):
             nearest=min([abs(y-u) for i,(u,_,_) in enumerate(self.s['tailpipes']) if i!=j]+[.134])
-            R=min(.060,.46*nearest)
-            tip=min(self.rear-.025,x-.020)
+            R=.072 if self.n==88 else min(.060,.46*nearest)
+            tip=self.rear+.002 if self.n==86 else min(self.rear-.025,x-.020)
             self.s['tailpipes'][j][2]=round(float(tip),5)
             outer.append(lathe([(R-.009,tip+.126),(R-.002,tip+.097),(R,tip+.035),
                       (R,tip+.002),(R-.002,tip),(R-.006,tip),(R-.008,tip+.004),

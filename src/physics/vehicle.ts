@@ -70,6 +70,8 @@ export interface WheelState {
   px: number; py: number; pz: number;
   /** Slip velocity in world space, for effects. */
   slipX: number; slipZ: number;
+  /** Tyre surface speed minus road speed, m/s. Negative under braking, in either direction. */
+  treadDelta: number;
   suspForce: number;
 }
 
@@ -183,7 +185,7 @@ export class Vehicle {
     this.wheels = this.corners.map(() => ({
       tyre: { sx: 0, sy: 0 }, force: { fx: 0, fy: 0, mz: 0, slip: 0, slipSpeed: 0 }, ground: makeSample(),
       comp: 0, compVel: 0, vu: 0, fz: 0, steer: 0, camber: 0, spin: 0, contact: false,
-      px: 0, py: 0, pz: 0, slipX: 0, slipZ: 0, suspForce: 0,
+      px: 0, py: 0, pz: 0, slipX: 0, slipZ: 0, treadDelta: 0, suspForce: 0,
     }));
   }
 
@@ -409,6 +411,7 @@ export class Vehicle {
       tyreForce(front ? tyre : this.rearTyre, g, w.tyre, vLong, vLat, drive.w[i] * R, fz, w.camber * side * 0.08, h, w.force);
       const f = w.force;
       const svl = drive.w[i] * R - vLong;
+      w.treadDelta = Math.abs(drive.w[i] * R) - Math.abs(vLong);
       w.slipX = hfx * svl - lx * vLat; w.slipZ = hfz * svl - lz * vLat;
       const roll = g.roll * fz * Math.max(-1, Math.min(1, drive.w[i] * R / 0.5));
       ext[i] = -(f.fx + roll) * R;

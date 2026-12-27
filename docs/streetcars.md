@@ -4,7 +4,7 @@ Pick **Circuits** on the home screen and open **Street garage**. Each build has 
 
 ## Spotter’s guide
 
-The scene describes the people who built the car. A German shop can start with a Swedish or French shell. The badge tells you who supplied the car, the group tells you which times to chase. All fifteen builds use the game's fictional makes and running gear. The year is the year of the street build in this setting.
+The scene describes the people who built the car. A German shop can start with a Swedish or French shell. The badge tells you who supplied the car, the group tells you which times to chase. All eighteen builds use the game's fictional makes and running gear. The year is the year of the street build in this setting.
 
 | No. | Build | Year | Group | Drive | What to look for | How to drive it |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -23,12 +23,18 @@ The scene describes the people who built the car. A German shop can start with a
 | 82 | Causse Pique | 1993 | Z | FWD | Red hatch, cream rims and a short kick over the tail | Use a small lift to bring the nose in. |
 | 83 | Rabe Krahe | 1995 | X | RWD | Lime mid-engine hatch, charcoal wheels, full-width spoiler | Keep steering inputs small over crests. |
 | 84 | Rabe Riss | 1998 | S | AWD | Pearl paint, green accents and a tall rear blade | Sacrifice a little entry speed to get the power down early. |
+| 86 | Saika Tsuru | 1994 | Z | RWD | Pearl and black liftback, crane crest, pop-up lights | Keep the 16-valve four above 4,500 rpm. |
+| 87 | Mizuchi Arashi | 1999 | S | AWD | Blue coupe, broad rear arches and a carbon GT wing | Get the parallel twins spinning, then let the front tyres pull you out. |
+| 88 | Oroshi Hayate | 1998 | S | RWD | Orange fastback, projector lights and an arched rear wing | Unwind the wheel before the second turbo comes in around 4,000 rpm. |
+
+On the Tsuru’s car screen, press **L** to cycle the lights. On the road use **L** or **D-pad up**. Watch the covers lift before the beams reach the road at night.
 
 ## Where the shapes came from
 
 The brief was a 1990s street meet. The real cars below informed particular choices, such as a drivetrain layout or the proportions of a kit. No third-party meshes, logos, skins or car photographs are in the game assets.
 
 - **Japan**. The enthusiast archive [JDM Culture](https://github.com/JackLamb99/jdm-culture/blob/main/about.html) puts the R32 Skyline GT-R, Lancer Evolution, Supra Mk IV and RX-7 FD in the period's tuning and motorsport scene. Its [car profiles](https://github.com/JackLamb99/jdm-culture/blob/main/cars.html) include the S13 Silvia and SW20 MR2. The Kiba uses the big-turbo, all-wheel-drive idea, the Taifu the four-door format and the Tobiuo the short mid-engine silhouette. The high-revving front-drive Hibiki owes a debt to Honda's Type R coupes.
+- **Three Japanese coupes**. The Tsuru reworks the AE86 Sprinter Trueno’s pop-up headlamps and black lower body as a 1994 club build. The Arashi takes its short rear deck, four lamps and rear-biased all-wheel drive from the R34 Skyline GT-R. The Hayate pairs the long curves of a 1998 A80 Supra Turbo with a high loop wing. See the [street engine plan](street-audio.md) for the corresponding 4A-GE, RB26DETT and 2JZ-GTE sound targets.
 - **United States**. The [fourth-generation Camaro notes](https://github.com/OBDb/Chevrolet-Camaro#readme) describe the rear-drive 2+2 and its V6 and V8 choices. [LS Pinout Pro](https://github.com/amberkalvin/LS-Pinout-Pro#readme) documents the period Camaro, Firebird and Corvette engine families. [FoxbodyDash](https://github.com/Daronfritts/Foxbody-Dash#readme) shows an enthusiast's 5.0 Fox-body project. The Harlans explore the long bonnet and two different engine characters. Benton mixes a short notchback, a turbo-six sleeper in the Grand National tradition and a big striped track coupe.
 - **Germany**. [DigiTool's application list](https://github.com/YOU54F/DigiTool#readme) covers the Corrado G60 and the Golf GTI 16V. A [1997 E36 project](https://github.com/3wperor/E36-ecu-project#readme) and [an E30 engine transplant](https://github.com/davidkerny/E30_MS41#readme) illustrate the engine swaps and tunability that inspired the shops. The Rabe pair pushes compact-car conversions to the extreme. The Spuk takes its rear-engine layout and broad tail from the air-cooled 911 scene. The Sula takes the turbo five and four driven wheels from the quattro tradition.
 
@@ -36,7 +42,7 @@ These references include present-day enthusiast documentation of period platform
 
 ## Rebuilding the models
 
-The 15 street cars each use a different underlying platform from the game's Blender library. The shop strips out the co-driver, notes, auxiliary lamp pods, mud flaps and old wings. It changes the wheelbase, track widths and upper body dimensions in the same coordinate system as the collision points. Each kit has its own dimensions, paint and wheel design. The air dam, splitter, ties, skirts, rear diffuser, wing supports, aerofoil and rims are solid meshes. The [physics table](../src/physics/street.json) supplies both the new dimensions and the engine, gearing, grip balance, drag and downforce. The street packs include independently simplified near, far and shadow models.
+The street cars use 15 underlying platforms from the game’s Blender library. The Tsuru, Arashi and Hayate reuse platforms with new bodywork, glass, lamps and spoilers. The shop strips out the co-driver, notes, auxiliary lamp pods, mud flaps and old wings. It changes the wheelbase, track widths and upper body dimensions in the same coordinate system as the collision points. Each kit has its own dimensions, paint and wheel design. The air dam, splitter, ties, skirts, rear diffuser, wing supports, aerofoil and rims are solid meshes. The [physics table](../src/physics/street.json) supplies both the new dimensions and the engine, gearing, grip balance, drag and downforce. The street packs include independently simplified near, far and shadow models.
 
 The street wheels have their own tread blocks, rain channels and raised sidewall lettering. The `streetTread` flag keeps the renderer from flattening this mesh when the driver selects street tyres. The rim, hardware and rotor turn together while the caliper stays with the upright. Changing the compound still changes grip through the setup.
 

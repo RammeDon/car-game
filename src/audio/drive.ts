@@ -32,7 +32,14 @@ export function driveLevels(s: DriveFrame, inside: boolean, pace: number, set: S
   set('mud', mud * (0.23 * roll + 0.12 * slide), rate, side);
   set('brush', verge * (0.17 * roll + 0.08 * slide), rate, side);
   set('road', tar * roll * 0.14, rate);
-  set('skid', tar * slide * 0.18, (1.09 - 0.27 * slide) * pace, side);
+  // Keep the sampled layer low. The worklet supplies the changing tyre
+  // resonances while the patch under a locked wheel makes more road noise.
+  const rubL = (s.rubL ?? -1) < 0 ? unit((left - 1.4) / 7) : s.rubL!;
+  const rubR = (s.rubR ?? -1) < 0 ? unit((right - 1.4) / 7) : s.rubR!;
+  const spinRate = rubR > rubL ? s.spinR ?? 0 : s.spinL ?? 0;
+  const pan = Math.max(-0.65, Math.min(0.65, rubR - rubL));
+  const contact = Math.min(1, tar * 4, (s.contact ?? 1) * 4);
+  set('skid', contact * Math.max(rubL, rubR) * (0.051 - 0.019 * spinRate), (0.88 + 0.22 * spinRate + 0.14 * run) * pace, pan);
   set('ice', ice * (0.066 * roll + 0.13 * slide), rate, side);
   set('snow', snow * (0.16 * roll + 0.10 * slide), rate, side);
 }

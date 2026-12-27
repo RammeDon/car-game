@@ -7,7 +7,10 @@ import bpy, bmesh
 import numpy as np
 
 lib = Path(__file__).resolve().parents[2] / 'blender'
-sys.path[:0] = [str(Path(__file__).parent), str(lib), str(lib / 'oroshi'), str(Path('.cache/street/python').resolve())]
+n = int(sys.argv[-1])
+six = n in (87,88)
+family = 'harlan' if six else 'oroshi'
+sys.path[:0] = [str(Path(__file__).parent), str(lib), str(lib / family), str(Path('.cache/street/python').resolve())]
 from styles import KITS, BUILDS, OUT, CREW_UV, DRIVER_UV
 from mechanics import emblem, forged
 from aero import Coachwork, windscreen, signboard
@@ -15,7 +18,10 @@ from export_ import HUB, LOOSE
 from lighting import apply_light
 from glb import slim
 
-n = int(sys.argv[-1])
+if n == 86:
+    import tsuru
+if six:
+    import sixes
 id = f'car{n}'
 b = BUILDS[id]
 k = KITS[n]
@@ -38,6 +44,9 @@ def change(o):
         xyz[:, 0] *= wide
         xyz[:, 1] *= long
         xyz[:, 2] = height(xyz[:, 2])
+        if n == 86:
+            tsuru.fastback(o.name,xyz)
+            tsuru.reshape(o.name,xyz)
     me.vertices.foreach_set('co', xyz.ravel())
     me.update()
 
@@ -46,6 +55,11 @@ def change(o):
 strip = ('wing', 'pod_', 'note', 'badge_', 'emblem_', 'mudflap', 'roofvent', 'name_', 'spare_', 'spoiler')
 remove = {'panel_words', 'flap_words', 'boot_lip', 'helmR', 'suitR', 'bootsR', 'glovesR', 'rim', 'splitter', 'struts', 'sunstrip', 'sunstrip_in',
           'canards', 'splitter_rods', 'nuts', 'tyre', 'disc', 'disc_holes', 'caliper'}
+if n == 86:
+    tsuru.rolled_arch()
+    remove.update(('head_house','head_bulb','head_reflector','head_indicator','corner_ribs','nose_shield','tail_shield','pins'))
+if six:
+    sixes.install(n, source, s)
 for o in list(bpy.data.objects):
     key = o.name
     if key.startswith(strip) or key in remove or (key.startswith(('head','helmet','visor')) and key.endswith('R')):
@@ -67,6 +81,18 @@ for o in list(bpy.data.objects):
     if key=='spring':
         o.data.materials[0]=bpy.data.materials.get('black_gloss') or bpy.data.materials.new('black_gloss')
     change(o)
+    # The outer returns of these two donor shells are exposed beyond the
+    # wheel wells. Finish the hidden side of the panels as black liners.
+    if (n==73 and key=='tub') or (n==81 and key=='body'):
+        me=o.data
+        liner=len(me.materials)
+        me.materials.append(bpy.data.materials['black_plastic'])
+        for face in me.polygons:
+            x,y,z=face.center
+            front_wall = n==73 and abs(x)>.70 and y<-.744
+            rear_return = n==81 and y>1.75 and z<.322
+            if front_wall or rear_return:
+                face.material_index=liner
 
 def point(v):
     x,y,z = v
@@ -84,11 +110,27 @@ if 'glass' in s:
 metal = emblem(k.mark)
 forged(n, k, s, metal)
 shop = Coachwork(n,k,b,s)
+if n == 86:
+    tsuru.lamps(shop,s)
+    tsuru.panel_details(shop)
 shop.badge(metal)
-s['length'] += shop.nose()
-shop.rockers()
-shop.diffuser()
-s['heightWing'] = round(shop.wing(),4)
+if n==86:
+    s['length'] += tsuru.chin()
+    tsuru.sills()
+    shop.exhaust()
+    tsuru.valance()
+    s['heightWing'] = round(tsuru.ducktail(shop),4)
+elif six:
+    s['length'] = round(float(shop.front - shop.rear) + sixes.skirts(shop),5)
+    shop.diffuser()
+    shop.exhaust()
+    s['heightWing'] = round(shop.wing() if n==87 else sixes.arch_wing(shop), 4)
+else:
+    s['length'] += shop.nose()
+    shop.rockers()
+    shop.diffuser()
+    shop.exhaust()
+    s['heightWing'] = round(shop.wing(),4)
 signboard()
 windscreen()
 
@@ -96,7 +138,7 @@ windscreen()
 # including the ones that straddle the centreline of the bonnet or rear deck.
 for o in bpy.data.objects:
     me = o.data
-    if not len(me.vertices) or o.name in ('plates','sunstrip'):
+    if not len(me.vertices) or o.name in ('plates','sunstrip','front_register'):
         continue
     mat = me.materials[0].name
     if mat not in ('paint','helmet'):
@@ -129,6 +171,8 @@ for o in bpy.data.objects:
         tex[:,0] = 2048 - np.where(left,1,-1)*x*700
         tex[:,1] = np.where(left, 1000, 2000) - z*570
         top_view = ax==2
+        if n==86 and o.name in ('body','blisters'):
+            top_view &= np.repeat(np.add.reduceat(z,first)/counts>.57,counts)
         tex[top_view,0] = 2048 - x[top_view]*700
         tex[top_view,1] = 2710-y[top_view]*590
         end = ax==1
@@ -142,11 +186,22 @@ for o in bpy.data.objects:
             tex[:,1] = np.where(left,270,425)+150*(z.max()-z)/np.ptp(z)
         elif o.name in ('airdam','skirt','pylons','aerofoil'):
             tex[:] = (50,50)
-            if o.name=='skirt' and (k.aero=='gt' or shop.hatch):
-                # GT and hatch kits use black end caps facing the tyres.
+            if o.name=='skirt' and (k.aero=='gt' or shop.hatch or shop.rebate):
+                # Black end caps face the tyre cavities, including the rebate.
                 tex[end] = (3860,3350)
+                if shop.rebate:
+                    tex[np.repeat(np.minimum.reduceat(np.abs(x), first)>wb-.435,counts)] = (3860,3350)
         elif o.name in ('plate','roofvent_in','handles'):
             tex[:] = (3860,3350)
+        if six and o.name in ('arch_wing','flush_latch'):
+            tex[:] = (50,50)
+        if n==86:
+            if o.name in ('lip','bumpers','airdam','skirt','mirrors','aerofoil'):
+                tex[:] = (3670,3350)
+            elif o.name=='popup_lids':
+                tex[:] = (50,50)
+            elif o.name=='pillars':
+                tex[:] = (50,50)
         tex[:, 0] /= 4096
         tex[:, 1] = 1-tex[:, 1]/4096
     uv.foreach_set('uv',tex.ravel())

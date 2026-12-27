@@ -22,7 +22,9 @@ The effects live in [public/assets/sound](../public/assets/sound). The game play
 
 ## Cars
 
-The street fleet adds 15 exhaust and intake profiles. Their firing patterns, header lengths, collector delays, cabin resonances and valve noise are defined in [synth.ts](../src/audio/synth.ts). Run `node --import tsx tools/car/street/motors.ts` with FFmpeg on the path to generate their loop layers at 4,800 rpm. The script discards spin-up and crossfades ten crank cycles.
+The street fleet adds 18 exhaust and intake profiles. Their firing patterns, header lengths, collector delays, cabin resonances and valve noise are defined in [synth.ts](../src/audio/synth.ts). Run `node --import tsx tools/car/street/motors.ts` with FFmpeg on the path to generate their loop layers at 4,800 rpm. The script discards spin-up and crossfades ten crank cycles. Append car IDs such as `car86 car87 car88` to rebuild only those layers. The [street engine plan](street-audio.md) covers the three new voices and the remaining upgrades.
+
+On paved roads the game compares wheel speed with road speed at each loaded contact patch. Power slip, sideways scrub and a locked wheel excite different blends of two rubber resonances and noise. The left and right sides respond independently. The same effect applies to a paved rally stage.
 
 Each car has a separate generated recording at `drive/car<number>.flac`. Steady portions were pitch corrected, crossfaded and aligned to a common 4,800 rpm reference. Playback rate follows RPM. The engine worklet retains the individual firing orders, resonances, throttle response and ignition cuts. Shared layers add valve chatter, shaft whine and turbo spool according to the simulated drivetrain.
 
@@ -46,11 +48,11 @@ Each car has a separate generated recording at `drive/car<number>.flac`. Steady 
 
 ## Editing and verification
 
-The 152 entries in [bank.json](../public/assets/sound/bank.json) blend generated transients and textures with the original stereo recordings. The 22 spectator files combine newly cut calls with remixed crowd beds. The 29 files under `drive/` contain the new loops, valve release and menu cues. The full effects library is 16.24 MB, up from 12.20 MB in decimal units. Spectator files load on demand.
+The 152 entries in [bank.json](../public/assets/sound/bank.json) blend generated transients and textures with the original stereo recordings. The 22 spectator files combine newly cut calls with remixed crowd beds. The 47 files under `drive/` include the engine loops, valve release and menu cues. Spectator files load on demand.
 
 The older `tools/assets/sounds.py`, `crashes.py` and `crowdsounds.py` build the source layers. Running them in place will overwrite mastered files. Keep the final FLACs under version control. The [credits](../CREDITS.md#sounds) identify the original material.
 
-Run `npm run build` and the non-music tests below. FFmpeg enables waveform checks. With a preview on port 4173 and Playwright installed, the second command renders 19 scenes through the browser mixer.
+Run `npm run build` and the non-music tests below. FFmpeg enables waveform checks. With a preview on port 4173 and Playwright installed, the second command renders 26 scenes through the browser mixer. Append `tsuru arashi hayate tyres` to hear just the new cars and a wheelspin and lock-up test. Each of the three engine scenes also has a `_cockpit` version.
 
 ```sh
 npx vitest run tests/audio --exclude tests/audio/music.test.ts --exclude tests/audio/loud.test.ts

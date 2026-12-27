@@ -20,9 +20,9 @@ hands = {
     'rabe': ('barlow-condensed-800.ttf', .19, .10),
 }
 models = {
-    'oroshi': {70: 'HIBIKI', 71: 'TAIFU'},
-    'mizuchi': {72: 'KIBA', 73: 'TOBIUO'},
-    'saika': {74: 'HACHI'},
+    'oroshi': {70: 'HIBIKI', 71: 'TAIFU', 88: 'HAYATE'},
+    'mizuchi': {72: 'KIBA', 73: 'TOBIUO', 87: 'ARASHI'},
+    'saika': {74: 'HACHI', 86: 'TSURU'},
     'harlan': {75: 'COTTONMOUTH', 76: 'BOA'},
     'benton': {77: 'BIG BEND', 78: 'SIX GUN', 79: 'PIKE'},
     'isegrim': {80: 'SPUK'},

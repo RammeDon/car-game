@@ -13,5 +13,8 @@
   "car81": {"shell":10,"engine":10,"mass":1340,"wheelbase":2.54,"width":1.051,"roof":0.92,"front":0.576,"torque":1.053,"cam":0.13,"gearing":296,"balance":1.04,"drag":0.68,"splitter":0.40,"wing":0.53},
   "car82": {"shell":6,"engine":6,"mass":1010,"wheelbase":2.49,"width":1.027,"roof":0.96,"front":0.60,"torque":1.159,"cam":-0.08,"gearing":224,"balance":0.969,"drag":0.60,"splitter":0.26,"wing":0.29},
   "car83": {"shell":8,"engine":8,"mass":1130,"wheelbase":2.45,"width":1.063,"roof":0.9,"front":0.454,"torque":1.117,"cam":0.10,"gearing":268,"balance":1.18,"drag":0.64,"splitter":0.33,"wing":0.56},
-  "car84": {"shell":21,"engine":21,"mass":1250,"wheelbase":2.57,"width":1.048,"roof":0.91,"front":0.469,"torque":1.121,"cam":0.07,"gearing":285,"balance":1.13,"drag":0.70,"splitter":0.41,"wing":0.67}
+  "car84": {"shell":21,"engine":21,"mass":1250,"wheelbase":2.57,"width":1.048,"roof":0.91,"front":0.469,"torque":1.121,"cam":0.07,"gearing":285,"balance":1.13,"drag":0.70,"splitter":0.41,"wing":0.67},
+  "car86": {"shell":30,"engine":30,"mass":958,"wheelbase":2.40,"width":1.018,"roof":0.94,"front":0.532,"torque":0.54,"cam":0.055,"gearing":215,"balance":1.10,"drag":0.56,"splitter":0.20,"wing":0.24},
+  "car87": {"shell":12,"engine":12,"mass":1495,"wheelbase":2.665,"width":1.037,"roof":0.93,"front":0.553,"torque":1,"cam":0,"gearing":315,"balance":1.095,"drag":0.68,"splitter":0.41,"wing":0.56},
+  "car88": {"shell":38,"engine":38,"mass":1460,"wheelbase":2.55,"width":1.007,"roof":0.93,"front":0.527,"torque":1,"cam":0,"gearing":308,"balance":1.155,"drag":0.64,"splitter":0.34,"wing":0.48}
 }

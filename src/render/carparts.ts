@@ -12,7 +12,7 @@ export const GLASS = new Set(['glass', 'glass_front', 'lens', 'lens_red', 'lens_
 /** Thin things that are seen from both sides. */
 export const DOUBLE = new Set(['black_gloss', 'steel', 'chrome', 'flap', 'lamp_black', 'carbon', 'lining', 'fabric', 'harness', 'disc', 'pipe']);
 /** What the points of a car hang on: its body, the driver's head, the steering wheel, both arms, and the wheels, which are in the file once and get four of each in the game. */
-export const BONE = { body: 0, head: 1, steer: 2, /** upper, fore, glove; left, then right. */ arms: 3, /** Wheels that turn, and what stays still beside them: front left, front right, rear left, rear right. */ spin: 9, hub: 13, count: 17 };
+export const BONE = { body: 0, head: 1, steer: 2, /** upper, fore, glove; left, then right. */ arms: 3, /** Wheels that turn, and what stays still beside them: front left, front right, rear left, rear right. */ spin: 9, hub: 13, /** Both headlamp units share a hinge axis. */ popups: 17, count: 18 };
 export const FLAG = { inside: 1, shadow: 2, ghost: 4 };
 /** What of a car its ghost consists of: the outside without glass, crew and small parts, and of the inside only what shows through the windows. */
 const PALE = new Set(['paint', 'black_gloss', 'black_plastic', 'flap', 'lens', 'lens_red', 'lens_orange']), THROUGH = new Set(['cage', 'seat_shell', 'helmetL', 'helmetR', 'exhaust', 'tyre', 'rim']), SMALL = /_in$|mesh|pin|screw|seal|louvre|wiper|tray|floor|^pod|plate|hanger|muffler|shield/;

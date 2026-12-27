@@ -18,6 +18,13 @@ export class Bones {
   /** Remember where everything was in the last picture. */
   keep(): void { this.values.bones.array.forEach((m: THREE.Matrix4, i: number) => this.values.before.array[i].copy(m)); }
   set(i: number, m: THREE.Matrix4): void { this.values.bones.array[i].copy(m); this.values.turns.array[i].copy(m).setPosition(0, 0, 0).invert().transpose(); }
+  /** Both lids travel on the same cross-shaft. The packed pose is fully open.
+   * Keep the hinge fixed in the body and ease through the ends of its travel. */
+  headlights(unit: NonNullable<CarShape['popups']>, shut: number): void {
+    const [x, y, z] = unit.at, angle = unit.close * shut * shut * (3 - 2 * shut);
+    const m = this.a.makeRotationX(angle).setPosition(x, y, z).multiply(this.b.makeTranslation(-x, -y, -z));
+    this.set(BONE.popups, m);
+  }
   /** A wheel: hub place in the body, steer and tilt; the turning part goes round by `spin`. */
   wheel(i: number, x: number, y: number, z: number, steer: number, camber: number, spin: number): void {
     const side = i % 2 === 0 ? 1 : -1, hub = this.a.makeRotationFromEuler(this.e.set(0, steer, 0)).multiply(this.b.makeRotationZ(-camber * side)).setPosition(x, y, z), { b } = this; const turn = M().copy(hub).multiply(b.makeRotationX(spin)); if (side < 0) turn.multiply(b.makeRotationY(Math.PI)); this.set(BONE.spin + i, turn); if (side < 0) hub.multiply(b.makeScale(-1, 1, 1)); this.set(BONE.hub + i, hub);
@@ -59,9 +66,22 @@ export class CarModel {
   /** How brightly the four discs and the tailpipe glow, 0-1. */
   setHeat(disc: number[], pipe: number): void { const h = this.values.heat.array as number[]; for (let i = 0; i < 4; i++) h[i] = disc[i]; h[4] = pipe; }
 
+  private shut = 0;
+  /** A closed door masks the road beam until the reflector clears the bonnet. */
+  get headlights(): number {
+    if (!this.shape.popups) return U.lamps.value;
+    const t = Math.max(0, 1 - this.shut / 0.32);
+    return U.lamps.value * t * t * (3 - 2 * t);
+  }
   /** pose: interpolated physics state. */
   update(car: Vehicle, pos: THREE.Vector3, quat: THREE.Quaternion, comp: number[], spin: number[], dt: number, info: { distance: number; time: number }): void {
     const inv = U.carInv.value, B = this.bones, o = this.body.position; if (!this.set) return; U.carPrev.value.copy(this.body.matrixWorld); U.carPrevInv.value.copy(inv); B.keep(); this.root.position.copy(pos); this.root.quaternion.copy(quat);
+    const unit = this.shape.popups;
+    if (unit) {
+      const target = U.lamps.value ? 0 : 1, step = dt / 0.38;
+      this.shut = this.fresh ? target : this.shut + Math.max(-step, Math.min(step, target - this.shut));
+      B.headlights(unit, this.shut);
+    }
     // Engine shake at low revs, transverse because the crank lies along the car
     const rpm = car.engine.rpm, shake = Math.max(0, 1 - (rpm - 900) / 2600) * 0.0009; this.body.rotation.z = Math.sin(performance.now() * 0.001 * rpm / 60 * 6.283) * shake;
     for (let i = 0; i < 4; i++) { const c = car.corners[i], w = car.wheels[i]; B.wheel(i, c.x - o.x, c.y + comp[i] - o.y, c.z - o.z, w.steer, w.camber, spin[i]); }

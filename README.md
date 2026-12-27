@@ -1,6 +1,6 @@
 # GRUS
 
-Browser racing with 30 cars by nine makers. Drive 28 rally stages or take 15 tuned street cars to ten closed circuits. Both disciplines offer day and night driving in either direction and a ghost of your best run. "Grus" is Swedish for gravel.
+Browser racing with 33 cars by nine makers. Drive 28 rally stages or take 18 tuned street cars to ten closed circuits. Both disciplines offer day and night driving in either direction and a ghost of your best run. "Grus" is Swedish for gravel.
 
 [Host the game on Vercel with Render and Neon](docs/hosting.md). Friends can compare times on shared leaderboards. For a local game, use Node 24 and run
 
@@ -11,13 +11,13 @@ Browser racing with 30 cars by nine makers. Drive 28 rally stages or take 15 tun
 
 Open http://localhost:5173. Needs a recent Chrome or Edge. It uses WebGPU and falls back to WebGL2. Without a database everything works but accounts and leaderboards.
 
-See the [sound inventory](docs/audio.md) for the engine, road, menu and spectator effects and their playback checks.
+See the [sound inventory](docs/audio.md) for the engine, road, menu and spectator effects and their playback checks. The [street engine plan](docs/street-audio.md) lists the sound targets for the 18 builds.
 
 ## Circuit time attack
 
 Open **Circuits** and pick one of the ten [tracks](docs/circuits.md). Each run is one standing lap. The chequered line marks both the start and the finish. The map follows your progress, and the 100 and 50 boards mark metres to the next braking corner. Stay on the asphalt through the finish. Going more than three metres beyond a track edge costs a reset and ten seconds.
 
-Choose **Street garage** to inspect and tune the [15 builds](docs/streetcars.md). Five come from each scene, Japanese imports, American muscle and German tuners. Mizuchi, Saika, Benton and Rabe join the five returning makers. The garage remembers your street car separately from your rally car.
+Choose **Street garage** to inspect and tune the [18 builds](docs/streetcars.md). The collection has eight Japanese imports, five American muscle cars and five German tuners. Press **L** in the Tsuru’s car viewer to raise or lower the lights. Mizuchi, Saika, Benton and Rabe join the five returning makers. The garage remembers your street car separately from your rally car.
 
 Select **Records** or **Leaderboard** and open **Circuits I** or **Circuits II** to compare laps by track, direction, performance group or individual car. Use `npm run test:routes -- --circuits` to simulate both directions and check the recordings against the server rules offline.
 

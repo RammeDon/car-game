@@ -8,6 +8,8 @@ export interface EngineParams {
   /** Seconds the manifold takes to fill. One throttle per cylinder is quicker. */ fill: number;
   /** Torque that counts as full load, for the sound. */ peak: number;
   /** How readily fuel goes off in the exhaust without a turbo, 0-1. With one it depends on boost. */ crackle: number;
+  /** Fraction of exhaust pulse strength left after the silencer. Affects sound, flame and rumble only. */
+  afterfire?: number;
   /** Automatic gearbox. `up`: change up at this speed, plus this much more at full throttle. `brake`, `roll`: change down if the lower gear stays below the first figure and the engine has fallen below the second (`roll`: plus the third at full throttle). */
   shift: { up: [number, number]; brake: [number, number]; roll: [number, number, number]; /** Seconds in which a shift is not taken back, unless the engine really asks for it. Without it the gearbox answers every blink of the throttle. */ hold?: number };
   /** Engine speed for the quickest start. Clutch: where it begins to bite, over how many rpm it closes, and the speeds at which it stays closed. */ launch: number; clutch: [number, number, number, number];
@@ -111,7 +113,12 @@ export class Engine {
     }
     this.fuel += (throttle - this.fuel) * Math.min(1, h / 0.28);
     if (limiting) { this.limitClock -= h; if (this.limitClock <= 0) { this.limitClock = 0.055 + r() * 0.06; if (r() < (this.request ? 0.4 : 0.75)) shots.push({ t: 0, a: (this.request ? 0.10 + 0.22 * r() : 0.25 + 0.4 * r()) * Math.max(0.5, heat) }); } }
-    for (let i = shots.length - 1; i >= 0; i--) if ((shots[i].t -= h) <= 0) { if (shots[i].a > 0.05 && this.events.bangs.length < 8) this.events.bangs.push(Math.min(1, shots[i].a)); shots.splice(i, 1); }
+    for (let i = shots.length - 1; i >= 0; i--) {
+      if ((shots[i].t -= h) > 0) continue;
+      const strength = shots[i].a * (this.p.afterfire ?? 1);
+      if (strength > 0.05 && this.events.bangs.length < 8) this.events.bangs.push(Math.min(1, strength));
+      shots.splice(i, 1);
+    }
   }
 
   /** Turbine and compressor. */

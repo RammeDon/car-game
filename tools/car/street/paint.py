@@ -100,6 +100,208 @@ def print_at(im, mask, centre, width, height, colour, *, bonnet=False, raised=Fa
     im.paste(colour, (x, y), m)
 
 
+def japan_plate(im, n):
+    """Period two-digit classes and hand-drawn districts. The 1.6 wears a
+    55 plate, while the two big sixes use the 33 series.
+    """
+    ink, ivory = pigment('123d32'), pigment('f2efe5')
+    plate = Image.new('RGBA', (864,360), ink)
+    g = ImageDraw.Draw(plate)
+    g.rounded_rectangle((5,6,859,354), radius=20, fill=ivory)
+    g.rounded_rectangle((14,17,850,343), radius=15, outline=ink, width=5)
+
+    # Condensed plate stamping. The 2.4:1 texture stretches across the holder.
+    def stroke(x, *pts):
+        g.line([(x+u,38+v) for u,v in pts], ink, 7, joint='curve')
+
+    if n == 86:  # 長野 つ — Nagano
+        for i in (0,20,40):
+            stroke(268,(17,i),(69-i//5,i))
+        stroke(268,(17,0),(17,85),(39,75))
+        stroke(268,(0,53),(79,53))
+        stroke(268,(37,54),(53,74),(77,86))
+        stroke(268,(51,69),(68,56))
+        stroke(368,(0,0),(40,0),(40,45),(0,45),(0,0))
+        stroke(368,(0,21),(40,21))
+        stroke(368,(21,0),(21,77))
+        stroke(368,(0,61),(42,61))
+        stroke(368,(0,81),(43,73))
+        stroke(368,(50,1),(82,1),(66,23))
+        stroke(368,(52,14),(70,33))
+        stroke(368,(45,35),(86,35),(79,51))
+        stroke(368,(65,35),(65,82),(52,82))
+        g.line([(90,234),(117,222),(140,220),(156,225),(165,237),(166,252),
+                (158,266),(143,275),(116,282)], ink, 11, joint='curve')
+    elif n == 87:  # 品川 あ — Shinagawa
+        for box in ((286,39,337,72),(270,86,302,119),(321,86,353,119)):
+            g.rectangle(box, outline=ink, width=8)
+        stroke(368,(16,0),(16,47),(13,65),(1,84))
+        stroke(368,(47,6),(47,77))
+        stroke(368,(78,0),(78,86))
+        stroke(86,(7,170),(44,169),(85,162))
+        stroke(86,(38,144),(32,179),(33,211),(40,234))
+        stroke(86,(66,174),(58,193),(42,217),(21,230),(7,228),
+               (2,216),(8,200),(26,187),(48,182),(74,185),(86,197),
+               (88,212),(81,225),(61,236))
+    else:  # 富山 は — Toyama
+        stroke(267,(43,-6),(43,5))
+        stroke(267,(3,19),(3,5),(83,5),(83,19))
+        stroke(267,(15,18),(71,18))
+        g.rectangle((280,65,338,82),outline=ink,width=6)
+        g.rectangle((271,89,348,122),outline=ink,width=6)
+        stroke(267,(6,67),(80,67))
+        stroke(267,(43,54),(43,82))
+        stroke(368,(6,19),(6,76),(80,76),(80,19))
+        stroke(368,(43,0),(43,77))
+        stroke(87,(12,150),(5,187),(6,218),(10,231),(20,208))
+        stroke(87,(29,170),(62,170),(85,167))
+        stroke(87,(62,148),(64,206),(63,224),(54,232),(40,232),
+               (31,224),(31,213),(41,205),(58,205),(72,210),(90,224))
+    print_at(plate,lettering(BLOCK,'55' if n == 86 else '33'),(546,79),104,80,ink)
+    for cx in (282,395):
+        g.ellipse((cx-13,211,cx+13,249),ink)
+    print_at(plate,lettering(BLOCK,KITS[n].registration),(609,228),232,164,ink)
+    im.paste(plate.resize((432,180), Image.Resampling.LANCZOS), (80,80))
+
+
+def crane(im, centre, width, colour, *, bonnet=False, flip=False):
+    """Folded-paper crane for the Tsuru. Retain the fine gaps between folds."""
+    stamp = Image.new('RGBA', (420,288))
+    g = ImageDraw.Draw(stamp)
+    shadow = tint(colour, BLACK, .34)
+    for shade, pts in [
+        (shadow, [(3,146),(40,103),(76,111),(149,205),(121,205),(61,132)]),
+        (colour, [(68,7),(212,121),(157,196)]),
+        (shadow, [(87,55),(150,199),(134,181)]),
+        (colour, [(166,198),(377,22),(264,191)]),
+        (shadow, [(274,190),(307,139),(417,109)]),
+        (shadow, [(157,207),(258,199),(181,277)]),
+        (colour, [(121,211),(149,210),(175,269)]),
+    ]:
+        g.polygon(pts, shade)
+    stamp = stamp.resize((width,round(width*.686)), Image.Resampling.LANCZOS)
+    if flip:
+        stamp = stamp.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
+    if bonnet:
+        stamp = stamp.transpose(Image.Transpose.TRANSVERSE)
+    u,v = centre
+    # The stamp's alpha is metallic content; only use the silhouette for coverage.
+    mask = stamp.getchannel('A').point(lambda k: min(255,4*k))
+    im.paste(stamp, (u-stamp.width//2, v-stamp.height//2), mask)
+
+
+def tsuru(side,s,a):
+    # The waist line is level with the leading edge of the dark bumper.
+    # The retro door marking clears the arch extensions and the shut lines.
+    side.poly(s,(2.42,.513),(-2.42,.513),(-2.42,.015),(2.42,.015))
+    side.line(a,7,(.717,.525),(-.709,.525))
+    # Both sides read left-to-right even as the panels swap orientation.
+    side.text('T W I N   C A M',.09+.084*side.side,.436,379,40,WHITE,SPORT)
+    side.text('16',.09-.279*side.side,.436,89,44,pigment('f3654b'),SPORT)
+    crane(side.im, side.xy(.506,.697),119,a,flip=side.side<0)
+    side.badge('model',.505,.603,125,24,s)
+    side.badge('crest',-.602,.675,78,62,s)
+    side.text('1.6',-.602,.592,82,28,a,SPORT)
+
+
+def tsuru_top(im,s,a):
+    g = ImageDraw.Draw(im)
+    # A pair of narrow red tracer strips behind the pop-up headlamp lids.
+    for sign in (-1,1):
+        g.polygon([(1036,2710+318*sign),(1284,2710+353*sign),
+                   (1301,2710+365*sign),(1089,2710+337*sign)], a)
+        g.line([(1292,2710+351*sign),(1342,2710+356*sign)],s,8)
+    crane(im,(881,2710),147,a,bonnet=True)
+    for x in (870,2570):
+        g.rectangle((x-794,3799,x+794,4095),s)
+    crane(im,(2570,3596),51,a)
+    print_at(im,artwork(86,'maker'),(2243,3594),146,26,s,raised=True)
+    print_at(im,artwork(86,'model'),(2891,3594),144,27,s,raised=True)
+
+
+def storm_mark(side):
+    """嵐, mountain above wind. Cut the diagonal strokes entirely by hand
+    so this little enamel badge can be built without a system CJK font.
+    """
+    x,y = side.xy(.438,.594)
+    g = side.g
+    red = pigment('ca302d')
+    g.polygon([(x-50,y-44),(x+60,y-44),(x+46,y+44),(x-64,y+44)],red)
+    stamp = Image.new('L',(120,120))
+    brush = ImageDraw.Draw(stamp)
+    def stroke(*points):
+        brush.line(points,255,8,joint='curve')
+    stroke((60,1),(57,26))
+    stroke((26,8),(22,25),(91,23),(95,7))
+    stroke((21,35),(18,77),(13,98),(4,113))
+    stroke((17,36),(96,34),(92,77),(96,101),(105,113),(114,91))
+    stroke((76,44),(58,49),(32,52))
+    stroke((33,66),(79,64),(79,84),(30,85),(33,62))
+    stroke((57,49),(52,102))
+    stroke((20,107),(79,101))
+    stroke((70,93),(83,112))
+    print_at(side.im,stamp,(x-1,y),97,79,WHITE)
+
+
+def arashi(side,base,s,a):
+    """A two-step flash picks up the Arashi's squared shoulder. Keep the
+    door script off the folded trim at the foot of the door.
+    """
+    frost = tint(base,a,.57)
+    shadow = tint(base,s,.60)
+    side.poly(shadow,(.618,.478),(-.216,.478),(-.803,.748),(-.672,.584),
+              (-.976,.682),(-.568,.477),(-.608,.555),(-.296,.417),(.557,.417))
+    side.poly(frost,(.604,.458),(-.217,.46),(-.666,.66),(-.585,.554),
+              (-.918,.691),(-.513,.492),(-.575,.585),(-.244,.443))
+    side.poly(a,(-.043,.461),(-.211,.469),(-.709,.697),(-.655,.652),
+              (-.212,.457))
+    side.poly(a,(-.592,.559),(-.965,.729),(-.861,.668))
+    # Satin script and the workshop's enamel storm seal.
+    side.badge('model',.09,.614,325,51,a,True)
+    side.text('2.6   TWIN TURBO   /   AWD',.09,.530,294,23,a,SPORT)
+    storm_mark(side)
+
+
+def hayate(side,base,s,a):
+    """Vary the weight of the two sweeping wind trails across the door.
+    The emblem on the front guard is independent of the model lettering.
+    """
+    bronze = tint(base,s,.59)
+    side.sweep(bronze,[(.76,.474),(.14,.374),(-.38,.418),(-.762,.663)],
+                      [(.76,.474),(.13,.285),(-.39,.314),(-.762,.663)])
+    side.sweep(s,[(.722,.459),(.147,.339),(-.405,.364),(-.769,.676)],
+                 [(.722,.459),(.147,.311),(-.402,.316),(-.769,.676)])
+    side.sweep(a,[(.586,.442),(.143,.370),(-.375,.374),(-.745,.645)],
+                 [(.586,.442),(.147,.346),(-.386,.356),(-.745,.645)])
+    side.sweep(s,[(-.166,.461),(-.347,.461),(-.585,.546),(-.687,.66)],
+                 [(-.166,.461),(-.345,.428),(-.564,.496),(-.687,.66)])
+    side.badge('model',.093,.585,300,57,s)
+    side.text('3.0   T W I N   T U R B O',.090,.503,241,24,s,SPORT)
+    side.badge('crest',.528,.614,78,62,s,True)
+
+
+def six_top(im,n,base,s,a):
+    """Details for the two six-cylinder coupes. Leave the leading edge and
+    centre of each bonnet clean for the physical nose badge and ducts.
+    """
+    g = ImageDraw.Draw(im)
+    for sign in (-1,1):
+        def line(ink, *points):
+            g.polygon([(u,2710+v*sign) for u,v in points],ink)
+        if n == 87:
+            line(tint(base,s,.76),(720,240),(1274,332),(1382,350),(1308,365))
+            line(tint(base,a,.62),(767,241),(1312,330),(1275,331))
+            line(a,(1107,322),(1223,342),(1239,352))
+        else:
+            for i,ink in enumerate((tint(base,s,.61),a)):
+                # Lightly bowed tracers on the outer edges of the bonnet.
+                rail = [(764+544*j/90,224+107*(j/90)**.76+8*i) for j in range(91)]
+                taper = [(u,v+(12-9*i)*math.sin(math.pi*j/90)) for j,(u,v) in enumerate(rail)]
+                line(ink,*rail,*reversed(taper))
+    print_at(im,artwork(n,'model'),(2570,3604),176 if n==87 else 147,25,
+             SILVER if n==87 else s,raised=True)
+
+
 def hardware(im, n, s, pale):
     """Separate flat UVs for the registration plate, sunstrip and GT wing cheeks."""
     draw = ImageDraw.Draw(im)
@@ -108,7 +310,9 @@ def hardware(im, n, s, pale):
     draw.rectangle((74, 74, 518, 266), ink)
     draw.rounded_rectangle((83, 85, 509, 255), radius=9, fill=face)
     draw.rounded_rectangle((89, 92, 503, 248), radius=7, outline=ink, width=3)
-    if n >= 80:
+    if n in (86,87,88):
+        japan_plate(im,n)
+    elif n >= 80:
         draw.rectangle((91, 94, 139, 246), pigment('253a78'))
         for i in range(12):
             t = i * math.pi / 6
@@ -125,13 +329,30 @@ def hardware(im, n, s, pale):
             draw.ellipse((x-5, y-8, x+5, y+8), fill=SILVER, outline=BLACK, width=2)
     draw.rectangle((1073, 19, 1987, 143), BLACK)
     draw.rectangle((1073, 123, 1987, 136), s)
-    print_at(im, artwork(n, 'maker'), (1530, 75), 351, 56, WHITE)
+    if n == 86:
+        draw.rectangle((1073,123,1987,136), pale)
+        print_at(im, lettering(SPORT,'SHINANO'), (1394,75), 285,53,WHITE)
+        print_at(im, lettering(BLOCK,'SPEED CLUB'), (1664,77), 211,43,WHITE)
+    elif n in (87,88):
+        # The two workshop cars carry different club strips and a thin keyline.
+        bar = pigment('417bce') if n == 87 else pigment('e77832')
+        draw.rectangle((1073,126,1987,133), bar)
+        print_at(im, artwork(n, 'maker'), (1430,76), 302,51,WHITE)
+        name = 'WORKS' if n == 87 else 'TUNING'
+        print_at(im, lettering(SPORT,name), (1688,78), 175,40,pale)
+    else:
+        print_at(im, artwork(n, 'maker'), (1530, 75), 351, 56, WHITE)
     # Dark second vinyl on the Hibiki and Spuk would disappear on black.
     number_colour = WHITE if n in (70,80) else pale
+    if n == 86:
+        number_colour = pigment('ff6f56')
     print_at(im, lettering(SPORT, str(n)), (1901, 76), 75, 58, number_colour)
     for flip, y in ((1, 345), (-1, 500)):
         draw.rectangle((73, y-78, 368, y+78), INK)
         draw.polygon([(220+flip*x, y+v) for x,v in [(-145,-78),(-97,-78),(-35,78),(-145,78)]], s)
+        if n == 87:
+            for x, w, ink in ((-113,19,pigment('3167bb')),(-90,6,pale)):
+                draw.line([(220+flip*x,y-78),(220+flip*(x+44),y+78)], ink, w)
         print_at(im, artwork(n, 'crest'), (220, y), 85, 82, WHITE)
     draw.rectangle((3610, 3300, 3720, 3410), s)
     draw.rectangle((3770, 3300, 3960, 3410), BLACK)
@@ -280,11 +501,10 @@ def muscle(side, s, a):
             x = -.447-.124*i
             side.poly(s,(x,.467),(x-.077,.467),(x-.276,.722),(x-.22,.722))
     elif n == 77:
-        # The wide county-line bands continue over both bumpers. A thinner wash
-        # of black along the sill keeps the flared wheel arches in body colour.
-        side.poly(s,(.77,.398),(-.649,.398),(-.819,.504),(-.767,.329),(.77,.329))
-        side.line(s,5,(.768,.416),(-.645,.416),(-.817,.522))
-        side.line(a,4,(.768,.318),(-.763,.318))
+        # The shoulder of the projecting sill reaches z=.37 near the
+        # rear wheel. Keep both bands on the door, above that UV seam.
+        side.poly(s,(.77,.431),(-.649,.431),(-.819,.537),(-.767,.383),(.77,.383))
+        side.line(s,5,(.768,.449),(-.645,.449),(-.817,.555))
         side.text('B E N T O N',.04,.682,227,22,s)
         side.badge('model',.04,.561,450,85,s)
         side.badge('crest',.466,.566,95,81,s)
@@ -441,7 +661,11 @@ def european_top(im,n,s,a):
 
 def top(im, n, base, s, a):
     g = ImageDraw.Draw(im)
-    if n>=80:
+    if n==86:
+        tsuru_top(im,s,a)
+    elif n in (87,88):
+        six_top(im,n,base,s,a)
+    elif n>=80:
         european_top(im,n,s,a)
     elif n>=75:
         american_top(im,n,s,a)
@@ -557,7 +781,13 @@ def finish(n):
     im = Image.new('RGBA', (4096,4096), base)
     for direction in (1, -1):
         side = Side(im, direction, n)
-        if n < 75:
+        if n == 86:
+            tsuru(side,s,a)
+        elif n == 87:
+            arashi(side,base,s,a)
+        elif n == 88:
+            hayate(side,base,s,a)
+        elif n < 75:
             japan(side, base, s, a)
         elif n < 80:
             muscle(side, s, a)

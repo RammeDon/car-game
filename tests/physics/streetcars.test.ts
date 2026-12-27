@@ -10,14 +10,14 @@ import { KIND, TestGround } from '../../src/physics/surface.ts';
 import { pedalFor } from '../../src/physics/engine.ts';
 import builds from '../../src/physics/street.json';
 
-it('keeps the rally field intact and adds five street cars from each scene', () => {
+it('keeps the rally field intact and includes the three extra Japanese builds', () => {
   expect(CARS).toHaveLength(15);
-  expect(STREET_CARS).toHaveLength(15);
-  expect(new Set(ALL_CARS.map(c => c.id)).size).toBe(30);
-  expect(new Set(ALL_CARS.map(c => c.name)).size).toBe(30);
+  expect(STREET_CARS).toHaveLength(18);
+  expect(new Set(ALL_CARS.map(c => c.id)).size).toBe(33);
+  expect(new Set(ALL_CARS.map(c => c.name)).size).toBe(33);
   for (const scene of ['JDM', 'Muscle', 'German']) {
     const cars = STREET_CARS.filter(c => c.street === scene);
-    expect(cars).toHaveLength(5);
+    expect(cars).toHaveLength(scene === 'JDM' ? 8 : 5);
     expect(new Set(cars.map(c => c.group)).size).toBe(3);
   }
   expect(STREET_CARS.map(c => c.id)).toEqual(Object.keys(builds));
@@ -50,7 +50,7 @@ it.each(STREET_CARS)('$name has a complete kit, matching chassis and track geari
   expect(v.liftR).toBe(b.wing);
   expect(p.engine.torque).not.toEqual(carOf('car' + b.engine).physics.engine.torque);
   expect(p.drive.frontShare).toBe(v.frontShare);
-  expect(speedIn(p, 5)).toBeCloseTo(b.gearing, 3);
+  expect(speedIn(p, p.drive.gears.length - 1)).toBeCloseTo(b.gearing, 3);
   expect(car.gauge.red).toBeLessThan(p.engine.limiter);
   const f = 'public/assets/car/' + car.id;
   const shape = JSON.parse(readFileSync(f + '.json', 'utf8')) as CarShape;

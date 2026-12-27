@@ -3,12 +3,15 @@ import { AutoDriver } from '../../src/game/autodriver.ts';
 import { type ClipEvent, SoundFeed } from '../../src/audio/feed.ts';
 import type { SoundEvent, SoundState } from '../../src/audio/synth.ts';
 import { DT, type Obstacle, Sim } from '../../src/physics/sim.ts';
-import { TestGround } from '../../src/physics/surface.ts';
+import { usualCar } from '../../src/game/setups.ts';
+import { pedalFor } from '../../src/physics/engine.ts';
+import { CAR_PHYSICS } from '../../src/physics/vehicle.ts';
+import { KIND, TestGround } from '../../src/physics/surface.ts';
 import { loadStage } from '../physics/stagedrive.ts';
 import { Passing } from '../../src/audio/passing.ts';
 import { buildScatter } from '../../src/game/scatter.ts';
 export interface Frame { state: Partial<SoundState>; synth: SoundEvent[]; clips: ClipEvent[] }
-export interface Scene { frames: Frame[]; log: { t: number; e: ClipEvent; rpm: number; kmh: number }[] }
+export interface Scene { car?: string; frames: Frame[]; log: { t: number; e: ClipEvent; rpm: number; kmh: number }[] }
 
 /** Rapier's clean-up can crash when finished worlds are collected while others run, so hold on to them. */
 const keep: Sim[] = [];
@@ -24,6 +27,27 @@ export async function stage(from: number, secs: number, inside = false, pace = 0
 }
 /** Straight road: full throttle through the gears, lift at `lift` seconds, again after two more. */
 export async function lift(secs = 7, at = 3.2, inside = false, v = 14): Promise<Scene> { const sim = await Sim.create(new TestGround(0, 1)), c = sim.car; c.reset(0, 0, 0, v, 2); return run(sim, secs, inside, t => { const q = t % (at + 2.2); c.input.throttle = q < at ? 1 : 0; }); }
+/** A blip, a standing start, full throttle through the gears and lift.
+ * For the tyre check, use a rear-drive V8 to spin the tyres, then lock them. */
+export async function streetPull(id: string, inside = false, lock = false): Promise<Scene> {
+  const spec = usualCar(CAR_PHYSICS[id], 'tarmac');
+  const sim = await Sim.create(new TestGround(KIND.asphalt, 0), { car: spec });
+  const c = sim.car;
+  c.reset(0, 0, 0);
+  const scene = await run(sim, lock ? 9 : 12.2, inside, t => {
+    c.input.throttle = lock ? (t > 0.35 && t < 4.96 ? 1 : 0)
+      : t < 0.6 ? 0 : t < 1.37 ? 0.64 : t < 2.1 ? 0 : t < 3.12 ? pedalFor(spec.engine.launch, spec.engine) : t < 10.25 ? 1 : 0;
+    c.input.steer = Math.max(-1, Math.min(1, (c.driftAngle * 1.4 - c.yawRate * 0.15 - c.yaw * 0.5) / c.p.maxSteer));
+    c.input.handbrake = (lock ? t < 1.55 || t > 5.34 : t < 3.12) ? 1 : 0;
+    c.input.brake = lock && t > 5.47 ? 1 : 0;
+  });
+  for (const [i, frame] of scene.frames.entries()) {
+    frame.state.echo = 0.12;
+    frame.state.volume = 0.8 * Math.min(1, i / 4, (scene.frames.length - 1 - i) / 16);
+  }
+  return { ...scene, car: id };
+}
+
 /** Standing still in neutral: the engine revved to the limiter and let go, then short blips with a half and a full pedal. */
 export async function revs(inside = false): Promise<Scene> { const sim = await Sim.create(new TestGround(0, 0)), c = sim.car; c.autoShift = false; c.reset(0, 0, 0, 0, 1); return run(sim, 11, inside, t => { c.input.handbrake = 1; c.input.clutch = 1; c.input.throttle = t < 0.8 ? 0 : t < 2.4 ? 1 : t < 5.6 ? 0 : t < 6 ? 0.5 : t < 7 ? 0 : t < 7.35 ? 1 : t < 8.6 ? 0 : t < 8.9 ? 1 : 0; }); }
 /** Into a tree or rock at a given speed, off centre by `off` metres to the left. */

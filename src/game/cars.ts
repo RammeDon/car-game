@@ -67,7 +67,7 @@ function build(number: number, model: string, group: Group['id'], year: number, 
   const id = 'car' + number, { engine: e, drive: d } = CAR_PHYSICS[id];
   const drive = d.frontShare === 1 ? FWD : d.frontShare === 0 ? RWD : AWD;
   const gauge = { top: Math.ceil((e.limiter + 300) / 1000) * 1000, red: e.limiter - 300, shift: e.shift.up[0] + e.shift.up[1], boost: e.press ? Math.ceil((Math.max(...e.press) - 1) * 2) / 2 : 0 };
-  STREET.push({ id, number, model, group, year, engine, place, drive, gauge, about, story, tips: [model + ' · ' + tip], street: number < 75 ? 'JDM' : number < 80 ? 'Muscle' : 'German' });
+  STREET.push({ id, number, model, group, year, engine, place, drive, gauge, about, story, tips: [model + ' · ' + tip], street: number < 75 || number >= 86 ? 'JDM' : number < 80 ? 'Muscle' : 'German' });
 }
 build(70, 'Hibiki', 'Z', 1997, '2.0 straight four, four throttles', 'Front',
   'Close ratios, wide front track and a second wind at seven thousand.',
@@ -129,6 +129,20 @@ build(84, 'Riss', 'S', 1998, '2.0 straight four, turbo', 'Mid',
   'Wide tracks, a close six-speed and four driven wheels. The fastest way through a tight chicane.',
   'Riss means a crack. The first one appeared in the old roller shutter when the car returned with its new arches. The door is wider now.',
   'Take the first apex gently so you can use full throttle before the second.');
+
+build(86, 'Tsuru', 'Z', 1994, '1.6 twin cam, 16 valves', 'Front',
+  'A featherweight liftback with pop-up lights. Five close ratios and a limited-slip diff.',
+  'The first thing the painter taught the apprentice was how to fold a paper crane. Ten winters later he still folds one before he mixes the white for a Tsuru. The first pair went home inside the headlamp covers.',
+  'Keep it above 4500. Lift briefly to tuck the nose in, then feed the power back in as the tail comes round.');
+
+build(87, 'Arashi', 'S', 1999, '2.6 straight six, parallel twins', 'Front',
+  'Six throttles and two turbos. Nearly two thirds of the torque goes to the rear tyres.',
+  'On the first night the new boost gauge misted up. The mechanic rode along with his ear against the bulkhead, listening for the two turbines to rise together. Arashi means storm.',
+  'Keep it over 4000 and unwind the steering as the second half of the rev counter lights up.');
+build(88, 'Hayate', 'S', 1998, '3.0 straight six, sequential twins', 'Front',
+  'Plenty of torque down low, then a second push at four thousand. All of it goes to the rear wheels.',
+  'The first turbo gets the car out of town. The second cuts in just beyond the last streetlight. Nobody in Kazemori has ever needed a map to find that stretch of road.',
+  'Short-shift on tight exits. Let the second turbo take over once the rear tyres have settled.');
 
 /** Cars whose 3D model is there. */
 const BUILT = ['car17', 'car30', 'car6', 'car12', 'car41', 'car3', 'car2', 'car33', 'car10', 'car63', 'car8', 'car21', 'car38', 'car57', 'car52'];

@@ -6,7 +6,8 @@ import { CarSynth, VOICES } from '../../../src/audio/synth.ts';
 import builds from '../../../src/physics/street.json';
 
 const sr = 48000, fade = sr / 4;
-for (const id of Object.keys(builds)) {
+for (const id of process.argv.length > 2 ? process.argv.slice(2) : Object.keys(builds)) {
+  if (!Object.hasOwn(builds, id)) throw new Error('Unknown street car ' + id);
   const synth = new CarSynth(sr, VOICES[id]);
   synth.set({ rpm: 4800, load: 0.84, throttle: 0.87, turbo: 0, contact: 0, echo: 0, volume: 1 });
   const left = new Float32Array(sr * 3 + fade), right = new Float32Array(left.length);

@@ -75,7 +75,7 @@ export class Night {
     for (const [k, o] of sum) { const w = o[2] || 1, c = (v: number) => Math.max(0, Math.min(255, Math.round((v / 24 * 0.5 + 0.5) * 255))); d[k * 4] = c(o[0] / w); d[k * 4 + 1] = c(o[1] / w); d[k * 4 + 2] = Math.min(255, Math.round(Math.sqrt(Math.min(1, o[2] / 2.2)) * 255)); d[k * 4 + 3] = Math.round(o[3] / w * 255); } this.field.map.needsUpdate = true;
     const near = lamps.slice(0, 96); near.forEach((l, i) => this.spots.setXYZW(i, l.x, l.y, l.z, l.kind === 'flood' ? 1 : 0)); this.spots.needsUpdate = true; (this.halo.geometry as THREE.InstancedBufferGeometry).instanceCount = near.length;
   }
-  /** Follow the car. `lamps` 0 or 1: switched on. */
+  /** Follow the car. `lamps` is the exposed share of the beam, from 0 to 1. */
   update(body: THREE.Matrix4, lamps: number, inside: boolean): void {
     if (!this.on) return; const h = this.head; h.position.copy(this.nose).applyMatrix4(body); this.aim.set(this.nose.x, this.nose.y - Math.tan(DIP / 57.3) * 20, this.nose.z + 20).applyMatrix4(body); h.target.position.copy(this.aim); h.updateMatrixWorld(true); h.target.updateMatrixWorld(true); h.intensity = lamps * 5200; this.field.intensity = 3.4; this.spill.intensity = lamps * SPILL; U.beam.value = lamps; this.cones.visible = lamps > 0 && !inside; this.cones.position.copy(h.position); this.cones.quaternion.setFromRotationMatrix(body);
   }

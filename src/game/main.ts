@@ -329,6 +329,11 @@ class Game {
     if (a === 'full') { this.ui.settings.set('full', this.full.on ? '0' : '1'); return; }
     if (a.startsWith('song')) { if (a === 'song-next') this.music.next(); else if (a === 'song-prev') this.music.prev(); else this.music.toggle(); return; }
     if (a.startsWith('menu')) { if (a === 'menu-back' && this.state === 'paused' && performance.now() - this.lockLost < 400) return; /* the same Escape that gave the mouse back */ this.ui.nav(a); return; }
+    if (a === 'lamps' && this.state === 'garage' && this.ui.screen === 'car' && this.view.car.shape.popups) {
+      U.lamps.value = U.lamps.value ? 0 : 1;
+      this.still = 0;
+      return;
+    }
     const car = this.sim?.car; if (!car || this.ui.open || this.state === 'demo' && a !== 'pause') return;
     if (a === 'camera') { this.view.cameras.next(); this.view.cut(); this.look.reset(); } else if (a === 'reset') this.comeBack('Back to the road'); else if (a === 'up' || a === 'down') { if (this.state === 'driving') car.shift(a === 'up' ? 1 : -1); } else if (a === 'gearbox') this.ui.settings.set('gearbox', car.autoShift ? 'manual' : 'auto'); else if (a === 'fps') { const l = ['off', 'rate', 'all']; this.ui.settings.set('gShow', l[(l.indexOf(this.ui.settings.v.gShow) + 1) % 3]); } else if (a === 'lamps') U.lamps.value = U.lamps.value ? 0 : 1; else if (a === 'ghost' && this.ui.event === 'career') this.hud.flash('No ghost', 'In the championship you drive against the others', 1.6); else if (a === 'ghost') { const l = ['off', 'car', 'any'], n = l[(l.indexOf(this.ui.settings.v.ghost) + 1) % 3]; this.ui.settings.set('ghost', n); this.hud.flash('Ghost', { off: 'Off', car: 'Your best with this car', any: 'Your best with any car' }[n]!, 1.6); } else if (a === 'assist') { const l = ['full', 'slides', 'off'], n = l[(l.indexOf(this.ui.settings.v.help) + 1) % 3]; this.ui.settings.set('help', n); }
     else if (a === 'pause' && this.trial) { this.graphics(true); this.home(); this.ui.show('graphics'); } else if (a === 'pause' && (this.state === 'driving' || this.state === 'countdown')) { this.before = this.state; this.state = 'paused'; this.leaveCar(); this.hud.show(false); this.ui.pause(this.time ? `${clock(this.time + this.penalty)} on the clock.` : 'Not started yet.', this.table(null, null), this.time > 0 && this.before === 'driving'); }

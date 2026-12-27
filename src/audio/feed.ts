@@ -49,7 +49,20 @@ export class SoundFeed {
     const k = rush(sim.car.speed, this.level); if (this.passing && k > 0) this.passing.update(sim.car);
     const c = sim.car, w = c.wheels, d = c.drive, con = w.filter(q => q.contact).length / 4, g = w.reduce((a, q) => a + q.ground.loose, 0) / 4, bump = w.reduce((a, q) => a + Math.abs(q.compVel), 0) / 4;
     const on = (kind: number) => w.filter(q => q.contact && q.ground.kind === kind).length / 4;
-    return { verge: on(KIND.grass) + on(KIND.forest), tar: on(KIND.asphalt) + on(KIND.tarmac), ice: on(KIND.ice), snow: on(KIND.snow) + on(KIND.deep), echo: this.echo, rpm: c.engine.rpm, load: c.engine.load, throttle: c.input.throttle, boost: c.engine.boost, turbo: c.engine.spin, cut: c.engine.limiting && c.shiftTimer <= 0 ? 0.45 : c.engine.cut ? 1 : 0, shaft: d.inputSpeed() / Math.max(1, Math.abs(d.ratio()) || 1) * 4.44, torque: d.clutchTorque / (0.78125 * c.engine.p.peak), ratio: Math.abs(d.ratio()) / 4.44, speed: c.speed, slipL: (w[0].force.slipSpeed + w[2].force.slipSpeed) / 2, slipR: (w[1].force.slipSpeed + w[3].force.slipSpeed) / 2, loose: g, wet: on(KIND.mud), contact: con, rough: Math.min(1, bump * 1.4), inside: inside ? 1 : 0, gale: FEEL.wind * k, passL: (this.passing?.left ?? 0) * FEEL.pass * k, passR: (this.passing?.right ?? 0) * FEEL.pass * k };
+    // A single locked wheel must still be audible. Only include loaded
+    // rubber on sealed road, even when the other side is on the verge.
+    let rubL = 0, rubR = 0, spinL = 0, spinR = 0;
+    for (let i = 0; i < w.length; i++) {
+      const q = w[i];
+      if (!q.contact || q.fz <= 0 || (q.ground.kind !== KIND.asphalt && q.ground.kind !== KIND.tarmac)) continue;
+      const speed = q.force.slipSpeed, intensity = Math.min(1.25, Math.sqrt(4 * q.fz / (c.p.mass * 9.81)));
+      const rub = Math.min(1, Math.max(0, (speed - 1.3) / 6)) * intensity;
+      const spin = Math.max(-1, Math.min(1, q.treadDelta / Math.max(2, speed)));
+      if (i % 2) {
+        if (rub > rubR) { rubR = rub; spinR = spin; }
+      } else if (rub > rubL) { rubL = rub; spinL = spin; }
+    }
+    return { rubL, rubR, spinL, spinR, verge: on(KIND.grass) + on(KIND.forest), tar: on(KIND.asphalt) + on(KIND.tarmac), ice: on(KIND.ice), snow: on(KIND.snow) + on(KIND.deep), echo: this.echo, rpm: c.engine.rpm, load: c.engine.load, throttle: c.input.throttle, boost: c.engine.boost, turbo: c.engine.spin, cut: c.engine.limiting && c.shiftTimer <= 0 ? 0.45 : c.engine.cut ? 1 : 0, shaft: d.inputSpeed() / Math.max(1, Math.abs(d.ratio()) || 1) * 4.44, torque: d.clutchTorque / (0.78125 * c.engine.p.peak), ratio: Math.abs(d.ratio()) / 4.44, speed: c.speed, slipL: (w[0].force.slipSpeed + w[2].force.slipSpeed) / 2, slipR: (w[1].force.slipSpeed + w[3].force.slipSpeed) / 2, loose: g, wet: on(KIND.mud), contact: con, rough: Math.min(1, bump * 1.4), inside: inside ? 1 : 0, gale: FEEL.wind * k, passL: (this.passing?.left ?? 0) * FEEL.pass * k, passR: (this.passing?.right ?? 0) * FEEL.pass * k };
   }
   take(): { synth: SoundEvent[]; clips: ClipEvent[] } { const r = { synth: this.events, clips: this.clips }; this.events = []; this.clips = []; this.n = 0; return r; }
 }
