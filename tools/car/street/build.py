@@ -9,16 +9,17 @@ import numpy as np
 lib = Path(__file__).resolve().parents[2] / 'blender'
 n = int(sys.argv[-1])
 six = n in (87,88)
-family = 'harlan' if six else 'oroshi'
+family = 'harlan' if six else 'causse' if n in (83,84) else 'oroshi'
 sys.path[:0] = [str(Path(__file__).parent), str(lib), str(lib / family), str(Path('.cache/street/python').resolve())]
 from styles import KITS, BUILDS, OUT, CREW_UV, DRIVER_UV
 from mechanics import emblem, forged
-from aero import Coachwork, windscreen, signboard
+from aero import Coachwork, windscreen, signboard, skirts
+from forming import Press
 from export_ import HUB, LOOSE
 from lighting import apply_light
 from glb import slim
 
-if n == 86:
+if n in (79,86):
     import tsuru
 if six:
     import sixes
@@ -27,6 +28,14 @@ b = BUILDS[id]
 k = KITS[n]
 source = b['shell']
 s = json.load(open(OUT / f'car{source}.json'))
+if source == 17:
+    # The first car predates the JSON hull export. Its measurements live
+    # directly in vehicle.ts. Use the same points as the simulator.
+    import subprocess
+    data = subprocess.check_output(['node','--import','tsx','--input-type=module','-e',
+        "import {CAR17} from './src/physics/vehicle.ts';console.log(JSON.stringify(CAR17.body))"])
+    s.update(json.loads(data))
+    s['glass'] = {'wind':{'bottom':.986,'top':1.321}}
 bpy.ops.wm.open_mainfile(filepath=str(Path(f'.cache/street/{source}.blend').resolve()))
 wide, long, roof = b['width'], b['wheelbase'] / s['wheelbase'], b['roof']
 height = lambda z: np.minimum(.78, z) + np.maximum(z-.78, 0) * roof
@@ -44,6 +53,28 @@ def change(o):
         xyz[:, 0] *= wide
         xyz[:, 1] *= long
         xyz[:, 2] = height(xyz[:, 2])
+        if n == 74 and o.name in ('int_mirror','int_mirror_body'):
+            xyz[:,1] += .066
+            xyz[:,2] -= .022
+        if n == 72:
+            # Follow the inside of the new Kiba pillars. The old cage
+            # elbows sat on the outside of the roof seam.
+            if o.name == 'cage':
+                upper = np.clip((xyz[:,2]-.65)/.49,0,1)
+                xyz[:,0] *= 1-.08*upper
+                xyz[:,2] -= .030*upper
+            elif o.name == 'sills_top':
+                xyz[:,0] *= .907
+                xyz[:,2] -= .042
+            elif o.name in ('dash','gauge_face','trip_face','switches','toggles','console'):
+                xyz[:,1] += .046
+                xyz[:,2] -= .058
+                xyz[:,0] -= np.sign(xyz[:,0])*.055*np.clip((abs(xyz[:,0])-.52)/.205,0,1)
+        if n == 74 and o.name.startswith('airbox'):
+            # Replace the vertical wall behind the door with low side ducts.
+            x = -xyz[:,1]
+            floor = .936 - .019*(x+.65)
+            xyz[:,2] = floor + (xyz[:,2]-floor)*(.40+.25*np.exp(-((x+.73)/.32)**2))
         if n == 86:
             tsuru.fastback(o.name,xyz)
             tsuru.reshape(o.name,xyz)
@@ -55,11 +86,32 @@ def change(o):
 strip = ('wing', 'pod_', 'note', 'badge_', 'emblem_', 'mudflap', 'roofvent', 'name_', 'spare_', 'spoiler')
 remove = {'panel_words', 'flap_words', 'boot_lip', 'helmR', 'suitR', 'bootsR', 'glovesR', 'rim', 'splitter', 'struts', 'sunstrip', 'sunstrip_in',
           'canards', 'splitter_rods', 'nuts', 'tyre', 'disc', 'disc_holes', 'caliper'}
-if n == 86:
+if n in (83,84):
+    import rabe
+    rabe.install(source)
+if n == 80:
+    import spuk
+    spuk.install(s)
+if n == 73:
+    remove.update(('airbox','airbox_in','airbox_mesh'))
+if n in (79,86):
     tsuru.rolled_arch()
+if n == 86:
     remove.update(('head_house','head_bulb','head_reflector','head_indicator','corner_ribs','nose_shield','tail_shield','pins'))
 if six:
     sixes.install(n, source, s)
+# Several donors split the top of the windshield off to print a rally
+# banner. Restore that part of the glass before laminating a slimmer band.
+if 'sunstrip' in bpy.data.objects:
+    pane = bpy.data.objects['glass_wind']
+    stamp = bpy.data.objects['sunstrip']
+    stamp.data.materials[0] = pane.data.materials[0]
+    bpy.ops.object.select_all(action='DESELECT')
+    bpy.context.view_layer.objects.active = pane
+    pane.select_set(True)
+    stamp.select_set(True)
+    bpy.ops.object.join()
+
 for o in list(bpy.data.objects):
     key = o.name
     if key.startswith(strip) or key in remove or (key.startswith(('head','helmet','visor')) and key.endswith('R')):
@@ -115,34 +167,25 @@ if n == 86:
     tsuru.panel_details(shop)
 shop.badge(metal)
 if n==86:
-    s['length'] += tsuru.chin()
+    tsuru.chin()
     tsuru.sills()
-    shop.exhaust()
     tsuru.valance()
-    s['heightWing'] = round(tsuru.ducktail(shop),4)
-elif six:
-    s['length'] = round(float(shop.front - shop.rear) + sixes.skirts(shop),5)
-    shop.diffuser()
-    shop.exhaust()
-    s['heightWing'] = round(shop.wing() if n==87 else sixes.arch_wing(shop), 4)
 else:
-    s['length'] += shop.nose()
-    shop.rockers()
+    skirts(shop)
     shop.diffuser()
-    shop.exhaust()
-    s['heightWing'] = round(shop.wing(),4)
+shop.exhaust()
 signboard()
 windscreen()
 
 # Project the livery per triangle. All three corners use the same atlas row,
 # including the ones that straddle the centreline of the bonnet or rear deck.
-for o in bpy.data.objects:
+def project(o):
     me = o.data
     if not len(me.vertices) or o.name in ('plates','sunstrip','front_register'):
-        continue
+        return
     mat = me.materials[0].name
     if mat not in ('paint','helmet'):
-        continue
+        return
     uv = me.uv_layers.active.data
     tex = np.empty((len(uv),2),'f')
     if mat == 'helmet':
@@ -193,6 +236,8 @@ for o in bpy.data.objects:
                     tex[np.repeat(np.minimum.reduceat(np.abs(x), first)>wb-.435,counts)] = (3860,3350)
         elif o.name in ('plate','roofvent_in','handles'):
             tex[:] = (3860,3350)
+        if o.name in ('front_panel','lamp_wings'):
+            tex[:] = (50,50)
         if six and o.name in ('arch_wing','flush_latch'):
             tex[:] = (50,50)
         if n==86:
@@ -205,6 +250,18 @@ for o in bpy.data.objects:
         tex[:, 0] /= 4096
         tex[:, 1] = 1-tex[:, 1]/4096
     uv.foreach_set('uv',tex.ravel())
+
+# Form the panels with their graphics already registered to the shut
+# lines. Fit the wing last, on the finished deck, so its plane stays true.
+for o in bpy.data.objects:
+    project(o)
+Press(n,s).finish(bpy.data.objects,s)
+shop = Coachwork(n,k,b,s)
+existing = set(bpy.data.objects)
+blade = tsuru.ducktail if n==86 else sixes.arch_wing if n==88 else Coachwork.wing
+s['heightWing'] = round(blade(shop),4)
+for o in set(bpy.data.objects)-existing:
+    project(o)
 
 with (OUT / f'{id}.json').open('w') as f:
     json.dump(s,f,indent=1)

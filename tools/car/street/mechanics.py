@@ -93,9 +93,12 @@ def forged(n, k, s, badge):
     """The centre sits inboard of the lip. Three patterns use split forgings,
     tapering turbine blades and broad relieved muscle spokes respectively."""
     R, W = s['tyreRadius'],s['tyreWidth']*.5
-    bead = {70:.235,71:.244,72:.248,73:.232,74:.235,75:.238,76:.246,77:.253,
-            78:.235,79:.229,80:.244,81:.242,82:.226,83:.229,84:.242,
-            86:.222,87:.239,88:.246}[n]
+    # Outside radius includes the 6 mm rolled edge. Leave enough rubber
+    # above the alloy for a 1990s 15–18 inch wheel and its shoulder.
+    inch = {70:16,71:17,72:18,73:16,74:17,75:17,76:17,77:18,
+            78:16,79:16,80:18,81:17,82:16,83:16,84:17,
+            86:15,87:18,88:18}[n]
+    bead = inch*.0127+.006
     letters = tyres(R,W,bead)
     face = W-.027
     depth = (.020 if n in (71,72,78,79,80,86,88) else .009)

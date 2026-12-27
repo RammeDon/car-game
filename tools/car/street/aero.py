@@ -8,8 +8,91 @@ from carlib import add, box, cat, extrude, fix, grid, lathe, smooth, Soup, tube
 from kit import plane, bolt
 from mechanics import batch
 
-def panel(points, z, thickness, bevel=.002):
-    return extrude(points,-z-thickness,-z,bevel,'xy')
+def skirts(shop):
+    """Rolled chin, side skirts and a low carbon blade using the actual
+    bumper contour. Sweep the top edge inside for a continuous join."""
+    is_gt = shop.k.aero == 'gt'
+    # The leading edge follows the bumper's return at the height where
+    # the new lower skin nests inside the original one.
+    corner = shop.n in (73,78,79,80,81)
+    mount = {70:.212,71:.244,72:.239,73:.240,74:.251,75:.246,76:.246,77:.261,
+             78:.231,79:.242,80:.232,81:.232,82:.245,83:.248,84:.246,87:.223,88:.223}[shop.n]
+    x0 = shop.wb + (.413 if shop.n in (71,75,76,77,81,82,84) else .387)
+    reach = (.085 if is_gt else .063) + shop.b['splitter']*.052
+    # Radial samples avoid a corner seam where the bumper turns steeply
+    # towards the wheel and world-Y ceases to be a useful parameter.
+    path=[]
+    for angle in np.linspace(0,pi/2,61):
+        dx,dy = np.cos(angle),np.sin(angle)
+        hit = shop.body.ray_cast((x0+2*dx,2*dy,mount),(-dx,-dy,0))[0]
+        if hit is not None and hit[0] >= x0-.002:
+            path.append((hit[0],hit[1]))
+    xy = np.array(path)
+    for i in range(7):
+        xy[1:-1] = .25*xy[:-2]+.50*xy[1:-1]+.25*xy[2:]
+    x,y = xy.T
+    x[-1] = x0
+    y[0] = 0
+
+    norm = np.stack([np.gradient(y), -np.gradient(x)], 1)
+    norm /= np.linalg.norm(norm,axis=1,keepdims=True)
+    norm[0] = (1,0)
+    out = np.stack([x,y],1)
+    cap = np.linspace(0,1,len(x))
+    blend = smooth(.18,.79,cap)
+    # A shallow arch in the middle keeps the whole cooling opening clear.
+    ends=[]
+    def sweep(section):
+        paths=[]
+        for d,h in section:
+            coords=out+norm*np.broadcast_to(d,(len(x),))[:,None]
+            paths.append(np.c_[coords,np.broadcast_to(h,(len(x),))])
+        p=np.stack(paths,1)
+        ends.append(extrude(p[-1,:-1,1:],x0-.002,x0+.003,.0004,'yz'))
+        return fix(grid(p)).both()
+
+    foot = .143 + (.024 if not is_gt else .009)*(1-blend)
+    foot += .011*smooth(.84,1,cap)
+    if corner: foot += .006
+    a = .032 if is_gt else .024
+    dam = sweep([(-.086,foot), (a-.012,foot), (a-.003,foot+.006), (a,foot+.016),
+                 (a,foot+.027), (.013,mount-.018), (.006,mount), (-.004,mount+.009),
+                 (-.091,mount+.016), (-.086,foot)])
+    add('airdam', dam, 'paint')
+    brim = reach*(1-blend) + .048*blend
+    tongue = sweep([(-.10,foot-.019), (brim-.006,foot-.019), (brim,foot-.016),
+                    (brim,foot-.008), (brim-.005,foot-.004), (-.10,foot+.003),(-.10,foot-.019)])
+    add('chin_blade',tongue,'carbon')
+    add('blade_pins',cat(*[bolt(.004,.003).move(*(out[i]+norm[i]*(brim[i]-.018)), foot[i]-.004)
+                           for i in range(3,len(x)-1,5)]).both(),'steel')
+
+    span = shop.wb-(x0-shop.wb)
+    sleeve=[]; sill=[]; trim=[]; screws=[]
+    for i, t in enumerate(np.linspace(-1,1,41)):
+        u = t*span
+        lip = .008*smooth(.52,1,abs(t))
+        y = min(shop.w+.006,shop.side(u,.265,shop.w-.066)+.006+lip)
+        z = .251+(.061 if is_gt else .098)*smooth(-.62,-1,t)
+        if not is_gt:
+            y += .012*(t*t-1)
+            z -= .025*(1-t*t)
+        sleeve.append([(u,y-.123,.14),(u,y-.021,.14),(u,y,.151),(u,y-.001,.168),
+                       (u,y-.018,.189),(u,y-.015,z-.021),(u,y-.019,z-.010),
+                       (u,y-.04,z),(u,y-.110,z-.004),(u,y-.123,.14)])
+        sill.append([(u,y-.12,.122),(u,y+.021,.122),(u,y+.024,.128),
+                     (u,y+.016,.143),(u,y-.119,.152),(u,y-.12,.122)])
+        trim.append((u,y-.003,.162))
+        if i%5==2: screws.append(bolt(.0036,.0032).move(u,y+.01,.145))
+    for end,sg in ((0,-1),(-1,1)):
+        for sheet in (sleeve,sill):
+            ends.append(extrude(np.array(sheet[end])[:-1,1:],sg*span-.002,sg*span+.002,.0003,'yz'))
+    add('sill_caps',cat(*ends).both(),'black_plastic')
+    add('skirt',fix(grid(sleeve,flip=True)).both(),'paint')
+    add('floor_edge',fix(grid(sill,flip=True)).both(),'carbon')
+    add('sill_insert',tube(trim,.0034,7).both(),'black_gloss')
+    add('sill_fasteners',cat(*screws).both(),'steel')
+    return reach
+
 
 def shape(o):
     me=o.data
@@ -36,7 +119,7 @@ def windscreen():
     band=np.linspace(0,max(abs(points[:,1]))*.79,16)
     edge=[min(along[np.abs(np.abs(points[:,1])-y)<.050],default=along.min()) for y in band]
     curve=np.polyfit(band**2,edge,2)
-    fraction=(along-np.polyval(curve,points[:,1]**2))/.15
+    fraction=(along-np.polyval(curve,points[:,1]**2))/.092
     uv=np.stack([.5+points[:,1]/(2.2*band[-1]),fraction],1)
     film=Soup((points+normal*.002)[tri],normal[tri],uv[tri])
     film=fix(film.split(lambda p,u: u[:,1]-1)[0])
@@ -76,7 +159,7 @@ def signboard():
 class Coachwork:
     def __init__(self,n,k,b,s):
         self.n,self.k,self.b,self.s=n,k,b,s
-        self.hatch=n in (74,82,83,84)
+        self.hatch=n == 82
         self.rebate=n in (70,71,75,76)
         self.w=s['width']/2
         self.wb=s['wheelbase']/2
@@ -84,6 +167,10 @@ class Coachwork:
         points,faces=[],[]
         offset=0
         shells=['body','bonnet','blisters','bumpers','hatches']
+        if n==73:
+            shells.append('lip')
+        if n==82:
+            shells.append('mesh_low')
         if n==74:
             shells.append('airbox')
         for key in shells:
@@ -129,82 +216,6 @@ class Coachwork:
         add('nose_mark',stamp(cat(rim,metal.scale(.77).move(z=.0044))),'chrome')
         add('nose_enamel',stamp(insert),'black_gloss')
 
-    def nose(self):
-        n,k,w,a=self.n,self.k,self.w,self.wb
-        # Run the bumper extension all the way round the corner, into the
-        # lower arch. Taper the width of exposed carbon toward the wheel.
-        wheel=a+.405
-        shoulder=min(.964*w,max(.856*w,self.side(wheel+.051,.310,.91*w)+.013))
-        y=np.linspace(0,shoulder*.876,24)
-        bumper=self.outline(1,y,.291)
-        reach=.054+self.b['splitter']*.096
-        bend=np.linspace(.05,pi/2,12)
-        x0=max(bumper[-1],wheel+.106)
-        x=np.r_[np.maximum(bumper,x0),x0-(x0-wheel)*(1-np.cos(bend))]
-        y=np.r_[y,y[-1]+(shoulder-y[-1])*np.sin(bend)]
-        angle=np.r_[np.linspace(0,.60,24),.6+.97*bend/(pi/2)]
-        x+=.034*np.cos(angle)
-        y+=.016*np.sin(angle)
-        path=list(zip(x,y))
-        # Fold the upstand back inside the bumper skin. Rounded shoulders
-        # stay clear of both the front wheels and the carbon side fences.
-        inside=list(zip(x-.118*np.cos(angle),y-.101*np.sin(angle)))
-        add('airdam',panel(path+inside[::-1],.132,.131,.005).both(),'paint')
-        x+=(reach-.034)*np.cos(angle)
-        y+=.026*np.sin(angle)
-        p=list(zip(x,y))+[(wheel,.66*w),(wheel,0)]
-        add('blade',panel(p,.116,.017,.0027).both(),'carbon')
-        add('lip',tube([(u-.003,v,.130) for u,v in zip(x,y)],.0037,8).both(),'paint')
-        mould=[(u+.001,v+.001,.159) for u,v in path]
-        add('bumper_seam',tube(mould,.0032,7).both(),'black_gloss')
-        # Hardware goes through the exposed horizontal shelf.
-        add('blade_pins',batch(bolt(.0042,.0038).move(x[i]-.024,y[i],.132) for i in range(2,26,3)).both(),'steel')
-        # Shortened tie rods with spherical eyes and an adjusting barrel.
-        i=12 if n%2 else 11
-        A=np.array([x[i]-.024,y[i],.139])
-        B=np.array([x[i]-.152,y[i]-.024,.358])
-        tip=A+.42*(B-A)
-        mount=cat(tube([A,B],.0053,10),tube([tip,A+.74*(B-A)],.009,8),
-                  box(*A,.032,.030,.013,.004),box(*B,.042,.044,.024,.004))
-        add('ties',mount.both(),'alu')
-        add('adjusters',cat(tube([A+.33*(B-A),tip],.01,6),
-                            tube([A+.74*(B-A),A+.81*(B-A)],.01,6)).both(),'black_gloss')
-        # Raised, swept diverter at each end. Its heel folds into the side of
-        # the bumper. The inner leg stops before the wheel aperture.
-        shoulder=y[-1]
-        end=extrude([(wheel,.122),(wheel+.118,.123),(wheel+.101,.160),
-                     (wheel+.048,.202),(wheel,.218)],shoulder-.034,shoulder-.022,.002)
-        add('splitter_ends',end.both(),'carbon')
-        if k.aero in ('gt','whale','pedestal') or k.mark=='MIZUCHI':
-            X=max(wheel+.02,self.front-.393)
-            Z=.309
-            off=self.side(X+.015,Z,w*.904)
-            Y=min(w*.994,off+.060)
-            nose=max(X+.12,self.front-.069)
-            leaf=panel([(X,off-.075),(X,Y-.026),(X+.057,Y),(nose,off*.925),
-                        (nose+.022,off*.81),(X+.069,off*.78)],Z,.011,.0016)
-            pts=leaf.P.copy()
-            pts[...,2]+=.048*smooth(nose,X,pts[...,0])
-            add('diveplanes',Soup(pts,leaf.N,leaf.U).both(),'carbon')
-        return reach
-
-    def rockers(self):
-        # A folded metal sill with a carbon edge blade, rebated stripe, vertical
-        # fence and a full row of countersunk screws. Set the offset using the
-        # actual doors rather than the widest part of either wheel arch.
-        w=self.w
-        a=self.wb-(.414 if self.rebate else .391)
-        y=max(self.side(0,.31,w-.086),self.side(.40,.27,w-.086))
-        y=min(w-.011,max(w-.112,y+.013))
-        b=a-.008 if self.rebate else a
-        skirt=[(-b,.14),(b,.14),(b,.255),(b-.11,.231),(-b+.21,.235),(-b,.309)]
-        add('skirt',extrude(skirt,y-.18,y,.008).both(),'paint')
-        add('floor_edge',extrude([(-a,.122),(a,.122),(a,.146),(-a+.21,.146),(-a,.183)],y-.11,max(y+.017,w*.967),.003).both(),'carbon')
-        add('sill_insert',extrude([(-a+.062,.161),(a-.082,.160),(a-.017,.198),(-a+.104,.193)],y-.002,y+.006,.003).both(),'black_gloss')
-        add('kick',extrude([(-a-.003,.131),(-a+.181,.14),(-a+.157,.17),(-a-.003,.264)],y-.033,y+.019,.003).both(),'carbon')
-        fastener=bolt(.0036,.0032).rot('x',-90)
-        add('sill_fasteners',batch(fastener.move(x,y+.005,.179) for x in np.linspace(-a+.166,a-.091,8)).both(),'steel')
-
     def diffuser(self):
         w=self.w
         # Curved transverse flange, following the lower bumper in plan. The
@@ -212,6 +223,22 @@ class Coachwork:
         Y=np.linspace(0,w*.80,27)
         end=self.outline(-1,Y,.31)+.009
         end=np.maximum(end,self.rear+.002)+.063*(Y/(w*.80))**4
+        # On the bluff-backed shells carry the valance up under the rear
+        # crash bar. The exhaust passes through the recessed centre panel.
+        if self.n in (73,74,78,79,80,81):
+            apron=[]
+            for y,x in zip(Y,end):
+                t = (y/(w*.80))**2
+                apron.append([(x+.138,y,.192),(x+.059,y,.188),
+                              (x+.033,y,.207+.022*t),(x+.020,y,.254+.015*t),
+                              (x+.024,y,.323),(x+.031,y,.385),
+                              (x+.155,y,.390),(x+.138,y,.192)])
+            panel = fix(grid(apron))
+            # Close off the ends under the tall saloon bumper.
+            if self.n==78:
+                cap = extrude(np.array(apron[-1])[:-1,[0,2]],Y[-1]-.015,Y[-1],.001)
+                panel = cat(panel,cap)
+            add('bumper_return',panel.both(),'black_plastic')
         floor=[]
         for y,x in zip(Y,end):
             rise=.014*(y/w)**2
@@ -257,17 +284,19 @@ class Coachwork:
         # The Pique's upper corners taper sharply into the C-pillars.
         # Move the feet inboard and forward onto the solid roof header.
         start=self.rear+(.292 if hatch else .196)
-        if self.n==82:
-            feet,start=.42,self.rear+.45
+        if self.n == 82:
+            feet,start=.395,self.rear+.28
+        elif self.n in (83,84):
+            feet,start=.557,self.rear+.247
         elif self.n==74:
             # Hachi has an open slatted engine deck. Put the GT pylons on
             # the twin air-box buttresses flanking it, clear of the louvers.
-            feet,start=.629,self.rear+.345
+            feet,start=.629,self.rear+.368
         # Each pair of shoes goes through solid bodywork, including the raised
         # top of a hatchback. Avoid putting the uprights through the backlight.
         for x in np.arange(start,start+.49,.025):
             v=self.above(x,feet)
-            if v and v[2]>(self.s['height']-.154 if hatch else .73):
+            if v and v[2]>(self.s['height']-.135 if hatch else .73):
                 break
         else:
             raise ValueError(f'car{self.n} has no solid bodywork under the wing feet')

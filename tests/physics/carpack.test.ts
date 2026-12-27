@@ -1,6 +1,7 @@
 import { readFileSync, statSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { ALL_CARS, carOf } from '../../src/game/cars.ts';
+import { usualCar } from '../../src/game/setups.ts';
 import { unpack } from '../../src/render/carpack.ts';
 import { BONE, FLAG, MATERIALS, OWN } from '../../src/render/carparts.ts';
 
@@ -114,5 +115,31 @@ describe.each(ALL_CARS.map(c => c.id))('packed car %s', async id => {
     for (const mesh of [p.lists.front, p.lists.front1, p.lists.front2, p.lists.shadow]) {
       expect(mesh.some(i => p.info[i * 4 + 2] === BONE.popups)).toBe(true);
     }
+  });
+  if (carOf(id).street) it('C12 fits all four tyres beneath the arches and keeps the side glass in proportion', () => {
+    const drop = -(usualCar(carOf(id).physics, 'tarmac').vehicle.ride ?? 0);
+    const roof = shape.height - drop;
+    const arches = Array(4).fill(Infinity);
+    let bottom = Infinity, top = -Infinity;
+    for (let i = 0; i < p.points; i++) {
+      if (p.info[i * 4 + 2] !== BONE.body) continue;
+      const material = MATERIALS[p.info[i * 4 + 1]];
+      if (material !== 'paint' && material !== 'glass') continue;
+      const [x, y, z] = at(i);
+      if (material === 'glass' && Math.abs(x) > 0.52) {
+        bottom = Math.min(bottom, y);
+        top = Math.max(top, y);
+      }
+      if (material !== 'paint' || Math.abs(x) < shape.width * 0.38 || y - drop < 0.48) continue;
+      if (Math.abs(Math.abs(z) - shape.wheelbase / 2) > 0.10) continue;
+      const corner = (z > 0 ? 0 : 2) + (x > 0 ? 0 : 1);
+      arches[corner] = Math.min(arches[corner], y - drop);
+    }
+    for (const height of arches) {
+      expect(height - 2 * shape.tyreRadius).toBeGreaterThan(0.008);
+      expect(height - 2 * shape.tyreRadius).toBeLessThan(0.055);
+    }
+    expect((top - bottom) / roof).toBeGreaterThan(0.20);
+    expect((top - bottom) / roof).toBeLessThan(0.32);
   });
 });

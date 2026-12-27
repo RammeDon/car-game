@@ -489,7 +489,7 @@ def muscle(side, s, a):
         side.line(a,4,(.458,.401),(-.527,.401),(-.75,.46))
         side.badge('model',-.077,.53,533,62,a)
         side.text('P O R T E D   V 6',-.26,.449,205,20,WHITE)
-        side.badge('crest',-.808,.647,96,79,SILVER,True)
+        side.badge('crest',-.575,.597,79,63,SILVER,True)
     elif n == 76:
         side.line(s,46,(.854,.414),(-.944,.414))
         side.line(s,9,(.829,.351),(-.899,.351))

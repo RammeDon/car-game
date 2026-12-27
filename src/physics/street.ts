@@ -1,6 +1,7 @@
 import builds from './street.json';
 import type { EngineParams } from './engine.ts';
-import type { CarPhysics, Points } from './vehicle.ts';
+import bodies from './streetbodies.json';
+import type { BodyShape, CarPhysics } from './vehicle.ts';
 
 // The two straight sixes share a firing order. The smaller parallel pair
 // builds charge together, the sequential pair brings one turbine in early,
@@ -31,18 +32,17 @@ const boxes: Record<string, number[]> = {
   car88: [3.724, 2.246, 1.541, 1.205, 1, 0.818],
 };
 
-/** Each shop starts with a bare shell and a separate powertrain. The same dimensions
- * go into the Blender body buck, collision points, axle placement and sprung mass.
- * Roof factors apply to the greenhouse above the belt line, never to wheel radius. */
+/** Each shop starts with a bare shell and a separate powertrain. The finished
+ * Blender shell supplies the collision points, including the reshaped overhangs
+ * and roof. Axle placement and sprung mass still come from the chassis table. */
 export function streetCars(platforms: Record<string, CarPhysics>): Record<string, CarPhysics> {
   const cars: Record<string, CarPhysics> = {};
   // Revs for the standing start, measured on street tyres with the taller final drives.
   const launch: Record<string, number> = { car72: 7600, car73: 5900, car81: 6400 };
   for (const [id, b] of Object.entries(builds)) {
-    const { vehicle: v, body } = platforms['car' + b.shell];
+    const { vehicle: v } = platforms['car' + b.shell];
     const { engine: e, drive: d, vehicle: axle } = platforms['car' + b.engine];
     const long = b.wheelbase / v.wheelbase, mass = b.mass / v.mass, wide = b.width;
-    const points = (list: Points): Points => list.map(([x, y, z]) => [x * wide, Math.min(0.78, y) + Math.max(0, y - 0.78) * b.roof, z * long]);
     // Shift the torque band with cam timing. A longer sixth gear leaves the
     // lower ratios close together for the short runs between braking zones.
     const torque = e.torque.map((t, i) => Math.round(t * b.torque * (1 + b.cam * (e.rpm[i] / e.limiter - 0.75))));
@@ -51,7 +51,7 @@ export function streetCars(platforms: Record<string, CarPhysics>): Record<string
     const final = limiter * Math.PI / 30 * v.tyreRadius * 3.6 / (gears[gears.length - 1] * b.gearing);
     const rear = d.frontShare === 0;
     cars[id] = {
-      id, body: { touch: points(body.touch), lower: points(body.lower), cabin: points(body.cabin) },
+      id, body: bodies[id as keyof typeof bodies] as BodyShape,
       engine: sixes[id] ?? {
         ...e, torque, limiter, launch: launch[id] ?? e.launch, peak: Math.round(Math.max(...torque) * 1.1), inertia: e.inertia * 0.95,
         lag: (e.lag ?? 1) * (1 + b.cam), brake: e.brake * Math.sqrt(b.torque),

@@ -59,6 +59,11 @@ it.each(STREET_CARS)('$name has a complete kit, matching chassis and track geari
   expect(shape.arches.front - shape.arches.rear).toBeCloseTo(v.wheelbase);
   expect(shape.materials.street_alloy).toBeDefined();
   expect(shape.pods).toHaveLength(0);
+  for (const key of ['touch', 'lower', 'cabin'] as const) {
+    const points = shape[key]?.map(pt => pt.map((v, axis) =>
+      +(key === 'touch' && axis === 1 ? Math.max(v, 0.19) : v).toFixed(3)));
+    expect(p.body[key]).toEqual(points);
+  }
   const texture = readFileSync(f + '.webp');
   expect(texture.toString('ascii', 8, 12)).toBe('WEBP');
   expect(texture.length).toBeGreaterThan(10000);
