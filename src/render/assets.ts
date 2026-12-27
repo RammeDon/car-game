@@ -47,22 +47,74 @@ export async function loadWorld(world: World, progress: Progress, file = 'stage.
   if (!response.ok) throw new Error(`${file}: ${response.status}`);
   const stage = await response.json() as StageData;
   if (!stage || !Array.isArray(stage.y) || !stage.y.length) throw new Error('Missing stage data');
+  stop?.throwIfAborted();
   const N = MAP_N, height = room(world.heightTex, () => new Float32Array(N * N)), surf = room(world.surfTex, () => new Uint8Array(N * N * 4)), nor = room(world.normalTex, () => new Uint8Array(N * N * 4));
   let scatter!: Scatter, strip!: StripData, grid: RoadGrid | undefined;
-  const strips = 8, jobs: object[] = [{ job: 'scatter' }, { job: 'strip' }]; for (let i = 0; i < strips; i++) jobs.push({ job: 'raster', r0: i * N / strips, r1: (i + 1) * N / strips, last: i === strips - 1 });
-  const total = jobs.length; let done = 0; const workers = Math.max(2, Math.min(6, (navigator.hardwareConcurrency || 4) - 1));
-  await Promise.all(Array.from({ length: workers }, () => new Promise<void>((resolve, reject) => {
-    const w = new Worker(new URL('./world.worker.ts', import.meta.url), { type: 'module' }), halt = () => { w.terminate(); reject(new DOMException('another stage was chosen', 'AbortError')); }; if (stop?.aborted) { halt(); return; } stop?.addEventListener('abort', halt, { once: true });
-    let told = false; const next = () => { const j = jobs.shift(); if (j) { w.postMessage(told ? j : { ...j, stage }); told = true; } else { stop?.removeEventListener('abort', halt); w.terminate(); resolve(); } };
-    w.onerror = e => reject(new Error('world worker: ' + e.message));
-    w.onmessageerror = () => reject(new Error('Could not read the stage worker result'));
-    w.onmessage = e => {
-      const m = e.data;
-      if (m.type === 'raster') { if (m.grid) grid = m.grid; height.set(m.height, m.r0 * N); surf.set(m.surface, m.r0 * N * 4); nor.set(m.normal, m.r0 * N * 4); } else if (m.type === 'strip') strip = m; else scatter = m;
-      progress('stage', ++done / total); next();
+  type Job = { job: 'scatter' | 'strip' } | { job: 'raster'; r0: number; r1: number; last: boolean };
+  const strips = 8, jobs: Job[] = [{ job: 'scatter' }, { job: 'strip' }];
+  for (let i = 0; i < strips; i++) jobs.push({ job: 'raster', r0: i * N / strips, r1: (i + 1) * N / strips, last: i === strips - 1 });
+  const total = jobs.length, workers = Math.max(2, Math.min(6, (navigator.hardwareConcurrency || 4) - 1));
+  let done = 0;
+  await new Promise<void>((resolve, reject) => {
+    // All workers write into the same reusable textures. Retire the entire pool on the
+    // first failure or cancellation, before the next stage can reuse any of its buffers.
+    const live = new Set<Worker>();
+    const close = (w: Worker) => {
+      live.delete(w); w.onmessage = w.onerror = w.onmessageerror = null; w.terminate();
+      if (!live.size) stop?.removeEventListener('abort', halt);
     };
-    next();
-  })));
+    const fail = (cause: unknown) => { for (const w of live) close(w); reject(cause); };
+    const halt = () => fail(new DOMException('another stage was chosen', 'AbortError'));
+    const next = (w: Worker, first = false) => {
+      if (!live.has(w)) return;
+      const j = jobs.shift();
+      if (!j) { close(w); if (done === total) resolve(); return; }
+      w.onmessage = e => {
+        if (!live.has(w)) return;
+        try {
+          const m = e.data;
+          if (m?.type !== j.job) throw new Error('Unexpected stage worker result');
+          if (j.job === 'raster') {
+            const size = (j.r1 - j.r0) * N;
+            if (m.r0 !== j.r0 || !(m.height instanceof Float32Array) || m.height.length !== size ||
+                !(m.surface instanceof Uint8Array) || m.surface.length !== size * 4 ||
+                !(m.normal instanceof Uint8Array) || m.normal.length !== size * 4) throw new Error('Invalid terrain strip');
+            if (m.grid !== undefined) {
+              const cells = WORLD * WORLD / 4, g = m.grid;
+              if (!j.last || !(g?.near instanceof Int16Array || g?.near instanceof Int32Array) || g.near.length !== cells ||
+                  !(g.around instanceof Float32Array) || g.around.length !== cells) throw new Error('Invalid road grid');
+              grid = g;
+            }
+            height.set(m.height, j.r0 * N); surf.set(m.surface, j.r0 * N * 4); nor.set(m.normal, j.r0 * N * 4);
+          } else if (j.job === 'strip') {
+            const size = m.nA * m.nS;
+            if (!Number.isInteger(m.nA) || !Number.isInteger(m.nS) || m.nA < 2 || m.nS < 2 ||
+                !(m.pos instanceof Float32Array) || m.pos.length !== size * 3 || !(m.nor instanceof Float32Array) ||
+                m.nor.length !== size * 3 || !(m.road instanceof Float32Array) || m.road.length !== size * 4) throw new Error('Invalid road strip');
+            strip = m;
+          } else {
+            if (!(m.sky instanceof Uint8Array) || m.sky.length !== WORLD * WORLD / 4 || !Array.isArray(m.obstacles) ||
+                !(m.trees instanceof Float32Array) || !(m.treeStart instanceof Uint32Array) ||
+                !(m.plants instanceof Float32Array) || !(m.plantStart instanceof Uint32Array)) throw new Error('Invalid scenery');
+            scatter = m;
+          }
+          progress('stage', ++done / total); next(w);
+        } catch (cause) { fail(cause); }
+      };
+      w.postMessage(first ? { ...j, stage } : j);
+    };
+    try {
+      for (let i = 0; i < workers; i++) {
+        const w = new Worker(new URL('./world.worker.ts', import.meta.url), { type: 'module' });
+        live.add(w);
+        w.onerror = e => fail(new Error('world worker: ' + e.message));
+        w.onmessageerror = () => fail(new Error('Could not read the stage worker result'));
+        next(w, true);
+      }
+      stop?.addEventListener('abort', halt, { once: true });
+    } catch (cause) { fail(cause); }
+  });
+  stop?.throwIfAborted();
   room(world.skyTex, () => new Uint8Array(WORLD * WORLD / 4)).set(scatter.sky); world.stage = stage; world.grid = grid; world.scatter = scatter; world.strip = strip; for (const t of [world.heightTex, world.normalTex, world.surfTex, world.skyTex]) t.needsUpdate = true; return world;
 }
 
