@@ -151,6 +151,26 @@ it('can retry a workshop measurement after a blocked worker or failed message', 
   await expect(pending).rejects.toThrow('stopped');
 });
 
+it('clears cached times and sector rivals when the same stage is driven by another player', () => {
+  const values = new Map<string, string>();
+  const store = gameStorage(() => ({
+    getItem: k => values.get(k) ?? null, setItem: (k, v) => { values.set(k, v); }, removeItem: k => { values.delete(k); },
+  }));
+  const stage = new Sectors(0, 400, 'a', store);
+  for (const [owner, split] of [['one', 10], ['two', 12], [null, 14]] as const) {
+    store.owner = owner;
+    stage.start();
+    expect(stage.rival).toBeNull();
+    for (let i = 1; i <= 4; i++) stage.update(i * 100, i * split);
+    expect(stage.finish(4 * split)).toEqual({ record: true, before: null });
+    expect(saved(store, 'a')?.fastest).toEqual(Array(4).fill(split));
+    expect(listed(saved(store, 'a')).map(r => r.total)).toEqual([4 * split]);
+  }
+  store.owner = 'one';
+  stage.start();
+  expect(stage.rival).toEqual([10, 10, 10, 10]);
+});
+
 it('keeps new records from another tab without changing the rival mid-run', () => {
   const store = storage('{}');
   const first = new Sectors(0, 400, 'a', store), second = new Sectors(0, 400, 'a', store);

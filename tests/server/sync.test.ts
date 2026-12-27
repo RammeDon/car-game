@@ -16,13 +16,20 @@ import { Browser, database, lap, like, serve } from './help.ts';
 const base = await database('sync'), run = lap(), PASS = 'gravel and rain'; let S: Awaited<ReturnType<typeof serve>>;
 /** The game without its picture: everything that reads and writes a save, put together as in main.ts. */
 class Game {
+  /** Delay delivery of an answer while another tab works. */
+  beforeResponse?: (path: string) => Promise<void>;
   net = new Browser(); idle = true; racing = false; adopted = 0; box = new Map<string, string>(); idb = new IDBFactory(); store!: ReturnType<typeof gameStorage>; vault!: Vault; cloud!: Cloud; settings!: Settings; career!: Career; setups!: Setups;
   /** `tab`: a second tab of the same browser. */
   constructor(tab?: Game) { if (tab) { this.box = tab.box; this.net = tab.net; this.idb = tab.idb; } this.open(); }
   /** The page is loaded, for the first time or again. */
   open(): this {
     const m = this.box; this.store = gameStorage(() => ({ getItem: k => m.get(k) ?? null, setItem: (k, v) => void m.set(k, v), removeItem: k => void m.delete(k) })); this.vault = new Vault(this.idb);
-    this.cloud = new Cloud({ store: this.store, vault: this.vault, idle: () => this.idle, racing: () => this.racing, told: () => undefined, fetch: this.net.fetch, address: S.address, adopt: () => { this.adopted++; this.settings.reload(); this.career.load(); this.setups.load(); } });
+    const request: typeof fetch = async (url, init) => {
+      const response = await this.net.fetch(url, init);
+      if (this.beforeResponse) await this.beforeResponse(new URL(String(url)).pathname);
+      return response;
+    };
+    this.cloud = new Cloud({ store: this.store, vault: this.vault, idle: () => this.idle, racing: () => this.racing, told: () => undefined, fetch: request, address: S.address, adopt: () => { this.adopted++; this.settings.reload(); this.career.load(); this.setups.load(); } });
     this.settings = new Settings(this.store, () => undefined); this.career = new Career(this.store); this.setups = new Setups(this.store); return this;
   }
   /** Over the line, as main.ts does it. */
@@ -82,10 +89,140 @@ describe.skipIf(!base)('one player, several browsers', () => {
   it('a session that has ended elsewhere: play goes on, and the next login sends it', async () => {
     const A = new Game(), r = await run; await A.cloud.register('Expired', PASS, PASS); await base!.db.query("DELETE FROM sessions WHERE user_id = (SELECT id FROM users WHERE username = 'Expired')"); await A.drive(like(r)); expect(A.cloud.expired).toBe(true); expect(A.cloud.player!.name).toBe('Expired'); expect(A.times(r.info.key)).toHaveLength(1); expect(await laps('Expired')).toBe(0); await A.cloud.login('Expired', PASS); await A.cloud.send(); expect(A.cloud.expired).toBe(false); expect(await laps('Expired')).toBe(1);
   });
+  it('rechecks an expired session when another tab logged back into the same player', async () => {
+    const A = new Game();
+    await A.cloud.register('Renewed', PASS, PASS);
+    const B = new Game(A);
+    A.net.cookie = '';
+    await A.visit(); await B.visit();
+    expect(A.cloud.expired && B.cloud.expired).toBe(true);
+    await A.cloud.login('Renewed', PASS);
+    await B.visit();
+    expect(B.cloud.expired).toBe(false);
+    expect(B.cloud.player).toEqual(A.cloud.player);
+  });
   it('another tab with another player cannot write into the wrong save', async () => { const A = new Game(); await A.cloud.register('TabOne', PASS, PASS); const tab = new Game(); tab.box = A.box; tab.net = A.net; tab.open(); await tab.cloud.logout(); await tab.cloud.register('TabTwo', PASS, PASS); A.career.begin('skarv', 'Z', 'easy'); await A.cloud.send(); expect(A.cloud.expired).toBe(true); const q = await base!.db.query("SELECT 1 FROM saves s JOIN users u ON u.id = s.user_id WHERE username = 'TabTwo' AND slot = 'career'"); expect(q.rowCount).toBe(0); A.cloud.follow(); expect(A.cloud.player!.name).toBe('TabTwo'); expect(A.career.season).toBeNull(); });
   // ---- What a review has found ----
   const season = async (name: string) => (await base!.db.query("SELECT data->'season' AS s FROM saves JOIN users u ON u.id = user_id WHERE username = $1 AND slot = 'career'", [name])).rows[0]?.s as { brand: string; runs: number[][][] } | null;
   const names = async (name: string): Promise<string[]> => (await base!.db.query("SELECT data->'own' AS s FROM saves JOIN users u ON u.id = user_id WHERE username = $1 AND slot = 'setups'", [name])).rows[0].s.map((q: { name: string }) => q.name).sort();
+  it('refreshes a cached ghost after another device improves the time', async () => {
+    const A = new Game(), B = new Game(), r = await run;
+    await A.cloud.register('GhostSync', PASS, PASS);
+    await A.drive(like(r)); await B.cloud.login('GhostSync', PASS);
+    expect((await B.cloud.ghost([r.info.key]))?.info.total).toBeCloseTo(r.info.total);
+    await A.drive(like(r, {}, 0.1)); await B.visit();
+    expect((await B.cloud.ghost([r.info.key]))?.info.total).toBeCloseTo(r.info.total - 0.1);
+  });
+  it('merges edits from two offline tabs before either gets a storage event', async () => {
+    const A = new Game(); await A.cloud.register('Overlap', PASS, PASS); await A.cloud.send();
+    const B = new Game(A); A.net.down = true; A.idle = B.idle = false;
+    A.setups.add('car17', 'North'); B.setups.add('car17', 'South'); A.setups.add('car17', 'West');
+    A.settings.set('driver', 'Ash'); B.settings.set('ghost', 'off');
+    const C = new Game(A);
+    expect(C.settings.v).toMatchObject({ driver: 'Ash', ghost: 'off' });
+    A.net.down = false; expect(await C.cloud.send()).toBe(true);
+    expect(await names('Overlap')).toEqual(['North', 'South', 'West']);
+  });
+  it('a delayed read cannot roll back a newer tab’s confirmed revision', async () => {
+    const A = new Game(); await A.cloud.register('LateRead', PASS, PASS);
+    A.setups.add('car17', 'First'); await A.cloud.send();
+    const B = new Game(A);
+    A.beforeResponse = async path => {
+      if (path !== '/api/saves') return;
+      A.beforeResponse = undefined;
+      B.setups.add('car17', 'Second'); await B.cloud.send();
+    };
+    await A.visit();
+    expect(A.setups.own('car17').map(s => s.name).sort()).toEqual(['First', 'Second']);
+    expect(A.cloud.unsaved).toBe(false);
+  });
+  it('restores a missing or stale local slot even when the revision marker survived', async () => {
+    const A = new Game(); await A.cloud.register('Missing', PASS, PASS);
+    A.setups.add('car17', 'Safe'); A.career.begin('skarv', 'X', 'hard'); await A.cloud.send();
+    const prefix = `@${A.cloud.player!.id}/`;
+    A.box.delete(prefix + 'grus-setups-1'); A.box.set(prefix + 'grus-career-1', '{"season":null}');
+    const B = new Game(A); await B.visit();
+    expect(B.setups.own('car17')[0]?.name).toBe('Safe');
+    expect(B.career.season?.brand).toBe('skarv');
+  });
+  it('keeps guest progress until the account copy and its sync marker survive browser quota limits', async () => {
+    const A = new Game(); A.setups.add('car17', 'Guest');
+    const set = A.box.set.bind(A.box);
+    A.box.set = (key, value) => {
+      if (key.endsWith('/grus-setups-1')) throw new Error('Quota exceeded');
+      return set(key, value);
+    };
+    await A.cloud.register('Quota', PASS, PASS);
+    expect(A.box.get('grus-setups-1')).toContain('Guest'); expect(A.cloud.found).toBe(true);
+    expect([...A.box.keys()].some(k => k.endsWith('/grus-sync/setups'))).toBe(false);
+    A.box.set = set; await A.cloud.carry(); await A.cloud.send();
+    expect(A.box.has('grus-setups-1')).toBe(false);
+    expect(await names('Quota')).toEqual(['Guest']);
+  });
+  it('persists a compact dirty marker if a career edit fits but its full sync metadata does not', async () => {
+    const A = new Game(); await A.cloud.register('SmallMarker', PASS, PASS);
+    A.career.begin('skarv', 'X', 'hard'); await A.cloud.send();
+    const key = `@${A.cloud.player!.id}/grus-sync/career`, limit = A.box.get(key)!.length, set = A.box.set.bind(A.box);
+    A.box.set = (k, value) => {
+      if (k === key && value.length > limit) throw new Error('Quota exceeded');
+      return set(k, value);
+    };
+    A.career.finish(190);
+    expect(JSON.parse(A.box.get(key)!)).toEqual({ dirty: true, rev: 1 });
+    const B = new Game(A); await B.visit();
+    expect((await season('SmallMarker'))?.runs[0]).toHaveLength(1);
+  });
+  it('repairs both rolled-back and missing server slots from a previously confirmed local copy', async () => {
+    const A = new Game(); await A.cloud.register('Restore', PASS, PASS);
+    A.career.begin('skarv', 'X', 'hard'); await A.cloud.send();
+    A.career.finish(190); A.setups.add('car17', 'Survivor'); await A.cloud.send();
+    const user = A.cloud.player!.id;
+    await base!.db.query("UPDATE saves SET rev = 1, data = '{}' WHERE user_id = $1 AND slot = 'career'", [user]);
+    await base!.db.query("DELETE FROM saves WHERE user_id = $1 AND slot = 'setups'", [user]);
+    await A.visit();
+    expect(await A.cloud.logout()).toBe(true);
+    expect((await season('Restore'))?.runs[0]).toHaveLength(1);
+    expect(await names('Restore')).toEqual(['Survivor']);
+  });
+  it('finishes storing a guest lap before transferring it to a new account', async () => {
+    const A = new Game(), keep = A.vault.keep.bind(A.vault);
+    let resume!: () => void;
+    const gate = new Promise<void>(resolve => { resume = resolve; });
+    A.vault.keep = async (...args) => { await gate; return keep(...args); };
+    const drive = A.drive(like(await run));
+    A.net.meanwhile = path => { if (path.endsWith('/register')) setTimeout(resume, 30); };
+    await Promise.all([drive, A.cloud.register('GuestLap', PASS, PASS)]);
+    await A.cloud.send(); expect(await laps('GuestLap')).toBe(1);
+    expect(await A.vault.best([(await run).info.key], '')).toBeNull();
+  });
+  it('never sends a pending lap under a player who logged in while IndexedDB was reading', async () => {
+    const A = new Game(), B = new Game(); await A.cloud.register('OldUser', PASS, PASS); await A.cloud.send();
+    await B.cloud.register('NewUser', PASS, PASS); await B.cloud.send();
+    const old = A.cloud.player!.id, unsent = A.vault.unsent.bind(A.vault);
+    await A.vault.keep(like(await run), old, true);
+    A.vault.unsent = async id => {
+      const pending = await unsent(id);
+      if (id === old) {
+        A.box.set('grus-account', B.box.get('grus-account')!); A.net.cookie = B.net.cookie;
+        A.cloud.follow();
+      }
+      return pending;
+    };
+    expect(await A.cloud.send()).toBe(false);
+    expect(A.cloud.player?.name).toBe('NewUser');
+    expect(await laps('NewUser')).toBe(0);
+    expect(await unsent(old)).toHaveLength(1);
+  });
+  it('logout flushes queued edits from another tab and keeps changes arriving during logout for the same player', async () => {
+    const A = new Game(); await A.cloud.register('LateEdit', PASS, PASS); await A.cloud.send();
+    const B = new Game(A); B.setups.add('car17', 'Before');
+    A.net.meanwhile = path => { if (path.endsWith('/logout')) B.setups.add('car17', 'During'); };
+    expect(await A.cloud.logout()).toBe(true);
+    expect(A.setups.own('car17')).toEqual([]);
+    expect(await names('LateEdit')).toEqual(['Before']);
+    await A.cloud.login('LateEdit', PASS); await A.cloud.send();
+    expect(await names('LateEdit')).toEqual(['Before', 'During']);
+  });
   it('a login that breaks off changes nothing, here or there', async () => {
     const own = new Game(); await own.cloud.register('Broken', PASS, PASS); own.career.begin('skarv', 'X', 'hard'); own.setups.add('car12', 'Mine'); await own.cloud.send();
     const A = new Game(); A.career.begin('causse', 'Z', 'easy'); A.setups.add('car17', 'Guest'); A.net.broken = '/login'; await expect(A.cloud.login('Broken', PASS)).rejects.toMatchObject({ status: 0 }); expect(A.cloud.player).toBeNull(); expect(A.career.season!.brand).toBe('causse'); A.career.finish(200); A.net.broken = ''; await A.visit(); expect((await season('Broken'))!.brand).toBe('skarv'); expect(await names('Broken')).toEqual(['Mine']);
@@ -115,7 +252,7 @@ describe.skipIf(!base)('one player, several browsers', () => {
     const late = new Cloud({ store: A.store, vault: A.vault, idle: () => true, racing: () => false, told: () => undefined, adopt: () => undefined, fetch: asleep, address: S.address, brief: 50 }), t = performance.now(); expect((await late.ghost([r.info.key]))?.info.key).toBe(r.info.key); expect(performance.now() - t).toBeLessThan(2000);
   });
   it('a registration whose answer was lost is not told that its own name is taken', async () => {
-    const A = new Game(); A.net.broken = '/register'; await expect(A.cloud.register('Lost', PASS, PASS)).rejects.toMatchObject({ status: 0 }); A.net.broken = ''; await A.cloud.register('Lost', PASS, PASS); expect(A.cloud.player!.name).toBe('Lost');
+    const A = new Game(); A.net.broken = '/register'; await expect(A.cloud.register('Lost', PASS, PASS)).rejects.toMatchObject({ status: 0 }); expect(A.cloud['unheard']).toBe('Lost'); A.net.broken = ''; await A.cloud.register('Lost', PASS, PASS); expect(A.cloud.player!.name).toBe('Lost');
     const B = new Game(); B.net.broken = '/register'; await expect(B.cloud.register('Lost', 'another one', 'another one')).rejects.toBeTruthy(); B.net.broken = ''; await expect(B.cloud.register('Lost', 'another one', 'another one')).rejects.toMatchObject({ status: 409 }); expect(B.cloud.player).toBeNull();
   });
   it('wrong passwords and taken names change nothing here', async () => { const A = new Game(), r = await run; await A.drive(like(r)); await expect(A.cloud.login('Traveller', 'not the one')).rejects.toMatchObject({ status: 401, field: 'password' }); await expect(A.cloud.register('traveller', PASS, PASS)).rejects.toMatchObject({ status: 409, field: 'username' }); expect(A.cloud.player).toBeNull(); expect(A.times(r.info.key)).toHaveLength(1); });

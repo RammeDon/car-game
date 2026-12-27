@@ -1,0 +1,18 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "vite",
+  "buildCommand": "npm run build",
+  "outputDirectory": "dist",
+  "functions": { "api/grus.ts": { "maxDuration": 90 } },
+  "rewrites": [
+    { "source": "/api/saves/:slot", "destination": "/api/grus?grusRoute=saves/:slot" },
+    { "source": "/api/:endpoint", "destination": "/api/grus?grusRoute=:endpoint" }
+  ],
+  "headers": [
+    { "source": "/(.*)", "headers": [
+      { "key": "X-Content-Type-Options", "value": "nosniff" },
+      { "key": "Referrer-Policy", "value": "same-origin" },
+      { "key": "Content-Security-Policy", "value": "frame-ancestors 'self'; object-src 'none'; base-uri 'self'" }
+    ] }
+  ]
+}

@@ -104,7 +104,7 @@ class Game {
     canvas.addEventListener('click', () => { if (!this.ui.open && !document.pointerLockElement) this.capture(); }); // browsers refuse it for a moment after Escape
     { let t = 0; this.setups.onChange = () => { clearTimeout(t); t = window.setTimeout(() => { if (this.state === 'garage') void this.showCar().catch(e => console.error('Car not shown', e)); }, 160); }; }
     document.addEventListener('visibilitychange', () => {
-      this.still = 3; this.sound.hide(this.lost || document.hidden); this.interrupted = true; if (document.hidden) this.cloud.leave(); else if (this.state === 'garage') this.cloud.visit();
+      this.still = 3; this.sound.hide(this.lost || document.hidden); this.interrupted = true; if (document.hidden) this.cloud.leave(); else if (this.state === 'garage') this.cloud.visit(this.cloud.expired);
       if (document.hidden && (this.state === 'driving' || this.state === 'countdown')) this.action('pause');
     });
     addEventListener('beforeunload', e => { if (!this.lost && !params.has('test') && (this.state === 'driving' || this.state === 'countdown' || this.state === 'paused' && this.time > 0)) e.preventDefault(); }); // a slip of the hand must not end a run

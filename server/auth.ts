@@ -1,5 +1,5 @@
 import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
-import type { Db } from './db.ts';
+import { type Client, type Db, transaction } from './db.ts';
 
 export interface User { id: string; name: string }
 /** Letters that the game can also write with a controller. */
@@ -44,7 +44,7 @@ export async function matches(password: string, stored: string | undefined): Pro
 export const alike = (a: string, b: string): boolean => timingSafeEqual(digest(a), digest(b));
 const digest = (token: string): Buffer => createHash('sha256').update(token).digest();
 /** Starts a session and returns its token. The token itself is only in the player's browser. */
-export async function open(db: Db, user: string): Promise<{ token: string; seconds: number }> {
+export async function open(db: Client, user: string): Promise<{ token: string; seconds: number }> {
   const token = randomBytes(32).toString('base64url');
   await db.query('DELETE FROM sessions WHERE expires_at < now()');
   await db.query('INSERT INTO sessions (token_hash, user_id, expires_at) VALUES ($1, $2, now() + make_interval(days => $3))', [digest(token), user, DAYS]);
@@ -59,13 +59,43 @@ export async function whose(db: Db, token: string | undefined): Promise<{ user: 
   if (r.old) await db.query('UPDATE sessions SET expires_at = now() + make_interval(days => $2) WHERE token_hash = $1', [key, DAYS]);
   return { user: { id: r.id, name: r.name }, renewed: r.old ? DAYS * 86400 : 0 };
 }
-export const close = async (db: Db, token: string): Promise<void> => { await db.query('DELETE FROM sessions WHERE token_hash = $1', [digest(token)]); };
+export const close = async (db: Db | Client, token: string): Promise<void> => { await db.query('DELETE FROM sessions WHERE token_hash = $1', [digest(token)]); };
+
+/** Lock the player before deleting sessions. Logins check the password hash again under this same lock. */
+export async function resetPassword(db: Db, name: string, password: string): Promise<boolean> {
+  const next = await hash(password);
+  return transaction(db, async c => {
+    const r = await c.query<{ id: string }>('UPDATE users SET password_hash = $2 WHERE username_key = $1 RETURNING id', [nameKey(name), next]);
+    if (!r.rows[0]) return false;
+    await c.query('DELETE FROM sessions WHERE user_id = $1', [r.rows[0].id]);
+    return true;
+  });
+}
 
 /** So many of a kind within a time. Kept in memory: good for one server, which is what this game has. */
 export class Limiter {
-  private seen = new Map<string, { n: number; until: number }>(); private swept = 0;
+  private seen = new Map<string, { n: number; until: number }>();
+  private swept = 0;
+  private oldest?: Iterator<string>;
   constructor(private most: number, private seconds: number, private clock: () => number = Date.now) {}
-  private at(key: string): { n: number; until: number } { const now = this.clock(), e = this.seen.get(key); if (e && e.until > now) return e; if (this.seen.size > 10_000 && now - this.swept > 10_000) { this.swept = now; for (const [k, q] of this.seen) if (q.until <= now) this.seen.delete(k); } if (this.seen.size >= 50_000) this.seen.delete(this.seen.keys().next().value!); const f = { n: 0, until: now + this.seconds * 1000 }; this.seen.set(key, f); return f; }
+  private at(key: string): { n: number; until: number } {
+    const now = this.clock(), e = this.seen.get(key);
+    if (e && e.until > now) return e;
+    if (e) this.seen.delete(key);
+    if (this.seen.size > 10_000 && now - this.swept > 10_000) {
+      this.swept = now;
+      for (const [k, q] of this.seen) if (q.until <= now) this.seen.delete(k);
+    }
+    if (this.seen.size >= 50_000) {
+      // A Map iterator sees later insertions. Starting a fresh one for each eviction
+      // would scan the same deleted entries again and again.
+      const oldest = (this.oldest ??= this.seen.keys()).next();
+      if (!oldest.done) this.seen.delete(oldest.value);
+    }
+    const f = { n: 0, until: now + this.seconds * 1000 };
+    this.seen.set(key, f);
+    return f;
+  }
   /** Seconds to wait, 0 if there is room. Asking leaves no trace. */
   wait(key: string): number { const e = this.seen.get(key); return e && e.until > this.clock() && e.n >= this.most ? Math.ceil((e.until - this.clock()) / 1000) : 0; }
   count(key: string): void { this.at(key).n++; }

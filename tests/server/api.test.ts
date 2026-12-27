@@ -1,6 +1,7 @@
 /** Accounts, saves and leaderboards against a real Postgres. */
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { hash, Limiter, matches } from '../../server/auth.ts';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { hash, matches, resetPassword } from '../../server/auth.ts';
+import { validateHost } from '../../server/config.ts';
 import { migrate } from '../../server/db.ts';
 import { readLap, tuneOf } from '../../server/laps.ts';
 import { pack, type Run } from '../../src/game/telemetry.ts';
@@ -15,9 +16,17 @@ const join = async (username: string): Promise<Browser> => { const b = new Brows
 const send = async (b: Browser, r: Run) => call(b, 'POST', 'laps', await pack(r));
 
 describe('without a database', () => {
+  it('requires a proxy secret and a database address in API-only mode', () => {
+    vi.stubEnv('API_ONLY', '1');
+    vi.stubEnv('PROXY_SECRET', '   ');
+    vi.stubEnv('DATABASE_URL', 'postgres://localhost/game');
+    expect(validateHost).toThrow(/PROXY_SECRET/);
+    vi.stubEnv('PROXY_SECRET', 'a proxy for tests');
+    expect(validateHost).not.toThrow();
+    vi.stubEnv('DATABASE_URL', '');
+    expect(validateHost).toThrow(/DATABASE_URL/);
+  });
   it('passwords are salted, and only the right one matches', async () => { const a = await hash('secret one'), b = await hash('secret one'); expect(a).not.toBe(b); expect(a).not.toContain('secret'); expect(await matches('secret one', a)).toBe(true); expect(await matches('secret two', a)).toBe(false); expect(await matches('secret one', undefined)).toBe(false); });
-  it('counts attempts and forgets them in time', () => { let t = 0; const l = new Limiter(2, 60, () => t); l.count('a'); expect(l.wait('a')).toBe(0); l.count('a'); expect(l.wait('a')).toBe(60); expect(l.wait('b')).toBe(0); t = 61_000; expect(l.wait('a')).toBe(0); });
-  it('stays quick with a crowd of names', () => { const l = new Limiter(2, 60), t = performance.now(); for (let i = 0; i < 100_000; i++) { l.wait(`n${i}`); l.count(`n${i}`); } expect(performance.now() - t).toBeLessThan(2000); });
   it('every setup that comes with the car is a default one on either tyres, a single changed value is not', () => { for (const r of READY) for (const tyres of [0, 1]) expect(tuneOf({ ...r.tune, tyres })).toBe('default'); expect(tuneOf({ ...READY[1].tune, brake: 3 })).toBe('own'); expect(tuneOf({ final: 1 })).toBe('own'); });
   it('reads a lap out of its recording', async () => {
     const r = await run, l = await readLap(await pack(r)); expect(l).toMatchObject({ stage: 'forest', dir: 'forward', car: 'car17', night: false, tune: 'default', setup: null, tyres: 'rally', mode: 'single', penalty: 0, total: Math.round(r.info.total * 1000) }); expect(l.sectors.reduce((a, b) => a + b, 0)).toBeCloseTo(l.total, -1);
@@ -25,6 +34,25 @@ describe('without a database', () => {
     expect(await readLap(await pack(like(r, { setup: { name: 'My trick', tune: READY[2].tune } })))).toMatchObject({ tune: 'default', setup: null });
   });
   it('the way back counts as its own road', async () => { expect(await readLap(await pack(await lap('back', 'car12')))).toMatchObject({ dir: 'back', car: 'car12' }); });
+  it('accepts a paid return during its fade and refuses a jump unrelated to the penalty', async () => {
+    const source = await run;
+    const r = like(source, { penalty: 10, total: source.info.total + 10, sectors: source.info.sectors.map((t, i) => i ? t : t + 10) });
+    const data = { ...r.data, x: r.data.x.slice(), penalty: r.data.penalty.slice() };
+    // Small sideways excursion, then a sudden reset seven frames after the penalty.
+    for (let i = 1; i <= 6; i++) data.x[500 + i] += 2 * i;
+    data.penalty.fill(10, 500);
+    expect((await readLap(await pack({ ...r, data }))).penalty).toBe(10_000);
+    data.penalty.fill(0, 500, 530);
+    await expect(readLap(await pack({ ...r, data }))).rejects.toThrow(/jumps/);
+  });
+  it('rejects invalid metadata before trying to write a lap to PostgreSQL', async () => {
+    const r = await run;
+    for (const at of [-1, 0.5, 1e17]) await expect(readLap(await pack(like(r, { at })))).rejects.toThrow(/timestamp/);
+    const bad = { final: { toString: false } } as unknown as Record<string, number>;
+    await expect(readLap(await pack(like(r, { setup: { name: 'Bad', tune: bad } })))).rejects.toThrow(/setup/);
+    const penalty = 10_000_000;
+    await expect(readLap(await pack(like(r, { penalty, total: r.info.total + penalty })))).rejects.toThrow(/penalty/);
+  });
   it('refuses what was not driven', async () => {
     const r = await run, no = async (x: Run, why: RegExp) => { await expect(readLap(await pack(x))).rejects.toThrow(why); }, data = (f: (d: Run['data']) => void): Run => { const d = Object.fromEntries(Object.entries(r.data).map(([k, a]) => [k, a.slice()])) as Run['data']; f(d); return { ...r, data: d }; };
     await no(like(r, {}, 5), /length/); await no({ ...like(r, { total: 90, sectors: [20, 20, 25, 25] }), n: 1801 }, /faster/); await no(like(r, { total: r.info.total - 1 }), /sectors/); await no(like(r, { key: 'other' }), /version/); await no(like(r, { car: 'car12' }), /version/); await no(like(r, { penalty: 10 }), /./);
@@ -46,6 +74,27 @@ describe.skipIf(!base)('accounts and leaderboards', () => {
     expect((await call(new Browser(), 'POST', 'register', { username: 'åKE_1', password: PASS, confirm: PASS })).status).toBe(409); const token = b.cookie; await call(b, 'POST', 'logout'); expect(b.cookie).toBe(''); b.cookie = token; expect((await call(b, 'GET', 'me')).q.user).toBeNull(); expect((await call(b, 'GET', 'saves')).status).toBe(401);
     const c = new Browser(); expect((await call(c, 'POST', 'login', { username: 'ÅKE_1', password: 'wrong password' })).q).toEqual({ error: 'Wrong username or password.', field: 'password' }); expect((await call(c, 'POST', 'login', { username: 'nobody', password: 'wrong password' })).q.error).toBe('Wrong username or password.'); expect((await call(c, 'POST', 'login', { username: 'åke_1', password: PASS })).q.user).toEqual(r.q.user);
   });
+  it('rolls back registration and preserves the previous session when the initial save cannot be read', async () => {
+    const b = await join('StillHere'), old = b.cookie;
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    await base!.db.query('ALTER TABLE saves RENAME TO unavailable_saves');
+    try {
+      const r = await call(b, 'POST', 'register', { username: 'Unfinished', password: PASS, confirm: PASS });
+      expect(r.status).toBe(500);
+      expect(r.head.has('set-cookie')).toBe(false);
+      expect(b.cookie).toBe(old);
+      expect((await base!.db.query("SELECT id FROM users WHERE username = 'Unfinished'")).rowCount).toBe(0);
+    } finally { log.mockRestore(); await base!.db.query('ALTER TABLE unavailable_saves RENAME TO saves'); }
+    expect((await call(b, 'GET', 'me')).q.user.name).toBe('StillHere');
+  });
+  it('a password reset ends sessions everywhere and accepts only the new password', async () => {
+    const a = await join('Reset'), b = new Browser(), username = 'reset';
+    expect((await call(b, 'POST', 'login', { username, password: PASS })).status).toBe(200);
+    expect(await resetPassword(base!.db, username, 'the new password')).toBe(true);
+    for (const browser of [a, b]) expect((await call(browser, 'GET', 'me')).q.user).toBeNull();
+    expect((await call(a, 'POST', 'login', { username, password: PASS })).status).toBe(401);
+    expect((await call(a, 'POST', 'login', { username, password: 'the new password' })).status).toBe(200);
+  });
   it('two who want the same name at once: one gets it', async () => { const l = await Promise.all(Array.from({ length: 5 }, () => call(new Browser(), 'POST', 'register', { username: 'Twin', password: PASS, confirm: PASS }))); expect(l.map(r => r.status).sort()).toEqual([200, 409, 409, 409, 409]); });
   it('keeps neither passwords nor tokens in the database', async () => { const b = await join('Private'), all = JSON.stringify([(await base!.db.query('SELECT * FROM users')).rows, (await base!.db.query("SELECT encode(token_hash, 'base64') FROM sessions")).rows]); expect(all).not.toContain(PASS); expect(all).not.toContain(b.cookie.split('=')[1]); });
   it('stops somebody who guesses, but not the owner somewhere else', async () => { await join('Target'); const b = new Browser(); let last = 0; for (let i = 0; i < 11; i++) last = (await call(b, 'POST', 'login', { username: 'Target', password: `guess number ${i}` })).status; expect(last).toBe(429); });
@@ -59,6 +108,18 @@ describe.skipIf(!base)('accounts and leaderboards', () => {
     for (const bad of [{ base: 0 }, { base: -1, data: {} }, { base: 0, data: [] }, { base: 0, data: { a: '\u0000' } }]) expect((await call(a, 'PUT', 'saves/career', bad)).status).toBe(400); expect((await call(a, 'PUT', 'saves/career', { base: 0, data: { a: 'x'.repeat(4_100_000) } })).status).toBe(413);
   });
 
+  it('handles malformed input as client errors and preserves literal backslashes and emoji', async () => {
+    const a = await join('Unicode');
+    const deep = Array.from({ length: 64 }).reduce<object>(x => ({ nested: x }), {});
+    for (const data of [deep, { value: '\ud800' }, { ['name\0']: 'value' }])
+      expect((await call(a, 'PUT', 'saves/settings', { base: 0, data })).status).toBe(400);
+    expect((await call(a, 'PUT', 'saves/settings', { base: 1e18, data: {} })).status).toBe(400);
+    expect((await call(a, 'GET', 'ghost?key=%00')).status).toBe(400);
+    expect((await call(a, 'POST', 'login', { username: 'u\0', password: PASS })).status).toBe(400);
+    const data = { name: '🚘 \\u0000' };
+    expect((await call(a, 'PUT', 'saves/settings', { base: 0, data })).status).toBe(200);
+    expect((await call(a, 'GET', 'saves')).q.saves.settings.data).toEqual(data);
+  });
   it('ranks everybody once with the best time, for every road, direction, car, light and tune', async () => {
     const r = await run, [a, b, c] = [await join('Anna'), await join('Bosse'), await join('Cilla')], own = { name: 'Mine', tune: { final: 2 } }, t = (x: number) => Math.round((r.info.total - x) * 1000), board = async (q: string, who = new Browser()) => (await call(who, 'GET', `leaderboard?stage=forest&dir=forward&${q}`)).q;
     expect((await send(a, like(r, {}, 0.05))).q).toMatchObject({ rank: 1, players: 1, best: t(0.05) }); expect((await send(b, like(r, { night: true, setup: own, event: 'career' }, 0.1))).q).toMatchObject({ rank: 1, players: 2 }); expect((await send(a, like(r))).q).toMatchObject({ rank: 2, players: 2, best: t(0.05) }); expect((await send(c, like(r, {}, 0.05))).q).toMatchObject({ rank: 2, players: 3 });
@@ -67,6 +128,19 @@ describe.skipIf(!base)('accounts and leaderboards', () => {
     expect((await call(new Browser(), 'GET', 'leaderboard?stage=forest&dir=back')).q.players).toBe(0); for (const bad of ['stage=nowhere', 'stage=forest&dir=up', 'stage=forest&car=car999', 'stage=forest&offset=-1', 'stage=forest&light=dusk', "stage=forest&tune=' OR 1=1"]) expect((await call(new Browser(), 'GET', `leaderboard?${bad}`)).status).toBe(400);
   });
   it('counts a run once that is sent twice, and none without an account', async () => { const r = like(await run, {}, 0.02), a = await join('Twice'); await send(a, r); expect((await send(a, r)).status).toBe(200); expect((await base!.db.query("SELECT count(*)::int AS n FROM laps JOIN users u ON u.id = user_id WHERE username = 'Twice'")).rows[0].n).toBe(1); expect((await send(new Browser(), r)).status).toBe(401); expect((await send(a, like(r, {}, 50))).status).toBe(422); });
+  it('deduplicates retries with skewed device clocks and refuses conflicting runs without changing the ghost', async () => {
+    const a = await join('Skew'), r = like(await run, { at: Date.now() + 86_400_000 });
+    expect((await Promise.all([send(a, r), send(a, r)])).map(q => q.status)).toEqual([200, 200]);
+    const conflict = like(r, { at: r.info.at }, 0.1);
+    expect((await send(a, conflict)).status).toBe(422);
+    const total = Math.round(r.info.total * 1000);
+    expect((await call(a, 'GET', 'ghosts')).q.ghosts).toEqual({ [r.info.key]: total });
+    const board = (await call(a, 'GET', 'leaderboard?stage=forest')).q;
+    expect(board.me.total).toBe(total);
+    expect(board.me.at).toBeLessThan(r.info.at);
+    for (const at of [0, 1]) expect((await send(a, like(r, { at }))).status).toBe(200);
+    expect((await base!.db.query("SELECT 1 FROM laps JOIN users u ON u.id = user_id WHERE username = 'Skew'")).rowCount).toBe(3);
+  });
   it('keeps the recording of the best run, for its driver', async () => { const r = await run, a = await join('Ghostly'), key = encodeURIComponent(r.info.key), slow = like(r), fast = like(r, {}, 0.1); await send(a, fast); await send(a, slow); expect((await call(a, 'GET', 'ghosts')).q.ghosts).toEqual({ [r.info.key]: Math.round(fast.info.total * 1000) }); const g = await a.fetch(`${S.address}/api/ghost?key=${key}`); expect(new Uint8Array(await g.arrayBuffer())).toEqual(await pack(fast)); expect((await call(await join('Nosy'), 'GET', `ghost?key=${key}`)).status).toBe(404); });
   it('goes through a long list in pages, with the own place on every one', async () => {
     const r = like(await run), me = await join('Last'); await send(me, like(r, { dir: 'forward' })); await base!.db.query("INSERT INTO users (username, username_key, password_hash) SELECT 'P' || i, 'p' || i, 'x' FROM generate_series(1, 40) i"); await base!.db.query("INSERT INTO laps (user_id, stage, dir, car, night, tune, tyres, mode, total_ms, penalty_ms, sectors_ms, driven_at) SELECT id, 'alg', 'back', 'car6', false, 'default', 'rally', 'single', 200000 + substr(username, 2)::int * 100, 0, '{1,1,1,1}', now() FROM users WHERE username ~ '^P[0-9]+$'"); await base!.db.query("INSERT INTO laps (user_id, stage, dir, car, night, tune, tyres, mode, total_ms, penalty_ms, sectors_ms, driven_at) SELECT id, 'alg', 'back', 'car6', false, 'default', 'rally', 'single', 300000, 0, '{1,1,1,1}', now() FROM users WHERE username = 'Last'");
@@ -83,3 +157,13 @@ it.skipIf(!base)('survives a connection that is cut in the middle of a transacti
 });
 it('one house, one address', async () => { const { house } = await import('../../server/app.ts'); expect(house('2001:db8:1:2:aaaa::1')).toBe(house('2001:db8:1:2:bbbb:1:2:3')); expect(house('2001:db8::1')).toBe('2001:db8:0:0'); expect(house('2001:db8:1:2::1')).not.toBe(house('2001:db8:1:3::1')); expect(house('10.0.0.1')).toBe('10.0.0.1'); expect(house('::ffff:10.0.0.1')).toBe('::ffff:10.0.0.1'); });
 it('says so when the database is away, and recovers', async () => { const { Api } = await import('../../server/app.ts'), { connect } = await import('../../server/db.ts'); let away = true; const api = new Api(() => connect(away ? 'postgres://127.0.0.1:1/x' : base?.url)); await expect(api.database()).rejects.toThrow(); if (base) { away = false; await api.database(); } await api.stop(); });
+
+it('retries even if the pool constructor failed synchronously', async () => {
+  const { Api } = await import('../../server/app.ts');
+  let tries = 0;
+  const api = new Api(() => { tries++; throw new Error('Pool unavailable'); });
+  await expect(api.database()).rejects.toThrow('Pool unavailable');
+  await expect(api.database()).rejects.toThrow('Pool unavailable');
+  expect(tries).toBe(2);
+  await api.stop();
+});

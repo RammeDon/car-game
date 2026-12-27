@@ -3,7 +3,7 @@ import { CARS } from '../src/game/cars.ts';
 import { STAGES } from '../src/game/stages.ts';
 import { alike, close, Crowd, hash, Limiter, matches, nameKey, objection, open, PASSWORD, type User, whose } from './auth.ts';
 import { behindProxy, proxySecret } from './config.ts';
-import { connect, type Db, migrate, transaction } from './db.ts';
+import { connect, type Client, type Db, migrate, transaction } from './db.ts';
 import { type Lap, MOST_BYTES, readLap, Refused } from './laps.ts';
 
 /** An answer that is not the one hoped for. `error` is shown to the player as it stands. */
@@ -12,18 +12,30 @@ interface Ask { req: IncomingMessage; res: ServerResponse; url: URL; ip: string;
 type Answer = Record<string, unknown> | Buffer;
 
 export const SLOTS = ['settings', 'times', 'setups', 'career', 'music'] as const;
-/** The fullest list of times there can be is 1.2 MB: every road both ways with every car, ten runs each. The other parts stay far below their limit. */
-const MOST_SAVE: Record<string, number> = { times: 1_500_000, setups: 500_000, career: 500_000, settings: 50_000, music: 50_000 }, COOKIE = 'grus_session', PAGE = 10;
+/** Every road both ways with every car, ten runs each, including multibyte setup names. The other parts stay far below their limit. */
+const MOST_SAVE: Record<string, number> = { times: 1_800_000, setups: 500_000, career: 500_000, settings: 50_000, music: 50_000 }, COOKIE = 'grus_session', PAGE = 10;
 const GROUPS = ['Z', 'X', 'S'];
 
 async function body(req: IncomingMessage, most: number): Promise<Buffer> {
   const parts: Buffer[] = []; let n = 0;
   if (Number(req.headers['content-length']) > most) throw new Failure(413, 'Too large.');
-  for await (const c of req) { n += (c as Buffer).length; if (n > most) throw new Failure(413, 'Too large.'); parts.push(c as Buffer); }
+  for await (const c of req.iterator({ destroyOnReturn: false })) { n += (c as Buffer).length; if (n > most) throw new Failure(413, 'Too large.'); parts.push(c as Buffer); }
   return Buffer.concat(parts);
 }
+// JSONB cannot store null characters or unpaired surrogates. Check decoded values so e.g.
+// the literal text "\u0000" is still a valid name. Bound nesting before any recursive serialization.
+const textOK = (s: string): boolean => !/[\0\ud800-\udfff]/u.test(s);
+function acceptable(value: unknown, depth = 0): boolean {
+  if (typeof value === 'string') return textOK(value);
+  if (typeof value === 'number') return Number.isFinite(value);
+  if (!value || typeof value !== 'object') return true;
+  if (depth >= 32) return false;
+  if (Array.isArray(value)) return value.every(v => acceptable(v, depth + 1));
+  for (const [k, v] of Object.entries(value)) if (!textOK(k) || !acceptable(v, depth + 1)) return false;
+  return true;
+}
 async function json(req: IncomingMessage, most = 10_000): Promise<Record<string, unknown>> {
-  const b = await body(req, most); try { const q: unknown = JSON.parse(b.toString('utf8')); if (q && typeof q === 'object' && !Array.isArray(q)) return q as Record<string, unknown>; } catch { /* the same answer as below */ }
+  const b = await body(req, most); try { const q: unknown = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(b)); if (q && typeof q === 'object' && !Array.isArray(q) && acceptable(q)) return q as Record<string, unknown>; } catch { /* the same answer as below */ }
   throw new Failure(400, 'This request could not be read.');
 }
 const cookie = (req: IncomingMessage): string | undefined => req.headers.cookie?.split(';').map(c => c.trim()).find(c => c.startsWith(`${COOKIE}=`))?.slice(COOKIE.length + 1);
@@ -34,11 +46,20 @@ const setCookie = (a: Ask, token: string, seconds: number): void => { a.res.setH
 /** All answers of `/api`. The database is opened, and its tables brought up to date, with the first question. */
 export class Api {
   private ready: Promise<Db> | null = null;
+  private uploads = 0;
   private wrong = new Limiter(10, 900); private wrongHere = new Limiter(50, 900); private joined: Limiter; private driven = new Limiter(400, 600); private written = new Limiter(300, 600);
   /** `joins`: new accounts an hour from one address. */
   constructor(private make: () => Db = connect, joins = 20) { this.joined = new Limiter(joins, 3600); }
   database(): Promise<Db> {
-    return this.ready ??= (async () => { const db = this.make(); try { await migrate(db); return db; } catch (e) { this.ready = null; await db.end().catch(() => undefined); throw e; } })();
+    if (this.ready) return this.ready;
+    const starting = (async () => {
+      const db = this.make();
+      try { await migrate(db); return db; }
+      catch (e) { await db.end().catch(() => undefined); throw e; }
+    })();
+    this.ready = starting;
+    void starting.catch(() => { if (this.ready === starting) this.ready = null; });
+    return starting;
   }
   async stop(): Promise<void> { const r = this.ready; this.ready = null; await (await r?.catch(() => null))?.end(); }
 
@@ -60,7 +81,8 @@ export class Api {
     } catch (e) {
       if (e instanceof Failure) send(e.status, { error: e.error, ...e.more });
       else if (e instanceof Crowd) send(503, { error: 'Many people are at the door right now. Try again in a moment.' });
-      else { console.error(`${req.method} ${url.pathname}`, e); send(500, { error: 'Something went wrong on the server.' }); }
+      else { // Database errors can include the entire offending row. Keep player data out of host logs.
+        console.error('API request failed', e instanceof Error ? e.name : 'Error', (e as { code?: string } | null)?.code); send(500, { error: 'Something went wrong on the server.' }); }
     }
     return true;
   }
@@ -73,7 +95,11 @@ export class Api {
       case 'POST /logout': return this.logout(a);
       case 'GET /me': return this.maybe(a).then(user => ({ user }));
       case 'GET /saves': return this.saves(a);
-      case 'POST /laps': return this.lap(a);
+      case 'POST /laps':
+        // Each recording can expand to several MB. Leave memory for auth and the rest of the game.
+        if (this.uploads >= 4) throw new Crowd();
+        this.uploads++;
+        return this.lap(a).finally(() => { this.uploads--; });
       case 'GET /leaderboard': return this.leaderboard(a);
       case 'GET /ghosts': return this.ghosts(a);
       case 'GET /ghost': return this.ghost(a);
@@ -92,8 +118,12 @@ export class Api {
     const name = (q.username as string).normalize('NFC'), taken = (): Failure => new Failure(409, 'This username is taken.', { field: 'username' });
     if ((await a.db.query('SELECT 1 FROM users WHERE username_key = $1', [nameKey(name)])).rowCount) throw taken();
     if (this.joined.wait(a.ip)) throw new Failure(429, 'Too many new accounts from here. Try again later.'); this.joined.count(a.ip); // before the slow part, or many at once would slip through
-    const r = await a.db.query<User>('INSERT INTO users (username, username_key, password_hash) VALUES ($1, $2, $3) ON CONFLICT (username_key) DO NOTHING RETURNING id, username AS name', [name, nameKey(name), await hash(q.password as string)]);
-    if (!r.rows[0]) throw taken(); return this.enter(a, r.rows[0]);
+    const passwordHash = await hash(q.password as string);
+    return this.enter(a, async c => {
+      const r = await c.query<User>('INSERT INTO users (username, username_key, password_hash) VALUES ($1, $2, $3) ON CONFLICT (username_key) DO NOTHING RETURNING id, username AS name', [name, nameKey(name), passwordHash]);
+      if (!r.rows[0]) throw taken();
+      return r.rows[0];
+    });
   }
   private async login(a: Ask): Promise<Answer> {
     const q = await json(a.req); if (typeof q.username !== 'string' || typeof q.password !== 'string' || !q.username || !q.password) throw new Failure(422, 'Enter your username and password.', { field: q.username ? 'password' : 'username' });
@@ -101,11 +131,25 @@ export class Api {
     const who = `${nameKey(q.username).slice(0, 40)} ${a.ip}`, wait = this.wrongHere.wait(a.ip) || this.wrong.wait(who); if (wait) throw new Failure(429, `Too many attempts. Try again in ${Math.ceil(wait / 60)} minutes.`);
     this.wrong.count(who); this.wrongHere.count(a.ip); // counted before the slow check, or many at once would slip through
     const r = q.password.length <= PASSWORD.most ? (await a.db.query<User & { password_hash: string }>('SELECT id, username AS name, password_hash FROM users WHERE username_key = $1', [nameKey(q.username)])).rows[0] : undefined;
-    if (!await matches(q.password.slice(0, PASSWORD.most), r?.password_hash)) throw new Failure(401, 'Wrong username or password.', { field: 'password' });
-    this.wrong.forget(who); return this.enter(a, r!);
+    const wrong = (): Failure => new Failure(401, 'Wrong username or password.', { field: 'password' });
+    if (!await matches(q.password.slice(0, PASSWORD.most), r?.password_hash) || !r) throw wrong();
+    this.wrong.forget(who);
+    return this.enter(a, async c => {
+      // The account could have been deleted or its password reset while scrypt ran.
+      const current = await c.query<User>('SELECT id, username AS name FROM users WHERE id = $1 AND password_hash = $2 FOR UPDATE', [r.id, r.password_hash]);
+      if (!current.rows[0]) throw wrong();
+      return current.rows[0];
+    });
   }
-  private async enter(a: Ask, u: User): Promise<Answer> {
-    const old = cookie(a.req); if (old) await close(a.db, old); const s = await open(a.db, u.id); setCookie(a, s.token, s.seconds); return { user: { id: u.id, name: u.name }, saves: await this.kept(a.db, u.id) }; // all at once: a browser that knows who plays but not what is saved could overwrite it
+  private async enter(a: Ask, identify: (c: Client) => Promise<User>): Promise<Answer> {
+    // All or nothing, including registration. A failed save read must leave the previous session intact.
+    const { user, session, saves } = await transaction(a.db, async c => {
+      const user = await identify(c), old = cookie(a.req);
+      if (old) await close(c, old);
+      return { user, session: await open(c, user.id), saves: await this.kept(c, user.id) };
+    });
+    setCookie(a, session.token, session.seconds);
+    return { user, saves };
   }
   private async logout(a: Ask): Promise<Answer> { const t = cookie(a.req), as = a.req.headers['x-player'], w = await whose(a.db, t); if (w && typeof as === 'string' && as !== w.user.id) return {}; /* another tab has logged somebody else in */ if (t) await close(a.db, t); setCookie(a, '', 0); return {}; }
 
@@ -113,11 +157,12 @@ export class Api {
   private async saves(a: Ask): Promise<Answer> {
     const u = await this.user(a); return { user: u, saves: await this.kept(a.db, u.id) };
   }
-  private async kept(db: Db, id: string): Promise<Record<string, unknown>> { const r = await db.query<{ slot: string; rev: number; data: unknown }>('SELECT slot, rev, data FROM saves WHERE user_id = $1', [id]); return Object.fromEntries(r.rows.map(q => [q.slot, { rev: q.rev, data: q.data }])); }
+  private async kept(db: Db | Client, id: string): Promise<Record<string, unknown>> { const r = await db.query<{ slot: string; rev: number; data: unknown }>('SELECT slot, rev, data FROM saves WHERE user_id = $1', [id]); return Object.fromEntries(r.rows.map(q => [q.slot, { rev: q.rev, data: q.data }])); }
   /** Written only on top of the state the browser knows. Otherwise it gets the newer one, puts both together and tries again. */
   private async save(a: Ask, slot: string): Promise<Answer> {
-    const u = await this.user(a); if (this.written.wait(u.id)) throw new Failure(429, 'Too much at once.'); this.written.count(u.id); const q = await json(a.req, MOST_SAVE[slot]); if (!Number.isInteger(q.base) || (q.base as number) < 0 || !q.data || typeof q.data !== 'object' || Array.isArray(q.data)) throw new Failure(400, 'This request could not be read.');
-    const data = JSON.stringify(q.data); if (/\\u(0000|d[89a-f]..)/i.test(data)) throw new Failure(400, 'This request could not be read.'); // Postgres cannot keep it
+    const u = await this.user(a); if (this.written.wait(u.id)) throw new Failure(429, 'Too much at once.'); this.written.count(u.id); const q = await json(a.req, MOST_SAVE[slot]); if (!Number.isInteger(q.base) || (q.base as number) < 0 || (q.base as number) >= 2_147_483_647 || !q.data || typeof q.data !== 'object' || Array.isArray(q.data)) throw new Failure(400, 'This request could not be read.');
+    const data = JSON.stringify(q.data);
+    if (Buffer.byteLength(data) > MOST_SAVE[slot]) throw new Failure(413, 'Too large.');
     const r = q.base === 0
       ? await a.db.query<{ rev: number }>('INSERT INTO saves (user_id, slot, data) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING RETURNING rev', [u.id, slot, data])
       : await a.db.query<{ rev: number }>('UPDATE saves SET data = $3, rev = rev + 1, updated_at = now() WHERE user_id = $1 AND slot = $2 AND rev = $4 RETURNING rev', [u.id, slot, data, q.base]);
@@ -131,8 +176,17 @@ export class Api {
     const u = await this.user(a); if (this.driven.wait(u.id)) throw new Failure(429, 'Too many runs at once.'); this.driven.count(u.id);
     const bytes = await body(a.req, MOST_BYTES); let l: Lap; try { l = await readLap(bytes); } catch (e) { if (e instanceof Refused) throw new Failure(422, 'This run does not count.', { why: e.message }); throw e; }
     await transaction(a.db, async c => {
-      await c.query('INSERT INTO laps (user_id, stage, dir, car, night, tune, setup_name, tyres, mode, total_ms, penalty_ms, sectors_ms, driven_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) ON CONFLICT (user_id, driven_at) DO NOTHING',
-        [u.id, l.stage, l.dir, l.car, l.night, l.tune, l.setup, l.tyres, l.mode, l.total, l.penalty, l.sectors, new Date(l.at)]);
+      // The recording timestamp is the stable retry key, even when the device clock is ahead.
+      const values = [u.id, l.stage, l.dir, l.car, l.night, l.tune, l.setup, l.tyres, l.mode, l.total, l.penalty, l.sectors, new Date(l.at)];
+      const inserted = await c.query(`INSERT INTO laps (user_id, stage, dir, car, night, tune, setup_name, tyres, mode, total_ms, penalty_ms, sectors_ms, driven_at)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) ON CONFLICT (user_id, driven_at) DO NOTHING`, values);
+      if (!inserted.rowCount) {
+        const duplicate = await c.query(`SELECT 1 FROM laps WHERE user_id = $1 AND stage = $2 AND dir = $3 AND car = $4 AND night = $5
+          AND tune = $6 AND setup_name IS NOT DISTINCT FROM $7 AND tyres = $8 AND mode = $9 AND total_ms = $10
+          AND penalty_ms = $11 AND sectors_ms = $12 AND driven_at = $13`, values);
+        if (!duplicate.rowCount) throw new Failure(422, 'This run does not count.', { why: 'Another run already has this timestamp.' });
+        return; // A retry never changes the original recording.
+      }
       await c.query('INSERT INTO ghosts AS g (user_id, key, total_ms, bytes) VALUES ($1, $2, $3, $4) ON CONFLICT (user_id, key) DO UPDATE SET total_ms = excluded.total_ms, bytes = excluded.bytes WHERE g.total_ms > excluded.total_ms', [u.id, l.key, l.total, bytes]);
     });
     const b = await this.board(a.db, u.id, { stage: l.stage, dir: l.dir, cars: [l.car], night: null, tune: null }, 0, 0);
@@ -142,13 +196,13 @@ export class Api {
   private async board(db: Db, me: string | null, f: { stage: string; dir: string; cars: string[] | null; night: boolean | null; tune: string | null }, offset: number, limit: number) {
     const r = await db.query<{ rank: number; place: number; players: number; mine: boolean; name: string; car: string; night: boolean; tune: string; tyres: string; mode: string; total: number; penalty: number; at: Date }>(`
       WITH best AS (
-        SELECT DISTINCT ON (user_id) * FROM laps
+        SELECT DISTINCT ON (user_id) *, GREATEST(TIMESTAMPTZ '2020-01-01 UTC', LEAST(driven_at, created_at)) AS played_at FROM laps
         WHERE stage = $1 AND dir = $2 AND ($3::text[] IS NULL OR car = ANY ($3)) AND ($4::boolean IS NULL OR night = $4) AND ($5::text IS NULL OR tune = $5)
-        ORDER BY user_id, total_ms, driven_at, id
+        ORDER BY user_id, total_ms, played_at, id
       ), ranked AS (
-        SELECT *, (rank() OVER (ORDER BY total_ms))::int AS rank, (row_number() OVER (ORDER BY total_ms, driven_at, id))::int AS place, (count(*) OVER ())::int AS players FROM best
+        SELECT *, (rank() OVER (ORDER BY total_ms))::int AS rank, (row_number() OVER (ORDER BY total_ms, played_at, id))::int AS place, (count(*) OVER ())::int AS players FROM best
       )
-      SELECT r.rank, r.place, r.players, r.user_id IS NOT DISTINCT FROM $6::uuid AS mine, u.username AS name, r.car, r.night, r.tune, r.tyres, r.mode, r.total_ms AS total, r.penalty_ms AS penalty, r.driven_at AS at
+      SELECT r.rank, r.place, r.players, r.user_id IS NOT DISTINCT FROM $6::uuid AS mine, u.username AS name, r.car, r.night, r.tune, r.tyres, r.mode, r.total_ms AS total, r.penalty_ms AS penalty, r.played_at AS at
       FROM ranked r JOIN users u ON u.id = r.user_id
       WHERE r.place > $7 AND r.place <= $7 + $8 OR r.user_id = $6::uuid OR r.place = 1
       ORDER BY r.place`, [f.stage, f.dir, f.cars, f.night, f.tune, me, offset, limit]);
@@ -166,6 +220,8 @@ export class Api {
     const u = await this.user(a), r = await a.db.query<{ key: string; total: number }>('SELECT key, total_ms AS total FROM ghosts WHERE user_id = $1', [u.id]); return { ghosts: Object.fromEntries(r.rows.map(g => [g.key, g.total])) };
   }
   private async ghost(a: Ask): Promise<Answer> {
-    const u = await this.user(a), r = await a.db.query<{ bytes: Buffer }>('SELECT bytes FROM ghosts WHERE user_id = $1 AND key = $2', [u.id, a.url.searchParams.get('key') ?? '']); if (!r.rows[0]) throw new Failure(404, 'There is no such recording.'); return r.rows[0].bytes;
+    const u = await this.user(a), key = a.url.searchParams.get('key') ?? '';
+    if (!textOK(key) || key.length > 200) throw new Failure(400, 'Invalid recording key.');
+    const r = await a.db.query<{ bytes: Buffer }>('SELECT bytes FROM ghosts WHERE user_id = $1 AND key = $2', [u.id, key]); if (!r.rows[0]) throw new Failure(404, 'There is no such recording.'); return r.rows[0].bytes;
   }
 }

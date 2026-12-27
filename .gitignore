@@ -10,3 +10,9 @@ tools/blender/__pycache__/
 /.claude/
 .env
 .wrangler/
+.env.*
+!.env.example
+.vercel/
+.dev.vars*
+*.dump
+*.backup

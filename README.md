@@ -2,8 +2,10 @@
 
 A rally in the browser: a championship of seven rallies against nineteen rivals, fifteen cars by five makers, 28 stages in both directions, by day and by night, and the ghost of your best run. "Grus" is Swedish for gravel.
 
-    npm install
-    cp .env.example .env      the address of your PostgreSQL, see docs/accounts.md
+[Host the game on Vercel with Render and Neon](docs/hosting.md). Friends can compare times on shared leaderboards. For a local game, use Node 24 and run
+
+    npm ci
+    cp .env.example .env      # Set DATABASE_URL in .env before continuing
     npm run db:setup
     npm run dev
 
@@ -188,11 +190,11 @@ On machines with software rendering, `GRUS_LOGIC_ONLY=1` skips the final 3D draw
 
 ## Putting it online
 
-`npm run build` writes the whole game into `dist`, about 370 MB. A first visit loads about 80 MB: the car park first, the materials of the forest while the player looks around. The first stage adds about 20 MB. Songs follow
+`npm run build` writes the whole game into `dist`, about 380 MB. A first visit loads about 80 MB: the car park first, the materials of the forest while the player looks around. The first stage adds about 20 MB. Songs follow
 one at a time, about 4 MB each, the other landscapes (the mountains about 60 MB, Japan and Greece about 40 MB each, the Swedish winter about 15 MB, or 45 MB without the mountains before it) and the other cars (2.5 MB each) when they are chosen. The browser keeps them for the next visit.
 
-**For nothing, with accounts and leaderboards:** the files on Cloudflare, the API on Render, the database on Neon. Step by step in [docs/hosting.md](docs/hosting.md), with the other ways and what the free plans allow.
-**On a machine of your own:** `npm start` serves everything on one address, see [docs/accounts.md](docs/accounts.md).
+The [hosting guide](docs/hosting.md) covers Vercel or Cloudflare for game files, Render for the API and Neon for PostgreSQL.
+For [self-hosting](docs/accounts.md), `npm start` serves the built game and API on one address.
 
 Keep the credits screen and `licences.txt`: the songs under CC BY may be used for free, also commercially, but only with their authors named.
 

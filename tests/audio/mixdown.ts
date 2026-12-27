@@ -7,7 +7,9 @@ export type Stereo = [Float32Array, Float32Array];
 export const DIR = 'public/assets/sound/', bank = JSON.parse(readFileSync(DIR + 'bank.json', 'utf8')) as Bank, canRead = spawnSync('ffmpeg', ['-version']).status === 0;
 const seen = new Map<string, Stereo>();
 export function clip(file: string): Stereo {
-  let c = seen.get(file); if (c) return c; const b = execFileSync('ffmpeg', ['-v', 'error', '-i', DIR + file, '-ac', '2', '-ar', String(SR), '-f', 'f32le', '-'], { maxBuffer: 1 << 26 }), f = new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)), n = f.length / 2; c = [new Float32Array(n), new Float32Array(n)]; for (let i = 0; i < n; i++) { c[0][i] = f[i * 2]; c[1][i] = f[i * 2 + 1]; } seen.set(file, c); return c;
+  let c = seen.get(file); if (c) return c;
+  // These short effects take longer to launch a decoder thread per CPU than to decode.
+  const b = execFileSync('ffmpeg', ['-v', 'error', '-threads', '1', '-filter_threads', '1', '-i', DIR + file, '-ac', '2', '-ar', String(SR), '-f', 'f32le', '-'], { maxBuffer: 1 << 26 }), f = new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)), n = f.length / 2; c = [new Float32Array(n), new Float32Array(n)]; for (let i = 0; i < n; i++) { c[0][i] = f[i * 2]; c[1][i] = f[i * 2 + 1]; } seen.set(file, c); return c;
 }
 /** Two-pole low-pass, as the browser's filter. */
 function dull(x: Float32Array, f: number): Float32Array { const w = 2 * Math.PI * Math.min(f, SR * 0.49) / SR, al = Math.sin(w) / 2 / 10 ** (0.3 / 20), c = Math.cos(w), a0 = 1 + al, b = (1 - c) / 2 / a0, a1 = -2 * c / a0, a2 = (1 - al) / a0, y = new Float32Array(x.length); let x1 = 0, x2 = 0, y1 = 0, y2 = 0; for (let i = 0; i < x.length; i++) { const v = b * (x[i] + 2 * x1 + x2) - a1 * y1 - a2 * y2; x2 = x1; x1 = x[i]; y2 = y1; y1 = v; y[i] = v; } return y; }

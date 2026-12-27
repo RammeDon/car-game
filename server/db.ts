@@ -52,7 +52,7 @@ export async function createDatabase(url = databaseUrl()): Promise<boolean> {
   const at = new URL(url), name = decodeURIComponent(at.pathname.slice(1));
   if (!name) throw new Error('DATABASE_URL has no name of a database at its end');
   at.pathname = '/postgres';
-  const c = new pg.Client({ connectionString: at.href }); await c.connect();
+  const c = new pg.Client({ connectionString: at.href, connectionTimeoutMillis: 5000 }); await c.connect();
   try {
     if ((await c.query('SELECT 1 FROM pg_database WHERE datname = $1', [name])).rowCount) return false;
     await c.query(`CREATE DATABASE ${c.escapeIdentifier(name)} ENCODING 'UTF8' TEMPLATE template0`);

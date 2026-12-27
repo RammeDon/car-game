@@ -69,7 +69,11 @@ export class Sectors {
   private save(): void { try { this.store?.setItem(KEY, JSON.stringify({ ...records(this.store), [this.id]: this.saved })); } catch { /* private window or full: the times last until the page is closed */ } }
   // A cached stage can outlive another tab's run. Only change the comparison splits at the start.
   private refresh(): void { this.saved = saved(this.store, this.id) ?? this.saved; }
-  start(): void { this.refresh(); this.done = []; this.total = 0; this.rival = this.saved.best?.sectors ?? null; }
+  start(): void {
+    // The stage can be reused after login or logout, including when the next driver has no times.
+    if (this.store) this.saved = saved(this.store, this.id) ?? { best: null, fastest: Array(SECTORS).fill(null) };
+    this.done = []; this.total = 0; this.rival = this.saved.best?.sectors ?? null;
+  }
   /** Call with the distance and the running time including penalties. Tells when a sector has just been completed. */
   update(s: number, time: number): Crossing | null {
     const i = this.done.length; if (i >= SECTORS || s < this.ends[i]) return null;

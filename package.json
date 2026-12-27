@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "engines": { "node": ">=22" },
+  "engines": { "node": "24.x" },
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
@@ -16,6 +16,7 @@
     "test": "vitest run",
     "test:physics": "vitest run tests/physics",
     "test:server": "vitest run tests/server",
+    "test:routes": "tsx tests/server/routes.ts",
     "stage": "tsx tools/stage/build.ts",
     "shots": "tsx tests/visual/shots.ts"
   },

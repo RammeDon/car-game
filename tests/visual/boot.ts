@@ -7,7 +7,7 @@ interface Route { request(): { url(): string }; abort(why?: string): Promise<voi
 type Page = any; // Playwright is not among the packages of the game
 const { chromium, devices } = createRequire(import.meta.url)('playwright'), url = process.argv[2] ?? 'http://localhost:4173/', out = process.argv[3]; let bad = 0;
 const check = (what: string, ok: boolean, more = ''): void => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}${ok || !more ? '' : `: ${more}`}`); if (!ok) bad++; };
-const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), small = '?webgl&notaa&blur=0&quality=0.2&ground=256&look=low&shadow=256&w=200&h=112';
+const b = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), small = '?webgl&notaa&blur=0&quality=0.2&ground=256&look=low&shadow=256&w=200&h=112';
 const boot = (p: Page): Promise<string> => p.evaluate(() => document.querySelector('#boot')?.textContent ?? ''), shot = async (p: Page, name: string): Promise<void> => { if (out) await p.screenshot({ path: `${out}/${name}.png` }); };
 
 const phone = async (): Promise<void> => { // A phone hears what the game needs, and does not download it

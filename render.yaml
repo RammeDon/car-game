@@ -1,7 +1,8 @@
-# The API on Render's free plan, see docs/hosting.md. The game itself is not here: it comes from Cloudflare.
+# The API on Render's free plan, see docs/hosting.md. The game itself is not here: it comes from Vercel or Cloudflare.
 services:
   - type: web
     name: grus-api
+    branch: launch/readiness
     runtime: node
     plan: free
     region: frankfurt # beside the database
