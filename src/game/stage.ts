@@ -13,6 +13,9 @@ export interface Way {
 
 export interface RoadPoint { s: number; d: number; i: number; dist: number }
 
+/** Built once per worker. The worker with the last job hands its tables to the driving thread. */
+export interface RoadGrid { near: Int16Array | Int32Array; around: Float32Array }
+
 /** How much of a snow bank stays under a wheel: it sinks in instead of driving up as on a ramp. */
 const PRESSED = 0.28;
 /** What lies on a place of the mountain road: each 0-1, snow on top of ice. */
@@ -47,7 +50,7 @@ export class Stage implements Ground, Way {
   readonly n: number;
   readonly half = WORLD / 2;
   /** Nearest centreline sample per 2 m cell, -1 when farther than the corridor. */
-  private near: Int32Array;
+  private near: RoadGrid['near'];
   private cells = WORLD / 2;
   readonly corridor = 74;
   /** Height of the road seen from any point beside it, on the same cells. Between two legs of a hairpin it passes smoothly from one to the other. */
@@ -62,23 +65,11 @@ export class Stage implements Ground, Way {
   readonly alps: Alps | null; readonly ice: Float64Array; readonly snow: Float64Array; readonly banks: [Float64Array, Float64Array]; private rise: [Float64Array, Float64Array]; private span: [Float64Array, Float64Array];
 
   /** Side roads, only in the forests. */ readonly lanes: Lane[] = []; private side: LaneMap | null = null;
-  constructor(public data: StageData) {
+  constructor(public data: StageData, grid?: RoadGrid) {
     const A = this.alps = data.alps ?? null; this.land = data.land ?? (A ? 'alps' : 'forest'); this.touch = FEEL[this.land === 'forest' ? 'alps' : this.land]; const none = new Float64Array(0); setTerrain(data.origin, A?.hills); const n = this.n = data.x.length;
     this.px = Float64Array.from(data.x); this.pz = Float64Array.from(data.z); this.py = Float64Array.from(data.y);
     this.hd = Float64Array.from(data.heading); this.hs = this.hd.map(Math.sin); this.hc = this.hd.map(Math.cos); this.kv = Float64Array.from(data.curv); this.w = Float64Array.from(data.width); this.mud = Float64Array.from(data.mud);
-    this.near = new Int32Array(this.cells * this.cells).fill(-1);
-    const sum = new Float32Array(this.near.length), wide = 47 * 47; this.around = new Float32Array(this.near.length);
-    const best = new Float32Array(this.near.length).fill(1e9), r = Math.ceil(this.corridor / 2) + 1;
-    for (let i = 0; i < n; i += 2) {
-      const cx = Math.floor((this.px[i] + this.half) / 2), cz = Math.floor((this.pz[i] + this.half) / 2);
-      for (let b = -r; b <= r; b++) for (let a = -r; a <= r; a++) {
-        const x = cx + a, z = cz + b; if (x < 0 || z < 0 || x >= this.cells || z >= this.cells) continue;
-        const wx = x * 2 + 1 - this.half - this.px[i], wz = z * 2 + 1 - this.half - this.pz[i], q = wx * wx + wz * wz, k = z * this.cells + x;
-        if (q < best[k] && q < this.corridor * this.corridor) { best[k] = q; this.near[k] = i; }
-        if (q < wide) { const u = Math.exp(-Math.sqrt(q) / 4); sum[k] += u; this.around[k] += u * this.py[i]; }
-      }
-    }
-    for (let k = 0; k < sum.length; k++) if (sum[k] > 0) this.around[k] /= sum[k];
+    const tables = grid ?? this.buildGrid(); this.near = tables.near; this.around = tables.around;
     if (A) this.grip = street => this.winter(street); this.ice = Float64Array.from(A?.ice ?? none); this.snow = Float64Array.from(A?.snow ?? none); this.rise = [Float64Array.from(A?.rise[0] ?? none), Float64Array.from(A?.rise[1] ?? none)]; this.span = [Float64Array.from(A?.span[0] ?? none), Float64Array.from(A?.span[1] ?? none)]; this.banks = [none, none];
     if (A) { this.lumpAt = new Int16Array(n).fill(-1); (A.lumps ?? []).forEach(([s, , l], k) => this.lumpAt.fill(k, Math.max(0, Math.floor(s - l * 1.35)), Math.min(n, Math.ceil(s + l * 1.35) + 1))); }
     if (this.land === 'touge') for (const k of [0, 1] as const) this.gutter[k] = Float32Array.from({ length: n }, (_, i) => { let far = 9; for (const e of A!.edges) if ((e.side > 0 ? 0 : 1) === k && e.kind === 'rail') far = Math.min(far, Math.max(0, e.from - i, i - e.to)); return sstep(0, 4, far); }); // it rises to the road over a few metres before a rail, a wheel in it must not hit a step
@@ -87,6 +78,34 @@ export class Stage implements Ground, Way {
     const raw = new Float64Array(n); for (let i = 0; i < n; i++) raw[i] = Math.max(-1, Math.min(1, this.kv[i] * 48)) * (this.w[i] / 2 - (this.land === 'touge' ? 2.25 : 1.75)); /* rails stand close on the pass, nobody cuts across the white line there */
     this.line = Float32Array.from(this.smooth(raw, 16)); this.bank = Float32Array.from(this.smooth(this.kv.map(k => Math.max(-0.055, Math.min(0.055, k * 1.7))), 10));
     if (!A) { this.lanes = findLanes(this, (x, z) => this.shape(x, z)); this.side = new LaneMap(this.lanes); }
+  }
+  /** Transfer only after the worker's last job, since it can no longer use this stage afterwards. */
+  roadGrid(): RoadGrid { return { near: this.near, around: this.around }; }
+  private buildGrid(): RoadGrid {
+    const { n, cells, half, corridor } = this, size = cells * cells;
+    // -1 marks empty cells. Keep support for stages over 32 km long.
+    const near = (n <= 32768 ? new Int16Array(size) : new Int32Array(size)).fill(-1);
+    const around = new Float32Array(size), sum = new Float32Array(size), best = new Float32Array(size).fill(1e9);
+    const radius2 = corridor * corridor, wide = 47 * 47;
+    for (let i = 0; i < n; i += 2) {
+      const px = this.px[i], pz = this.pz[i], py = this.py[i];
+      // Clip rows to the corridor disk, rounding outwards. Keep the exact distance checks and
+      // accumulation order below so hairpins, ties and the physics stay identical.
+      const last = Math.min(cells - 1, Math.ceil((pz + half - 1 + corridor) / 2));
+      for (let z = Math.max(0, Math.floor((pz + half - 1 - corridor) / 2)); z <= last; z++) {
+        const wz = z * 2 + 1 - half - pz, dz2 = wz * wz;
+        if (dz2 >= radius2) continue;
+        const span = Math.sqrt(radius2 - dz2), row = z * cells;
+        const end = Math.min(cells - 1, Math.ceil((px + half - 1 + span) / 2));
+        for (let x = Math.max(0, Math.floor((px + half - 1 - span) / 2)); x <= end; x++) {
+          const wx = x * 2 + 1 - half - px, q = wx * wx + dz2, k = row + x;
+          if (q < best[k] && q < radius2) { best[k] = q; near[k] = i; }
+          if (q < wide) { const u = Math.exp(-Math.sqrt(q) / 4); sum[k] += u; around[k] += u * py; }
+        }
+      }
+    }
+    for (let k = 0; k < size; k++) if (sum[k] > 0) around[k] /= sum[k];
+    return { near, around };
   }
   /** Grip along the driven line against dry tarmac, for the simulated drivers: the worse of the two wheel lines. */
   grip?(street?: boolean): Float32Array;
@@ -134,8 +153,11 @@ export class Stage implements Ground, Way {
 
   /** Visible ground shape without fine roughness. */
   shape(x: number, z: number): number {
-    this.load = 1; const p = this.rp; if (!this.project(x, z, p)) return baseHeight(x, z);
-    return this.profile(p, x, z);
+    return this.project(x, z, this.rp) ? this.projectedShape(this.rp, x, z) : baseHeight(x, z);
+  }
+  /** Raster workers already know the projection at each pixel. */
+  projectedShape(p: RoadPoint, x: number, z: number): number {
+    this.load = 1; return this.profile(p, x, z);
   }
   /** Where a concrete gutter runs beside the road, and how deep of its full depth, 0-1: on the side of the mountain, only on the pass. */ readonly gutter: [Float32Array, Float32Array] = [new Float32Array(0), new Float32Array(0)];
   /** Mountain: smooth tarmac, a snow bank or a wall, then rock upwards or a drop. */
@@ -224,8 +246,8 @@ export class Stage implements Ground, Way {
   }
 
   private tmp: RoadPoint = { s: 0, d: 0, i: 0, dist: 0 }; /** Share of a snow bank's height that is left, see PRESSED. */ private load = 1;
-  sample(x: number, z: number, out: GroundSample, pressed = false): void {
-    const e = 0.14, h = this.height(x, z, pressed);
+  sample(x: number, z: number, out: GroundSample, pressed = false, height?: number): void {
+    const e = 0.14, h = height ?? this.height(x, z, pressed);
     const dx = (this.height(x + e, z, pressed) - this.height(x - e, z, pressed)) / (2 * e), dz = (this.height(x, z + e, pressed) - this.height(x, z - e, pressed)) / (2 * e);
     const l = 1 / Math.sqrt(1 + dx * dx + dz * dz);
     out.height = h; out.nx = -dx * l; out.ny = l; out.nz = -dz * l;

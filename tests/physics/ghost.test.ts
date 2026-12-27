@@ -8,6 +8,7 @@ import { LISTED, listed, saved, Sectors } from '../../src/game/sectors.ts';
 import { pack, Recorder, Replay, type Run, type RunInfo, unpack } from '../../src/game/telemetry.ts';
 import { LATEST, Vault } from '../../src/game/vault.ts';
 import { DT, Sim } from '../../src/physics/sim.ts';
+import { TestGround } from '../../src/physics/surface.ts';
 import { loadStage } from './stagedrive.ts';
 const info = (o: Partial<RunInfo> = {}): RunInfo => ({ stage: 'forest', dir: 'forward', car: 'car17', night: false, key: 'k', total: 40, penalty: 0, sectors: [10, 10, 10, 10], at: 1, version: 1, ...o });
 /** Forty seconds on the stage with one return to the road in between, and where the car really was. */
@@ -71,4 +72,30 @@ it('skips a recording stored under the wrong key and finds the next valid ghost'
     expect(await vault.keep({ ...run, n: 3, info: info({key: 'different', at: 4 + i}) })).toBe(true);
   }
   expect((await new Vault(factory).best(['k']))?.info).toEqual(run.info);
+});
+
+it('keeps replay channels and quaternion signs across recording blocks, finish and restart', async () => {
+  const recorder = new Recorder(), sim = await Sim.create(new TestGround()), car = sim.car;
+  for (let i = 0; i < 2049; i++) {
+    // Large alternating deltas exercise multi-byte output and the byte buffer growth path.
+    const sign = i % 2 ? 1 : -1;
+    car.qw = sign; car.px = i * sign; car.py = 0.125 * i * sign; car.pz = i * 0.75 * sign;
+    car.vz = 77 * sign; car.steerAngle = sign * 0.41;
+    car.input.throttle = sign > 0 ? 1 : 0; car.input.brake = sign < 0 ? 1 : 0;
+    recorder.step(sim, i / 20, i * 0.6, 0);
+  }
+  const recorded = recorder.finish(info());
+  expect(recorded.n).toBe(2049);
+  expect(recorded.data.qw.every(w => w === -1)).toBe(true);
+  expect(recorded.data.x.every((x, i) => x === i * (i % 2 ? 1 : -1))).toBe(true);
+  const loaded = await unpack(await pack(recorded));
+  expect(loaded.data.x.every((x, i) => x === recorded.data.x[i])).toBe(true);
+  recorder.clear();
+  car.qw = 1;
+  recorder.step(sim, 0, 0, 0);
+  const next = recorder.finish(info());
+  expect(next.n).toBe(1);
+  expect(next.data.qw[0]).toBe(1);
+  expect(recorded.data.qw[0]).toBe(-1);
+  sim.world.free();
 });

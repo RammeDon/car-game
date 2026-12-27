@@ -141,6 +141,7 @@ export class Vehicle {
   /** Automatic gearbox: the throttle as it was lately, and which way the last shift went. */ private wish = 0; private lastShift = 0;
   private touching: number[] = []; private hs = makeSample();
 
+  private steering = new Float64Array(4);
   private ext = new Float64Array(4);
   private brk = new Float64Array(4);
   private oldW = new Float64Array(4);
@@ -288,6 +289,13 @@ export class Vehicle {
     // Steering actuator with a human rate limit
     const target = inp.steer * this.p.maxSteer, max = this.p.steerRate * dt;
     this.steerAngle += Math.max(-max, Math.min(max, target - this.steerAngle));
+    // The rack moves once per tick. Only the toe due to suspension travel changes in the substeps.
+    const s = this.steerAngle, t = Math.tan(Math.abs(s)), half = this.p.trackF / 2;
+    for (let i = 0; i < 2; i++) {
+      const inner = Math.sign(s) === (i === 0 ? 1 : -1);
+      const ideal = t < 1e-4 ? Math.abs(s) : Math.atan(this.p.wheelbase * t / (this.p.wheelbase + (inner ? -1 : 1) * half * t));
+      this.steering[i] = Math.sign(s) * (Math.abs(s) + (ideal - Math.abs(s)) * this.p.ackermann);
+    }
     // Gear change
     if (this.shiftTimer > 0) {
       this.shiftTimer -= dt;
@@ -350,31 +358,24 @@ export class Vehicle {
       w.compVel = w.vu - cu;
 
       // Heading of the wheel
-      let st = 0;
-      if (front) {
-        const s = this.steerAngle, t = Math.tan(Math.abs(s));
-        const inner = Math.sign(s) === side;
-        const half = p.trackF / 2;
-        const ideal = t < 1e-4 ? Math.abs(s) : Math.atan(p.wheelbase * t / (p.wheelbase + (inner ? -1 : 1) * half * t));
-        st = Math.sign(s) * (Math.abs(s) + (ideal - Math.abs(s)) * p.ackermann);
-      }
-      st += c.toeGain * w.comp * side;
+      const st = this.steering[i] + c.toeGain * w.comp * side;
       w.steer = st; w.camber = c.camber + c.camberGain * w.comp;
       const cs = Math.cos(st), sn = Math.sin(st);
       let hfx = F[0] * cs + L[0] * sn, hfy = F[1] * cs + L[1] * sn, hfz = F[2] * cs + L[2] * sn;
 
       // Contact: deepest of five points along the tread, so the tyre rolls over bumps like a carcass, not a needle.
       const flat = 1 / (Math.hypot(hfx, hfz) || 1), dx = hfx * flat, dz = hfz * flat;
-      let pen = -1, off = 0;
+      let pen = -1, off = 0, centre = 0;
       for (let k = -2; k <= 2; k++) {
         const d = k * 0.095, drop = R - Math.sqrt(R * R - d * d);
-        const q = this.ground.height(hx + dx * d, hz + dz * d, true) - (hy - R + drop);
+        const height = this.ground.height(hx + dx * d, hz + dz * d, true), q = height - (hy - R + drop);
+        if (k === 0) centre = height;
         if (q > pen) { pen = q; off = d; }
       }
       let fz = 0, nx = 0, ny = 1, nz = 0;
       const g = w.ground;
       // Slope and surface change little within a few centimetres; only the height is needed every substep
-      if (fresh) { this.ground.sample(hx + dx * off * 0.7, hz + dz * off * 0.7, g, true); if (p.street) onStreet(g); }
+      if (fresh) { this.ground.sample(hx + dx * off * 0.7, hz + dz * off * 0.7, g, true, off === 0 ? centre : undefined); if (p.street) onStreet(g); }
       nx = g.nx; ny = g.ny; nz = g.nz;
       if (off !== 0) { // tilt the contact normal towards the hub for steps
         const tlt = -off / R * 0.35; nx += dx * tlt; nz += dz * tlt;
@@ -468,7 +469,9 @@ export class Vehicle {
     if (this.touching.length) {
       const oz = p.wheelbase * (1 - p.frontWeight) - p.wheelbase / 2, oy = p.cgHeight - (p.ride ?? 0), hs = this.hs; let taken = 0;
       for (const i of this.touching) {
-        const q = this.hull[i], a = q[0], b = q[1] - oy, c = q[2] + oz, rx = L[0] * a + U[0] * b + F[0] * c, ry = L[1] * a + U[1] * b + F[1] * c, rz = L[2] * a + U[2] * b + F[2] * c; /* most of them are in the air: only one that is not needs the slope as well */ if (this.ground.height(this.px + rx, this.pz + rz) - this.py - ry <= 0) continue; this.ground.sample(this.px + rx, this.pz + rz, hs); const pen = (hs.height - this.py - ry) * hs.ny; if (pen <= 0) continue;
+        const q = this.hull[i], a = q[0], b = q[1] - oy, c = q[2] + oz, rx = L[0] * a + U[0] * b + F[0] * c, ry = L[1] * a + U[1] * b + F[1] * c, rz = L[2] * a + U[2] * b + F[2] * c; /* most of them are in the air: only one that is not needs the slope as well */ const height = this.ground.height(this.px + rx, this.pz + rz);
+        if (height - this.py - ry <= 0) continue;
+        this.ground.sample(this.px + rx, this.pz + rz, hs, false, height); const pen = (hs.height - this.py - ry) * hs.ny; if (pen <= 0) continue;
         const ux = this.vx + this.wy * rz - this.wz * ry, uy = this.vy + this.wz * rx - this.wx * rz, uz = this.vz + this.wx * ry - this.wy * rx, un = ux * hs.nx + uy * hs.ny + uz * hs.nz, soft = hs.kind === KIND.deep /* a snow bank is pressed down and pushed aside, it does not lift the car off its wheels */, fn = Math.min(45_000, Math.max(0, (soft ? BANK.lift * Math.min(pen, 0.32) + 95_000 * Math.min(Math.max(0, pen - 0.32), 0.40) : 95_000 * Math.min(pen, 0.40)) - (soft && pen < 0.32 ? 700 : un < 0 ? 5_200 : 3_600) * un)); if (fn <= 0) continue;
         const sx = ux - hs.nx * un, sy = uy - hs.ny * un, sz = uz - hs.nz * un, sl = Math.hypot(sx, sy, sz), k = (sl > 0.01 ? 0.42 * fn * Math.min(1, sl / 0.4) / sl : 0) + (soft ? BANK.drag * Math.min(pen, 0.32) / 0.32 / Math.max(1, sl) : 0), into = soft ? Math.max(0, BANK.hold * Math.min(pen, 0.32) - BANK.damp * (ux * hs.nx + uz * hs.nz)) : 0, X = hs.nx * (fn + into) - sx * k, Y = hs.ny * fn - sy * k, Z = hs.nz * (fn + into) - sz * k;
         fpx += X; fpy += Y; fpz += Z; tx += ry * Z - rz * Y; ty += rz * X - rx * Z; tz += rx * Y - ry * X; taken += fn; this.groundHit.x = this.px + rx; this.groundHit.y = this.py + ry; this.groundHit.z = this.pz + rz;

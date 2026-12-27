@@ -13,24 +13,65 @@ export interface RunInfo extends Choice { /** See run.ts. */ key: string; total:
 /** A finished run: what it was, and its recording. */
 export interface Run { info: RunInfo; n: number; data: Record<Channel, Float32Array> }
 
+// A block lasts 51 seconds. Record directly in replay channel order so the finish line
+// doesn't trigger thousands of row allocations and a conversion of every number.
+const BLOCK = 1024;
+function channels(n: number): Run['data'] {
+  const data = {} as Run['data'];
+  for (const key of NAMES) data[key] = new Float32Array(n);
+  return data;
+}
+
 /** Writes down a run while it is driven. */
 export class Recorder {
-  private rows: number[][] = []; private next = 0;
-  clear(): void { this.rows = []; this.next = 0; }
-  get length(): number { return this.rows.length; }
+  private blocks: Run['data'][] = [];
+  private n = 0; private next = 0;
+  // Keep the previous rotation at full precision for the sign choice, even across a block boundary.
+  private qx = 0; private qy = 0; private qz = 0; private qw = 0;
+  clear(): void { this.blocks.length = 0; this.n = this.next = 0; }
+  get length(): number { return this.n; }
   /** After every physics step, with the running time, the distance along the stage and the penalty so far. */
   step(sim: Sim, time: number, s: number, penalty: number): void {
-    if (time < this.next - 1e-6 || this.rows.length > RATE * 1800) return; this.next = this.rows.length === 0 ? time + 1 / RATE : this.next + 1 / RATE; const c = sim.car, w = c.wheels, l = this.rows[this.rows.length - 1], k = l && l[3] * c.qx + l[4] * c.qy + l[5] * c.qz + l[6] * c.qw < 0 ? -1 : 1; // the same rotation has two names: stay with one
-    this.rows.push([c.px, c.py, c.pz, c.qx * k, c.qy * k, c.qz * k, c.qw * k, s, c.steerAngle, w[0].comp, w[1].comp, w[2].comp, w[3].comp, c.input.throttle, c.input.brake, c.input.handbrake > 0.5 ? 1 : 0, c.engine.rpm, c.gear, c.speedForward * 3.6, penalty]);
+    if (time < this.next - 1e-6 || this.n > RATE * 1800) return;
+    this.next = this.n === 0 ? time + 1 / RATE : this.next + 1 / RATE;
+    const c = sim.car, w = c.wheels, i = this.n % BLOCK;
+    const k = this.n && this.qx * c.qx + this.qy * c.qy + this.qz * c.qz + this.qw * c.qw < 0 ? -1 : 1;
+    if (!i) this.blocks.push(channels(BLOCK));
+    const a = this.blocks[this.blocks.length - 1];
+    a.x[i] = c.px; a.y[i] = c.py; a.z[i] = c.pz;
+    a.qx[i] = this.qx = c.qx * k; a.qy[i] = this.qy = c.qy * k;
+    a.qz[i] = this.qz = c.qz * k; a.qw[i] = this.qw = c.qw * k;
+    a.s[i] = s; a.steer[i] = c.steerAngle;
+    a.c0[i] = w[0].comp; a.c1[i] = w[1].comp; a.c2[i] = w[2].comp; a.c3[i] = w[3].comp;
+    a.throttle[i] = c.input.throttle; a.brake[i] = c.input.brake; a.handbrake[i] = c.input.handbrake > 0.5 ? 1 : 0;
+    a.rpm[i] = c.engine.rpm; a.gear[i] = c.gear; a.kmh[i] = c.speedForward * 3.6; a.penalty[i] = penalty;
+    this.n++;
   }
-  finish(info: RunInfo): Run { const n = this.rows.length, data = {} as Run['data']; NAMES.forEach((k, j) => { data[k] = Float32Array.from(this.rows, r => r[j]); }); return { info, n, data }; }
+  finish(info: RunInfo): Run {
+    const n = this.n, data = channels(n);
+    for (let b = 0; b < this.blocks.length; b++) {
+      const offset = b * BLOCK;
+      for (const key of NAMES) data[key].set(this.blocks[b][key].subarray(0, n - offset), offset);
+    }
+    return { info, n, data };
+  }
 }
 
 /** As bytes: whole numbers, second differences, as few bytes each as they need, then the browser's own compression. A run of four minutes takes about 90 kB. */
 export async function pack(run: Run): Promise<Uint8Array> {
-  const out: number[] = [], put = (v: number) => { let u = v < 0 ? -v * 2 - 1 : v * 2; while (u > 127) { out.push(u % 128 + 128); u = Math.floor(u / 128); } out.push(u); };
+  // Most second differences fit in one byte. Grow only when needed and keep the bytes
+  // in the format taken by CompressionStream, avoiding a second copy of a long replay.
+  let out = new Uint8Array(Math.max(32, Math.ceil(run.n * NAMES.length * 1.25))), used = 0;
+  const put = (v: number) => {
+    let u = v < 0 ? -v * 2 - 1 : v * 2;
+    do {
+      if (used === out.length) { const larger = new Uint8Array(used * 2); larger.set(out); out = larger; }
+      out[used++] = u > 127 ? u % 128 + 128 : u;
+      u = Math.floor(u / 128);
+    } while (u > 0);
+  };
   for (const k of NAMES) { const a = run.data[k], q = CHANNELS[k]; let p = 0, d = 0; for (let i = 0; i < run.n; i++) { const v = Math.round(a[i] * q), e = v - p; put(e - d); d = e; p = v; } }
-  const head = new TextEncoder().encode(JSON.stringify({ info: run.info, n: run.n, names: NAMES })), body = await squeeze(Uint8Array.from(out), new CompressionStream('deflate-raw')), all = new Uint8Array(4 + head.length + body.length); new DataView(all.buffer).setUint32(0, head.length, true); all.set(head, 4); all.set(body, 4 + head.length); return all;
+  const head = new TextEncoder().encode(JSON.stringify({ info: run.info, n: run.n, names: NAMES })), body = await squeeze(out.subarray(0, used), new CompressionStream('deflate-raw')), all = new Uint8Array(4 + head.length + body.length); new DataView(all.buffer).setUint32(0, head.length, true); all.set(head, 4); all.set(body, 4 + head.length); return all;
 }
 /** Throws when the bytes are not a run. */
 export async function unpack(bytes: Uint8Array): Promise<Run> {

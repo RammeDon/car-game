@@ -3,6 +3,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { WORLD } from '../game/layout.ts';
 import type { StageData } from '../game/layout.ts';
+import type { RoadGrid } from '../game/stage.ts';
 import type { Scatter } from '../game/scatter.ts';
 import type { Land } from './lands.ts';
 import { Press } from './press.ts';
@@ -13,7 +14,7 @@ export const MAP_N = 4096;
 
 export interface StripData { pos: Float32Array; nor: Float32Array; road: Float32Array; nA: number; nS: number }
 export interface World {
-  stage: StageData;
+  stage: StageData; grid?: RoadGrid;
   heightTex: THREE.DataTexture; normalTex: THREE.DataTexture; surfTex: THREE.DataTexture; skyTex: THREE.DataTexture;
   scatter: Scatter; strip: StripData;
 }
@@ -47,8 +48,8 @@ export async function loadWorld(world: World, progress: Progress, file = 'stage.
   const stage = await response.json() as StageData;
   if (!stage || !Array.isArray(stage.y) || !stage.y.length) throw new Error('Missing stage data');
   const N = MAP_N, height = room(world.heightTex, () => new Float32Array(N * N)), surf = room(world.surfTex, () => new Uint8Array(N * N * 4)), nor = room(world.normalTex, () => new Uint8Array(N * N * 4));
-  let scatter!: Scatter, strip!: StripData;
-  const strips = 8, jobs: object[] = [{ job: 'scatter' }, { job: 'strip' }]; for (let i = 0; i < strips; i++) jobs.push({ job: 'raster', r0: i * N / strips, r1: (i + 1) * N / strips });
+  let scatter!: Scatter, strip!: StripData, grid: RoadGrid | undefined;
+  const strips = 8, jobs: object[] = [{ job: 'scatter' }, { job: 'strip' }]; for (let i = 0; i < strips; i++) jobs.push({ job: 'raster', r0: i * N / strips, r1: (i + 1) * N / strips, last: i === strips - 1 });
   const total = jobs.length; let done = 0; const workers = Math.max(2, Math.min(6, (navigator.hardwareConcurrency || 4) - 1));
   await Promise.all(Array.from({ length: workers }, () => new Promise<void>((resolve, reject) => {
     const w = new Worker(new URL('./world.worker.ts', import.meta.url), { type: 'module' }), halt = () => { w.terminate(); reject(new DOMException('another stage was chosen', 'AbortError')); }; if (stop?.aborted) { halt(); return; } stop?.addEventListener('abort', halt, { once: true });
@@ -57,12 +58,12 @@ export async function loadWorld(world: World, progress: Progress, file = 'stage.
     w.onmessageerror = () => reject(new Error('Could not read the stage worker result'));
     w.onmessage = e => {
       const m = e.data;
-      if (m.type === 'raster') { height.set(m.height, m.r0 * N); surf.set(m.surface, m.r0 * N * 4); nor.set(m.normal, m.r0 * N * 4); } else if (m.type === 'strip') strip = m; else scatter = m;
+      if (m.type === 'raster') { if (m.grid) grid = m.grid; height.set(m.height, m.r0 * N); surf.set(m.surface, m.r0 * N * 4); nor.set(m.normal, m.r0 * N * 4); } else if (m.type === 'strip') strip = m; else scatter = m;
       progress('stage', ++done / total); next();
     };
     next();
   })));
-  room(world.skyTex, () => new Uint8Array(WORLD * WORLD / 4)).set(scatter.sky); world.stage = stage; world.scatter = scatter; world.strip = strip; for (const t of [world.heightTex, world.normalTex, world.surfTex, world.skyTex]) t.needsUpdate = true; return world;
+  room(world.skyTex, () => new Uint8Array(WORLD * WORLD / 4)).set(scatter.sky); world.stage = stage; world.grid = grid; world.scatter = scatter; world.strip = strip; for (const t of [world.heightTex, world.normalTex, world.surfTex, world.skyTex]) t.needsUpdate = true; return world;
 }
 
 /** Packs a picture right after it came onto the graphics card, where the card can do that. See press.ts. */

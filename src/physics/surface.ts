@@ -69,8 +69,8 @@ export function makeSample(): GroundSample {
 export interface Ground {
   /** Height only: called several times per wheel per substep, must be cheap. */
   height(x: number, z: number, /** Under a wheel: snow banks give way. */ pressed?: boolean): number;
-  /** Full sample with normal and surface. */
-  sample(x: number, z: number, out: GroundSample, pressed?: boolean): void;
+  /** Full sample with normal and surface. Reuse an exact height at the same x, z and pressure if already known. */
+  sample(x: number, z: number, out: GroundSample, pressed?: boolean, height?: number): void;
 }
 
 /** Moves an already mixed sample a share `t` towards another surface. */
@@ -122,9 +122,9 @@ export class TestGround implements Ground {
     const r = this.roughScale ? roadRoughness(x, z) * SURFACES[this.surface].rough * 2.5 * this.roughScale : 0;
     return this.shape(x, z) + r;
   }
-  sample(x: number, z: number, out: GroundSample): void {
+  sample(x: number, z: number, out: GroundSample, _pressed?: boolean, height?: number): void {
     const e = 0.15;
-    out.height = this.height(x, z);
+    out.height = height ?? this.height(x, z);
     const dx = (this.height(x + e, z) - this.height(x - e, z)) / (2 * e);
     const dz = (this.height(x, z + e) - this.height(x, z - e)) / (2 * e);
     const l = 1 / Math.sqrt(1 + dx * dx + dz * dz);

@@ -8,7 +8,7 @@ const post = (m: unknown, t: Transferable[]) => (self as unknown as { postMessag
 const sst = (a: number, b: number, x: number) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 const cov: Cover = { ice: 0, snow: 0 }, BANKED = 1.9;
-function raster(stage: Stage, r0: number, r1: number): void {
+function raster(stage: Stage, r0: number, r1: number, last: boolean): void {
   const rows = r1 - r0, g0 = Math.max(0, r0 - 1), g1 = Math.min(N, r1 + 1), gr = g1 - g0;
   const H = new Float32Array(gr * N), S = new Uint8Array(rows * N * 4), p: RoadPoint = { s: 0, d: 0, i: 0, dist: 0 };
   // Natural ground on a 2 m grid, smoothly interpolated
@@ -19,7 +19,7 @@ function raster(stage: Stage, r0: number, r1: number): void {
     const zi = j + g0, z = (zi + 0.5) * CELL - half, bj = Math.floor(zi / 4) - b0, wz = W[zi & 3];
     for (let i = 0; i < N; i++) {
       const x = (i + 0.5) * CELL - half; let h: number; let done = false;
-      if (stage.project(x, z, p)) { h = stage.shape(x, z); done = true; } /* the same rule as the tyres feel, everywhere it applies */ else {
+      if (stage.project(x, z, p)) { h = stage.projectedShape(p, x, z); done = true; } /* the same rule as the tyres feel, everywhere it applies */ else {
         const bi = (i >> 2) + 1, wx = W[i & 3]; h = 0;
         for (let b = 0; b < 4; b++) { const o = Math.max(0, Math.min(br - 1, bj + b - 1)) * bn + bi - 1; h += wz[b] * (B[o] * wx[0] + B[o + 1] * wx[1] + B[o + 2] * wx[2] + B[Math.min(o + 3, B.length - 1)] * wx[3]); }
       }
@@ -49,16 +49,20 @@ function raster(stage: Stage, r0: number, r1: number): void {
     }
   }
   // Normals and hollows
-  const Q = new Uint8Array(rows * N * 4), out = new Float32Array(rows * N);
+  const Q = new Uint8Array(rows * N * 4);
   for (let r = 0; r < rows; r++) {
     const j = r + r0 - g0, up = Math.max(0, j - 1) * N, dn = Math.min(gr - 1, j + 1) * N, c = j * N;
     for (let i = 0; i < N; i++) {
       const a = Math.max(0, i - 1), b = Math.min(N - 1, i + 1), dx = (H[c + b] - H[c + a]) / (2 * CELL), dz = (H[dn + i] - H[up + i]) / (2 * CELL), l = 1 / Math.sqrt(1 + dx * dx + dz * dz), k = (r * N + i) * 4;
       const lap = (H[c + b] + H[c + a] + H[dn + i] + H[up + i] - 4 * H[c + i]);
-      Q[k] = (-dx * l * 0.5 + 0.5) * 255; Q[k + 1] = (-dz * l * 0.5 + 0.5) * 255; Q[k + 2] = Math.max(0, Math.min(255, 128 - lap * 420)); Q[k + 3] = 255; out[r * N + i] = H[c + i];
+      Q[k] = (-dx * l * 0.5 + 0.5) * 255; Q[k + 1] = (-dz * l * 0.5 + 0.5) * 255; Q[k + 2] = Math.max(0, Math.min(255, 128 - lap * 420)); Q[k + 3] = 255;
     }
   }
-  post({ type: 'raster', r0, height: out, surface: S, normal: Q }, [out.buffer, S.buffer, Q.buffer]);
+  // The receiver copies only the view. Transfer the existing buffer including the border rows.
+  const height = H.subarray((r0 - g0) * N, (r1 - g0) * N);
+  const grid = last ? stage.roadGrid() : undefined;
+  post({ type: 'raster', r0, height, surface: S, normal: Q, grid },
+    [H.buffer, S.buffer, Q.buffer, ...(grid ? [grid.near.buffer, grid.around.buffer] : [])]);
 }
 
 /** Metres of the pass where a wall holds the slope, left and right: there the concrete of the gutter runs up to its foot. The shader knows them by an undergrowth of nothing. */
@@ -83,7 +87,7 @@ function strip(stage: Stage): void {
 let stage: Stage;
 self.onmessage = (e: MessageEvent) => {
   const m = e.data; if (m.stage) { stage = new Stage(m.stage); marks = walls = null; } // comes with the first piece of work
-  if (m.job === 'raster') raster(stage, m.r0, m.r1);
+  if (m.job === 'raster') raster(stage, m.r0, m.r1, m.last);
   else if (m.job === 'strip') strip(stage);
   else { const s = buildScatter(stage); post({ type: 'scatter', ...s }, [s.trees.buffer, s.treeStart.buffer, s.plants.buffer, s.plantStart.buffer, s.sky.buffer]); }
 };
