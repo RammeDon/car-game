@@ -37,6 +37,8 @@ resolution, `&webgl` to test the fallback, `&short` to leave out the second part
 
 What the game costs, what was done about it, and what the picture gained for it: [docs/performance.md](docs/performance.md).
 
+The [launch readiness audit](docs/readiness-performance.md) compares rendering work, stage loading, physics, replay and audio costs. It includes a paired benchmark for checking High graphics on the same GPU across builds.
+
 ## Controls
 
 | Keyboard and mouse | Controller (Xbox / PlayStation) | |
