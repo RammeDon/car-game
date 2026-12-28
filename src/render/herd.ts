@@ -86,14 +86,19 @@ export class Herd {
  * Pieces that never move, cut from one long list of triangles: the road, walls, fences. What is in view is a list of commands again, and nothing is
  * sent to the graphics card while driving.
  */
+interface DrawRange { start: number; count: number }
+export interface Piece extends DrawRange { ball: THREE.Sphere; distant?: DrawRange }
+
 export class Pieces {
   readonly mesh: THREE.Mesh;
   private list: Commands & { _multiDrawStarts?: Int32Array; _multiDrawCounts?: Int32Array; _multiDrawCount?: number };
   private stride: number;
-  private readonly webgl = !commands;
+  private readonly continuous: boolean;
   triangles = 0;
 
-  constructor(geometry: THREE.BufferGeometry, material: THREE.Material, private parts: { start: number; count: number; ball: THREE.Sphere }[], readonly far = 1e9) {
+  constructor(geometry: THREE.BufferGeometry, material: THREE.Material, private parts: Piece[], readonly far = 1e9, loop = false) {
+    // On a circuit the first and last sections can both be next to the camera.
+    this.continuous = !commands && !loop;
     this.mesh = new THREE.Mesh(geometry, material);
     this.mesh.frustumCulled = false;
     const list = this.list = commandList(this.mesh, parts.length);
@@ -113,13 +118,14 @@ export class Pieces {
     // WebGL used one continuous range. Keep its exact endpoints, including
     // distant switchbacks between them that are still inside the frustum.
     let first = 0, last = this.parts.length - 1;
-    if (this.webgl) {
+    if (this.continuous) {
       while (first <= last && !this.selected(first, eye, view)) first++;
       while (last > first && !this.selected(last, eye, view)) last--;
     }
     for (let i = first; i <= last; i++) {
-      const p = this.parts[i];
-      if (this.webgl ? view && !view.intersectsSphere(p.ball) : !this.selected(i, eye, view)) continue;
+      const part = this.parts[i];
+      if (this.continuous ? view && !view.intersectsSphere(part.ball) : !this.selected(i, eye, view)) continue;
+      const p = part.distant && part.ball.distanceToPoint(eye) > 160 ? part.distant : part;
       if (p.start === end) counts[k - 1] += p.count;
       else {
         starts[k] = p.start * this.stride;
@@ -141,7 +147,7 @@ export class Pieces {
 /** Something that stands still and throws a shadow. The shadow map is only drawn now and then, for all sides of the car, so it has a list of its own. */
 export class Still {
   readonly group = new THREE.Group(); private seen: Pieces; private cast: Pieces;
-  constructor(list: { geometry: THREE.BufferGeometry; group: string }[], material: THREE.Material, layer: number, far = 900) { const p = pieces(list); this.seen = new Pieces(p.geometry, material, p.parts, far); this.seen.mesh.receiveShadow = true; const twin = new THREE.BufferGeometry(); for (const [n, a] of Object.entries(p.geometry.attributes)) twin.setAttribute(n, a); twin.setIndex(p.geometry.index); this.cast = new Pieces(twin, material, p.parts, 85); this.cast.mesh.layers.set(layer); this.cast.mesh.castShadow = true; this.group.add(this.seen.mesh, this.cast.mesh); }
+  constructor(list: { geometry: THREE.BufferGeometry; group: string }[], material: THREE.Material, layer: number, far = 900, loop = false) { const p = pieces(list); this.seen = new Pieces(p.geometry, material, p.parts, far, loop); this.seen.mesh.receiveShadow = true; const twin = new THREE.BufferGeometry(); for (const [n, a] of Object.entries(p.geometry.attributes)) twin.setAttribute(n, a); twin.setIndex(p.geometry.index); this.cast = new Pieces(twin, material, p.parts, 85, loop); this.cast.mesh.layers.set(layer); this.cast.mesh.castShadow = true; this.group.add(this.seen.mesh, this.cast.mesh); }
   update(eye: THREE.Vector3, view: THREE.Frustum, shadowAt: THREE.Vector3 | null): void { this.seen.update(eye, view); if (shadowAt) this.cast.update(shadowAt, null); }
   dispose(): void { this.seen.dispose(); this.cast.dispose(); this.group.removeFromParent(); }
 }

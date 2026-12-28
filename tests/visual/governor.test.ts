@@ -35,3 +35,18 @@ describe('governor', () => {
   it('G16 what was found out on the road is still known after a look into the garage', () => { const g = new Governor({ most: 1, least: 0.5, card: 0.7, beat: 1, ease: true }); g.rest('stage'); g.scale = 0.76; g.ease = 0.5; g.rest('garage'); expect([g.scale, g.ease]).toEqual([1, 0]); g.rest('stage'); expect([g.scale, g.ease]).toEqual([0.76, 0.5]); g.fresh(); expect(g.full).toBe(true); });
   it('G17 without a clock on the card it still gives way, and finds its way back', () => { const r = drive(60, 24, 6, E, 90, false); expect(r.fps).toBeGreaterThan(55); const s = drive(60, t => t < 40 ? 28 : 6, 5, E, 160, false); expect(s.scale).toBe(1); expect(s.ease).toBe(0); });
 });
+
+it('ignores a brief GPU spike at the sampling boundary but responds to sustained work', () => {
+  const g = new Governor({ most: 1, least: .5, card: .7, beat: 1 });
+  g.refresh = 1 / 144;
+  const frame = (ms: number) => {
+    g.due(g.refresh, false);
+    g.picture(g.refresh, ms / 1000, .002);
+  };
+  // First decision is after 1.5 s of warm-up and a 0.7 s observation.
+  for (let i = 0; i < 310; i++) frame(3);
+  for (let i = 0; i < 10; i++) frame(8);
+  expect(g.changes).toBe(0);
+  for (let i = 0; i < 120; i++) frame(9);
+  expect(g.beat).toBe(2);
+});

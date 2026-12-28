@@ -12,6 +12,7 @@ const SLOWEST = 1 / 48, STEP = 0.25;
 
 export class Governor {
   scale: number; /** A new picture every so many refreshes of the screen. */ beat = 1; /** How much simpler the picture is right now than the player's choice, 0-1. The view glides there. */ ease = 0; /** Seconds between two refreshes. */ refresh = 1 / 60; /** The screen has been watched long enough to know that. */ sure = false; changes = 0;
+  private gpuTotal = 0; private gpuSamples = 0;
   private spans: number[] = []; private wait = 1.5; private late = 0; private seen = 0; private easy = 0; private patience = 3; private rose = -1; /** Work of card and processor before the last step of `ease`, and how much less a step has turned out to be. */ private before: { card: number; processor: number } | null = null; private gain = { card: 1.1, processor: 1.08 }; private places = new Map<string, { scale: number; beat: number; ease: number }>(); private at = '';
   constructor(public limits: Limits) { this.scale = limits.most; }
   set(l: Limits): void { this.limits = l; this.scale = Math.max(l.least, Math.min(l.most, this.scale)); if (l.least === l.most) this.scale = l.most; if (!l.ease) this.ease = 0; if (this.beat > l.beat && !this.may(this.beat)) this.beat = l.beat; this.before = null; this.wait = 0.4; this.easy = 0; this.patience = 3; }
@@ -28,7 +29,17 @@ export class Governor {
   /** After every picture: seconds since the last one, and the working time of card and processor in seconds (card 0 if unknown). True when the resolution changed. */
   picture(gap: number, card: number, processor: number): boolean {
     const L = this.limits, low = L.beat; if (this.beat < low) { this.beat = low; this.wait = 0.5; } this.wait -= gap; if (this.rose >= 0) this.rose += gap; if (this.wait > 0 || gap > 0.25) { this.late = this.seen = 0; return false; }
-    this.seen += gap; if (gap > this.aim + this.refresh * 0.55) this.late += gap; if (this.seen < 0.7) return false; const missed = this.late / this.seen; this.late = this.seen = 0; const room = this.aim * L.card, busy = card / room, slow = !this.fewer && this.may(this.beat + 1), simpler = !!L.ease && !this.fewer && this.ease < 1 && this.at !== 'garage' /* nothing of it stands there */, soft = Math.max(L.least, L.most * 0.72);
+    // Judge GPU load over the same window as missed refreshes. Using just
+    // the last reading let a brief spike halve the frame rate for seconds.
+    if (!this.seen) this.gpuTotal = this.gpuSamples = 0;
+    if (card > 0) { this.gpuTotal += card; this.gpuSamples++; }
+    this.seen += gap;
+    if (gap > this.aim + this.refresh * 0.55) this.late += gap;
+    if (this.seen < 0.7) return false;
+    const missed = this.late / this.seen;
+    this.late = this.seen = 0;
+    if (this.gpuSamples) card = this.gpuTotal / this.gpuSamples;
+    const room = this.aim * L.card, busy = card / room, slow = !this.fewer && this.may(this.beat + 1), simpler = !!L.ease && !this.fewer && this.ease < 1 && this.at !== 'garage' /* nothing of it stands there */, soft = Math.max(L.least, L.most * 0.72);
     if (this.before) { /* what has the last step of `ease` brought? */ const learn = (was: number, now: number, old: number): number => was > 0 && now > 0 ? old + (Math.max(1.02, Math.min(1.5, was / now)) - old) * 0.5 : old, b = this.before; this.before = null; this.gain = { card: learn(b.card, card, this.gain.card), processor: learn(b.processor, processor, this.gain.processor) }; }
     // The processor cannot keep the beat: the next slower one, held evenly. Less resolution would not help, but fewer things would
     if (processor > this.aim * 0.92 && missed > 0.12) { if (slow) return this.step(this.beat + 1, this.scale); if (simpler) return this.simpler(card, processor, processor / this.aim > 1.25); }

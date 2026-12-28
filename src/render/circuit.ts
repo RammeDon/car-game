@@ -172,7 +172,7 @@ export function circuitFurniture(stage: Stage, way: Way, obstacles: Obstacle[]):
     lamps.push({ x: p.x, y: p.y + 7, z: p.z, yaw: p.yaw - side * Math.PI / 2, kind: 'flood' });
   }
   for (const [partsOf, material] of [[parts, paint], [prints, signs]] as const) {
-    const batch = new Still(partsOf, material, LAYER_NEAR);
+    const batch = new Still(partsOf, material, LAYER_NEAR, 900, true);
     still.push(batch); group.add(batch.group);
   }
   return group;

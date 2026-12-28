@@ -3,7 +3,7 @@ import { DT, Sim } from '../physics/sim.ts';
 import { Heat, pipeShine, shine } from '../physics/heat.ts';
 import { TestGround } from '../physics/surface.ts';
 import { loadWorld } from '../render/assets.ts';
-import { lookAround, type Machine, takeTime } from '../render/hardware.ts';
+import { finished, lookAround, type Machine, takeTime } from '../render/hardware.ts';
 import { DEFAULTS, makePose, type Options, savePose, View } from '../render/view.ts';
 import type { CameraMode } from '../render/cameras.ts';
 import { U } from '../render/shared.ts';
@@ -233,7 +233,11 @@ class Game {
   /** The car as it is set up now. */
   private paint(): void {
     const model = this.view.car;
-    if (carOf(model.id).street) model.customize(appearance(this.setups.look(model.id)));
+    if (carOf(model.id).street) {
+      const look = appearance(this.setups.look(model.id));
+      model.customize(look);
+      this.view.flames.fit(model.shape.tailpipes, look.exhaust);
+    }
   }
   private get spec(): CarInfo['physics'] { return tuned(this.car.physics, this.setups.now(this.choice.car, roadOf(this.on)).tune); }
   /** The name times and ghosts of this run are kept under. */
@@ -290,15 +294,54 @@ class Game {
   place(s: number, speed: number, d = 0): void { const p = this.way.place(s, d); this.sim.car.reset(p.x, p.z, p.yaw, speed, speed > 25 ? 4 : speed > 15 ? 3 : speed > 6 ? 2 : 1); savePose(this.sim, this.prev); this.s = s; this.limits.reset(s); this.view?.cameras.reset(); this.view?.cut(); this.control.reset(); this.look.reset(); }
 
   // ---- From screen to screen ----
-  /** From the stage choice: put the stage up if it does not stand yet, then off to the start line. */
+  private async warmDrive(): Promise<void> {
+    this.ui.progress(1, 'Warming up the graphics card');
+    await this.view.fetched;
+    this.view.warmStage();
+    for (let i = 0; i < 5; i++) {
+      await frame();
+      this.picture(1 / 60);
+    }
+    // Submitting a shader for compilation does not mean the GPU finished
+    // it. Keep this wait off the driving loop and behind the loading screen.
+    await finished(this.view.renderer.backend as Parameters<typeof finished>[0]);
+    this.view.clock.clear();
+  }
+
+  /** Prepare the selected race behind the loading screen, then begin the countdown. */
   async drive(id: string): Promise<void> {
     if (this.state === 'staging') return; this.conclude(); this.wake(); this.leaveCar(); this.track.stop(); if (this.ui.event === 'single') this.ui.settings.set(circuit(id) ? 'track' : 'stage', id); this.pick(); if (this.on !== id || this.laid !== this.layout(id)) {
-      this.state = 'staging'; this.ui.loading(id); await frame(); await frame(); const auto = this.ui.settings.v.quality === 'auto' && !this.tame, land = stageOf(id).land; try { if (auto) { /* what is known already, before pictures are loaded in the wrong size */ this.ui.settings.advise(bestLevel(this.known.speed(this.ground(land)), this.wish())); this.graphics(true); await this.view.fetched; } await this.build(id); await this.lay(); this.ui.progress(1, 'Warming up the engine'); await frame(); for (let i = 0; i < 5; i++) { this.picture(1 / 60); await frame(); } if (auto && !this.known.measured(this.ground(land))) { this.ui.progress(1, 'Trying out the road on your graphics card'); await this.tryRoad(); await frame(); /* the choice reaches the picture */ } await this.view.fetched; /* never while somebody drives */ } catch (e) { this.loadError(e, 'This stage'); return; }
-    } else {
       this.state = 'staging';
-      if (this.view.car.id !== this.choice.car) this.ui.loading(id);
-      try { await this.lay(); }
-      catch (e) { this.loadError(e, 'This car'); return; }
+      this.ui.loading(id);
+      await frame(); await frame();
+      const auto = this.ui.settings.v.quality === 'auto' && !this.tame, land = stageOf(id).land;
+      try {
+        if (auto) {
+          this.ui.settings.advise(bestLevel(this.known.speed(this.ground(land)), this.wish()));
+          this.graphics(true);
+          await this.view.fetched;
+        }
+        await this.build(id);
+        await this.lay();
+        await this.warmDrive();
+        if (auto && !this.known.measured(this.ground(land))) {
+          this.ui.progress(1, 'Trying out the road on your graphics card');
+          await this.tryRoad();
+          // The benchmark can change the shader chain and the crowd.
+          await this.warmDrive();
+        }
+      } catch (e) { this.loadError(e, 'This stage'); return; }
+    } else {
+      const changed = this.state === 'ready' || this.view.car.id !== this.choice.car;
+      this.state = 'staging';
+      if (changed) this.ui.loading(id);
+      try {
+        await this.lay();
+        if (changed) {
+          this.view.place('stage');
+          await this.warmDrive();
+        }
+      } catch (e) { this.loadError(e, 'This car'); return; }
     }
     this.paint(); this.view.place('stage'); this.restart();
   }

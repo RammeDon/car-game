@@ -35,26 +35,36 @@ try {
   await fit('paint');
   await click('section Body');
   await fit('spoiler');
+  await fit('exhaust');
   await click('fitted');
   // Reload the persisted build into a fresh simulator and renderer.
   await page.reload();
   await page.waitForFunction('window.ready || window.failed', null, { timeout: 180000 });
   assert.deepEqual(await page.evaluate(() => {
+    // Manual test mode skips the five warm-up frames used by Game.drive.
+    // During warm-up even inactive effects submit a dummy instance.
+    for (let i = 0; i < 5; i++) game.tick(1 / 60);
     game.restart();
     for (let i = 0; i < 800 && game.state === 'countdown'; i++) game.step();
     return [game.state, game.sim.car.nitrous, game.sim.car.spec.id, game.setups.look('car86').spoiler];
   }), ['driving', 1, 'car86', 1]);
   await page.keyboard.down('w');
   await page.keyboard.down('z');
-  const used = await page.evaluate(() => {
+  const [used, jets] = await page.evaluate(() => {
     game.input.poll();
     for (let i = 0; i < 335; i++) game.step();
     game.tick(0.03);
-    return game.sim.car.nitrous;
+    return [game.sim.car.nitrous, game.view.flames.balls.geo.instanceCount];
   });
   assert(used > 0 && used < 1);
+  assert(jets > 0);
   mkdirSync('.cache', { recursive: true });
   await page.screenshot({ path: '.cache/workshop-lap.jpg' });
+  await page.keyboard.up('z');
+  assert.equal(await page.evaluate(() => {
+    game.tick(1 / 60);
+    return game.view.flames.balls.geo.instanceCount;
+  }), 0);
   assert.deepEqual(await page.evaluate(() => {
     game.input.release();
     game.comeBack('Recovery');

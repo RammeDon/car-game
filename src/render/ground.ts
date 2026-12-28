@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { STRIDE } from '../game/scatter.ts';
 import type { GroundTextures, StripData } from './assets.ts';
-import { Flock, Herd, Pieces } from './herd.ts';
+import { Flock, Herd, type Piece, Pieces } from './herd.ts';
 import { underglow, carShade, heightAt, mapNormal, mapUV, type N, RoughMaterial, skyAt, toView, U, W } from './shared.ts';
 import { attribute, cameraPosition, dFdx, dFdy, dot, float, floor, Fn, fract, If, int, mat4, max, mix, normalize, positionGeometry, positionWorld, reflect, smoothstep, texture, varying, vec2, vec3, vec4 } from './tsl.ts';
 void STRIDE; void reflect;
@@ -132,6 +132,35 @@ export class Terrain {
   }
 }
 
+/** Half-metre samples near the car. Distant circuit sections use one-metre
+ * spacing and share the same endpoints, normals and paint coordinates.
+ * Both lists are contiguous, so neighbouring ranges still merge. */
+export function roadRanges({ nA, nS, pos }: StripData, circuit: boolean) {
+  const seg = 128, rows = nS - 1;
+  const idx = new Uint32Array((rows + (circuit ? Math.ceil(rows / 2) : 0)) * (nA - 1) * 6);
+  const parts: Piece[] = [], v = new THREE.Vector3();
+  let k = 0;
+  function range(first: number, last: number, step: number) {
+    const start = k;
+    for (let j = first; j < last; j += step) {
+      const next = Math.min(j + step, last) * nA;
+      for (let i = 0; i < nA - 1; i++) {
+        const a = j * nA + i, b = next + i;
+        idx[k++] = a; idx[k++] = b; idx[k++] = a + 1;
+        idx[k++] = a + 1; idx[k++] = b; idx[k++] = b + 1;
+      }
+    }
+    return { start, count: k - start };
+  }
+  for (let j = 0; j < rows; j += seg) {
+    const last = Math.min(rows, j + seg), box = new THREE.Box3();
+    for (let q = j * nA; q < (last + 1) * nA; q++) box.expandByPoint(v.fromArray(pos, q * 3));
+    parts.push({ ...range(j, last, 1), ball: box.getBoundingSphere(new THREE.Sphere()) });
+  }
+  if (circuit) parts.forEach((p, i) => { p.distant = range(i * seg, Math.min(rows, (i + 1) * seg), 2); });
+  return { idx, parts };
+}
+
 /** The road itself, with coordinates along and across, so wheel lines, loose ridges and puddles stay sharp. */
 export class Road {
   readonly group = new THREE.Group(); private strip: Pieces | null = null;
@@ -163,11 +192,11 @@ export class Road {
     finish(m, { color: mix(c, vec3(0.030, 0.026, 0.020), pud.mul(0.85)), normal: nrm(mix(nMap, vec3(0, 1, 0), pud.mul(0.8)), b, /* seen along the ground bumps hide one another; taken in full they would look like waves on water */ smoothstep(0, 0.17, cameraPosition.sub(positionWorld).normalize().y).mul(0.6).add(0.4).mul(pud.oneMinus()).mul(mix(float(1.45), float(2.0), wn.div(t))).mul(mix(float(1), n2.y.mul(0.35).add(0.16), mudW)).mul(road).add(edge.mul(0.9))), rough, ao: mix(b.w.mul(shade.min(1)), float(1), pud), low: mix(mix(vg.rel, rel, wr.div(t)), float(1), pud) }, p, carShade(positionWorld), max(mix(lines.mul(0.42).add(damp.mul(0.5)).add(0.26), float(0.42), mudW), pud.mul(0.8)));
   }
   /** Lay the road of a stage, in place of the one before. `over`: another material than gravel. */
-  lay(d: StripData, over: THREE.Material | null = null): void {
-    this.strip?.dispose(); const { nA, nS } = d, seg = 128, geo = new THREE.BufferGeometry(), idx = new Uint32Array((nS - 1) * (nA - 1) * 6), parts: { start: number; count: number; ball: THREE.Sphere }[] = []; let k = 0;
+  lay(d: StripData, over: THREE.Material | null = null, circuit = false): void {
+    this.strip?.dispose();
+    const geo = new THREE.BufferGeometry(), { idx, parts } = roadRanges(d, circuit);
     geo.setAttribute('position', new THREE.BufferAttribute(d.pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(d.nor, 3)); geo.setAttribute('road', new THREE.BufferAttribute(d.road, 4));
-    for (let j0 = 0; j0 < nS - 1; j0 += seg) { const j1 = Math.min(nS - 1, j0 + seg), start = k, box = new THREE.Box3(), v = new THREE.Vector3(); for (let j = j0; j < j1; j++) for (let i = 0; i < nA - 1; i++) { const q = j * nA + i; idx[k++] = q; idx[k++] = q + nA; idx[k++] = q + 1; idx[k++] = q + 1; idx[k++] = q + nA; idx[k++] = q + nA + 1; } for (let q = j0 * nA; q < (j1 + 1) * nA; q++) box.expandByPoint(v.fromArray(d.pos, q * 3)); parts.push({ start, count: k - start, ball: box.getBoundingSphere(new THREE.Sphere()) }); }
-    geo.setIndex(new THREE.BufferAttribute(idx, 1)); this.strip = new Pieces(geo, over ?? this.material, parts, 620); this.strip.mesh.renderOrder = 1; this.strip.mesh.receiveShadow = true; this.group.add(this.strip.mesh);
+    geo.setIndex(new THREE.BufferAttribute(idx, 1)); this.strip = new Pieces(geo, over ?? this.material, parts, 620, circuit); this.strip.mesh.renderOrder = 1; this.strip.mesh.receiveShadow = true; this.group.add(this.strip.mesh);
   }
   update(cam: THREE.Vector3, view: THREE.Frustum): void { this.strip?.update(cam, view); }
 }

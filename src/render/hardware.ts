@@ -57,7 +57,7 @@ export async function takeTime(renderer: THREE.WebGPURenderer, clock: Pick<GpuCl
   const mid = (a: number[]): number => a.sort((x, y) => x - y)[a.length >> 1] ?? 0; return { card: clock.works && own.length >= Math.min(3, think.length) ? mid(own) : mid(till), processor: mid(think), pictures: think.length };
 }
 /** The card has done everything it was given. */
-function finished(b: { device?: { queue: { onSubmittedWorkDone(): Promise<unknown> } }; gl?: WebGL2RenderingContext }): Promise<unknown> {
+export function finished(b: { device?: { queue: { onSubmittedWorkDone(): Promise<unknown> } }; gl?: WebGL2RenderingContext }): Promise<unknown> {
   if (b.device) return b.device.queue.onSubmittedWorkDone(); const gl = b.gl; if (!gl) return Promise.resolve(); const s = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); if (!s) return Promise.resolve();
   return new Promise<void>(ok => { const c = new MessageChannel(), t0 = performance.now(); c.port1.onmessage = () => { const q = gl.clientWaitSync(s, 0, 0); if (q === gl.TIMEOUT_EXPIRED && performance.now() - t0 < 8000) c.port2.postMessage(0); else { gl.deleteSync(s); c.port1.close(); ok(); } }; c.port2.postMessage(0); });
 }

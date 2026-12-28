@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import * as THREE from 'three/webgpu';
-import { terrainQuarter } from '../../src/render/ground.ts';
+import { roadRanges, terrainQuarter } from '../../src/render/ground.ts';
 import { allowCommands, Flock, Pieces } from '../../src/render/herd.ts';
 
 // Compare ordered triangles, not just areas. Even a different diagonal could
@@ -66,3 +66,36 @@ for (const gpu of [false, true]) for (const Index of [Uint16Array, Uint32Array])
     } finally { allowCommands(false); }
   });
 }
+
+for (const gpu of [false, true]) {
+  test(`circuit culling skips distant sections inside the loop on ${gpu ? 'WebGPU' : 'WebGL'}`, () => {
+    allowCommands(gpu);
+    try {
+      const g = new THREE.BufferGeometry();
+      const parts = [0, 1000, 300, 10].map((x, i) => ({
+        ball: new THREE.Sphere(new THREE.Vector3(x, 0, 0), 1), start: i * 6, count: 6,
+        distant: { start: 24 + i * 3, count: 3 },
+      }));
+      g.setIndex(new THREE.BufferAttribute(new Uint32Array(36), 1));
+      const road = new Pieces(g, new THREE.MeshBasicMaterial(), parts, 620, true);
+      road.update(new THREE.Vector3(), null);
+      expect(road.triangles).toBe(5);
+      const mesh = road.mesh as any, prefix = gpu ? '_mergedDraw' : '_multiDraw';
+      expect([...mesh[prefix + 'Starts'].slice(0, 3)]).toEqual([0, 30, 18].map(x => x * (gpu ? 1 : 4)));
+    } finally { allowCommands(false); }
+  });
+}
+
+test('road detail transitions share full boundary rows, including a partial final section', () => {
+  const nA = 5, nS = 134, pos = new Float32Array(nS * nA * 3);
+  const d = { nA, nS, pos, nor: pos, road: new Float32Array(0) };
+  const full = roadRanges(d, false), { idx, parts } = roadRanges(d, true);
+  expect(idx.slice(0, full.idx.length)).toEqual(full.idx);
+  expect(parts).toHaveLength(2);
+  for (const p of parts) {
+    const far = p.distant!;
+    expect(idx[far.start]).toBe(idx[p.start]);
+    expect(idx[far.start + far.count - 1]).toBe(idx[p.start + p.count - 1]);
+  }
+  expect(idx.at(-1)).toBe(nA * nS - 1);
+});
