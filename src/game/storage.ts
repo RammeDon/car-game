@@ -10,7 +10,7 @@ export type GameStorage = Pick<Storage, 'getItem' | 'setItem'> & {
   beforeWrite?: (key: string, value: string) => string;
   /** A part of the save has been written. */ onWrite: (key: string) => void;
 };
-const PERSONAL: ReadonlySet<string> = new Set([...Object.values(SLOTS), 'gravel-best']);
+const PERSONAL: ReadonlySet<string> = new Set([...Object.values(SLOTS), 'gravel-best', 'grus-city-1']);
 /** The name under which the save of an account lies in the browser. */
 export const under = (owner: string | null, key: string): string => owner && PERSONAL.has(key) ? `@${owner}/${key}` : key;
 

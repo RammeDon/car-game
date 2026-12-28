@@ -33,7 +33,9 @@ const Spot = (THREE as unknown as { SpotLightNode: new (l: THREE.Light) => { set
 class HeadNode extends Spot {
   /** From the place in the world, which every material hands over anyway. three.js would send the place before the camera as well, and needles are full: a card promises 16 parcels from corner to pixel, and that was the 17th. */
   getLightVector(): N { return lightViewPosition((this as unknown as { light: THREE.Light }).light).sub(cameraViewMatrix.mul(vec4(positionWorld, 1)).xyz); }
-  setupDirect(b: unknown): { lightColor: N; lightDirection: N } { const d = super.setupDirect(b), up = cameraViewMatrix.mul(vec4(0, 1, 0, 0)).xyz; d.lightDirection = normalize(d.lightDirection.add(up.mul(0.22))); return d; } }
+  setupDirect(b: unknown): { lightColor: N; lightDirection: N } { const d = super.setupDirect(b), up = cameraViewMatrix.mul(vec4(0, 1, 0, 0)).xyz; d.lightDirection = normalize(d.lightDirection.add(up.mul(0.22)));
+    // Another car right in front would be a white patch: eyes and cameras close up when something bright fills them
+    if ((b as { material?: THREE.Material }).material?.userData.mate) d.lightColor = d.lightColor.mul(this.getLightVector().length().div(55).min(1).pow(1.8)); return d; } }
 let known = false;
 
 /** The beam of a rally car's lamps as a picture: a long narrow core, a wide spread to the sides, less light the closer the road is, almost none above the trees. */
@@ -75,9 +77,10 @@ export class Night {
     for (const [k, o] of sum) { const w = o[2] || 1, c = (v: number) => Math.max(0, Math.min(255, Math.round((v / 24 * 0.5 + 0.5) * 255))); d[k * 4] = c(o[0] / w); d[k * 4 + 1] = c(o[1] / w); d[k * 4 + 2] = Math.min(255, Math.round(Math.sqrt(Math.min(1, o[2] / 2.2)) * 255)); d[k * 4 + 3] = Math.round(o[3] / w * 255); } this.field.map.needsUpdate = true;
     const near = lamps.slice(0, 96); near.forEach((l, i) => this.spots.setXYZW(i, l.x, l.y, l.z, l.kind === 'flood' ? 1 : 0)); this.spots.needsUpdate = true; (this.halo.geometry as THREE.InstancedBufferGeometry).instanceCount = near.length;
   }
+  /** How bright the lamps beside the road are, 1 as usual. The night races of the city have more light than a training lap. */ gala = 1;
   /** Follow the car. `lamps` is the exposed share of the beam, from 0 to 1. */
   update(body: THREE.Matrix4, lamps: number): void {
-    if (!this.on) return; const h = this.head; h.position.copy(this.nose).applyMatrix4(body); this.aim.set(this.nose.x, this.nose.y - Math.tan(DIP / 57.3) * 20, this.nose.z + 20).applyMatrix4(body); h.target.position.copy(this.aim); h.updateMatrixWorld(true); h.target.updateMatrixWorld(true); h.intensity = lamps * 5200; this.field.intensity = 3.4; this.spill.intensity = lamps * SPILL; U.beam.value = lamps; this.cones.visible = lamps > 0; this.cones.position.copy(h.position); this.cones.quaternion.setFromRotationMatrix(body);
+    if (!this.on) return; const h = this.head; h.position.copy(this.nose).applyMatrix4(body); this.aim.set(this.nose.x, this.nose.y - Math.tan(DIP / 57.3) * 20, this.nose.z + 20).applyMatrix4(body); h.target.position.copy(this.aim); h.updateMatrixWorld(true); h.target.updateMatrixWorld(true); h.intensity = lamps * 5200; this.field.intensity = 3.4 * this.gala; this.spill.intensity = lamps * SPILL; U.beam.value = lamps; this.cones.visible = lamps > 0; this.cones.position.copy(h.position); this.cones.quaternion.setFromRotationMatrix(body);
   }
 }
 /** What the car's lamps throw on dust, snow and fog at a place: white ahead, red behind. Not blocked by anything. Zero by day. */

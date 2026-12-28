@@ -70,6 +70,8 @@ export class Post {
         const o = renderOutput(vec4(c, 1), THREE.AgXToneMapping, THREE.SRGBColorSpace).xyz.toVar();
         // Grade: strong contrast in the middle, but as on film shadows and highlights run out softly. Cut off hard, clouds would be a white sheet and every shade a black hole
         const l = o.sub(0.47).mul(1.41).add(0.466).toVar(), a = l.add(l.mul(l).add(4 * TOE * TOE).sqrt()).mul(0.5).sub(o.oneMinus().mul(0.012)).max(0).oneMinus().toVar(), g0 = a.add(a.mul(a).add(4 * SHOULDER * SHOULDER).sqrt()).mul(0.5).oneMinus().toVar(), g = g0.add(smoothstep(0.60, 0.92, luminance(g0)).mul(0.02)).min(1).toVar(), y = luminance(g), s = mix(vec3(y), g, 0.98).mul(mix(vec3(0.91, 1.0, 1.07), vec3(0.985, 1.0, 1.01), smoothstep(0.0, 0.7, y))).toVar();
+        // The city at night has a film stock of its own: green in the shade, sodium yellow in the light, deep colours
+        const rich = mix(vec3(luminance(s)), s, 1.16), town = rich.mul(mix(vec3(0.86, 1.06, 0.88), vec3(1.05, 1.02, 0.88), smoothstep(0.02, 0.62, y))).add(vec3(0.008, 0.015, 0.008).mul(y.oneMinus())).clamp(0, 1); s.assign(mix(s, town, U.town.x));
         // Half a step of noise hides the bands of an 8-bit picture; more of it is film grain, a matter of taste
         const h = fract(vec3(screenCoordinate.xyx).mul(vec3(0.1031, 0.1030, 0.0973)).add(U.time.mul(vec3(1.7, 2.3, 3.1)))).toVar(), q = h.add(dot(h, h.yzx.add(33.33))), gn = fract(q.x.add(q.y).mul(q.z)).sub(0.5);
         return vec4(s.add(gn.mul(this.grain.mul(0.055).mul(y.oneMinus().mul(0.7).add(0.3)).add(1 / 255))), 1);

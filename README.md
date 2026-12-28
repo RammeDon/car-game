@@ -13,6 +13,10 @@ Open http://localhost:5173. Needs a recent Chrome or Edge. It uses WebGPU and fa
 
 See the [sound inventory](docs/audio.md) for the engine, road, menu and spectator effects and their playback checks. The [street engine guide](docs/street-audio.md) explains the 18 builds and how to compare their sounds.
 
+## Open world
+
+The game begins in the garage. **Open world** comes first there: pick **Drive out** to cruise through a night city after Tokyo, or choose one of its events from the list and start it at once. Out in the streets every event has its sign and its place on the map (**Tab**); drive there and press **Enter**. Ten events hang on the map at a time: checkpoint runs, time attacks, races against three cars of your class, and drift events, in the streets, on the circuits and on rally stages. Win all ten and ten new ones are drawn. Ten speed cameras give up to three stars each; with three a camera is gone, and when all are gone ten new ones appear. Six garages in the city change cars. How it is made and what the numbers mean: [docs/open-world.md](docs/open-world.md).
+
 ## Circuit time attack
 
 Open **Circuits** and pick one of the ten [tracks](docs/circuits.md). Each run is one standing lap. The chequered line marks both the start and the finish. The map follows your progress, and the 100 and 50 boards mark metres to the next braking corner. Stay on the asphalt through the finish. Going more than three metres beyond a track edge costs a reset and ten seconds.
@@ -57,6 +61,8 @@ The [launch readiness audit](docs/readiness-performance.md) compares rendering w
 | E or left Shift | B / Circle, or RB / R1 | Gear up |
 | Q | X / Square | Gear down |
 | X | LB / L1 | Clutch, on or off |
+| Enter | D-pad up | Open world: start the event, enter the garage |
+| Tab or V | Left stick, pressed | Open world: the map |
 | Mouse | Right stick | Look around |
 | C | Y / Triangle | Camera |
 | L | D-pad up | Lamps |
@@ -142,7 +148,7 @@ On machines with software rendering, `GRUS_LOGIC_ONLY=1` skips the final 3D draw
     npm test                                                            physics, stage drives, sound, frame pacing, server
     npm run test:server                                                 accounts, saves and leaderboards against a real Postgres
     npm run build && npx vite preview --port 4173                       needed for the checks below
-    npx tsx tests/visual/play.ts                                        plays the game with real key presses (add the address and `menu`, `career`, `team`, `drive`, `pad`, `limits`, `fast`, `round`, `setup`, `tyres`, `shop` or `reach` for one part)
+    npx tsx tests/visual/play.ts                                        plays the game with real key presses (add the address and `menu`, `city`, `career`, `team`, `drive`, `pad`, `limits`, `fast`, `round`, `setup`, `tyres`, `shop` or `reach` for one part)
     npx tsx tests/visual/accounts.ts                                    registers, drives a stage onto the leaderboard and goes on in a second browser
     npx tsx tests/visual/boot.ts                                        the first screen on a phone, on a bad line, without graphics, after an update and after an error
     npx tsx tests/visual/resilience.ts                                  stage startup with restricted browser access, cached tyres and a manual gearbox during benchmarking

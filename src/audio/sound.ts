@@ -1,5 +1,6 @@
 import type { Sim } from '../physics/sim.ts';
 import { type Bank, Crowd, Picker, type Voice } from './bank.ts';
+import { RivalSound } from './rivals.ts';
 import { CrowdSound } from './crowd.ts';
 import { type ClipEvent, SoundFeed } from './feed.ts';
 import { driveFiles, DriveSound, fallbackMotors, type DriveFrame } from './drive.ts';
@@ -175,7 +176,7 @@ export class Sound {
     this.level = v;
     if (this.ctx && this.menuBus) this.menuBus.gain.setTargetAtTime(v, this.ctx.currentTime, 0.008);
   }
-  ctx: AudioContext | null = null; mixer: Mixer | null = null; /** Where the music joins in. */ out: AudioNode | null = null; /** The spectators. */ people: CrowdSound | null = null; /** Slow motion: 1 is real time. */ pace = 1; readonly feed = new SoundFeed(); private files: Promise<Clips | null> | null = fetchClips().catch((e: unknown) => { console.error('No recorded sounds', e); return null; }); private mute = 0; private hidden = false;
+  ctx: AudioContext | null = null; mixer: Mixer | null = null; /** Where the music joins in. */ out: AudioNode | null = null; /** The spectators. */ people: CrowdSound | null = null; /** The engines of the others in a race. */ rivals: RivalSound | null = null; /** Slow motion: 1 is real time. */ pace = 1; readonly feed = new SoundFeed(); private files: Promise<Clips | null> | null = fetchClips().catch((e: unknown) => { console.error('No recorded sounds', e); return null; }); private mute = 0; private hidden = false;
   async start(): Promise<void> {
     if (this.ctx) { if (!this.hidden && this.ctx.state === 'suspended') await this.ctx.resume().catch(() => undefined); return; }
     let c: AudioContext;
@@ -188,7 +189,7 @@ export class Sound {
     this.menuBus.connect(m.out);
     this.menu = this.menuFile.then(b => b && c.decodeAudioData(b)).catch(() => null);
     this.out = m.side;
-    this.people = new CrowdSound(c, m.out);
+    this.people = new CrowdSound(c, m.out); this.rivals = new RivalSound(c, m.out);
     try { await m.load(await this.files); this.mixer = m; }
     finally { this.files = null; }
   }

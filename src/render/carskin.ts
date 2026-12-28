@@ -98,7 +98,10 @@ const shod = (V: CarValues, at: N): N => Fn(() => {
 const unfold = (): N => Fn(() => { const o = normalGeometry.xy.toVar(), n = vec3(o.x, o.y, float(1).sub(abs(o.x)).sub(abs(o.y))).toVar(), t = n.z.negate().clamp(0, 1).toVar(); return normalize(vec3(n.x.sub(n.x.greaterThanEqual(0).select(t, t.negate())), n.y.sub(n.y.greaterThanEqual(0).select(t, t.negate())), n.z)); })();
 const posed = (V: CarValues): N => Fn(() => { const b = boneOf().toVar(); normalLocal.assign(normalize(V.turns.element(b).mul(vec4(unfold(), 0)).xyz)); return V.bones.element(b).mul(vec4(raw(V), 1)).xyz; })();
 /** Motion of a point: that of the body and its own, so that wheels and hands are smoothed and blurred as they really move. */
-const motion = (V: CarValues): N => moved(positionWorld, U.carPrev.mul(vec4(V.before.element(boneOf()).mul(vec4(raw(V), 1)).xyz, 1)).xyz);
+/** What belongs to one car alone, by the names it has for the player's. Any other car brings its own and shares the rest of the world. */
+export type Own = typeof U;
+export const ownCar = (): Own => ({ ...U, carInv: uniform(new THREE.Matrix4()), carNow: uniform(new THREE.Matrix4()), carPrev: uniform(new THREE.Matrix4()), carPrevInv: uniform(new THREE.Matrix4()), brake: uniform(0), lamps: uniform(1), dirt: uniform(0.04), wet: uniform(0), axle: uniform(0), travel: uniform(0), neon: uniform(new THREE.Color(0)) }) as unknown as Own;
+const motion = (V: CarValues, U: Own): N => moved(positionWorld, U.carPrev.mul(vec4(V.before.element(boneOf()).mul(vec4(raw(V), 1)).xyz, 1)).xyz);
 
 /**
  * Light from the surroundings, turned into the car's own frame. Diffuse light, metallic base and lacquer each ask for
@@ -106,11 +109,11 @@ const motion = (V: CarValues): N => moved(positionWorld, U.carPrev.mul(vec4(V.be
  */
 export class Surroundings extends (THREE as unknown as { Node: new (type: string) => any }).Node {
   /** What cars mirror right now, and every lookup into it, to be pointed at another sky. */ static sky: THREE.Texture | null = null; static readonly looks = new Set<{ value: THREE.Texture }>();
-  constructor(private gain: N) { super('vec3'); }
+  constructor(private gain: N, private own: Own = U) { super('vec3'); }
   /** A scene may bring its own surroundings: the car park does. The shader is built for each scene on its own. */
   setup(b: { scene?: THREE.Scene; context: { getUV(n: unknown, b: unknown): N; getTextureLevel(n: unknown): N } }): N {
-    const hall = b.scene?.userData.hall as { map: THREE.Texture; gain: N } | undefined, level = b.context.getTextureLevel(this), d = U.carInv.mul(vec4(b.context.getUV(this, b), 0)).xyz.toVar(); if (hall) { // so close and so still that single flakes of metal in the paint catch the light
-      const p = U.carInv.mul(vec4(positionWorld, 1)).xyz, flakes: N = level === roughness ? smoothstep(0.58, 0.80, noiseAt(vec2(p.x.add(p.y.mul(0.7)), p.z.sub(p.y.mul(0.6))).mul(3.3)).w).mul(metalness).mul(1.5).add(1) : float(1); return pmremTexture(hall.map, d, level).mul(this.gain).mul(hall.gain).mul(flakes);
+    const U = this.own, hall = b.scene?.userData.hall as { map: THREE.Texture; gain: N; /** What moves past on top of that: lamps over the street. */ more?: (p: N, dir: N) => N } | undefined, level = b.context.getTextureLevel(this), d = U.carInv.mul(vec4(b.context.getUV(this, b), 0)).xyz.toVar(); if (hall) { // so close and so still that single flakes of metal in the paint catch the light
+      const p = U.carInv.mul(vec4(positionWorld, 1)).xyz, flakes: N = level === roughness ? smoothstep(0.58, 0.80, noiseAt(vec2(p.x.add(p.y.mul(0.7)), p.z.sub(p.y.mul(0.6))).mul(3.3)).w).mul(metalness).mul(1.5).add(1) : float(1); const seen = pmremTexture(hall.map, d, level).mul(this.gain).mul(hall.gain).mul(flakes); return hall.more && level === clearcoatRoughness ? seen.add(hall.more(positionWorld, b.context.getUV(this, b)).mul(this.gain)) : seen;
     }
     let shade: N = float(1); if (level === roughness || level === clearcoatRoughness) { // what is mirrored, as opposed to soft light from all around
       // The picture shows a dense forest. Where it opens the trees stand further off, and more sky shows in the doors. The lacquer also sees single tree tops stream past
@@ -123,19 +126,21 @@ export class Surroundings extends (THREE as unknown as { Node: new (type: string
   }
 }
 
+const shared: Own = U;
 /** The three materials all cars share. Built once; another car only brings other numbers. */
 export class CarSkin {
   readonly front: THREE.Material; readonly both: THREE.Material; readonly glass: THREE.Material; readonly shadow: THREE.Material;
-  constructor(V: CarValues) { this.front = this.solid(V, THREE.FrontSide); this.both = this.solid(V, THREE.DoubleSide); this.glass = this.clear(V); const s = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide }); s.positionNode = posed(V); this.shadow = s; }
+  constructor(V: CarValues, private own: Own = U) { this.front = this.solid(V, THREE.FrontSide); this.both = this.solid(V, THREE.DoubleSide); this.glass = this.clear(V); const s = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide }); s.positionNode = posed(V); this.shadow = s; }
   /** Dirt thrown up behind the wheels and along the sills, settling on flat surfaces, caked at the tail. */
   private dirt(V: CarValues, L: N) {
+    const U = this.own;
     const n1 = noiseAt(vec2(L.x.add(L.z), L.y).mul(0.55)).toVar(), n2 = noiseAt(vec2(L.z.sub(L.x.mul(0.7)), L.y.mul(1.2)).mul(2.6)).toVar(), down = (hi: number, lo: number, x: N): N => float(1).sub(smoothstep(lo, hi, x)), arch = (z: N) => down(0.62, 0.30, vec2(L.z.sub(z), L.y.sub(0.80)).length()).mul(smoothstep(0.5, 0.75, L.x.abs()));
     const low = down(0.78, 0.20, L.y).add(arch(V.spots.x.sub(0.22)).mul(0.9)).add(arch(V.spots.y.sub(0.28)).mul(1.1)).add(float(1).sub(smoothstep(V.spots.z.negate().sub(0.02), V.spots.z.negate().add(0.48), L.z)).mul(0.75)).add(smoothstep(0.55, 1, normalWorld.y).mul(0.30));
     const amount = U.dirt.mul(low.mul(1.25).add(0.10)).toVar(), dirt = smoothstep(0.30, 0.95, amount.mul(n1.x.mul(0.9).add(0.45)).add(n2.y.mul(amount).mul(0.45))).mul(0.93).toVar(), mud = mix(vec3(0.255, 0.215, 0.160), vec3(0.130, 0.103, 0.072), U.wet).mul(U.salt.oneMinus()).add(vec3(0.30, 0.305, 0.31).mul(U.salt)).mul(n2.x.mul(0.5).add(0.75)).toVar(); return { n1, n2, amount, dirt, mud };
   }
   private table(V: CarValues) { const m = int(info().y.mul(255).add(0.5)); return { A: varying(V.a.element(m)), B: varying(V.b.element(m)), C: varying(V.c.element(m)), own: varying(raw(V)), /** Shade, heat of this wheel's disc, and the place on the livery. */ mix4: varying(vec4(info().x, V.heat.element(boneOf().sub(BONE.spin).clamp(0, 3)), attribute('tex', 'vec2'))) }; }
   private solid(V: CarValues, side: THREE.Side): THREE.Material {
-    const m = new THREE.MeshPhysicalNodeMaterial({ side }), L = U.carInv.mul(vec4(positionWorld, 1)).xyz.toVar(), { A, B, C, own: P, mix4 } = this.table(V), ao = mix4.x, at = mix4.zw, is = (v: N, k: number): N => step(k - 0.5, v).mul(step(v, k + 0.5)), { n2, amount, dirt, mud } = this.dirt(V, L); m.positionNode = posed(V);
+    const U = this.own, m = new THREE.MeshPhysicalNodeMaterial({ side }), L = U.carInv.mul(vec4(positionWorld, 1)).xyz.toVar(), { A, B, C, own: P, mix4 } = this.table(V), ao = mix4.x, at = mix4.zw, is = (v: N, k: number): N => step(k - 0.5, v).mul(step(v, k + 0.5)), { n2, amount, dirt, mud } = this.dirt(V, L); m.positionNode = posed(V); if (U !== shared) m.userData.mate = true;
     const street = is(C.x, 3).toVar(), carbon = is(C.y, 5).toVar();
     const paint = is(C.x, 1).add(street).toVar(), lid = is(C.x, 2).toVar(), print = step(0.5, C.x).toVar(), cabin = step(0.5, C.y).sub(carbon).toVar(), tyre = is(C.z, 1).toVar(), rim = is(C.z, 2).toVar(), disc = is(C.w, GLOW.disc).toVar(), pipe = is(C.w, GLOW.pipe).toVar(), k = dirt.mul(B.z).toVar();
     // Metallic base under lacquer: darker and deeper at glancing angles; stickers stay flat colour
@@ -167,16 +172,16 @@ export class CarSkin {
     // Lower gloss on cut vinyl and satin carbon than on the painted panels.
     const vinyl = custom.mul(bare.oneMinus()).toVar();
     const gloss = float(0.035).add(street.mul(0.039)).add(vinyl.mul(0.15)).add(carbon.mul(0.11)).add(weave.mul(0.055));
-    m.clearcoatNormalNode = toView(n); m.envNode = new Surroundings(B.w) as N; m.clearcoatNode = B.y.mul(k.oneMinus()).mul(mix(float(1), lt.w, lid)).mul(vinyl.mul(0.62).oneMinus()); m.clearcoatRoughnessNode = mix(gloss, float(0.5), dirt.add(amount.mul(0.12)).min(1));
+    m.clearcoatNormalNode = toView(n); m.envNode = new Surroundings(B.w, U) as N; m.clearcoatNode = B.y.mul(k.oneMinus()).mul(mix(float(1), lt.w, lid)).mul(vinyl.mul(0.62).oneMinus()); m.clearcoatRoughnessNode = mix(gloss, float(0.5), dirt.add(amount.mul(0.12)).min(1));
     // What shines by itself. Metal that starts to glow: dark red first, then orange
     const extra = noiseAt(disc.greaterThan(0.5).select(P.yz.mul(2.6), L.xz.mul(2.1))).x.toVar();
     const ember = (h: N): N => mix(vec3(1, 0.018, 0.002), vec3(1, 0.20, 0.022), h.pow(1.4)).mul(h.pow(1.35)).mul(2.3), hub = P.yz.length(), ring = smoothstep(0.070, 0.112, hub).mul(float(1).sub(smoothstep(0.138, 0.158, hub)).mul(0.55).add(0.45)).mul(extra.mul(0.75).add(0.55)); /* hottest where the pads run, uneven, cool at the hub */
     const warm = mix4.y, hot = V.heat.element(int(4)), end = float(1).sub(smoothstep(0.02, 0.36, L.z.sub(V.spots.w).abs())), glowing = ember(warm.mul(ring.min(1.15)).mul(disc).add(hot.mul(end).mul(extra.mul(0.35).add(0.75)).mul(pipe)).clamp(0, 1).max(1e-4)).mul(disc.add(pipe.mul(0.8)));
     m.emissiveNode = glowing.add(V.head.mul(U.lamps.mul(9)).mul(is(C.w, GLOW.head))).add(vec3(1, 0.030, 0.012).mul(U.lamps.mul(1.5)).mul(is(C.w, GLOW.tail))).add(vec3(1, 0.055, 0.025).mul(U.brake.mul(17)).mul(is(C.w, GLOW.brake))).mul(k.mul(0.8).oneMinus());
-    (m as unknown as { mrtNode: N }).mrtNode = mrt({ velocity: vec4(motion(V), 0, 1) }); return m;
+    (m as unknown as { mrtNode: N }).mrtNode = mrt({ velocity: vec4(motion(V, U), 0, 1) }); return m;
   }
   private clear(V: CarValues): THREE.Material {
-    const m = new THREE.MeshStandardNodeMaterial({ transparent: true, side: THREE.DoubleSide, depthWrite: false }), L = U.carInv.mul(vec4(positionWorld, 1)).xyz.toVar(), { A, B, C } = this.table(V), { amount, dirt, mud } = this.dirt(V, L), nv = varying(normalize(U.carNow.mul(vec4(Fn(() => V.turns.element(boneOf()).mul(vec4(unfold(), 0)).xyz)(), 0)).xyz)).mul(frontFacing.select(float(1), float(-1))); m.positionNode = posed(V);
+    const U = this.own, m = new THREE.MeshStandardNodeMaterial({ transparent: true, side: THREE.DoubleSide, depthWrite: false }), L = U.carInv.mul(vec4(positionWorld, 1)).xyz.toVar(), { A, B, C } = this.table(V), { amount, dirt, mud } = this.dirt(V, L), nv = varying(normalize(U.carNow.mul(vec4(Fn(() => V.turns.element(boneOf()).mul(vec4(unfold(), 0)).xyz)(), 0)).xyz)).mul(frontFacing.select(float(1), float(-1))); m.positionNode = posed(V);
     // Moulded headlight and tail lenses. Keep the optical ridges on the
     // vehicle as it turns and filter them out before they can shimmer.
     const prism = L.x.add(L.z.mul(0.58)).mul(C.x).toVar();
@@ -189,7 +194,7 @@ export class CarSkin {
     // Windscreen (its solidity is 0.10 and its tint darker than that of the lamps): two clean fans left by the wipers, fine arcs inside them, dust and dried drops everywhere else
     const screen = varying(step(info().y.mul(255), MATERIALS.indexOf('glass_front') + 0.5).mul(step(MATERIALS.indexOf('glass_front') - 0.5, info().y.mul(255)))), fan = (w: N): N => vec2(L.x.sub(w.x), L.y.sub(w.y).mul(1.12)).length(), fa = fan(V.wiperA), fb = fan(V.wiperB), clean = (d: N, r: N): N => float(1).sub(smoothstep(r.sub(0.01), r.add(0.01), d)), wiped = max(clean(fa, V.wiperA.z), clean(fb, V.wiperB.z)), arcs = noiseAt(vec2(fa.min(fb).mul(5.5), 0.37)).x, spots = noiseAt(vec2(L.x, L.y).mul(2.3)).y, drops = smoothstep(0.66, 0.80, spots), film = noiseAt(vec2(L.x, L.y).mul(0.9)).x;
     const soil = mix(film.mul(0.26).add(0.10).add(drops.mul(0.30)), smoothstep(0.50, 0.85, arcs).mul(0.050).add(drops.mul(0.10)).add(0.012), wiped).mul(U.dirt.mul(1.6).add(0.35)).min(0.75).mul(screen).toVar(), share = soil.div(body.add(soil).max(0.001)).toVar();
-    m.colorNode = vec4(mix(mix(A.xyz.mul(ridges.mul(0.17).add(1)), mud, k), mud, share), body.add(soil).min(mix(float(1), float(0.85), screen))); m.roughnessNode = mix(float(0.03), float(0.9), k); m.metalnessNode = float(0); m.envNode = new Surroundings(out) as N; m.aoNode = U.ambient; m.emissiveNode = U.haze.mul(vec3(0.62, 0.56, 0.47)).mul(share).mul(0.42).add(vec3(1, 0.012, 0.006).mul(U.brake.mul(0.10).add(U.lamps.mul(0.022))).mul(step(GLOW.lensRed - 0.5, C.w)));
+    m.colorNode = vec4(mix(mix(A.xyz.mul(ridges.mul(0.17).add(1)), mud, k), mud, share), body.add(soil).min(mix(float(1), float(0.85), screen))); m.roughnessNode = mix(float(0.03), float(0.9), k); m.metalnessNode = float(0); m.envNode = new Surroundings(out, U) as N; m.aoNode = U.ambient; m.emissiveNode = U.haze.mul(vec3(0.62, 0.56, 0.47)).mul(share).mul(0.42).add(vec3(1, 0.012, 0.006).mul(U.brake.mul(0.10).add(U.lamps.mul(0.022))).mul(step(GLOW.lensRed - 0.5, C.w)));
     (m as unknown as { mrtNode: N }).mrtNode = mrt({ velocity: vec4(0, 0, 0, 0) }); /* what is behind the glass keeps its own motion */ return m;
   }
 }

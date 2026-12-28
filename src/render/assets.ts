@@ -121,6 +121,8 @@ export async function loadWorld(world: World, progress: Progress, file = 'stage.
     } catch (cause) { fail(cause); }
   });
   stop?.throwIfAborted();
+  // A picture drawn meanwhile, of the city, may have sent the empty maps to the graphics card and let go of these
+  for (const [t, a] of [[world.heightTex, height], [world.surfTex, surf], [world.normalTex, nor]] as const) (t.image as { data: unknown }).data = a;
   room(world.skyTex, () => new Uint8Array(WORLD * WORLD / 4)).set(scatter.sky); world.stage = stage; world.grid = grid; world.scatter = scatter; world.strip = strip; for (const t of [world.heightTex, world.normalTex, world.surfTex, world.skyTex]) t.needsUpdate = true; return world;
 }
 

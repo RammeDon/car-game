@@ -25,6 +25,7 @@ import { Effects } from './effects.ts';
 import { Felled } from './felled.ts';
 import { Flames } from './flames.ts';
 import { Garage } from './garage.ts';
+import { City } from './city/city.ts';
 import { Ghost } from './ghost.ts';
 import type { Snap } from '../physics/sim.ts';
 import { furniture } from './furniture.ts';
@@ -62,7 +63,7 @@ export class View {
   get backend(): string { return (this.renderer.backend as { isWebGPUBackend?: boolean }).isWebGPUBackend ? 'WebGPU' : 'WebGL2'; }
 
   private stage: Stage | null = null; private sky!: SkyInfo; private built = false; /** Everything that travels with the car, in the garage as on a stage. */ private crew = new THREE.Group();
-  private ground = (x: number, z: number): number => this.stage && this.crew.parent === this.scene ? this.stage.shape(x, z) : 0;
+  private ground = (x: number, z: number): number => this.town ? this.town.floor.height(x, z) : this.stage && this.crew.parent === this.scene ? this.stage.shape(x, z) : 0;
   /** Graphics, light and the car: enough for the garage. `car` only lends its measurements. */
   async prepare(car: Vehicle, progress: Progress): Promise<void> {
     const R = this.renderer; await R.init(); if (this.want) pictures(R, this.want.texture, this.want.aniso); else pictures(R, 1, 8); allowCommands(this.backend === 'WebGPU'); giveSlowly(this.backend === 'WebGPU' ? R : null); await packOn(this.backend === 'WebGPU' ? R : null); if (this.backend === 'WebGPU') this.parcel = new Parcel((R.backend as unknown as { device: { queue: ConstructorParameters<typeof Parcel>[0] } }).device.queue, [(globalThis as unknown as Record<string, { prototype: { destroy(): void } }>).GPUTexture.prototype, (globalThis as unknown as Record<string, { prototype: { destroy(): void } }>).GPUBuffer.prototype]); progress('graphics', 0.4); const [sky, impTex] = await Promise.all([this.skyOf('forest'), tex('trees/imp.webp', true, false, 'small')]); this.sky = sky; this.world = blankWorld(); setWorld(this.world, sky); setNoise(noiseTexture()); this.car = new CarModel(); /* its skin reads the noise */
@@ -112,13 +113,13 @@ export class View {
   private wear(): void { const s = this.car.shape; this.crew.add(this.car.root); this.flames.fit(s.tailpipes); this.streaks.setLamps(this.car.tailLamps); U.carHalf.value.set(s.width / 2 - 0.13, s.length / 2 - 0.13); this.night?.wear(s.headlamps); if (this.cameras) { this.cameras.bonnet = s.bonnetCam; } this.cut(); }
   /** Set to false where only a stage is wanted, as in the tests. */ withGarage = true; readonly garage = new Garage();
   /** Show the garage or the stage. The car goes along. */
-  place(where: 'garage' | 'stage'): void { const s = where === 'garage' ? this.garage.scene : this.scene; if (this.crew.parent !== s) { s.add(this.crew); this.governor.rest(where); this.glide = this.tuned = this.governor.ease; if (this.want) this.tune(eased(this.want, this.glide, this.own)); if (this.dynamic) this.setScale(this.governor.scale); this.clock.clear(); this.effects.clear(); this.flames.clear(); this.cut(); if (where === 'stage' && this.withGarage) this.garage.sleep(); } this.post.show(s); }
+  place(where: 'garage' | 'stage' | 'city'): void { const s = where === 'garage' ? this.garage.scene : where === 'city' ? this.city!.scene : this.scene; U.town.value.x = where === 'city' ? 1 : 0; this.streaks.group.removeFromParent(); (where === 'city' ? s : this.scene).add(this.streaks.group); if (this.crew.parent !== s) { s.add(this.crew); this.governor.rest(where); this.glide = this.tuned = this.governor.ease; if (this.want) this.tune(eased(this.want, this.glide, this.own)); if (this.dynamic) this.setScale(this.governor.scale); this.clock.clear(); this.effects.clear(); this.flames.clear(); this.cut(); if (where !== 'garage' && this.withGarage) this.garage.sleep(); } this.post.show(s); }
   /** One picture of the garage. */
   hall(sim: Sim, prev: PoseState, a: number, dt: number): void {
     const c = sim.car, cam = this.camera, P = this.pos.set(prev.px + (c.px - prev.px) * a, prev.py + (c.py - prev.py) * a, prev.pz + (c.pz - prev.pz) * a), Q = this.quat.set(c.qx, c.qy, c.qz, c.qw); U.time.value += dt; this.car.update(c, P, Q, c.wheels.map(w => w.comp), c.wheels.map(w => w.spin), dt); this.garage.update(dt, cam); this.car.detail(cam.position, this.sharp()); this.flames.update(dt, this.car.body.matrixWorld, this.vel.set(0, 0, 0)); this.effects.update(dt, cam.position); this.effects.amount = this.post.rush.value = 0; this.motion(cam); this.post.exposure.value = 1.42 * this.light(dt) * (this.want?.bright ?? 1); this.post.beamStrength.value = 0; this.post.setShutter(dt); this.renderer.info.reset(); this.clock.begin(); this.post.render(); this.clock.end();
   }
   /** Pixels a metre has at one metre from the lens. */
-  private sharp(): number { return this.renderer.domElement.height / 2 / Math.tan(this.camera.fov * Math.PI / 360); }
+  sharp(): number { return this.renderer.domElement.height / 2 / Math.tan(this.camera.fov * Math.PI / 360); }
   /** Where everything was in the last picture and is now: for smoothing and motion blur. */
   private motion(cam: THREE.PerspectiveCamera): void {
     if (cam.position.distanceTo(this.lastEye) > 8) this.sinceCut = 0; this.lastEye.copy(cam.position); this.post.blend.value = Math.max(0.03, 1 / (++this.sinceCut)); U.prevViewProj.value.copy(U.viewProj.value); U.viewProj.value.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse.copy(cam.matrixWorld).invert()); U.invViewProj.value.copy(U.viewProj.value).invert(); U.eye.value.copy(cam.position); U.judge.value.copy(cam.position); U.lens.value = Math.min(1, Math.tan(cam.fov * Math.PI / 360) / 0.554);
@@ -134,7 +135,7 @@ export class View {
     await this.vegetation.grove(L.grove ?? ''); await this.landscape(id, progress); /* only now the sun stands where it belongs */ this.area = box; this.shadows.cover(box);
     if (this.audience !== 'off') await this.crowd.load().catch((e: unknown) => console.warn('No spectators', e));
     if (!this.wayside.ready) await this.wayside.load().then(() => { S.add(this.wayside.group); }, (e: unknown) => console.warn('No road things', e)); await this.wayside.settle(stage.land); if (stage.alps && !stage.data.circuit) { const r = this.roadside ?? new Roadside(); await r.load(stage.land).then(() => { this.roadside = r; }, (e: unknown) => console.warn('No roadside', e)); } lapLength.value = stage.n - 1; const soil = this.soilOf(stage.land, !!stage.data.circuit); this.stones.here = stage.land === 'forest' || stage.land === 'hellas'; this.terrain.wear(soil?.hill ?? null, box.min.y - 260, box.max.y + 260); progress('ground', 1); this.road.lay(world.strip, soil?.road ?? null, !!stage.data.circuit); progress('forest', 0.4); await pause(); this.vegetation.plant(); this.felled.clear(); this.effects.clear(); this.flames.clear(); progress('forest', 1);
-    if (first) this.cameras = new Cameras(this.camera, stage, (x, z) => this.clearance(x, z)); if (this.want) { this.cameras.wide = this.want.view; this.terrain.fine = this.want.fineGround; this.stones.reach = this.want.stones; } this.cameras.stage = way; this.cameras.bonnet = this.car.shape.bonnetCam;
+    if (!this.cameras) this.cameras = this.eyes(stage); if (this.want) { this.cameras.wide = this.want.view; this.terrain.fine = this.want.fineGround; this.stones.reach = this.want.stones; } this.cameras.stage = way; this.cameras.bonnet = this.car.shape.bonnetCam;
     this.built = true;
     this.warmStage();
   }
@@ -146,6 +147,20 @@ export class View {
     this.wayside.warm = this.vegetation.warm = this.effects.warm = this.streaks.warm = true;
     this.cut();
   }
+  private eyes(way: Way): Cameras { return new Cameras(this.camera, way, (x, z) => this.town ? -this.town.land.free(x, z) : this.clearance(x, z)); }
+  /** The city, once somebody has been out there. */ city: City | null = null; /** It is on show. */ private get town(): City | null { return this.city && this.crew.parent === this.city.scene ? this.city : null; }
+  /** Builds the city, or only gets it ready again. Its night has its own light, so whatever a stage has set is put aside. */
+  async openCity(progress: (share: number) => void): Promise<City> {
+    this.city ??= new City(); await this.city.build(this.renderer, progress); const night = await this.skyOf('night'); setWorld(this.world, night); this.lit = ''; U.sunColor.value.setRGB(0, 0, 0); U.haze.value.setRGB(0.050, 0.036, 0.042); U.glow.value.setRGB(0, 0, 0); U.fogDensity.value = 0; U.canopy.value = 1; U.beam.value = 1; U.frost.value.set(0, 0); U.wake.value = 0; const flat = { shape: (x: number, z: number) => this.city!.floor.height(x, z) } as Way; this.cameras ??= this.eyes(flat); this.cameras.stage = flat; this.cameras.bonnet = this.car.shape.bonnetCam; if (this.want) this.cameras.wide = this.want.view; return this.city;
+  }
+  /** One picture of the city. */
+  drive(sim: Sim, prev: PoseState, a: number, real: number, s: number, pace = 1): void {
+    const T = this.city!, dt = real * pace, c = sim.car, cam = this.camera, P = this.pos.set(prev.px + (c.px - prev.px) * a, prev.py + (c.py - prev.py) * a, prev.pz + (c.pz - prev.pz) * a), Q = this.quat.set(prev.qx, prev.qy, prev.qz, prev.qw).slerp(this.turn.set(c.qx, c.qy, c.qz, c.qw), a); U.time.value += dt; U.travel.value = (U.travel.value + c.speedForward * dt + 1 / NOISE) % (1 / NOISE); this.car.update(c, P, Q, c.wheels.map((w, i) => prev.comp[i] + (w.comp - prev.comp[i]) * a), c.wheels.map((w, i) => prev.spin[i] + (w.spin - prev.spin[i]) * a), dt);
+    if (sim.lastImpact) this.cameras.bump(sim.lastImpact.speed * 0.2); T.floor.level = c.py; const level = T.floor.height(P.x, P.z), up = level - T.land.floor(P.x, P.z) > 1; U.town.value.y = level; this.cameras.update(c, P, Q, s, real); if (this.settling > 0) this.car.use(this.settling % 3); else this.car.detail(cam.position, this.sharp()); this.flames.update(dt, this.car.body.matrixWorld, this.vel.set(c.vx, c.vy, c.vz), c.input.nitrous && c.nitrous > 0); const k = this.cameras.amount; this.post.rush.value = this.effects.amount = k; this.streaks.snow = 0; this.streaks.update(dt, cam, this.car.body.matrixWorld, c.speed, k, U.brake.value, this.cameras.mode === 'chase' && !this.cameras.shot);
+    T.update(dt, cam, P.x, P.z, level, up); this.motion(cam); this.effects.update(dt, cam.position); this.post.exposure.value = City.EXPOSURE * (this.want?.bright ?? 1); this.post.beamStrength.value = 0; this.post.setShutter(real); this.renderer.info.reset(); this.clock.begin(this.detail); if (!this.detail && this.settling === 0) this.parcel?.begin(); this.post.render(); this.parcel?.end(); this.clock.end(); if (this.settling > 0 && --this.settling === 0) { this.effects.warm = this.streaks.warm = false; forget(); }
+  }
+  private turn = new THREE.Quaternion();
+  /** Draws everything of the city once, so that no program is made while driving. */ warmCity(): void { this.settling = 4; this.effects.warm = this.streaks.warm = true; this.cut(); }
   /** Metres to the nearest tree or its lowest branches, below 0 inside them. */
   clearance(x: number, z: number): number { const sc = this.world.scatter; let m = 99; const c = Math.floor((x + 1024) / 32), r = Math.floor((z + 1024) / 32); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const k = (r + a) * 64 + c + b; for (let i = sc.treeStart[k]; i < sc.treeStart[k + 1]; i++) { const h = sc.trees[i * 8 + 3]; m = Math.min(m, Math.hypot(sc.trees[i * 8] - x, sc.trees[i * 8 + 2] - z) - (sc.trees[i * 8 + 5] > 2 ? 2.4 * Math.min(1.3, h) : 0.4)); } } return m; }
   /** Signs, start and finish for the way the stage is driven, and everything else beside the road. */

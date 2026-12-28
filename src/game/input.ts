@@ -25,11 +25,11 @@ export function readPad(p: PadLike): PadState {
   b.push(+[7, 0, 1].includes(turn), +[3, 4, 5].includes(turn), +[5, 6, 7].includes(turn), +[1, 2, 3].includes(turn)); return { b, lx: a(0), ly: a(1), rx: a(2), ry: trig ? a(5) : a(3) };
 }
 
-/** Button by position -> what it does on the road, and in a menu. Button 0 (handbrake), button 4 (clutch) and the triggers are read directly. */
-export const PAD_ACTIONS: Record<number, string> = { 1: 'up', 2: 'down', 3: 'camera', 5: 'up', 8: 'reset', 9: 'pause', 12: 'lamps', 13: 'song-toggle', 14: 'song-prev', 15: 'song-next' };
+/** Button by position -> what it does on the road, and in a menu. `up-key`: yes to what is offered in the city, the lamps anywhere else. Button 0 (handbrake), button 4 (clutch) and the triggers are read directly. */
+export const PAD_ACTIONS: Record<number, string> = { 1: 'up', 2: 'down', 3: 'camera', 5: 'up', 8: 'reset', 9: 'pause', 10: 'map', 12: 'up-key', 13: 'song-toggle', 14: 'song-prev', 15: 'song-next' };
 const PAD_MENU: Record<number, string> = { 0: 'menu-ok', 1: 'menu-back', 2: 'menu-x', 3: 'menu-y', 4: 'menu-prev', 5: 'menu-next', 9: 'menu-back', 12: 'menu-up', 13: 'menu-down', 14: 'menu-left', 15: 'menu-right' };
 /** Nothing on Ctrl: with W, the throttle, it closes the tab, and no page can keep the browser from that. */
-const KEYMAP: Record<string, string> = { KeyC: 'camera', KeyR: 'reset', KeyE: 'up', KeyQ: 'down', ShiftLeft: 'up', KeyG: 'gearbox', KeyN: 'song-next', KeyB: 'song-prev', KeyM: 'song-toggle', KeyL: 'lamps', KeyH: 'assist', KeyT: 'ghost', KeyP: 'pause', Escape: 'pause', KeyF: 'full', KeyI: 'fps' };
+const KEYMAP: Record<string, string> = { KeyC: 'camera', KeyR: 'reset', KeyE: 'up', KeyQ: 'down', ShiftLeft: 'up', KeyG: 'gearbox', KeyN: 'song-next', KeyB: 'song-prev', KeyM: 'song-toggle', KeyL: 'lamps', KeyH: 'assist', KeyT: 'ghost', KeyP: 'pause', Escape: 'pause', KeyF: 'full', KeyI: 'fps', Enter: 'enter', NumpadEnter: 'enter', Tab: 'map', KeyV: 'map' };
 const KEYS_MENU: Record<string, string> = { KeyL: 'lamps', ArrowUp: 'menu-up', KeyW: 'menu-up', ArrowDown: 'menu-down', KeyS: 'menu-down', ArrowLeft: 'menu-left', KeyA: 'menu-left', ArrowRight: 'menu-right', KeyD: 'menu-right', Enter: 'menu-ok', Space: 'menu-ok', Escape: 'menu-back', Backspace: 'menu-back', KeyQ: 'menu-prev', KeyE: 'menu-next', KeyT: 'menu-y', KeyX: 'menu-x', KeyP: 'menu-back', KeyF: 'full', KeyN: 'song-next', KeyB: 'song-prev', KeyM: 'song-toggle' };
 const dead = (v: number, d: number) => Math.abs(v) < d ? 0 : (v - Math.sign(v) * d) / (1 - d);
 
