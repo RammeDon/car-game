@@ -3,24 +3,22 @@ import { FEEL, rush } from '../game/speedfeel.ts';
 import type { Way } from '../game/stage.ts';
 import type { Vehicle } from '../physics/vehicle.ts';
 
-export type CameraMode = 'chase' | 'cockpit' | 'bonnet' | 'trackside';
-export const CAMERA_MODES: CameraMode[] = ['chase', 'cockpit', 'bonnet', 'trackside'];
+export type CameraMode = 'chase' | 'bonnet' | 'trackside';
+export const CAMERA_MODES: CameraMode[] = ['chase', 'bonnet', 'trackside'];
 
 export class Cameras {
   /** Another hand on the camera: the shots after the finish. */
   shot: ((p: THREE.Vector3, vx: number, vz: number, dt: number) => { eye: THREE.Vector3; at: THREE.Vector3; fov: number; tilt: number }) | null = null;
-  /** The driver's eyes and the place on the bonnet, from the model of the car. */ eye: [number, number, number] = [0.37, 1.150, -0.255]; bonnet: [number, number, number] = [0, 1.06, 1.22];
-  /** The camera sits where the driver sits. */
-  get cockpit(): boolean { return this.mode === 'cockpit' && !this.shot; }
+  bonnet: [number, number, number] = [0, 1.06, 1.22];
   /** Strength of the speed effects, 0..1, and how much of it the current speed calls for. */
   level = 1; amount = 0; private surge = 0; private lean = 0; private punch = 0; private buzz = 0;
   /** Degrees added to every lens, but for the cameraman's beside the road. */ wide = 0;
   /** Looking around, radians: to the right and up. */
   lookYaw = 0; lookPitch = 0; private climb = 0;
-  mode: CameraMode = 'chase'; private dir = new THREE.Vector3(0, 0, 1); private pos = new THREE.Vector3(); private look = new THREE.Vector3(); private fov = 58; private head = new THREE.Vector3(); private roll = 0; private init = false; private side = new THREE.Vector3(1e9, 0, 0); private kick = 0; private t = 0;
+  mode: CameraMode = 'chase'; private dir = new THREE.Vector3(0, 0, 1); private pos = new THREE.Vector3(); private look = new THREE.Vector3(); private fov = 58; private init = false; private side = new THREE.Vector3(1e9, 0, 0); private kick = 0; private t = 0;
   constructor(readonly cam: THREE.PerspectiveCamera, public stage: Way, private clearance: (x: number, z: number) => number) {}
   next(): void { this.mode = CAMERA_MODES[(CAMERA_MODES.indexOf(this.mode) + 1) % CAMERA_MODES.length]; this.init = false; }
-  set(m: CameraMode): void { this.mode = m; this.init = false; }
+  set(m: CameraMode): void { this.mode = CAMERA_MODES.includes(m) ? m : 'chase'; this.init = false; }
   reset(): void { this.init = false; this.surge = this.lean = this.punch = 0; }
   /** A gear change or a bang from the exhaust, 0..1. */
   knock(a: number): void { this.punch = Math.min(1, this.punch + a); }
@@ -41,11 +39,11 @@ export class Cameras {
       this.dir.lerp(want, 1 - Math.exp(-dt * 5.5)).normalize();
       const back = 5.35 + Math.min(0.9, sp * 0.018) - FEEL.closer * k + this.surge, turned = this.dir.clone().applyAxisAngle(Up, -this.lookYaw), over = -this.lookPitch, tgt = p.clone().addScaledVector(turned, -back * Math.cos(over)).addScaledVector(Up, 1.42 + FEEL.higher * k + back * Math.sin(over)); const g = this.stage.shape(tgt.x, tgt.z) + 0.55; if (tgt.y < g) tgt.y = g; if (!this.init) this.pos.copy(tgt);
       this.pos.x = tgt.x; this.pos.z = tgt.z; this.climb += (v.y - this.climb) * ease(4); this.pos.y += this.climb * dt; /* goes along with the slope, or it would sink towards the road on every climb */ this.pos.y += (tgt.y - this.pos.y) * (1 - Math.exp(-dt * 11)); const sh = Math.min(1, sp / 45) * 0.010 + this.kick * 0.06; c.position.copy(this.pos).add(new THREE.Vector3(Math.sin(this.t * 37) * sh, Math.sin(this.t * 43 + 1) * sh, Math.sin(this.t * 31 + 2) * sh)); this.look.copy(p).addScaledVector(turned, (4.5 + FEEL.ahead * k) * Math.max(0, Math.cos(this.lookYaw)) ** 2 * Math.max(0, 1 - over * 1.2)).addScaledVector(Up, 0.62); c.up.set(0, 1, 0); c.lookAt(this.look); fov = 52 + Math.min(14, sp * 0.34) + FEEL.fov * k;
-    } else if (this.mode === 'cockpit' || this.mode === 'bonnet') {
-      const cock = this.mode === 'cockpit', acc = new THREE.Vector3(car.accelLat, car.accelVert - 9.81, car.accelLong); if (!this.init) this.head.set(0, 0, 0);
-      // The head lags behind the car: leans out in corners, forward under braking, bobs over bumps
-      const tx = new THREE.Vector3(-acc.x * 0.0042, -acc.y * 0.0020, -acc.z * 0.0036).clampLength(0, 0.07); this.head.lerp(tx, 1 - Math.exp(-dt * 9)); const e = cock ? local(this.eye[0] + this.head.x, this.eye[1] + this.head.y, this.eye[2] + this.head.z) : local(...this.bonnet); c.position.copy(e);
-      const steerLook = THREE.MathUtils.clamp(car.driftAngle * -0.35 + car.steerAngle * 0.25, -0.22, 0.22), yaw = (cock ? steerLook : 0) - this.lookYaw, d = new THREE.Vector3(Math.sin(yaw), (cock ? -0.085 : -0.06) + Math.tan(this.lookPitch), Math.cos(yaw)).applyQuaternion(q); this.roll += ((cock ? -car.accelLat * 0.0016 : 0) - this.roll) * (1 - Math.exp(-dt * 8)); c.up.copy(new THREE.Vector3(Math.sin(this.roll), Math.cos(this.roll), 0).applyQuaternion(q)); c.lookAt(e.clone().add(d)); fov = (cock ? 62 : 64) + FEEL.fov * (cock ? 0.7 : 0.9) * k; near = cock ? 0.045 : 0.1;
+    } else if (this.mode === 'bonnet') {
+      const eye = local(...this.bonnet), yaw = -this.lookYaw;
+      const direction = new THREE.Vector3(Math.sin(yaw), -0.06 + Math.tan(this.lookPitch), Math.cos(yaw)).applyQuaternion(q);
+      c.position.copy(eye); c.up.copy(Up); c.lookAt(eye.add(direction));
+      fov = 64 + FEEL.fov * 0.9 * k; near = 0.1;
     } else {
       // A cameraman beside the road ahead, zooming to hold the car in frame
       const d = this.side.distanceTo(p); if (!this.init || d > 78 && this.side.clone().sub(p).dot(v) < 0 || d > 150) { // Pick the clearest of a few spots: far from branches, with a free view up the road

@@ -547,8 +547,8 @@ def american_top(im,n,s,a):
     g = ImageDraw.Draw(im)
     if n == 75:
         for i in (-1,1):
-            g.polygon([(x,2710+i*y) for x,y in [(624,162),(1354,75),(1380,238)]],s)
-            g.line([(x,2710+i*y) for x,y in [(663,154),(1345,64)]],a,5)
+            g.polygon([(x,2710+i*y) for x,y in [(740,162),(1117,94),(1118,238)]],s)
+            g.line([(x,2710+i*y) for x,y in [(748,152),(1116,83)]],a,5)
         print_at(im,artwork(n,'maker'),(2570,3580),264,27,SILVER,raised=True)
         print_at(im,lettering(SPORT,'3.8    V6'),(2927,3788),151,25,a)
     elif n in (76,77):
@@ -683,8 +683,8 @@ def top(im, n, base, s, a):
                 rail(a,(731,271),(1292,294),(1321,316))
                 rail(s,(665,260),(1213,266),(1298,289))
             else:
-                rail(s,(770,176),(1242,267),(1337,337))
-                rail(a,(780,193),(1297,330),(1304,348))
+                rail(s,(915,212),(1242,267),(1337,337))
+                rail(a,(928,234),(1297,330),(1304,348))
         if n==70:
             print_at(im, artwork(n, 'maker'),(984,2710),277,47,a,bonnet=True)
         if n==73:

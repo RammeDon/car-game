@@ -36,7 +36,7 @@ async function prepare(address: string) {
     };
     wrap(v.vegetation, 'update', 'plants'); wrap(v.wayside, 'update', 'roadside'); wrap(v.crowd, 'update', 'people');
     wrap(v.effects, 'update', 'dust'); wrap(v.car, 'update', 'car'); wrap(v.shadows, 'follow', 'shadow place');
-    wrap(v.shadows, 'updateBefore', 'shadow maps'); wrap(v.mirror, 'render', 'mirror');
+    wrap(v.shadows, 'updateBefore', 'shadow maps');
     wrap(g, 'step', 'game step'); wrap(g.sim, 'step', 'physics'); // nested, not additive
     wrap(v.post, 'render', 'drawing'); wrap(v.night, 'update', 'night'); wrap(v.streaks, 'update', 'streaks');
     let made = 0;

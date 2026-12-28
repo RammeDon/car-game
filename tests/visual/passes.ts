@@ -1,7 +1,7 @@
 /**
  * What every pass of a picture asks of the graphics card, measured on the software card (WebGPU on the processor): good for comparing two versions of the game, says
  * nothing about pictures per second on a real one. Let nothing else run beside it.
- * tsx tests/visual/passes.ts [stage=givre&car=car21&night=1] [address] [--at 300,1480,3900] [--cam cockpit] [--size 640x360] [--without]
+ * tsx tests/visual/passes.ts [stage=givre&car=car21&night=1] [address] [--at 300,1480,3900] [--cam bonnet] [--size 640x360] [--without]
  * --without leaves out one part of the picture after the other, as the benchmark in the game does.
  */
 import { createRequire } from 'node:module';

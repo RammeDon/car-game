@@ -7,6 +7,15 @@ import { rush } from '../../src/game/speedfeel.ts';
 import { type CameraMode, Cameras } from '../../src/render/cameras.ts';
 import { loadStage } from '../physics/stagedrive.ts';
 const st = loadStage();
+it('cycles through all three exterior cameras and falls back safely for old requests', () => {
+  const cameras = new Cameras(new THREE.PerspectiveCamera(), st, () => 9);
+  for (const mode of ['bonnet', 'trackside', 'chase']) {
+    cameras.next();
+    expect(cameras.mode).toBe(mode);
+  }
+  cameras.set('cockpit' as CameraMode);
+  expect(cameras.mode).toBe('chase');
+});
 /** A car gliding along the stage at a fixed speed, seen by the camera for 1.5 s. Returns where the camera ended up. */
 export function film(kmh: number, level: number, mode: CameraMode = 'chase', acc = 0, C: typeof Cameras = Cameras, from = 1300): { cam: THREE.PerspectiveCamera; behind: number; above: number; hidden: number } {
   const cam = new THREE.PerspectiveCamera(58, 16 / 9), cs = new C(cam, st, () => 9), v = kmh / 3.6; cs.set(mode); cs.level = level; const p = new THREE.Vector3(), q = new THREE.Quaternion(); let s = from;
@@ -24,7 +33,7 @@ export function flow(cam: THREE.PerspectiveCamera, ground: number, kmh: number):
 }
 describe('sense of speed', () => {
   it('V1 starts above 50 km/h and is complete at 140', () => { for (const v of [0, 10, 30, 50]) expect(rush(v / 3.6)).toBe(0); let last = 0; for (let v = 55; v <= 140; v += 5) { const r = rush(v / 3.6); expect(r).toBeGreaterThan(last); last = r; } expect(last).toBeCloseTo(1, 6); expect(rush(60)).toBe(1); expect(rush(60, 0)).toBe(0); expect(rush(60, 0.5)).toBe(0.5); });
-  it('V2 changes nothing at 30 and 50 km/h, in any camera', () => { for (const m of ['chase', 'cockpit', 'bonnet', 'trackside'] as const) for (const v of [30, 50]) { const a = film(v, 0, m, 3).cam, b = film(v, 1, m, 3).cam; expect(b.position.distanceTo(a.position)).toBe(0); expect(b.fov).toBe(a.fov); expect(b.quaternion.angleTo(a.quaternion)).toBeLessThan(1e-7); } });
+  it('V2 changes nothing at 30 and 50 km/h, in any camera', () => { for (const m of ['chase', 'bonnet', 'trackside'] as const) for (const v of [30, 50]) { const a = film(v, 0, m, 3).cam, b = film(v, 1, m, 3).cam; expect(b.position.distanceTo(a.position)).toBe(0); expect(b.fov).toBe(a.fov); expect(b.quaternion.angleTo(a.quaternion)).toBeLessThan(1e-7); } });
   it('V3 makes the picture rush past faster at speed, the television camera stays calm', () => {
     for (const v of [100, 140]) { const f = [0, 0.5, 1].map(l => { const r = film(v, l); return flow(r.cam, r.cam.position.y - r.above - 0.5, v); }); expect(f[1]).toBeGreaterThan(f[0]); expect(f[2]).toBeGreaterThan(f[1]); expect(f[2] / f[0]).toBeGreaterThan(v === 100 ? 1.05 : 1.1) /* a lower camera would rush more, but hides the road */; }
     expect(film(140, 1, 'trackside').cam.position.distanceTo(film(140, 0, 'trackside').cam.position)).toBe(0);

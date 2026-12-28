@@ -6,11 +6,12 @@
  */
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { MeshoptDecoder as D, MeshoptEncoder as E, MeshoptSimplifier as S } from 'meshoptimizer';
+import { exterior } from './exterior.ts';
 import { FLAG, MATERIALS } from '../../src/render/carparts.ts';
 
 /** How far a surface may move, in metres, for the two pictures and the shadow. */
 export const OFF = [0.0016, 0.007, 0.006] as const;
-interface Head { v: number; points: number; stride: number; lists: number[]; lo: number[]; hi: number[]; own: string[]; sizes: number[]; more?: number[] }
+interface Head { exterior?: boolean; v: number; points: number; stride: number; lists: number[]; lo: number[]; hi: number[]; own: string[]; sizes: number[]; more?: number[] }
 /** Shared materials that mirror their surroundings. */
 const GLOSS = new Set(['paint', 'black_gloss', 'gold', 'steel', 'alu', 'chrome', 'mirror', 'helmet', 'gold_w', 'lamp_black']);
 
@@ -28,6 +29,7 @@ function laid(lists: Uint32Array[], raw: Uint8Array, pos: Float32Array, n: numbe
 
 export async function simpler(file: string): Promise<string> {
   await Promise.all([D.ready, E.ready, S.ready]); const b = readFileSync(file), n0 = b.readUInt32LE(4), h = JSON.parse(b.subarray(8, 8 + n0).toString('utf8')) as Head; let at = 8 + n0; const parts = h.sizes.slice(0, 1 + h.lists.length).map(n => b.subarray(at, at += n));
+  if (h.exterior) return file + ' already reduced';
   const raw = new Uint8Array(h.points * h.stride); D.decodeVertexBuffer(raw, h.points, h.stride, parts[0]); const lists = h.lists.map((n, i) => { const a = new Uint32Array(n); D.decodeIndexBuffer(new Uint8Array(a.buffer), n, 4, parts[i + 1]); return a; });
   const u16 = new Uint16Array(raw.buffer), i16 = new Int16Array(raw.buffer), pos = new Float32Array(h.points * 3), more = new Float32Array(h.points * 6);
   for (let i = 0; i < h.points; i++) { const a = i * 10; for (let k = 0; k < 3; k++) pos[i * 3 + k] = h.lo[k] + u16[a + k] / 65535 * (h.hi[k] - h.lo[k]); let x = i16[a + 4] / 32767, y = i16[a + 5] / 32767; const z = 1 - Math.abs(x) - Math.abs(y), t = Math.max(0, -z); x -= x >= 0 ? t : -t; y -= y >= 0 ? t : -t; const l = Math.hypot(x, y, z) || 1; more.set([x / l, y / l, z / l, u16[a + 6] / 65535, u16[a + 7] / 65535, raw[i * 20 + 16] / 255], i * 6); }
@@ -42,6 +44,7 @@ export async function simpler(file: string): Promise<string> {
   const solid = lists.slice(0, 2).map(l => { const o: number[] = []; for (let i = 0; i < l.length; i += 3) if (raw[l[i] * 20 + 19] & FLAG.shadow) o.push(l[i], l[i + 1], l[i + 2]); return o; }).flat();
   const extra = [less(lists[0], OFF[0]), less(lists[1], OFF[0]), less(lists[0], OFF[1]), less(lists[1], OFF[1]), tidy(S.simplify(Uint32Array.from(solid), pos, 3, 0, OFF[2], ['ErrorAbsolute', 'Prune', 'Permissive'])[0])];
   const packed = extra.map(l => E.encodeIndexBuffer(new Uint8Array(l.buffer), l.length, 4)), head = Buffer.from(JSON.stringify({ ...h, v: 2, more: extra.map(l => l.length), sizes: [...parts.map(p => p.length), ...packed.map(p => p.length)] })), top = Buffer.alloc(8); top.write('GCAR'); top.writeUInt32LE(head.length, 4); const out = Buffer.concat([top, head, ...parts, ...packed]); writeFileSync(file, out);
-  return `${file.split('/').pop()}: ${lists.slice(0, 2).map(l => l.length / 3).join(' + ')} triangles; near ${extra[0].length / 3} + ${extra[1].length / 3}, far ${extra[2].length / 3} + ${extra[3].length / 3}, shadow ${solid.length / 3} -> ${extra[4].length / 3} (one wheel counted); ${(b.length / 1e6).toFixed(2)} -> ${(out.length / 1e6).toFixed(2)} MB`;
+  const report = await exterior(file);
+  return `${file.split('/').pop()}: ${lists.slice(0, 2).map(l => l.length / 3).join(' + ')} triangles; near ${extra[0].length / 3} + ${extra[1].length / 3}, far ${extra[2].length / 3} + ${extra[3].length / 3}, shadow ${solid.length / 3} -> ${extra[4].length / 3} (one wheel counted); ${(b.length / 1e6).toFixed(2)} -> ${(out.length / 1e6).toFixed(2)} MB before stripping. ${report}`;
 }
 if (process.argv[1]?.endsWith('lod.ts')) { const dir = new URL('../../public/assets/car/', import.meta.url).pathname, ids = process.argv.slice(2).length ? process.argv.slice(2) : readdirSync(dir).filter(f => f.endsWith('.car')).map(f => f.slice(0, -4)); for (const id of ids) console.log(await simpler(`${dir}${id}.car`)); }

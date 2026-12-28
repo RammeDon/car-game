@@ -14,7 +14,6 @@ export const SPOTS: Record<string, Spot> = {
   sweeper: { s: 1480, cam: 'chase', kmh: 100, run: 2.2, dirt: 0.45, note: 'Fast corner with dust' },
   hairpin: { s: 846, cam: 'chase', kmh: 45, run: 2.4, dirt: 0.4, note: 'Hairpin' },
   mud: { s: 0, cam: 'chase', kmh: 70, run: 1.4, dirt: 0.8, note: 'Muddy hollow' },
-  cockpit: { s: 620, cam: 'cockpit', kmh: 85, run: 1.2, dirt: 0.3, note: 'Driver view' },
   bonnet: { s: 2420, cam: 'bonnet', kmh: 100, run: 1.0, dirt: 0.3, note: 'Low view of the road surface' },
   side: { s: 3300, cam: 'trackside', kmh: 95, run: 1.6, dirt: 0.6, note: 'Television view' },
   jump: { s: 2085, cam: 'trackside', kmh: 105, run: 1.5, dirt: 0.5, note: 'Jump' },
@@ -33,7 +32,7 @@ export const SPOTS: Record<string, Spot> = {
   fast: { s: 3548, cam: 'chase', kmh: 145, run: 0.35, dirt: 0.35, note: 'High speed' },
   quick: { s: 4712, cam: 'chase', kmh: 100, run: 0.35, dirt: 0.35, note: 'Medium speed' },
   slow: { s: 3548, cam: 'chase', kmh: 30, run: 0.35, dirt: 0.35, note: 'Walking the car: must look calm' },
-  inside: { s: 3548, cam: 'cockpit', kmh: 140, run: 0.35, dirt: 0.35, note: 'High speed from the driver seat' },
+  fastBonnet: { s: 3548, cam: 'bonnet', kmh: 140, run: 0.35, dirt: 0.35, note: 'High speed over the bonnet' },
   // On the mountain: --extra stage=givre or stage=neiges, with &car=car30, &dir=back, &night=1 as wanted
   village: { s: 70, cam: 'chase', kmh: 40, run: 0.8, dirt: 0.05, note: 'Houses and lamps at the start' },
   ice: { s: 1500, cam: 'chase', kmh: 70, run: 1.0, dirt: 0.15, note: 'Tarmac and ice' },

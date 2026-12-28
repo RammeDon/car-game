@@ -7,7 +7,7 @@ import { context, float, Fn, getViewPosition, If, ivec2, luminance, max, mix, On
  * Smoothing over time and enlarging in one: every picture is drawn with a slightly shifted grid, and this adds them up along the motion of every point.
  *
  * The frame of it, with its textures and shifts, is the TAAU of three.js (MIT, after Karis 2014 and FSR 2). The sum itself is written anew for this game:
- *  - what travels with the car keeps its history. three.js assumes that only the camera moves, which throws away the smoothing on the car and the cockpit
+ *  - what travels with the car keeps its history. three.js assumes that only the camera moves, which throws away the smoothing on the car
  *  - a step in depth counts relative to its distance, or a tree 100 m away and the sky behind it would be one surface
  *  - the depths around a pixel are read once for everything, not once for each question
  *  - how fast a pixel moves goes along in the fourth channel, so that the motion blur need not look it up for each of its samples

@@ -7,7 +7,6 @@ import { rng } from '../game/layout.ts';
 import type { Scatter } from '../game/scatter.ts';
 import type { Stage } from '../game/stage.ts';
 import { BASE, once, tex } from './assets.ts';
-import { LAYER_MIRROR } from './mirror.ts';
 import { dither, heightAt, type N, RoughMaterial, skyAt, toView, U } from './shared.ts';
 import { LAYER_NEAR } from './sky.ts';
 import { attribute, cameraPosition, cameraViewMatrix, cross, dFdx, dFdy, float, Fn, frontFacing, If, ivec2, mix, normalize, positionGeometry, positionWorld, sin, smoothstep, texture, textureLoad, uv, varying, vec3, vec4, vertexIndex } from './tsl.ts';
@@ -64,7 +63,7 @@ class Batch {
 /** The spectators: who they are, what is drawn of them, and in which detail. What they do comes from CrowdLife. */
 export class Crowd {
   readonly group = new THREE.Group(); life: CrowdLife | null = null; places: CrowdSpots = { seats: [], gatherings: [] }; stats = { fine: 0, middle: 0, small: 0, things: 0, triangles: 0, ms: 0 };
-  private people!: PeopleFile; private moves!: MovesFile; private loading: Promise<void> | null = null; private ready = false; private first: number[][] = [[], [], []]; private hands!: Float32Array; private low: Batch[] = []; private shade!: Batch; private seen!: Batch; private spots!: THREE.InstancedBufferAttribute; private sprites!: THREE.Mesh; private blobs!: THREE.Mesh; private blobData!: THREE.InstancedBufferAttribute; private warm = 0; private land: 'forest' | 'alps' = 'forest';
+  private people!: PeopleFile; private moves!: MovesFile; private loading: Promise<void> | null = null; private ready = false; private first: number[][] = [[], [], []]; private hands!: Float32Array; private low: Batch[] = []; private shade!: Batch; private spots!: THREE.InstancedBufferAttribute; private sprites!: THREE.Mesh; private blobs!: THREE.Mesh; private blobData!: THREE.InstancedBufferAttribute; private warm = 0; private land: 'forest' | 'alps' = 'forest';
   /** Per person: mesh, size, girth, colours, first rows of the movements. */ private who = new Uint8Array(0); private size = new Float32Array(0); private paint = new Float32Array(0); private glow = new Float32Array(0); private from = new Float32Array(0); private flag: string[] = []; private fires: number[][] = []; private lit = new Float32Array(0); private things: { x: number; y: number; z: number; yaw: number; id: number; seat: number }[] = []; private rows = new Float32Array(0); private led = new Uint8Array(0);
   private frustum = new THREE.Frustum(); private m4 = new THREE.Matrix4(); private ball = new THREE.Sphere(new THREE.Vector3(), 1.3); private car = { x: 0, z: 0, vx: 0, vz: 0 }; private strain = 1; private ground: (x: number, z: number) => number = () => 0;
 
@@ -124,7 +123,6 @@ export class Crowd {
     };
     const most = this.people.most, G = this.group; this.low = [new Batch(look(3), most[0] * 3, 120), new Batch(look(2), most[1] * 3, 260), new Batch(look(2), most[2] * 3, 620)]; for (const b of this.low) G.add(b.mesh);
     const sm = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide }); sm.positionNode = body(2, true); this.shade = new Batch(sm, most[2] * 3, 200); this.shade.mesh.layers.set(LAYER_NEAR); this.shade.mesh.castShadow = true; this.shade.mesh.receiveShadow = false; G.add(this.shade.mesh);
-    this.seen = new Batch(this.low[2].mesh.material as THREE.Material, most[2] * 3, 200); this.seen.mesh.layers.set(LAYER_MIRROR); G.add(this.seen.mesh);
     // The dark place under everybody's feet
     const quad = new THREE.PlaneGeometry(1, 1, 5, 5); quad.rotateX(-Math.PI / 2); const instanced = (n: number): [THREE.InstancedBufferGeometry, THREE.InstancedBufferAttribute] => { const g = new THREE.InstancedBufferGeometry(), a = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4); a; g.setAttribute('spot', a); g.instanceCount = 0; return [g, a]; };
     { const [g, a] = instanced(220), m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), s = attribute('spot', 'vec4') as N, w = positionGeometry.xz.mul(s.y).add(s.xz), red = varying(s.y.greaterThan(2).select(1, 0)); g.index = quad.index; g.setAttribute('position', quad.attributes.position); g.setAttribute('uv', quad.attributes.uv); m.positionNode = vec3(w.x, heightAt(w).add(0.025), w.y); const r = uv().sub(0.5).mul(2).length(); const e = r.oneMinus().max(0), shade = e.pow(1.2).mul(0.55).add(smoothstep(0.50, 0.10, r).mul(0.40)), shine = e.mul(e).mul(0.42); m.colorNode = vec4(vec3(0.34, 0.035, 0.012).mul(red).mul(e.mul(e).mul(1.6).add(0.4)), mix(shade, shine, red).mul(varying(s.w))); this.blobs = new THREE.Mesh(g, m); this.blobData = a; this.blobs.frustumCulled = false; this.blobs.renderOrder = 2; G.add(this.blobs); }
@@ -171,14 +169,13 @@ export class Crowd {
     if (b) this.write(far, i, this.first[level + 1][who], a ? -fraction : 1, sex);
   }
   /** One picture. `moved`: the map of near shadows is about to be drawn again. `high`: lines of the picture as it is drawn. */
-  update(dt: number, cam: THREE.PerspectiveCamera, v: Pick<Vehicle, 'px' | 'pz' | 'vx' | 'vz'>, night: boolean, moved: boolean, high: number, mirror = false): void {
+  update(dt: number, cam: THREE.PerspectiveCamera, v: Pick<Vehicle, 'px' | 'pz' | 'vx' | 'vz'>, night: boolean, moved: boolean, high: number): void {
     const L = this.life; if (!L) return; const t0 = performance.now(), C = this.car; C.x = v.px; C.z = v.pz; C.vx = v.vx; C.vz = v.vz; L.step(dt, C); const { x: ex, y: ey, z: ez } = cam.position, S = L.seats, [fine, middle, small] = this.low, F = this.frustum, B = this.ball, warm = this.warm > 0; if (warm) this.warm--;
-    this.m4.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); F.setFromProjectionMatrix(this.m4, cam.coordinateSystem); const scale = 1.8 * cam.projectionMatrix.elements[5] * high / 2, f0 = FINE * this.strain / this.detail, f1 = MIDDLE * this.strain / this.detail; fine.count = middle.count = small.count = this.seen.count = 0; if (moved) this.shade.count = 0; let blobs = 0, lights = 0, hands = 0; const O = this.blobData.array as Float32Array, Q = this.spots.array as Float32Array, people = this.people.people, mine = people.length;
+    this.m4.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); F.setFromProjectionMatrix(this.m4, cam.coordinateSystem); const scale = 1.8 * cam.projectionMatrix.elements[5] * high / 2, f0 = FINE * this.strain / this.detail, f1 = MIDDLE * this.strain / this.detail; fine.count = middle.count = small.count = 0; if (moved) this.shade.count = 0; let blobs = 0, lights = 0, hands = 0; const O = this.blobData.array as Float32Array, Q = this.spots.array as Float32Array, people = this.people.people, mine = people.length;
     if (night) for (let g = 0; g < this.lit.length; g++) { let on = 0; for (const f of this.fires[g]) if (MOVES[L.now[f]] === 'swing') on = 1; this.lit[g] += (on - this.lit[g]) * Math.min(1, dt * 3); }
     for (let i = 0; i < L.n; i++) {
       const s = S[i], x = s.x + L.ox[i], z = s.z + L.oz[i], dx = x - ex, dz = z - ez, dy = s.y + 1 - ey, d = Math.sqrt(dx * dx + dz * dz + dy * dy), who = this.who[i], sex = people[who].sex;
       if (moved) { const cx = x - v.px, cz = z - v.pz; if (cx * cx + cz * cz < 3600) this.write(this.shade, i, this.first[2][who], 1, sex); }
-      if (mirror && d < 110) this.write(this.seen, i, this.first[2][who], 1, sex);
       const px = scale / Math.max(1, d); if (px <= PERSON) continue; B.center.set(x, s.y + 1, z); if (!F.intersectsSphere(B)) continue;
       // Near the change from one mesh to the next both are drawn, each with its share of the pixels
       const a = (px / f0 - 0.93) / 0.14, b = (px / f1 - 0.93) / 0.14;
@@ -202,7 +199,7 @@ export class Crowd {
     }
     for (const q of this.things) { const dx = q.x - ex, dz = q.z - ez, d = Math.sqrt(dx * dx + dz * dz), px = scale / Math.max(1, d); if (px <= HANDS || q.id < 0) continue; B.center.set(q.x, q.y + 0.4, q.z); if (!F.intersectsSphere(B)) continue; const at = small.count, sex = people[this.who[q.seat]].sex; this.write(small, q.seat, this.first[2][q.id], appear(px, HANDS), sex); if (small.count === at) continue; const D = small.data, o = at * FLOATS; D[o] = q.x; D[o + 1] = q.y; D[o + 2] = q.z; D[o + 4] = Math.cos(q.yaw); D[o + 5] = Math.sin(q.yaw); D[o + 6] = 0; hands++; }
     const T = this.people.most, tri = fine.count * T[0] + middle.count * T[1] + small.count * T[2]; const most = BUDGET * Math.max(1, this.detail); this.strain = tri > most ? Math.min(3, this.strain * 1.04) : tri < most * 0.8 ? Math.max(1, this.strain * 0.99) : this.strain;
-    fine.end(warm); middle.end(warm); small.end(warm); this.seen.end(warm); if (moved || warm) this.shade.end(warm); this.show(this.blobs, this.blobData, blobs, warm); this.show(this.sprites, this.spots, lights, warm);
+    fine.end(warm); middle.end(warm); small.end(warm); if (moved || warm) this.shade.end(warm); this.show(this.blobs, this.blobData, blobs, warm); this.show(this.sprites, this.spots, lights, warm);
     const W = this.stats; W.fine = fine.count; W.middle = middle.count; W.small = small.count - hands; W.things = hands; W.triangles = tri; W.ms += (performance.now() - t0 - W.ms) * 0.05;
   }
   private show(m: THREE.Mesh, a: THREE.InstancedBufferAttribute, n: number, warm: boolean): void { (m.geometry as THREE.InstancedBufferGeometry).instanceCount = warm ? Math.max(1, n) : n; m.visible = n > 0 || warm; if (n) { a.clearUpdateRanges(); a.addUpdateRange(0, n * 4); a.needsUpdate = true; } }

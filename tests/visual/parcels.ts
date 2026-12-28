@@ -13,7 +13,7 @@ async function run(extra: string, cam: string, together: boolean): Promise<{ sen
     const from = P.sent; for (let i = 0; i < 4; i++) { await new Promise(n => requestAnimationFrame(n)); g.tick(1 / 60); await q.onSubmittedWorkDone(); } const t = v.target; return { sent: (P.sent - from) / 4, bytes: Array.from(await v.renderer.readRenderTargetPixelsAsync(t, 0, 0, t.width, t.height) as Uint8Array) };
   }, [cam, together]); await b.close(); return r;
 }
-let bad = 0; for (const [extra, cam] of [['stage=forest&car=car12&night=1', 'chase'], ['stage=givre&car=car21', 'cockpit']]) {
+let bad = 0; for (const [extra, cam] of [['stage=forest&car=car12&night=1', 'chase'], ['stage=givre&car=car21', 'bonnet']]) {
   const [one, many] = await Promise.all([run(extra, cam, true), run(extra, cam, false)]), other = one.bytes.filter((v, i) => v !== many.bytes[i]).length; bad += other; console.log(`${other ? 'FAIL' : 'ok'}  ${extra} ${cam}: ${other} of ${one.bytes.length} values differ, sent ${one.sent.toFixed(1)} instead of ${many.sent.toFixed(1)} times per picture (the first pictures also build textures)`);
 }
 process.exit(bad ? 1 : 0);

@@ -76,8 +76,8 @@ export class Night {
     const near = lamps.slice(0, 96); near.forEach((l, i) => this.spots.setXYZW(i, l.x, l.y, l.z, l.kind === 'flood' ? 1 : 0)); this.spots.needsUpdate = true; (this.halo.geometry as THREE.InstancedBufferGeometry).instanceCount = near.length;
   }
   /** Follow the car. `lamps` is the exposed share of the beam, from 0 to 1. */
-  update(body: THREE.Matrix4, lamps: number, inside: boolean): void {
-    if (!this.on) return; const h = this.head; h.position.copy(this.nose).applyMatrix4(body); this.aim.set(this.nose.x, this.nose.y - Math.tan(DIP / 57.3) * 20, this.nose.z + 20).applyMatrix4(body); h.target.position.copy(this.aim); h.updateMatrixWorld(true); h.target.updateMatrixWorld(true); h.intensity = lamps * 5200; this.field.intensity = 3.4; this.spill.intensity = lamps * SPILL; U.beam.value = lamps; this.cones.visible = lamps > 0 && !inside; this.cones.position.copy(h.position); this.cones.quaternion.setFromRotationMatrix(body);
+  update(body: THREE.Matrix4, lamps: number): void {
+    if (!this.on) return; const h = this.head; h.position.copy(this.nose).applyMatrix4(body); this.aim.set(this.nose.x, this.nose.y - Math.tan(DIP / 57.3) * 20, this.nose.z + 20).applyMatrix4(body); h.target.position.copy(this.aim); h.updateMatrixWorld(true); h.target.updateMatrixWorld(true); h.intensity = lamps * 5200; this.field.intensity = 3.4; this.spill.intensity = lamps * SPILL; U.beam.value = lamps; this.cones.visible = lamps > 0; this.cones.position.copy(h.position); this.cones.quaternion.setFromRotationMatrix(body);
   }
 }
 /** What the car's lamps throw on dust, snow and fog at a place: white ahead, red behind. Not blocked by anything. Zero by day. */

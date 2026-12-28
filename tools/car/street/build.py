@@ -263,11 +263,12 @@ s['heightWing'] = round(blade(shop),4)
 for o in set(bpy.data.objects)-existing:
     project(o)
 
-with (OUT / f'{id}.json').open('w') as f:
-    json.dump(s,f,indent=1)
-
+# The GLB and its unformed measurements are a pair. Keep them together
+# so repeated packing always starts with the same coordinates.
 out = Path('.cache/car').resolve()
 out.mkdir(parents=True,exist_ok=True)
+with (out / f'{id}.json').open('w') as f:
+    json.dump(s,f,indent=1)
 glb = str(out / f'{id}.glb')
 objects = {o.name:o for o in bpy.data.objects}
 print('KIT',id,len(objects),'nose',shop.front,'tail',shop.rear,'wing',s['heightWing'],flush=True)

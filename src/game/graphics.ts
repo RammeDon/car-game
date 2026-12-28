@@ -47,8 +47,8 @@ export const PAGES: Page[] = [
     look('gAniso', 'Texture filter', '8', [['1', 'Off'], ['2', '2x'], ['4', '4x'], ['8', '8x'], ['16', '16x']], 'medium', 'Keeps the road sharp where one looks along it at a flat angle.'),
   ] },
   { id: 'things', name: 'Cars and people', list: [
-    look('gCar', 'Car detail', '0.6', [['3', 'Low'], ['1.5', 'Medium'], ['0.6', 'High'], ['0', 'Always full']], 'low', 'How soon the car gets a simpler shape with distance. On High nobody can tell.'), look('gCabin', 'Cabin detail', '1', [['0', 'Simple'], ['1', 'Full']], 'low', 'Seats, switches, belts and gloves in the cockpit view.'),
-    look('gMirror', 'Mirrors', '1', [['0', 'Off'], ['0.5', 'Low'], ['1', 'Normal'], ['2', 'High']], 'medium', 'The view back in the cockpit. The road behind is drawn a second time for it.', 'both'), look('gThings', 'Things beside the road', '1', [['0.6', 'Near'], ['0.8', 'Medium'], ['1', 'Far'], ['1.5', 'Very far']], 'low', 'Up to which distance signs, barriers, parked cars and tents are shown in full.', 'both'),
+    look('gCar', 'Car detail', '0.6', [['3', 'Low'], ['1.5', 'Medium'], ['0.6', 'High'], ['0', 'Always full']], 'low', 'How soon the car gets a simpler shape with distance. On High nobody can tell.'),
+    look('gThings', 'Things beside the road', '1', [['0.6', 'Near'], ['0.8', 'Medium'], ['1', 'Far'], ['1.5', 'Very far']], 'low', 'Up to which distance signs, barriers, parked cars and tents are shown in full.', 'both'),
     look('gCrowd', 'Spectators', 'many', [['off', 'Off'], ['few', 'Few'], ['many', 'Many']], 'medium', 'People beside the road: none, about 90 or about 320 on each stage.', 'both'), look('gPeople', 'Spectator detail', '1', [['0.6', 'Low'], ['0.8', 'Medium'], ['1', 'High'], ['1.5', 'Ultra']], 'low', 'From how far away faces, hands and clothes are fully modelled.'),
   ] },
   { id: 'light', name: 'Light and air', list: [
@@ -74,7 +74,7 @@ type Set1 = Record<string, string>;
 const TABLE: Record<string, [string, string, string, string, string]> = {
   gPixels: ['1920', '2560', '2560', '2560', 'full'], gMost: ['0.67', '0.8', '1', '1', '1'], gSmooth: ['taa', 'taa', 'taa', 'taa', 'taa'],
   gForest: ['0.6', '0.8', '1', '1.4', '1.8'], gTrees: ['0.7', '0.85', '1', '1', '1.3'], gPlants: ['0.45', '0.75', '1', '1', '1'], gMeadow: ['60', '100', '135', '135', '180'], gShape: ['0', '1', '1', '1', '1'], gRelief: ['0.4', '0.7', '1', '1', '1.8'], gStones: ['0', '0.6', '1', '1', '1'], gTex: ['0.5', '1', '1', '1', '1'], gAniso: ['2', '4', '8', '8', '16'],
-  gCar: ['3', '1.5', '0.6', '0.6', '0'], gCabin: ['0', '1', '1', '1', '1'], gMirror: ['0', '0.5', '1', '1', '2'], gThings: ['0.6', '0.8', '1', '1', '1.5'], gCrowd: ['few', 'few', 'many', 'many', 'many'], gPeople: ['0.6', '0.8', '1', '1', '1.5'],
+  gCar: ['3', '1.5', '0.6', '0.6', '0'], gThings: ['0.6', '0.8', '1', '1', '1.5'], gCrowd: ['few', 'few', 'many', 'many', 'many'], gPeople: ['0.6', '0.8', '1', '1', '1.5'],
   gShadow: ['0', '1', '2', '3', '3'], gReach: ['30', '46', '46', '46', '64'], gTouch: ['0', '0.5', '1', '1', '1'], gBeams: ['0', '0.5', '1', '1', '2'], gWet: ['0', '1', '1', '1', '1'], gGlow: ['1', '1', '1', '1', '1'],
   gSmear: ['1', '1', '1', '1', '1'], gFine: ['5', '9', '13', '13', '21'], gDust: ['0.4', '0.7', '1', '1', '1'], gBits: ['0.5', '0.5', '1', '1', '1'], gAir: ['0.5', '0.5', '1', '1', '1'],
 };
@@ -86,11 +86,11 @@ export const PRESETS = Object.fromEntries(NAMES.map((n, i) => [n, Object.fromEnt
 const STEPS: [name: string, set: Set1][] = [
   ['Lowest', { ...PRESETS.low, gPixels: '1280', gMost: '0.59', gCrowd: 'off', gTex: '0.25', gAniso: '1', gGlow: '0', gAir: '0', gStones: '0' }],
   ['Low', PRESETS.low],
-  ['Low to medium', { ...PRESETS.low, gPixels: '2560', gTex: '1', gAniso: '4', gSmear: '1', gTouch: '0.5', gShadow: '1', gPlants: '0.75', gWet: '1', gCabin: '1', gShape: '1' }],
+  ['Low to medium', { ...PRESETS.low, gPixels: '2560', gTex: '1', gAniso: '4', gSmear: '1', gTouch: '0.5', gShadow: '1', gPlants: '0.75', gWet: '1', gShape: '1' }],
   ['Medium', PRESETS.medium],
   ['Medium to high', { ...PRESETS.medium, gMost: '0.9', gAniso: '8', gPlants: '1', gRelief: '1', gShadow: '2', gTouch: '1', gForest: '1', gStones: '1' }],
   ['High', PRESETS.high], ['Ultra', PRESETS.ultra],
-  ['Ultra to extreme', { ...PRESETS.ultra, gAniso: '16', gRelief: '1.8', gTrees: '1.3', gThings: '1.5', gPeople: '1.5', gMirror: '2', gFine: '21', gCar: '0' }],
+  ['Ultra to extreme', { ...PRESETS.ultra, gAniso: '16', gRelief: '1.8', gTrees: '1.3', gThings: '1.5', gPeople: '1.5', gFine: '21', gCar: '0' }],
   ['Extreme', PRESETS.extreme],
 ];
 export const LEVELS = STEPS.map(([name, set]) => ({ name, set }));
@@ -143,20 +143,20 @@ export interface Picture {
   /** Widest finished picture, Infinity for the whole screen. */ pixels: number; smooth: 'taa' | 'fxaa' | 'off'; /** Samples of the motion blur. */ samples: number;
   /** 0 low to 3 ultra, -1: as the address says. */ shadow: number; /** Half the side of the sharp map, metres. */ reach: number; /** Metres of driving before it is drawn again. */ follow: number;
   forest: number; trees: number; plants: number; /** Metres. */ meadow: number; fineGround: boolean; relief: number; stones: number; texture: number; aniso: number;
-  /** Pixels the car's surface may be off. */ car: number; cabin: boolean; /** 0 none, else size of the picture. */ mirrors: number; /** One picture in the mirrors for so many on the screen. */ mirrorEvery: number; things: number; crowd: Amount; people: number;
+  /** Pixels the car's surface may be off. */ car: number; things: number; crowd: Amount; people: number;
   /** Looks around every point for contact shade, 0 none. */ touch: number; /** Steps along each ray of light, 0 none. */ beams: number; wet: boolean; glow: boolean; dust: number; bits: number; air: number;
 }
 export function pictureOf(v: Set1): Picture {
   const n = (k: string): number => Number(v[k]); return {
     crisp: n('gSharp'), grain: n('gGrain'), smear: n('gSmear'), bright: n('gBright'), fringe: n('gFringe'), vignette: n('gVign'), mist: n('gMist'), view: n('gView'), pixels: v.gPixels === 'full' ? Infinity : n('gPixels'), smooth: v.gSmooth as Picture['smooth'], samples: n('gFine'),
     shadow: n('gShadow'), reach: n('gReach'), follow: 9, forest: n('gForest'), trees: n('gTrees'), plants: n('gPlants'), meadow: n('gMeadow'), fineGround: v.gShape === '1', relief: n('gRelief'), stones: n('gStones'), texture: n('gTex'), aniso: n('gAniso'),
-    car: n('gCar'), cabin: v.gCabin === '1', mirrors: n('gMirror'), mirrorEvery: v.gMirror === '2' ? 1 : v.gMirror === '0.5' ? 3 : 2, things: n('gThings'), crowd: v.gCrowd as Amount, people: n('gPeople'), touch: n('gTouch') * 10, beams: n('gBeams') * 14, wet: v.gWet === '1', glow: v.gGlow === '1', dust: n('gDust'), bits: n('gBits'), air: n('gAir'),
+    car: n('gCar'), things: n('gThings'), crowd: v.gCrowd as Amount, people: n('gPeople'), touch: n('gTouch') * 10, beams: n('gBeams') * 14, wet: v.gWet === '1', glow: v.gGlow === '1', dust: n('gDust'), bits: n('gBits'), air: n('gAir'),
   };
 }
 /** How far adaptive graphics may take each thing down, as a share of what was chosen. All of these are numbers the card is given anyway: nothing is built anew, so nothing stutters. */
 const GIVES: [key: string, ease: (p: Picture, e: (to: number) => number) => void][] = [
   ['gForest', (p, e) => { p.forest *= e(0.6); }], ['gTrees', (p, e) => { p.trees *= e(0.75); }], ['gPlants', (p, e) => { p.plants *= e(0.55); }], ['gMeadow', (p, e) => { p.meadow *= e(0.55); }], ['gRelief', (p, e) => { p.relief *= e(0.5); }], ['gStones', (p, e) => { p.stones *= e(0.6); }],
-  ['gCar', (p, e) => { p.car = Math.max(p.car, p.car + (1 - e(0)) * 1.5); }], ['gMirror', (p, e) => { p.mirrorEvery += Math.round((1 - e(0)) * 2); }], ['gThings', (p, e) => { p.things *= e(0.7); }], ['gPeople', (p, e) => { p.people *= e(0.6); }],
+  ['gCar', (p, e) => { p.car = Math.max(p.car, p.car + (1 - e(0)) * 1.5); }], ['gThings', (p, e) => { p.things *= e(0.7); }], ['gPeople', (p, e) => { p.people *= e(0.6); }],
   ['gReach', (p, e) => { p.follow += (1 - e(0)) * 5; }], ['gBeams', (p, e) => { p.beams = p.beams && Math.max(5, Math.round(p.beams * e(0.5))); }], ['gDust', (p, e) => { p.dust *= e(0.5); }], ['gBits', (p, e) => { p.bits *= e(0.5); }],
 ];
 /** The picture as adaptive graphics shows it for now. `ease`: 0 as chosen to 1 as simple as it gets. What is in `own` was set by hand and stays. */
