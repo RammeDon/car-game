@@ -1,6 +1,6 @@
 # GRUS
 
-Browser racing with 33 cars by nine makers. Drive 28 rally stages or take 18 tuned street cars to ten closed circuits. Both disciplines offer day and night driving in either direction and a ghost of your best run. "Grus" is Swedish for gravel.
+Browser racing with 33 cars by nine makers. Drive 28 rally stages or take 18 customizable street cars to ten closed circuits. Both disciplines offer day and night driving in either direction and a ghost of your best run. "Grus" is Swedish for gravel.
 
 [Host the game on Vercel with Render and Neon](docs/hosting.md). Friends can compare times on shared leaderboards. For a local game, use Node 24 and run
 
@@ -17,7 +17,7 @@ See the [sound inventory](docs/audio.md) for the engine, road, menu and spectato
 
 Open **Circuits** and pick one of the ten [tracks](docs/circuits.md). Each run is one standing lap. The chequered line marks both the start and the finish. The map follows your progress, and the 100 and 50 boards mark metres to the next braking corner. Stay on the asphalt through the finish. Going more than three metres beyond a track edge costs a reset and ten seconds.
 
-Choose **Street garage** to inspect and tune the [18 builds](docs/streetcars.md). The collection has eight Japanese imports, five American muscle cars and five German tuners. Press **L** in the Tsuru’s car viewer to raise or lower the lights. Mizuchi, Saika, Benton and Rabe join the five returning makers. The garage remembers your street car separately from your rally car.
+Choose **Street garage** to inspect the [18 cars](docs/streetcars.md). Select **Customize** to open the [street workshop](docs/street-workshop.md) for bodywork, paint, vinyls, underglow, upgrades and dyno tuning. Hold **Z** or press the right stick to use fitted nitrous. The collection has eight Japanese imports, five American muscle cars and five German tuners. Press **L** in the Tsuru’s car viewer to raise or lower the lights. Mizuchi, Saika, Benton and Rabe join the five returning makers. The garage remembers your street car separately from your rally car.
 
 Select **Records** or **Leaderboard** and open **Circuits I** or **Circuits II** to compare laps by track, direction, performance group or individual car. Use `npm run test:routes -- --circuits` to simulate both directions and check the recordings against the server rules offline.
 
@@ -108,7 +108,7 @@ wheel tilt, ride height, differentials, brakes and steering. Every change has a 
 every change and shows what it gained and lost against the factory. Five setups are ready, twenty per car can be saved under own names. They live in the browser, each
 complete with an id of its own (`src/game/setups.ts`), and with an account on the server as well. Times driven with an own setup carry a small wrench.
 
-**Tyres.** Every car has rally tyres and street tyres. Street tyres hold a quarter more on tarmac and answer at once, and are lost on gravel, snow and ice. On the tarmac stages, Col du Givre and Kazemori Pass, every car
+**Tyres.** Every car has rally tyres and street tyres. Street tyres hold a quarter more on tarmac and answer at once, and are lost on gravel, snow and ice. On circuits, street cars start on ordinary road tyres with factory suspension and gear ratios. On the tarmac rally stages, Col du Givre and Kazemori Pass, every rally car
 stands on them by itself, with the ready setup for tarmac: low, stiff, short gears. Everywhere else it comes as it was built. Tyres and setup can be changed on the way to the start line (Race, stage) or in the workshop,
 and what a player chooses is kept for tarmac and for loose roads separately. Which road counts as which stands in `src/game/stages.ts`, what the tyres do in `src/physics/tyre.ts` and in the column `street` of `surface.ts`.
 

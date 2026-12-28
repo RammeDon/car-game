@@ -97,7 +97,7 @@ export const VOICES: Record<string, Voice> = { car17: BOXER_VOICE, car30: HOWL_V
 // The second inlet on each cylinder opens in the middle of the rev range.
 const TSURU_VOICE: Voice = {
   order: [0, 180, 360, 540], pipes: [0.652, 0.748, 0.638, 0.773], gain: [1, 0.923, 0.986, 0.913],
-  dull: [5900, 5450, 5750, 5380], top: 7900, turbine: 0, open: 1.23, floor: 62,
+  dull: [5900, 5450, 5750, 5380], top: 7600, turbine: 0, open: 1.23, floor: 62,
   tail: [0.0105, 0.0040], rasp: [2260, 1.23], bark: [1060, 245, 0.72],
   intake: { low: [173, 147], roar: [412, 379], out: 1.12, in: 1.46, pulse: 1.58 },
   secondary: [4350, 240, 1110], body: [103, 197, 308, 605, 1210], gears: 0.27, valves: 1.16, level: 0.94,
@@ -108,16 +108,16 @@ const TSURU_VOICE: Voice = {
 const ARASHI_VOICE: Voice = {
   order: [0, 120, 240, 360, 480, 600], pipes: [0.47, 0.485, 0.464, 0.486, 0.46, 0.49],
   gain: [1, 0.986, 0.992, 0.976, 0.985, 0.995], dull: [6300, 4860, 5450, 4690, 5730, 5190],
-  top: 8250, turbine: 0.90, open: 1.45, floor: 121, tail: [0.0107, 0.00272],
+  top: 8000, turbine: 0.90, open: 1.45, floor: 121, tail: [0.0107, 0.00272],
   rasp: [3010, 1.37], bark: [2440, 380, 1.73], body: [102, 190, 310, 730, 1500],
   intake: { low: [234, 162], roar: [682, 660], out: 1.14, in: 1.7, pulse: 1.42 },
   twins: { changeover: 0, inlet: 2360, spool: 8730, split: 1.042, vent: 0.68 },
-  gears: 0.74, valves: 1.15, level: 0.558, overrun: 0.10,
+  gears: 0.74, valves: 1.15, level: 0.558, overrun: 0.29,
 };
 const HAYATE_VOICE: Voice = {
   order: [0, 120, 240, 360, 480, 600], pipes: [0.51, 0.722, 0.459, 0.755, 0.477, 0.678],
   gain: [1, 0.82, 0.966, 0.793, 0.995, 0.845], dull: [3850, 3050, 3900, 2850, 4080, 3260],
-  top: 7300, turbine: 0.89, open: 0.94, floor: 52, tail: [0.01285, 0.00565],
+  top: 6800, turbine: 0.89, open: 0.94, floor: 52, tail: [0.01285, 0.00565],
   rasp: [1650, 0.94], bark: [710, 128, 1.43], body: [72, 131, 259, 482, 810],
   intake: { low: [119, 111], roar: [342, 370], out: 1.42, in: 1.32, pulse: 1.23 },
   twins: { changeover: 4000, inlet: 1180, spool: 6920, split: 0.934, vent: 1.16 },
@@ -315,7 +315,9 @@ export class CarSynth {
     let shaft = s.turbo;
     if (valves) {
       valves.update(s.rpm, load, s.throttle, s.turbo, n / sr);
-      shaft = valves.shaft;
+      // A conversion has no factory compressor model. Use actual turbo speed
+      // from the engine instead of the dormant valve-train shaft.
+      if (boost) shaft = valves.shaft;
     }
     // Crossfade the second runner as the changeover valves open. Pulses
     // are phase-locked to the crank. Only an open throttle excites the roar.
@@ -340,7 +342,7 @@ export class CarSynth {
     }
     // Tyres and wind get louder up to about 120 km/h and then hardly any more: beyond that they used to drown the engine, sliding at 200 km/h by 5 dB
     // outside and 8 dB inside. What still tells of speed is their pitch
-    const sp = s.speed, spN = Math.min(1.4, sp / 40), ride = spN / Math.cbrt(1 + (spN / ROAD.top) ** 3), blast = spN / Math.sqrt(Math.sqrt(1 + (spN / ROAD.wind) ** 4)), con = s.contact, whistle = (twins ? 1800 : 2500) + (boost?.peak ?? twins?.spool ?? 8300) * Math.min(1.05, shaft), wAmp = Math.max(0, shaft - 0.16) ** 1.5 * (0.30 + 0.70 * load) * 0.050 * (V.street?.spool ?? 1); this.wnBP.set(sr, whistle, 11); this.wnLow.set(sr, whistle * 0.5, 7); this.wander += (rnd.next() * 0.016 - this.wander) * 0.12;
+    const sp = s.speed, spN = Math.min(1.4, sp / 40), ride = spN / Math.cbrt(1 + (spN / ROAD.top) ** 3), blast = spN / Math.sqrt(Math.sqrt(1 + (spN / ROAD.wind) ** 4)), con = s.contact, whistle = (twins ? 1800 : 2500) + (boost?.peak ?? twins?.spool ?? 8300) * Math.min(1.05, shaft), wAmp = Math.max(0, shaft - 0.16) ** 1.5 * (0.30 + 0.70 * load) * 0.050 * (V.street?.spool || 1); this.wnBP.set(sr, whistle, 11); this.wnLow.set(sr, whistle * 0.5, 7); this.wander += (rnd.next() * 0.016 - this.wander) * 0.12;
     const mesh = Math.abs(s.shaft) * 19 / TAU, diff = Math.abs(s.shaft) * 9 / TAU, gAmp = Math.min(1, Math.abs(s.shaft) / 120) * (0.25 + 0.75 * Math.min(1, Math.abs(s.torque))) * (s.ratio > 2.8 ? 1.5 : 1), hitRate = con * s.loose * (0.4 + 1.6 * ride) * ride * 46 / sr, crunchRate = con * (0.25 + s.loose) * ride * 1040 / sr;
     const dryness = 1 - 0.75 * s.wet; this.wind.set(sr, 160 + 520 * spN);
     // Air: own noise source, so that everything else sounds exactly the same with and without it

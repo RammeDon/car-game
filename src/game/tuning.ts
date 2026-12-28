@@ -1,3 +1,8 @@
+import { PARTS, performanceCar, type Dyno, type Upgrades } from '../physics/performance.ts';
+import streetSpecs from '../physics/street.json';
+export const isStreet = (id: string) => Object.hasOwn(streetSpecs, id);
+export const MAPS = ['ecuLow','ecuMid','ecuHigh','boostLow','boostMid','boostHigh','frontAero','rearAero','nitrous'] as const;
+const extras = [...PARTS.map(k => 'part_' + k), ...MAPS.map(k => 'map_' + k)];
 import type { EngineParams } from '../physics/engine.ts';
 import type { CarPhysics } from '../physics/vehicle.ts';
 
@@ -60,8 +65,20 @@ const lim = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 /** How far a setting goes. */
 export const ends = (s: Slider): [number, number] => s.pick ? [0, s.pick.length - 1] : [-STEPS, STEPS];
 /** Only known settings, whole steps, within the limits, nothing that is 0. For everything that comes out of a store. */
-export function clean(t: unknown): Tune { const o: Tune = {}; if (t && typeof t === 'object') for (const s of SLIDERS) { const v = Math.round(Number((t as Tune)[s.key])), k = lim(v, ...ends(s)); if (Number.isFinite(v) && k !== 0) o[s.key] = k; } return o; }
-export const same = (a: Tune, b: Tune): boolean => SLIDERS.every(s => (a[s.key] ?? 0) === (b[s.key] ?? 0));
+export function clean(t: unknown): Tune {
+  const o: Tune = {};
+  if (!t || typeof t !== 'object') return o;
+  for (const s of SLIDERS) {
+    const v = Math.round(Number((t as Tune)[s.key])), k = lim(v, ...ends(s));
+    if (Number.isFinite(v) && k !== 0) o[s.key] = k;
+  }
+  for (const key of extras) {
+    const v = (t as Tune)[key], n = key.startsWith('map_') ? lim(Math.round(v), -5, 5) : lim(Math.round(v), 0, 3);
+    if (Number.isFinite(v) && n) o[key] = n;
+  }
+  return o;
+}
+export const same = (a: Tune, b: Tune): boolean => extras.every(k => (a[k] ?? 0) === (b[k] ?? 0)) && SLIDERS.every(s => (a[s.key] ?? 0) === (b[s.key] ?? 0));
 
 function engine(E: EngineParams, v: (k: string) => number): EngineParams {
   const boost = E.press ? v('boost') : 0, band = v('band'), mid = E.limiter * 0.62; let { torque, press } = E;
@@ -71,14 +88,22 @@ function engine(E: EngineParams, v: (k: string) => number): EngineParams {
 }
 /** The car with everything set as asked. From the factory if nothing is. */
 export function tuned(car: CarPhysics, tune: Tune): CarPhysics {
+  if (!isStreet(car.id)) return adjusted(car, tune);
+
+  const stages: Upgrades = {}, maps: Dyno = {};
+  for (const k of PARTS) stages[k] = tune['part_' + k] ?? 0;
+  for (const k of MAPS) maps[k] = tune['map_' + k] ?? 0;
+  return adjusted(performanceCar(car, stages, maps), tune);
+}
+function adjusted(car: CarPhysics, tune: Tune): CarPhysics {
   if (!SLIDERS.some(s => tune[s.key])) return car; const v = (k: string): number => { const s = SLIDERS.find(q => q.key === k)!; return s.has && !s.has(car) ? 0 : lim(tune[k] ?? 0, ...ends(s)); }, P = car.vehicle, D = car.drive;
   const share = awd(car) ? lim(P.frontShare + 0.022 * v('split'), 0.25, 0.75) : P.frontShare, lsd = (l: typeof D.frontLsd, a: number, b = a) => ({ preload: l.preload * (1 + 0.06 * a), power: Math.min(0.95, l.power * (1 + 0.075 * a)), coast: Math.min(0.9, l.coast * (1 + 0.085 * b)) }), ride = 0.003 * v('ride');
   return {
-    ...car, engine: engine(car.engine, v),
+    ...car, engine: engine(car.engine, k => k === 'tyres' && isStreet(car.id) ? 0 : v(k)),
     drive: { ...D, final: D.final * (1 - 0.022 * v('final')), gears: D.gears.map((g, i) => g * (1 - 0.013 * v(`gear${i + 1}`))), frontShare: share, frontLsd: lsd(D.frontLsd, v('lockF')), rearLsd: lsd(D.rearLsd, v('lockR'), v('coastR')) },
     vehicle: {
-      ...P, frontShare: share, ...(v('tyres') ? { street: true } : {}), ride, cgHeight: P.cgHeight + ride, press: [v('pressF'), v('pressR')], tilt: [-0.004 * v('tiltF'), -0.004 * v('tiltR')], springs: [P.springs[0] * 2 ** (0.07 * v('springF')), P.springs[1] * 2 ** (0.07 * v('springR'))], dampers: [P.dampers[0] * 2 ** (0.075 * v('dampF')), P.dampers[1] * 2 ** (0.075 * v('dampR'))],
-      arbF: P.arbF * 2 ** (0.12 * v('barF')), arbR: P.arbR * 2 ** (0.12 * v('barR')), brakeTorque: P.brakeTorque * (1 + 0.03 * v('brake')) * (v('tyres') ? 1.16 : 1) /* the larger brakes that go with them, or the grip could not be used */, brakeBias: lim(P.brakeBias + 0.012 * v('bias'), 0.45, 0.88), handbrakeTorque: P.handbrakeTorque * (1 + 0.05 * v('hand')), maxSteer: P.maxSteer + 0.018 * v('lock'), steerRate: P.steerRate * (1 + 0.05 * v('quick')),
+      ...P, frontShare: share, ...(v('tyres') ? { street: true } : {}), ride: (P.ride ?? 0) + ride, cgHeight: P.cgHeight + ride, press: [v('pressF'), v('pressR')], tilt: [-0.004 * v('tiltF'), -0.004 * v('tiltR')], springs: [P.springs[0] * 2 ** (0.07 * v('springF')), P.springs[1] * 2 ** (0.07 * v('springR'))], dampers: [P.dampers[0] * 2 ** (0.075 * v('dampF')), P.dampers[1] * 2 ** (0.075 * v('dampR'))],
+      arbF: P.arbF * 2 ** (0.12 * v('barF')), arbR: P.arbR * 2 ** (0.12 * v('barR')), brakeTorque: P.brakeTorque * (1 + 0.03 * v('brake')) * (v('tyres') && !isStreet(car.id) ? 1.16 : 1) /* the larger brakes that go with them, or the grip could not be used */, brakeBias: lim(P.brakeBias + 0.012 * v('bias'), 0.45, 0.88), handbrakeTorque: P.handbrakeTorque * (1 + 0.05 * v('hand')), maxSteer: P.maxSteer + 0.018 * v('lock'), steerRate: P.steerRate * (1 + 0.05 * v('quick')),
       centreLock: { ...P.centreLock, power: lim(P.centreLock.power * (1 + 0.1 * v('centre')), 0, 1), coast: lim(P.centreLock.coast * (1 + 0.1 * v('centre')), 0, 1) },
     },
   };

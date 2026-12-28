@@ -116,7 +116,7 @@ it('the short pressure dumps decay more rapidly in the rendered waveform', () =>
   expect(Math.max(tail('car74'), tail('car83'))).toBeLessThan(tail('car72') - 15);
 });
 
-it('the Pique valve layer follows one crank cycle continuously through the interpolation points up to 9,600 rpm', () => {
+it('the Pique valve layer follows one crank cycle continuously through the interpolation points up to its rev limiter', () => {
   const v = streetVoices.car82, train = new ValveTrain(v.street, v.top);
   for (const rate of [44100, 48000]) {
     const midpoint = (v.top + v.street.idle) / 2;

@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { type CarPack } from './carpack.ts';
-import { BONE, MATERIALS, OWN } from './carparts.ts';
+import { graphics, paintColor, stripes, type StreetLook } from './custom.ts';
+import { BONE, MATERIALS, OWN, TITANIUM } from './carparts.ts';
 import type { CarShape } from './carshape.ts';
 import { noiseAt } from './ground.ts';
 import { dither, moved, type N, toView, U } from './shared.ts';
@@ -31,7 +32,7 @@ const STREET: Record<string, Look> = {
   lens_orange: { ...LOOKS.lens_orange, flutes: 118 },
 };
 
-const ROOM = MATERIALS.length + OWN * 2, V4 = () => new THREE.Vector4(), M4 = () => new THREE.Matrix4();
+const ROOM = TITANIUM + 1, V4 = () => new THREE.Vector4(), M4 = () => new THREE.Matrix4();
 
 /** One tile of the noise is this share of a metre long: 55.6 m of trees, then the same again. */ export const NOISE = 0.018;
 /** What differs from car to car, as numbers and pictures. One set serves the car on the stage, another one could serve a second car. */
@@ -43,14 +44,44 @@ export class CarValues {
   readonly lo = uniform(new THREE.Vector3()); readonly size = uniform(new THREE.Vector3(1, 1, 1));
   /** Front and rear axle, half the length, and the end of the tailpipe, along the car. */ readonly spots = uniform(new THREE.Vector4()); readonly wiperA = uniform(new THREE.Vector3()); readonly wiperB = uniform(new THREE.Vector3());
   livery: N;
-  constructor() { const blank = new THREE.DataTexture(new Uint8Array([128, 128, 128, 255]), 1, 1); blank.colorSpace = THREE.SRGBColorSpace; blank.needsUpdate = true; this.livery = blank; }
+  readonly factory = uniform(new THREE.Vector4());
+  readonly stripes = uniform(new THREE.Vector4());
+  readonly pearl = uniform(0);
+  readonly head = uniform(new THREE.Color(1, .96, .86));
+  readonly decals = texture(new THREE.DataTexture(new Uint8Array(4), 1, 1), vec2(0));
+  private printKey = '[]';
+  customize(id: string, look: Partial<StreetLook>): void {
+    const colour = paintColor(id, look), f = look.finish || 0;
+    this.a.array[0].set(colour.r, colour.g, colour.b, [.33, .24, .81, .28][f]);
+    this.b.array[0].set([.12, .76, .07, .35][f], f === 2 ? .035 : 1, 1, 1);
+    this.pearl.value = +(f === 3);
+    const rim = new THREE.Color(look.rimColor || (look.rims ? '#bec6d1' : '#afb2b4'));
+    this.a.array[MATERIALS.indexOf('gold_w')].set(rim.r, rim.g, rim.b, .28);
+    const tint = look.tint || 0, glass = MATERIALS.indexOf('glass');
+    this.a.array[glass].set(...(tint === 3 ? [.064, .028, .009] : [.003, .009, .012]), .03);
+    this.b.array[glass].x = [.30, .58, .91, .68][tint];
+    this.head.value.fromArray([[1, .96, .86], [.34, .68, 1], [1, .42, .065], [.58, .24, 1]][look.lights || 0]);
+    const key = !look.vinyl && !look.vinyl2 && !look.vinyl3 && !look.vinyl4 ? '[]' : JSON.stringify([look.vinyl, look.vinyl2, look.vinyl3, look.vinyl4, look.vinylColor, look.vinylColor2, look.vinylColor3, look.vinylColor4]);
+    if (key !== this.printKey) {
+      this.printKey = key;
+      const line = stripes(look), c = new THREE.Color(line || '#ffffff');
+      this.stripes.value.set(c.r, c.g, c.b, +!!line);
+      this.decals.value.dispose();
+      this.decals.value = graphics(look);
+    }
+    this.once.needsUpdate = true;
+  }
+  constructor() { const blank = new THREE.DataTexture(new Uint8Array([128, 128, 128, 255]), 1, 1); blank.colorSpace = THREE.SRGBColorSpace; blank.needsUpdate = true; this.livery = blank; this.decals.value.needsUpdate = true; }
   private node: N | null = null;
   /** The livery as every shader reads it: pointing it at another picture changes all of them. */ get paint(): N { return this.node ??= texture(this.livery, vec2(0)); }
   /** Take over the numbers of a car. */
   wear(p: Pick<CarPack, 'lo' | 'hi' | 'own'>, s: CarShape, livery: THREE.Texture): void {
     const put = (i: number, L: Look) => { this.a.array[i].set(...L.c, L.r); this.b.array[i].set(L.m ?? 0, L.coat ?? 0, L.dirt ?? 1, L.gain ?? 1); this.c.array[i].set(L.livery ?? L.flutes ?? 0, L.cloth ?? 0, L.dust ?? 0, L.glow ?? 0); };
-    const preset = s.streetTread ? STREET : LOOKS;
+    const stock = s.streetTread ? paintColor(s.id, {}) : new THREE.Color(0);
+    this.factory.value.set(stock.r, stock.g, stock.b, +!!s.streetTread);
+    this.head.value.setRGB(1, .96, .86); const preset = s.streetTread ? STREET : LOOKS;
     MATERIALS.forEach((n, i) => put(i, preset[n] ?? LOOKS[n]));
+    put(TITANIUM, { c: [.094, .176, .84], m: .85, r: .23, coat: .45, glow: GLOW.pipe });
     p.own.slice(0, OWN).forEach((n, i) => { const q = s.materials[n], L: Look = { c: q.color, r: q.roughness, m: q.metalness, ...(LOOKS[n]?.cloth ? { cloth: LOOKS[n].cloth, gain: 1.6, dirt: 0 } : {}) }; put(MATERIALS.length + i * 2, L); put(MATERIALS.length + i * 2 + 1, { ...L, dirt: 0, dust: 2 }); });
     this.lo.value.fromArray(p.lo); this.size.value.set(p.hi[0] - p.lo[0], p.hi[1] - p.lo[1], p.hi[2] - p.lo[2]); this.spots.value.set(s.arches.front, s.arches.rear, s.length / 2, s.tailpipes[0][2]); this.shod.value.y = s.tyreRadius; this.shod.value.z = s.tyreWidth / 2; this.wiperA.value.set(...s.wipers[0]); this.wiperB.value.set(...s.wipers[1]); this.livery = livery; this.paint.value = livery; this.once.needsUpdate = true;
   }
@@ -108,7 +139,19 @@ export class CarSkin {
     const street = is(C.x, 3).toVar(), carbon = is(C.y, 5).toVar();
     const paint = is(C.x, 1).add(street).toVar(), lid = is(C.x, 2).toVar(), print = step(0.5, C.x).toVar(), cabin = step(0.5, C.y).sub(carbon).toVar(), tyre = is(C.z, 1).toVar(), rim = is(C.z, 2).toVar(), disc = is(C.w, GLOW.disc).toVar(), pipe = is(C.w, GLOW.pipe).toVar(), k = dirt.mul(B.z).toVar();
     // Metallic base under lacquer: darker and deeper at glancing angles; stickers stay flat colour
-    const lt = V.paint.sample(at), metal = lt.w.sub(0.25).div(0.75).clamp(0, 1).toVar(), facing = abs(normalWorld.dot(normalize(cameraPosition.sub(positionWorld)))), livery = lt.xyz.mul(mix(float(1), mix(float(1.0), facing.mul(0.7875).add(0.5775), metal), paint));
+    const lt = V.paint.sample(at), facing = abs(normalWorld.dot(normalize(cameraPosition.sub(positionWorld))));
+    // Keep the registration patch and the driver's original atlas. Project
+    // vinyl in body space so adjacent panels and new parts line up.
+    const plate = step(.018, at.x).mul(step(at.x, .127)).mul(step(.018, at.y)).mul(step(at.y, .066)).mul(step(1.4, P.z.abs()));
+    const custom = street.mul(plate.oneMinus()).toVar();
+    const panel = V.decals.sample(vec2(float(.5).sub(P.z.div(V.spots.z.mul(2))), float(1).sub(P.y)));
+    const sideMask = panel.a.mul(smoothstep(.55, .74, P.x.abs())).toVar();
+    const dx = P.x.abs().sub(.14).abs(), line = smoothstep(.090, .093, dx).oneMinus().add(smoothstep(.103, .106, dx).mul(smoothstep(.117, .120, dx).oneMinus())).mul(V.stripes.w);
+    const pearl = A.xyz.add(A.zxy.mul(facing.oneMinus().pow(2)).mul(V.pearl).mul(.85));
+    const printColor = mix(mix(pearl, panel.rgb, sideMask), V.stripes.xyz, line);
+    const bare = max(line, sideMask).oneMinus().toVar();
+    const metal = mix(lt.w.sub(.25).div(.75).clamp(0, 1), B.x.mul(bare), custom).toVar();
+    const livery = mix(lt.xyz, printColor, custom).mul(mix(float(1), mix(float(1), facing.mul(.7875).add(.5775), metal), paint));
     // Two diagonals form the reflection of a woven carbon sheet in the
     // part's own coordinates. Fade the weave before it aliases at distance.
     const warp = vec2(P.x.add(P.z).add(P.y.mul(0.6)), P.z.sub(P.x).sub(P.y)).mul(155).toVar();
@@ -122,14 +165,14 @@ export class CarSkin {
     m.colorNode = vec4(mix(base, mud, k), 1); m.roughnessNode = mix(mix(mix(mix(A.w, float(0.88), lid.mul(lt.w.oneMinus())) /* cloth, skin and paper of the crew share the helmets' picture */, float(0.30), metal.mul(paint)), float(0.9), dusty), float(0.93), k); m.metalnessNode = mix(B.x, metal.mul(0.78), paint).mul(k.oneMinus()); m.aoNode = mix(ao.mul(0.86).add(0.14), ao.mul(0.72).add(0.26), cabin).mul(U.ambient);
     const flip = side === THREE.DoubleSide ? frontFacing.select(float(1), float(-1)) : float(1), n = varying(normalize(U.carNow.mul(vec4(Fn(() => V.turns.element(boneOf()).mul(vec4(unfold(), 0)).xyz)(), 0)).xyz)).mul(flip); m.normalNode = toView(normalize(n));
     // Lower gloss on cut vinyl and satin carbon than on the painted panels.
-    const vinyl = street.mul(smoothstep(0, 0.18, metal).oneMinus()).toVar();
+    const vinyl = custom.mul(bare.oneMinus()).toVar();
     const gloss = float(0.035).add(street.mul(0.039)).add(vinyl.mul(0.15)).add(carbon.mul(0.11)).add(weave.mul(0.055));
     m.clearcoatNormalNode = toView(n); m.envNode = new Surroundings(B.w) as N; m.clearcoatNode = B.y.mul(k.oneMinus()).mul(mix(float(1), lt.w, lid)).mul(vinyl.mul(0.62).oneMinus()); m.clearcoatRoughnessNode = mix(gloss, float(0.5), dirt.add(amount.mul(0.12)).min(1));
     // What shines by itself. Metal that starts to glow: dark red first, then orange
     const extra = noiseAt(disc.greaterThan(0.5).select(P.yz.mul(2.6), L.xz.mul(2.1))).x.toVar();
     const ember = (h: N): N => mix(vec3(1, 0.018, 0.002), vec3(1, 0.20, 0.022), h.pow(1.4)).mul(h.pow(1.35)).mul(2.3), hub = P.yz.length(), ring = smoothstep(0.070, 0.112, hub).mul(float(1).sub(smoothstep(0.138, 0.158, hub)).mul(0.55).add(0.45)).mul(extra.mul(0.75).add(0.55)); /* hottest where the pads run, uneven, cool at the hub */
     const warm = mix4.y, hot = V.heat.element(int(4)), end = float(1).sub(smoothstep(0.02, 0.36, L.z.sub(V.spots.w).abs())), glowing = ember(warm.mul(ring.min(1.15)).mul(disc).add(hot.mul(end).mul(extra.mul(0.35).add(0.75)).mul(pipe)).clamp(0, 1).max(1e-4)).mul(disc.add(pipe.mul(0.8)));
-    m.emissiveNode = glowing.add(vec3(1, 0.96, 0.86).mul(U.lamps.mul(9)).mul(is(C.w, GLOW.head))).add(vec3(1, 0.030, 0.012).mul(U.lamps.mul(1.5)).mul(is(C.w, GLOW.tail))).add(vec3(1, 0.055, 0.025).mul(U.brake.mul(17)).mul(is(C.w, GLOW.brake))).mul(k.mul(0.8).oneMinus());
+    m.emissiveNode = glowing.add(V.head.mul(U.lamps.mul(9)).mul(is(C.w, GLOW.head))).add(vec3(1, 0.030, 0.012).mul(U.lamps.mul(1.5)).mul(is(C.w, GLOW.tail))).add(vec3(1, 0.055, 0.025).mul(U.brake.mul(17)).mul(is(C.w, GLOW.brake))).mul(k.mul(0.8).oneMinus());
     (m as unknown as { mrtNode: N }).mrtNode = mrt({ velocity: vec4(motion(V), 0, 1) }); return m;
   }
   private clear(V: CarValues): THREE.Material {
@@ -153,7 +196,7 @@ export class CarSkin {
 
 /** The ghost: rims of light with a hint of the paint inside. Its points move like those of any other car. */
 export function pale(V: CarValues, o: { glow: N; strength: N; now: N; prev: N }): THREE.Material {
-  const m = new THREE.MeshBasicNodeMaterial({ fog: false }), n = varying(normalize(o.now.mul(vec4(Fn(() => V.turns.element(boneOf()).mul(vec4(unfold(), 0)).xyz)(), 0)).xyz)), look = normalize(cameraPosition.sub(positionWorld)), edge = float(1).sub(normalize(n).dot(look).abs()).pow(2.2).toVar(), light = U.haze.mul(U.ambient).mul(n.y.mul(0.35).add(0.65)), mat = varying(info().y.mul(255)), t = varying(vec3(info().x, attribute('tex', 'vec2'))), c = mix(vec3(0.05), V.paint.sample(t.yz).xyz, step(mat, 0.5)); m.positionNode = posed(V);
+  const m = new THREE.MeshBasicNodeMaterial({ fog: false }), n = varying(normalize(o.now.mul(vec4(Fn(() => V.turns.element(boneOf()).mul(vec4(unfold(), 0)).xyz)(), 0)).xyz)), look = normalize(cameraPosition.sub(positionWorld)), edge = float(1).sub(normalize(n).dot(look).abs()).pow(2.2).toVar(), light = U.haze.mul(U.ambient).mul(n.y.mul(0.35).add(0.65)), mat = varying(info().y.mul(255)), t = varying(vec3(info().x, attribute('tex', 'vec2'))), c = mix(vec3(0.05), mix(V.paint.sample(t.yz).xyz, V.factory.xyz, V.factory.w), step(mat, 0.5)); m.positionNode = posed(V);
   m.colorNode = vec4(mix(mix(vec3(luminance(c)), c, 0.65).mul(light).mul(0.65), o.glow.mul(U.haze.mul(U.ambient).mul(0.8).add(0.05)), 0.36).add(o.glow.mul(edge).mul(U.haze.mul(U.ambient).mul(1.6).add(0.10))).mul(t.x.mul(0.5).add(0.5)), 1);
   // Away close to the lens, thinner on the faces than along the edges
   const close = smoothstep(1.6, 5.5, positionWorld.sub(cameraPosition).length()), share = mix(float(0.62), float(0.98), edge).mul(close).mul(o.strength); m.opacityNode = share.greaterThan(dither()).select(float(1), float(0)); m.alphaTest = 0.5;

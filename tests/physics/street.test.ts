@@ -6,7 +6,7 @@ import { measure } from '../../src/game/measure.ts';
 import { Setups, USUAL, usualCar } from '../../src/game/setups.ts';
 import { roadOf, STAGES } from '../../src/game/stages.ts';
 import { cardOf, goals, won } from '../../src/game/ui/cards.ts';
-import { clean, READY, type Tune, tuned } from '../../src/game/tuning.ts';
+import { clean, isStreet, READY, type Tune, tuned } from '../../src/game/tuning.ts';
 import { DT, Sim } from '../../src/physics/sim.ts';
 import { KIND, TestGround } from '../../src/physics/surface.ts';
 import { CAR_PHYSICS, type CarPhysics } from '../../src/physics/vehicle.ts';
@@ -53,7 +53,7 @@ describe.each(['forward', 'back'] as const)('street tyres on the pass and the Co
 describe('a setup for every kind of road', () => {
   const store = (q: Record<string, string> = {}) => ({ getItem: (k: string) => q[k] ?? null, setItem: (k: string, v: string) => { q[k] = v; } });
   it('R5 tarmac roads get street tyres and the tarmac setup, all others the car as it was built', () => {
-    expect(STAGES.filter(s => roadOf(s.id) === 'tarmac').map(s => s.id)).toEqual(['yonaki', 'takigawa', 'tengu', 'kazemori', 'lacets', 'gorges', 'combe', 'givre']); const S = new Setups(null); for (const id of Object.keys(C)) { expect(S.now(id, 'tarmac')).toMatchObject({ id: 'tarmac', usual: true, open: false }); expect(S.now(id, 'tarmac').tune.tyres).toBe(1); expect(S.now(id)).toMatchObject({ id: 'factory', usual: true, tune: {} }); expect(usualCar(C[id], 'tarmac').vehicle.street).toBe(true); expect(usualCar(C[id], 'loose')).toBe(C[id]); } expect(READY.find(r => r.id === USUAL.tarmac)!.tune.tyres).toBe(1);
+    expect(STAGES.filter(s => roadOf(s.id) === 'tarmac').map(s => s.id)).toEqual(['yonaki', 'takigawa', 'tengu', 'kazemori', 'lacets', 'gorges', 'combe', 'givre']); const S = new Setups(null); for (const id of Object.keys(C)) { expect(S.now(id, 'tarmac')).toMatchObject({ id: isStreet(id) ? 'factory' : 'tarmac', usual: true, open: false }); expect(S.now(id, 'tarmac').tune.tyres).toBe(1); expect(S.now(id)).toMatchObject({ id: 'factory', usual: true, tune: {} }); expect(usualCar(C[id], 'tarmac').vehicle.street).toBe(true); expect(usualCar(C[id], 'loose')).toBe(C[id]); } expect(READY.find(r => r.id === USUAL.tarmac)!.tune.tyres).toBe(1);
   });
   it('R6 what is changed for one kind of road leaves the other alone, and stays', () => {
     const q = store(), S = new Setups(q); S.set('car17', 'tyres', 0, 'tarmac'); expect(S.now('car17', 'tarmac')).toMatchObject({ name: 'Tarmac, rally tyres', stem: 'Tarmac', usual: false, open: true }); expect(S.now('car17').usual).toBe(true); S.set('car17', 'tyres', 1); expect(S.now('car17').name).toBe('Factory, street tyres'); const T = new Setups(q); expect(T.now('car17', 'tarmac').tune.tyres).toBeUndefined(); expect(T.now('car17').tune).toEqual({ tyres: 1 });

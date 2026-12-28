@@ -21,3 +21,6 @@ export const isGhost = (name: string, material: string): boolean => THROUGH.has(
 export const MATERIALS = ['paint', 'black_plastic', 'black_gloss', 'rubber', 'gold', 'steel', 'alu', 'red', 'chrome', 'mirror', 'flap', 'lamp_black', 'carbon', 'dash', 'lining', 'fabric', 'harness', 'cage', 'suede', 'yellow', 'suit', 'glove', 'helmet', 'white', 'emit_head', 'emit_tail', 'emit_brake', 'disc', 'pipe', 'gauge', 'trip', 'tyre', 'gold_w', 'glass', 'glass_front', 'lens', 'lens_red', 'lens_orange'];
 /** Room for a car's own materials. */
 export const OWN = 8;
+/** Procedural parts sit after the packed slots so their indices never
+ * displace an existing model's own materials. */
+export const TITANIUM = MATERIALS.length + OWN * 2;

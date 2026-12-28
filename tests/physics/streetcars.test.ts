@@ -3,7 +3,7 @@ import { expect, it } from 'vitest';
 import { brandOf, BRANDS, STREET_BRANDS } from '../../src/game/brands.ts';
 import { ALL_CARS, CARS, carOf, STREET_CARS } from '../../src/game/cars.ts';
 import { usualCar } from '../../src/game/setups.ts';
-import { speedIn } from '../../src/game/tuning.ts';
+
 import type { CarShape } from '../../src/render/carshape.ts';
 import { DT, Sim } from '../../src/physics/sim.ts';
 import { KIND, TestGround } from '../../src/physics/surface.ts';
@@ -37,20 +37,24 @@ it('keeps the rally field intact and includes the three extra Japanese builds', 
   }
 });
 
-it.each(STREET_CARS)('$name has a complete kit, matching chassis and track gearing', car => {
+it.each(STREET_CARS)('$name has a complete kit, matching chassis and production gearing', car => {
   const b = builds[car.id as keyof typeof builds], shell = carOf('car' + b.shell);
   const p = car.physics, v = p.vehicle, tarmac = usualCar(p, 'tarmac');
-  expect(car.year).toBeGreaterThanOrEqual(1990);
+  expect(car.year).toBeGreaterThanOrEqual(1980);
   expect(car.year).toBeLessThan(2000);
   expect(car.tips.length).toBeGreaterThan(0);
   expect(tarmac.vehicle.street).toBe(true);
-  expect(tarmac.vehicle.ride).toBeLessThan(0);
+  expect(tarmac.vehicle.ride ?? 0).toBe(0);
   expect(v.trackF).toBeGreaterThan(shell.physics.vehicle.trackF);
-  expect(v.liftF).toBe(b.splitter);
-  expect(v.liftR).toBe(b.wing);
+  expect(v.liftF).toBe(b.splitter * 0.1);
+  expect(v.liftR).toBe(b.wing * 0.12);
   expect(p.engine.torque).not.toEqual(carOf('car' + b.engine).physics.engine.torque);
   expect(p.drive.frontShare).toBe(v.frontShare);
-  expect(speedIn(p, p.drive.gears.length - 1)).toBeCloseTo(b.gearing, 3);
+  expect(p.drive.gears).toEqual(b.gears);
+  expect(p.drive.final).toBe(b.final);
+  expect(p.drive.frontShare).toBe(b.share);
+  expect(car.facts.hp).toBe(b.ps);
+  expect(car.facts.nm).toBe(b.nm);
   expect(car.gauge.red).toBeLessThan(p.engine.limiter);
   const f = 'public/assets/car/' + car.id;
   const shape = JSON.parse(readFileSync(f + '.json', 'utf8')) as CarShape;
@@ -89,7 +93,7 @@ it.each(STREET_CARS)('$name launches cleanly and engine brakes in its tarmac set
     return t;
   };
   const time = await start(p.engine.launch);
-  expect(time).toBeLessThan(2.4);
+  expect(time).toBeLessThan(p.drive.frontShare === 1 ? 3.9 : p.drive.frontShare === 0 ? 3.6 : 2.4);
   expect(time).toBeLessThan(await start(p.engine.idle + 300) + 0.05);
   expect(time).toBeLessThan(await start(p.engine.limiter) + 0.05);
   const decel = async (gear: number) => {
@@ -101,8 +105,7 @@ it.each(STREET_CARS)('$name launches cleanly and engine brakes in its tarmac set
     for (let i = 0; i < 1 / DT; i++) s.step();
     return (speed - c.speedForward) / 9.81;
   };
-  // The long circuit boxes carry the same road speed in second.
   const second = await decel(2);
-  expect(second).toBeGreaterThan(0.16);
-  expect(second).toBeGreaterThan(await decel(5) * 1.35);
+  expect(second).toBeGreaterThan(0.08);
+  expect(second).toBeGreaterThan(await decel(p.drive.gears.length) * 1.35);
 });

@@ -15,7 +15,7 @@ export const U = {
   sunDir: common(new THREE.Vector3(0, 1, 0)), sunColor: common(new THREE.Color(1, 1, 1)), haze: common(new THREE.Color(1, 1, 1)), glow: common(new THREE.Color(1, 1, 1)), zenith: common(new THREE.Color(1, 1, 1)),
   fogDensity: common(0.0021), fogHeight: common(0), ambient: common(1),
   /** World to car and back for reflections, contact shade and motion. */
-  carInv: common(new THREE.Matrix4()), carPrev: common(new THREE.Matrix4()), carNow: common(new THREE.Matrix4()), carPrevInv: common(new THREE.Matrix4()), carOn: common(1), /** Half the car's width and length, for its shade. */ carHalf: common(new THREE.Vector2(0.78, 2.10)),
+  carInv: common(new THREE.Matrix4()), carPrev: common(new THREE.Matrix4()), carNow: common(new THREE.Matrix4()), carPrevInv: common(new THREE.Matrix4()), carOn: common(1), neon: common(new THREE.Color(0)), axle: common(0), /** Half the car's width and length, for its shade. */ carHalf: common(new THREE.Vector2(0.78, 2.10)),
   viewProj: common(new THREE.Matrix4()), prevViewProj: common(new THREE.Matrix4()),
   invViewProj: common(new THREE.Matrix4()), eye: common(new THREE.Vector3()), /** Below 1 through a long lens: things look so much closer. */ lens: common(1), dirt: common(0), wet: common(0), brake: common(0), lamps: common(1),
   /** Winter: snow on what grows, below and above the snow line (metres). Zero in the forests. */ frost: common(new THREE.Vector2(0, 0)), snowline: common(1e4), peaks: common(0), /** The car's lamps at night: 0 by day or switched off. */ beam: common(0), /** What sticks to the car: 0 earth, 1 the grey film of salt and slush. */ salt: common(0), /** Grass burnt by the sun, 0-1, and the colour of dust. */ parched: common(0), /** The bare trees are birches, 0 or 1. */ birch: common(0), /** 1 in the lands with groves of their own, whose woods are drawn a little differently. */ lush: common(0), /** Tone of the trees of a land against their pictures: leafy ones and those of the last kinds close by, then the same two far away. 1 in the forest. */ leaves: common(new THREE.Vector4(1, 1, 1, 1)), dust: common(new THREE.Color(0.70, 0.625, 0.515)), /** How much of the sky reaches the car, 1 in the open. */ canopy: common(1), /** How strongly the car drags the air along, 0-1. */ wake: common(0), /** Metres driven, starting again wherever the noise does. */ travel: common(0), /** How fast the pattern of things that fade changes, 0 where no smoothing over time adds it up. */ sweep: common(7.13),
@@ -142,3 +142,15 @@ export const carShade = (p: N): N => Fn(([w]: [N]) => {
   return mix(float(1), smoothstep(-0.16, 0.90, d).mul(0.95).add(0.05), up.mul(U.carOn));
 })(p);
 export { mat4 };
+
+
+/** Irradiance from a rectangular bank of tubes, evaluated on the actual
+ * receiving surface so the pool follows uneven tarmac and fades on jumps. */
+export function underglow(p: N): N {
+  const local = U.carInv.mul(vec4(p, 1)).xyz.toVar();
+  const edge = local.xz.abs().sub(U.carHalf).add(.08);
+  const reach = edge.max(0).length().toVar();
+  const wheel = vec2(local.x.abs().sub(U.carHalf.x), local.z.abs().sub(U.axle)).length();
+  return U.neon.mul(smoothstep(.15,.55,wheel)).mul(float(1).div(reach.mul(reach).mul(19).add(1)))
+    .mul(smoothstep(.35, 1.15, reach).oneMinus()).mul(smoothstep(.06, .48, local.y.abs()).oneMinus()).mul(U.carOn);
+}

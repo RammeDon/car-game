@@ -17,6 +17,7 @@ const CSS = `
 .time,.gap,.notes,.dialbox,.prog,.secs{contain:layout style;will-change:transform}/* each a sheet of its own: a new hundredth on the clock repaints the clock and nothing else */
 .time{position:absolute;left:2.2rem;top:1.5rem;min-width:12rem;font-size:4.1rem;font-weight:600;font-stretch:50%;line-height:.95}.time b{display:block;font-weight:inherit}.time small{display:block;font-size:1.3rem;font-weight:500;font-stretch:68%;opacity:.85;margin-top:.4rem}.time small:empty{display:none}
 .prog{position:absolute;left:2.2rem;right:2.2rem;bottom:1.4rem;height:2px;background:rgba(236,239,241,.25)}.prog i{display:block;height:100%;transform:scaleX(0);transform-origin:0 50%;will-change:transform;background:var(--neon);box-shadow:0 0 .3rem var(--neon),0 0 .9rem var(--neon)}
+.bottle{position:absolute;bottom:2.5rem;right:26rem;background:#090e14b0;color:#85e7ff;padding:.25rem .8rem;border-bottom:.22rem solid currentColor;font-size:1.55rem;font-weight:650}
 .dialbox{position:absolute;right:1.4rem;bottom:2rem;width:clamp(15rem,22vw,24.5rem);aspect-ratio:1;text-shadow:none}.dial{position:absolute;inset:0;width:100%;height:100%}
 .notes{position:absolute;top:1.4rem;left:0;right:0;justify-content:center;display:flex;gap:1.6rem;align-items:flex-start}.note{text-align:center;opacity:.55;transform:scale(.72);transform-origin:top center;transition:transform .18s,opacity .18s}.note.now{opacity:1;transform:none}.note svg{width:4.6rem;height:4.6rem;display:block;margin:0 auto;filter:drop-shadow(0 1px 3px rgba(0,0,0,.7))}.note b{font-size:1.75rem;font-weight:600;display:block;line-height:1.05}.note span{font-size:1.25rem;opacity:.85}
 .msg{position:absolute;top:33%;left:0;right:0;text-align:center;font-size:9rem;line-height:.95;font-weight:600;font-stretch:50%}.msg small{display:block;font-size:1.8rem;font-weight:500;font-stretch:70%;margin-top:.5rem;opacity:.95}
@@ -38,13 +39,13 @@ export class Hud {
   private q = <T extends HTMLElement>(s: string) => document.querySelector<T>(s)!; private noteKey = ''; private secCount = -1; private splitCount = -1; private splits: number[] | null = null;
   constructor() {
     const st = document.createElement('style'); st.textContent = CSS; document.head.append(st);
-    document.body.insertAdjacentHTML('beforeend', `<div class="fade"></div><div class="hud" hidden><div class="lapmap" hidden></div><div class="time"><b>0:00.00</b><small></small><small class="pen"></small></div><div class="gap"></div><div class="secs"></div><div class="place"></div><div class="notes"></div><div class="dialbox"></div><div class="prog"><i></i>${[1, 2, 3].map(k => `<b style="left:${k * 25}%"></b>`).join('')}</div><div class="msg"></div><div class="cross"></div><div class="warn"></div><div class="fps"></div><div class="assist"></div></div>`); this.car(CARS[0]);
+    document.body.insertAdjacentHTML('beforeend', `<div class="fade"></div><div class="hud" hidden><div class="lapmap" hidden></div><div class="time"><b>0:00.00</b><small></small><small class="pen"></small></div><div class="gap"></div><div class="secs"></div><div class="place"></div><div class="notes"></div><div class="dialbox"></div><div class="bottle" hidden></div><div class="prog"><i></i>${[1, 2, 3].map(k => `<b style="left:${k * 25}%"></b>`).join('')}</div><div class="msg"></div><div class="cross"></div><div class="warn"></div><div class="fps"></div><div class="assist"></div></div>`); this.car(CARS[0]);
   }
   dial!: Dial; private shown = ''; /** Seconds until the words are looked at again: thirty times a second is faster than anybody reads. */ private wait = 0; private far = -1; private said: Record<string, string> = {}; private spans: Element[] = []; private spots: Record<string, Element> = {};
   /** Write something only if it is new. */
   private say(where: string, text: string): void { if (this.said[where] === text) return; this.said[where] = text; (this.spots[where] ??= this.q(where)).textContent = text; }
   /** The rev counter of the car that is driven. */
-  car(c: CarInfo): void { if (this.shown === c.id) return; this.shown = c.id; this.dial = new Dial(this.q('.dialbox'), c.gauge, c.neon, { ...FACES[c.brand.id], emblem: c.brand.emblem }); }
+  car(c: CarInfo): void { const key = c.id + '/' + c.gauge.boost; if (this.shown === key) return; this.shown = key; this.dial = new Dial(this.q('.dialbox'), c.gauge, c.neon, { ...FACES[c.brand.id], emblem: c.brand.emblem }); }
   private marker: SVGCircleElement | null = null;
   private points: number[][] = [];
   circuit(id: string | undefined, dir: Direction): void {
@@ -86,8 +87,14 @@ export class Hud {
   private lead = ''; /** Seconds behind (+) or ahead of (−) the ghost, null without one. */
   gap(v: number | null): void { const t = v === null ? '' : signed(Math.round(v * 20) / 20).slice(0, -1); if (t === this.lead) return; this.lead = t; const e = this.q('.gap'); e.textContent = t; e.className = `gap ${v === null ? '' : v < 0 ? 'gain' : 'loss'}`; }
   fps(t: string): void { this.q('.fps').textContent = t; }
-  update(o: { time: number; kmh: number; gear: number; rpm: number; boost: number; throttle: number; brake: number; clutch: boolean; launch: [number, number] | null; dt: number; progress: number; s: number; notes: Note[]; assist: string; best: number; penalty: number }): void {
+  update(o: { nitrous?: number; spraying?: boolean; time: number; kmh: number; gear: number; rpm: number; boost: number; throttle: number; brake: number; clutch: boolean; launch: [number, number] | null; dt: number; progress: number; s: number; notes: Note[]; assist: string; best: number; penalty: number }): void {
     this.dial.update(o, o.dt); if ((this.wait -= o.dt) > 0) return; this.wait = Math.max(0, this.wait + 1 / 30);
+    const bottle = this.q('.bottle');
+    bottle.hidden = o.nitrous === undefined;
+    if (!bottle.hidden) {
+      this.say('.bottle', 'NOS  ' + Math.ceil(o.nitrous! * 100) + '%');
+      bottle.style.color = o.spraying ? '#ffcd53' : '';
+    }
     if (this.marker) {
       const t = o.progress * (this.points.length - 1), i = Math.min(this.points.length - 2, Math.floor(t));
       const a = this.points[i], b = this.points[i + 1];

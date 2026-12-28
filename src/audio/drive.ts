@@ -67,6 +67,7 @@ export class DriveSound {
   private release: GainNode;
   private car = '';
   private profile?: StreetProfile;
+  private converted = false;
   private motor = true;
   private volume = 0;
   private inside = false;
@@ -102,7 +103,7 @@ export class DriveSound {
     if (layer === 'motor' && !this.motor) return;
     // The valve train already supplies the engine-specific seating impulses.
     if (layer === 'valves' && this.profile && !this.motor) gain *= 0.32 * this.profile.lift[0] / 0.1;
-    if (layer === 'spool') gain *= this.profile?.spool ?? 1;
+    if (layer === 'spool') gain *= this.converted ? 0.82 : this.profile?.spool ?? 1;
     const name = layer === 'motor' ? this.car : layer, t = this.ctx.currentTime;
     let v = this.active.get(name);
     const level = gain * this.volume;
@@ -143,6 +144,9 @@ export class DriveSound {
     if (s.volume <= 0) { this.hush(); return; }
     const t = this.ctx.currentTime;
     if (car !== this.car) this.profile = streetProfile(car);
+    // Naturally aspirated factory profiles have no spool or release layer.
+    // Only a live compressor can put positive pressure into the manifold.
+    this.converted = !!this.profile && !this.profile.turbo && (s.boost ?? 0) > 0;
     const motor = !worklet || !this.profile;
     if (car !== this.car || motor !== this.motor) {
       const previous = this.active.get(this.car);
@@ -158,7 +162,7 @@ export class DriveSound {
     if (this.volume !== volume) this.release.gain.setTargetAtTime(volume, t, 0.008);
     this.volume = volume;
     driveLevels(s, inside, pace, this.set);
-    const release = this.profile?.release ?? 1;
+    const release = this.converted ? 0.45 : this.profile?.release ?? 1;
     // A quick dump or recirculation is already over at the peak of the
     // shared release recording. Let the live valve alone handle these.
     if (release === 0 || (worklet && (this.profile?.turbo?.decay ?? 1) < 0.08)) return;

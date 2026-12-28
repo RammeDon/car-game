@@ -17,9 +17,12 @@ export interface VehicleInput {
   /** -1 (right) to 1 (left), share of full lock. */
   steer: number;
   clutch: number;
+  nitrous?: boolean;
 }
 
 export interface VehicleParams {
+  nitrous?: { seconds: number; gain: number };
+  shiftTime?: number;
   mass: number;
   /** Principal inertia about local x (pitch), y (yaw), z (roll). */
   inertia: [number, number, number];
@@ -121,6 +124,8 @@ export class Vehicle {
   corners: CornerParams[];
   wheels: WheelState[];
   input: VehicleInput = { throttle: 0, brake: 0, handbrake: 0, steer: 0, clutch: 0 };
+  nitrous = 0;
+  spraying = false;
 
   // Chassis state (centre of gravity)
   px = 0; py = 0; pz = 0;
@@ -191,6 +196,8 @@ export class Vehicle {
 
   /** Place the car on the ground, optionally moving. yaw = 0 points along +Z. */
   reset(x: number, z: number, yaw: number, speed = 0, gear = 1): void {
+    this.nitrous = this.p.nitrous ? 1 : 0;
+    this.spraying = false;
     const s = makeSample(); this.ground.sample(x, z, s);
     this.px = x; this.pz = z; this.py = s.height + this.p.cgHeight + 0.03;
     // Align with the slope
@@ -210,7 +217,7 @@ export class Vehicle {
       w.comp = 0; w.compVel = 0; w.vu = this.vx * this.U[0] + this.vy * this.U[1] + this.vz * this.U[2];
       w.tyre.sx = w.tyre.sy = 0; this.drive.w[i] = speed / this.tyre.radius;
     }
-    this.steerAngle = 0; this.setGear(gear);
+    this.steerAngle = 0; this.setGear(Math.min(gear, this.drive.p.gears.length));
     this.clutchEngage = speed > 3 ? 1 : 0;
     const wIn = speed > 3 ? this.drive.inputSpeed() : 0;
     this.engine.omega = Math.max(this.engine.idle * Math.PI / 30, wIn);
@@ -228,7 +235,7 @@ export class Vehicle {
       if (this.drive.inputSpeed(this.drive.p.frontShare, g) * 30 / Math.PI > this.engine.limiter + 250) return;
     }
     if (g === -1 && this.speedForward > 2) return;
-    this.targetGear = g; this.shiftTimer = dir > 0 ? 0.075 : 0.10; this.shiftCount++; this.sinceShift = 0;
+    this.targetGear = g; this.shiftTimer = (dir > 0 ? 0.075 : 0.10) * (this.p.shiftTime ?? 1); this.shiftCount++; this.sinceShift = 0;
   }
 
   get speed(): number { return Math.hypot(this.vx, this.vy, this.vz); }
@@ -452,7 +459,23 @@ export class Vehicle {
     // Powertrain
     let throttle = input.throttle, cut = false;
     if (shifting) { if (this.targetGear > this.gear) cut = true; else throttle = Math.max(throttle, 0.85); } // a blip brings the engine up to the lower gear
-    const te = engine.update(h, throttle, cut);
+    // A road gearbox takes longer to engage. Stop the downshift blip when
+    // the crank catches up to the input shaft of the next gear.
+    if (shifting && p.shiftTime && this.targetGear > 0 && this.targetGear < this.gear) {
+      const target = Math.min(engine.limiter - 350, drive.inputSpeed(p.frontShare, this.targetGear) * 30 / Math.PI);
+      throttle = Math.min(throttle, Math.max(0, (target - engine.rpm) / 800));
+    }
+    let te = engine.update(h, throttle, cut);
+    // Inject at the crank, so traction, the clutch and the limiter still matter.
+    const bottle = p.nitrous;
+    this.spraying = !!(bottle && input.nitrous && this.nitrous > 0 && te > 0 &&
+      this.gear > 0 && !shifting && this.clutchEngage > 0.9 && engine.rpm > 1800 &&
+      input.throttle > 0.65 && input.brake < 0.05 && input.handbrake < 0.05);
+    if (bottle && this.spraying) {
+      te *= 1 + bottle.gain * Math.min(1, this.nitrous * bottle.seconds / h);
+      engine.torque = te;
+      this.nitrous = Math.max(0, this.nitrous - h / bottle.seconds);
+    }
     const cl = p.centreLock;
     let centre = cl.coast + (cl.power - cl.coast) * input.throttle;
     if (input.brake > 0.05) centre = cl.brake;

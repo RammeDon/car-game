@@ -3,90 +3,57 @@ import type { EngineParams } from './engine.ts';
 import bodies from './streetbodies.json';
 import type { BodyShape, CarPhysics } from './vehicle.ts';
 
-// The two straight sixes share a firing order. The smaller parallel pair
-// builds charge together, the sequential pair brings one turbine in early,
-// then opens the second circuit at 4,000. Pressure is absolute, in bar.
-const sixes: Record<string, EngineParams> = {
-  car87: {
-    rpm: [0, 900, 1500, 2000, 2500, 3000, 3500, 4000, 4500, 5000, 5500, 6000, 6500, 7000, 7500, 8000, 8500],
-    torque: [0, 101, 146, 182, 232, 300, 410, 488, 530, 555, 558, 546, 532, 520, 497, 449, 385],
-    press: [1, 1, 1.05, 1.1, 1.22, 1.46, 1.85, 2.13, 2.26, 2.3, 2.3, 2.3, 2.28, 2.26, 2.22, 2.14, 2.06],
-    inertia: 0.173, idle: 960, limiter: 8250, peak: 612, lag: 0.78,
-    friction: [16, 0.0045], brake: 104, fill: 0.025, crackle: 0, afterfire: 0.25,
-    shift: { up: [4850, 3030], brake: [7900, 6610], roll: [6670, 3300, 2100], hold: 1.4 },
-    launch: 6700, clutch: [1900, 2980, 2800, 2120],
-  },
-  car88: {
-    rpm: [0, 850, 1500, 2000, 2500, 3000, 3500, 3800, 4100, 4500, 5000, 5500, 6000, 6500, 7000, 7500],
-    torque: [0, 121, 205, 279, 361, 422, 457, 448, 518, 567, 590, 583, 559, 541, 490, 414],
-    press: [1, 1, 1.12, 1.3, 1.58, 1.75, 1.79, 1.75, 1.95, 2.14, 2.21, 2.21, 2.18, 2.14, 2.08, 1.98],
-    inertia: 0.205, idle: 880, limiter: 7300, peak: 649, lag: 0.89,
-    friction: [17, 0.005], brake: 112, fill: 0.042, crackle: 0, afterfire: 0.18,
-    shift: { up: [4300, 2660], brake: [6990, 5830], roll: [5940, 3090, 1760], hold: 1.3 },
-    launch: 2750, clutch: [1700, 2690, 2400, 1840],
-  },
-};
-const boxes: Record<string, number[]> = {
-  car86: [2.92, 1.99, 1.42, 1.08, 0.86],
-  car87: [3.827, 2.36, 1.685, 1.312, 1, 0.793],
-  car88: [3.724, 2.246, 1.541, 1.205, 1, 0.818],
-};
+type Stock = typeof builds[keyof typeof builds];
 
-/** Each shop starts with a bare shell and a separate powertrain. The finished
- * Blender shell supplies the collision points, including the reshaped overhangs
- * and roof. Axle placement and sprung mass still come from the chassis table. */
+/** Interpolate between published torque and power peaks. The intermediate
+ * sample keeps the shoulder below rated power even on broad turbo plateaus. */
+function roadEngine(b: Stock): EngineParams {
+  const { torqueAt: t, powerAt: p, limiter: l, nm, boost } = b;
+  const mid = (t + p) / 2, atPower = b.ps * 735.5 * 30 / (Math.PI * p);
+  const shoulder = Math.min(nm * 0.98, (nm + atPower) * 0.53, atPower * (2 - mid / p));
+  const idle = l >= 7000 ? 900 : 780;
+  const rpm = [0, idle, t * 0.55, t * 0.8, t, mid, p, l, l + 500];
+  const torque = [0, nm * 0.36, nm * (boost ? 0.52 : 0.76), nm * (boost ? 0.85 : 0.91),
+    nm, shoulder, atPower, atPower * Math.min(0.82, 1.94 - l / p), atPower * 0.47];
+  const press = boost ? [0, 0, 0.16, 0.72, 1, 0.98, 0.88, 0.72, 0.60].map(f => 1 + f * boost) : null;
+  const up = Math.min(l - 220, p + 720);
+  return {
+    rpm, torque, press, limiter: l, idle, peak: nm * 1.1, launch: b.launch,
+    inertia: 0.065 + nm * 0.00038, friction: [8 + nm * 0.026, 0.0026 + nm * 0.000008],
+    brake: 32 + nm * 0.16, fill: boost ? 0.04 : 0.028, lag: 0.64 + boost * 0.3,
+    crackle: 0.05, afterfire: 0.09, clutch: [idle + 550, l * 0.36, l * 0.32, idle + 650],
+    shift: { up: [Math.round(up * 0.56), up - Math.round(up * 0.56)], brake: [l - 300, l * 0.78],
+      roll: [up * 0.88, up * 0.31, up * 0.28], hold: 1.2 },
+  };
+}
+
+/** Keep the collision shell, wheelbase and axle locations aligned with the
+ * rendered cars. Road specifications and reference trims are in street-specs.md. */
 export function streetCars(platforms: Record<string, CarPhysics>): Record<string, CarPhysics> {
   const cars: Record<string, CarPhysics> = {};
-  // Revs for the standing start, measured on street tyres with the taller final drives.
-  const launch: Record<string, number> = { car72: 7600, car73: 5900, car81: 6400 };
   for (const [id, b] of Object.entries(builds)) {
     const { vehicle: v } = platforms['car' + b.shell];
-    const { engine: e, drive: d, vehicle: axle } = platforms['car' + b.engine];
+    const { drive: d, vehicle: axle } = platforms['car' + b.engine];
     const long = b.wheelbase / v.wheelbase, mass = b.mass / v.mass, wide = b.width;
-    // Shift the torque band with cam timing. A longer sixth gear leaves the
-    // lower ratios close together for the short runs between braking zones.
-    const torque = e.torque.map((t, i) => Math.round(t * b.torque * (1 + b.cam * (e.rpm[i] / e.limiter - 0.75))));
-    const gears = boxes[id]?.slice() ?? d.gears.map((r, i) => r * [1, 0.99, 0.96, 0.94, 0.90, 0.86][i]);
-    const limiter = id === 'car86' ? 7900 : sixes[id]?.limiter ?? e.limiter;
-    const final = limiter * Math.PI / 30 * v.tyreRadius * 3.6 / (gears[gears.length - 1] * b.gearing);
-    const rear = d.frontShare === 0;
+    const awd = b.share > 0 && b.share < 1;
+    const diff = (l: typeof d.rearLsd) => ({ preload: l.preload * 0.38, power: l.power * 0.62, coast: l.coast * 0.45 });
     cars[id] = {
-      id, body: bodies[id as keyof typeof bodies] as BodyShape,
-      engine: sixes[id] ?? {
-        ...e, torque, limiter, launch: launch[id] ?? e.launch, peak: Math.round(Math.max(...torque) * 1.1), inertia: e.inertia * 0.95,
-        lag: (e.lag ?? 1) * (1 + b.cam), brake: e.brake * Math.sqrt(b.torque),
-      },
+      id, body: bodies[id as keyof typeof bodies] as BodyShape, engine: roadEngine(b),
       drive: {
-        ...d, gears, final, clutchMax: sixes[id] ? 1120 : d.clutchMax * Math.max(1, b.torque),
-        rearLsd: { ...d.rearLsd, power: d.rearLsd.power * (rear ? 1.09 : 0.97) },
+        ...d, gears: b.gears.slice(), final: b.final, frontShare: b.share, reverse: b.gears[0],
+        clutchMax: b.nm * 1.65, efficiency: awd ? 0.86 : 0.91,
+        frontLsd: diff(d.frontLsd), rearLsd: diff(d.rearLsd),
       },
       vehicle: {
         ...v, mass: b.mass, inertia: [v.inertia[0] * mass * long ** 2, v.inertia[1] * mass * long ** 2, v.inertia[2] * mass * wide ** 2],
-        wheelbase: b.wheelbase, trackF: v.trackF * wide, trackR: v.trackR * wide, cgHeight: v.cgHeight - 0.022,
-        frontWeight: b.front, frontShare: d.frontShare, centreLock: axle.centreLock,
-        brakeTorque: b.mass * 3.48, brakeBias: b.front + 0.134, springs: [1.05 * mass, 1.03 * mass],
-        dampers: [1.04 * mass, mass], arbF: v.arbF * 1.10, arbR: v.arbR * 1.08,
-        grip: 1.045, rearGrip: b.balance, dragArea: b.drag, liftF: b.splitter, liftR: b.wing,
+        wheelbase: b.wheelbase, trackF: v.trackF * wide, trackR: v.trackR * wide, cgHeight: v.cgHeight - 0.012,
+        frontWeight: b.front, frontShare: b.share, centreLock: axle.centreLock, shiftTime: 3.2,
+        brakeTorque: b.mass * 3.35, brakeBias: b.front + 0.134, springs: [0.98 * mass, 0.94 * mass],
+        dampers: [0.96 * mass, 0.93 * mass], arbF: v.arbF * 0.93, arbR: v.arbR * 0.85,
+        grip: b.grip, rearGrip: 1 + (b.balance - 1) * 0.58, dragArea: b.drag,
+        liftF: b.splitter * 0.10, liftR: b.wing * 0.12,
       },
     };
-    if (id === 'car87') {
-      // Rear-biased torque split on the road, still driving both axles.
-      cars[id].vehicle.frontShare = cars[id].drive.frontShare = 0.32;
-    }
-    if (id === 'car86') {
-      // 16-valve, naturally aspirated street tune. Light flywheel with
-      // less pumping loss and clutch inertia than the larger rally four.
-      const car = cars[id];
-      car.engine = {
-        ...car.engine, idle: 950, launch: 6500, inertia: 0.095, friction: [10, 0.0038],
-        shift: { up: [4900, 2620], brake: [7500, 6500], roll: [6300, 3000, 1800], hold: 1.2 },
-        clutch: [1600, 2800, 2350, 1800], fill: 0.026, crackle: 0.12,
-      };
-      car.drive = {
-        ...car.drive, wheelInertia: 0.92, gearboxInertia: 0.008, clutchMax: 350,
-        rearLsd: { preload: 48, power: 0.42, coast: 0.15 },
-      };
-    }
   }
   return cars;
 }

@@ -1,5 +1,6 @@
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { BONE, FLAG, MATERIALS } from './carparts.ts';
+import { stripKit } from './stock.ts';
 
 /** One car as it comes from tools/car/pack.ts, unpacked and with all four wheels. */
 export interface CarPack {
@@ -14,6 +15,7 @@ interface Head { points: number; stride: number; lists: number[]; lo: number[]; 
 export async function unpack(id: string, buf: ArrayBuffer): Promise<CarPack> {
   await MeshoptDecoder.ready; if (String.fromCharCode(...new Uint8Array(buf, 0, 4)) !== 'GCAR') throw new Error(`${id}.car is no car`); const n0 = new DataView(buf).getUint32(4, true), h = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 8, n0))) as Head; let at = 8 + n0; const chunk = (i: number): Uint8Array => { const c = new Uint8Array(buf, at, h.sizes[i]); at += h.sizes[i]; return c; };
   const raw = new Uint8Array(h.points * h.stride); MeshoptDecoder.decodeVertexBuffer(raw, h.points, h.stride, chunk(0)); const lists = [...h.lists, ...h.more ?? []].map((n, i) => { const a = new Uint32Array(n); MeshoptDecoder.decodeIndexBuffer(new Uint8Array(a.buffer), n, 4, chunk(i + 1)); return a; });
+  stripKit(id, raw, lists, h.lo, h.hi);
   // The file holds one wheel. Its points are written three times more, each hanging on a wheel of its own; what is fixed on the right side is mirrored, so its triangles turn round
   const u16 = new Uint16Array(raw.buffer), i16 = new Int16Array(raw.buffer), wheel: number[] = [], again = new Int32Array(h.points).fill(-1); for (let i = 0; i < h.points; i++) if (raw[i * 20 + 18] === BONE.spin || raw[i * 20 + 18] === BONE.hub) { again[i] = wheel.length; wheel.push(i); }
   const N = h.points + wheel.length * 3, pos = new Uint16Array(N * 4), nor = new Int16Array(N * 2), tex = new Uint16Array(N * 2), info = new Uint8Array(N * 4); const copy = (from: number, to: number, bone: number): void => { const a = from * 10; pos[to * 4] = u16[a]; pos[to * 4 + 1] = u16[a + 1]; pos[to * 4 + 2] = u16[a + 2]; nor[to * 2] = i16[a + 4]; nor[to * 2 + 1] = i16[a + 5]; tex[to * 2] = u16[a + 6]; tex[to * 2 + 1] = u16[a + 7]; const b = from * 20 + 16; info[to * 4] = raw[b]; info[to * 4 + 1] = raw[b + 1]; info[to * 4 + 2] = bone; info[to * 4 + 3] = raw[b + 3]; };

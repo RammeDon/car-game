@@ -6,6 +6,8 @@ import { CarSkin, CarValues } from './carskin.ts';
 import type { CarSet } from './carstore.ts';
 import { U } from './shared.ts';
 import { LAYER_CAR } from './sky.ts';
+import { Fitting } from './bodykit.ts';
+import type { StreetLook } from './custom.ts';
 
 /** How far a surface has moved in the simpler versions, in metres. */
 const OFF = [0.0016, 0.007];
@@ -34,11 +36,18 @@ export class Bones {
 
 /** The player's car. There is one for the whole game; another model only brings other points, paint and numbers. */
 export class CarModel {
+  private fitting?: Fitting;
+  private kit: THREE.Mesh;
+  private kitShadow: THREE.Mesh;
+  private partsKey = '';
   readonly root = new THREE.Group(); readonly body = new THREE.Group(); private values = new CarValues(); private skin = new CarSkin(this.values); private bones = new Bones(this.values); private meshes: Record<'front' | 'both' | 'glass' | 'shadow', THREE.Mesh>;
   private set: CarSet | null = null; private s = V(); private fresh = true; private none = new THREE.BufferGeometry(); private spare: THREE.Mesh;
   constructor() {
     const mesh = (m: THREE.Material, name: string): THREE.Mesh => { const o = new THREE.Mesh(new THREE.BufferGeometry(), m); o.name = name; o.frustumCulled = false; o.receiveShadow = true; this.body.add(o); return o; }; this.root.add(this.body);
     this.meshes = { front: mesh(this.skin.front, 'car'), both: mesh(this.skin.both, 'car, both sides'), glass: mesh(this.skin.glass, 'glass'), shadow: mesh(this.skin.shadow, 'car shadow') }; this.spare = mesh(this.skin.front, 'next car'); this.spare.visible = false; this.meshes.glass.renderOrder = 5; this.meshes.front.renderOrder = this.meshes.both.renderOrder = -1; /* nearest to the camera, so it hides road and trees before they are shaded */ const s = this.meshes.shadow; s.castShadow = true; s.receiveShadow = false; s.layers.set(LAYER_CAR); this.root.visible = false;
+    this.kit = mesh(this.skin.both, 'street parts');
+    this.kitShadow = mesh(this.skin.shadow, 'street parts shadow');
+    this.kitShadow.castShadow = true; this.kitShadow.receiveShadow = false; this.kitShadow.layers.set(LAYER_CAR);
   }
   get shape(): CarShape { return this.set!.shape; } get id(): string { return this.set?.id ?? ''; }
   /** Centres of the rear lamps, in the space of `body`. */ get tailLamps(): THREE.Vector3[] { return this.set!.pack.lamps.map(l => new THREE.Vector3(...l)); }
@@ -47,6 +56,29 @@ export class CarModel {
   /** Another model from now on. The one before goes back to the store by its owner. */
   put(s: CarSet, p: VehicleParams): void {
     this.set = s; for (const k of ['front', 'both', 'glass', 'shadow'] as const) this.meshes[k].geometry = s[k]; this.level = 0; this.values.wear(s.pack, s.shape, s.livery); this.fresh = true; this.root.visible = true; this.fit(p); this.bones.hide(BONE.body, false); this.bones.hide(BONE.head, false);
+    this.fitting = s.shape.streetTread ? new Fitting(s) : undefined;
+    this.partsKey = '';
+    this.customize(null);
+  }
+  customize(style: Partial<StreetLook> | null): void {
+    const active = !!this.fitting, look = style ?? {};
+    this.kit.visible = this.kitShadow.visible = active;
+    U.axle.value = active ? this.shape.wheelbase / 2 : 0;
+    U.neon.value.set(active && look.neon || '#000000').multiplyScalar(.78);
+    if (!this.fitting) {
+      if (this.kit.geometry !== this.none) {
+        this.kit.geometry.dispose();
+        this.kit.geometry = this.kitShadow.geometry = this.none;
+      }
+      return;
+    }
+    this.values.customize(this.id, look);
+    const key = [look.front, look.rear, look.skirts, look.hood, look.spoiler, look.roof, look.exhaust, look.arches, look.rims].join('/');
+    if (key !== this.partsKey) {
+      this.partsKey = key;
+      this.kit.geometry.dispose();
+      this.kit.geometry = this.kitShadow.geometry = this.fitting.make(look);
+    }
   }
   /** Car origin: on the ground, midway between the axles. The physics origin is the centre of gravity. A setup may lift or lower the body. */
   fit(p: VehicleParams): void {

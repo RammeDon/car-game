@@ -4,7 +4,7 @@ import { Album, BASE } from './assets.ts';
 import type { Brand } from '../game/brands.ts';
 import { noiseAt } from './ground.ts';
 import { NeonSign } from './neonsign.ts';
-import { carShade, type N, U } from './shared.ts';
+import { underglow, carShade, type N, U } from './shared.ts';
 import { attribute, cameraPosition, cross, dot, float, Fn, mat3, mix, normalize, positionWorld, reflector, smoothstep, step, texture, uniform, uv, varying, vec2, vec3, vec4 } from './tsl.ts';
 
 /** Where the camera stands on each screen: angle around the car from its nose (degrees, positive to its left), height, distance, what it looks at, and how far the car moves aside for the text. */
@@ -82,7 +82,7 @@ export class Garage {
     const R = reflector({ resolutionScale: MIRROR, generateMipmaps: true, bounces: false }); this.mirrored = R.reflector; R.target.rotateX(-Math.PI / 2); this.scene.add(R.target); const flat = R.uvNode;
     const mirror = Fn(() => { const shift = turn.mul(mix(float(0.06), float(0.006), wet)), blur = mix(float(3.3), float(0.55), wet); let s: N = vec3(0); for (const [x, y] of [[0, 0], [0.004, 0.011], [-0.004, -0.011], [0.005, -0.006], [-0.005, 0.006]]) s = s.add(R.sample(flat.add(shift).add(vec2(x, y).mul(wet.oneMinus().mul(1.4).add(0.12)))).level(blur).xyz); return s.div(5); })();
     const look = normalize(cameraPosition.sub(positionWorld)), f = float(1).sub(look.y.max(0)).pow(5).mul(0.94).add(0.05), A = texture(floorA, at).xyz.mul(vec3(...S.floor_a)).mul(GA).mul(carShade(positionWorld).mul(0.35).add(0.65)), B = texture(floorB, at).xyz.mul(vec3(...S.floor_b)).mul(GB);
-    const line = smoothstep(0.47, 0.53, seen.x).mul(0.80), dry = vec3(0.180, 0.179, 0.175).mul(texture(tiles, tile).z).mul(2).mul(seen.z.mul(2)), stone = mix(dry, vec3(0.34, 0.335, 0.32), line).mul(mix(float(1), float(0.5), wet)); part('floor', plain(stone.mul(A.add(B)).add(mirror.mul(f).mul(mix(float(0.34), float(1.12), wet)))));
+    const line = smoothstep(0.47, 0.53, seen.x).mul(0.80), dry = vec3(0.180, 0.179, 0.175).mul(texture(tiles, tile).z).mul(2).mul(seen.z.mul(2)), stone = mix(dry, vec3(0.34, 0.335, 0.32), line).mul(mix(float(1), float(0.5), wet)); part('floor', plain(stone.mul(A.add(B)).add(underglow(positionWorld).mul(this.under)).add(mirror.mul(f).mul(mix(float(0.34), float(1.12), wet)))));
     this.sign.group.position.set(...SIGN.at); this.sign.group.rotation.y = SIGN.turn; this.scene.add(this.sign.group); this.street(); this.dust();
   }
   /** Air: thin haze towards the far end, lit by what shines there. */
@@ -125,7 +125,7 @@ export class Garage {
     this.sign.update(dt); near(this.city, 1, 2.2); fall(this.neon, strike(0.30, 1)); fall(this.cold, strike(0.85, 4)); near(this.under, o > 1.0 ? 1 : 0, 3); near(this.warm, o > 0.6 ? 1 : 0, 2.6); this.hue.value.lerp(this.next, 1 - Math.exp(-dt / 0.16));
     // One tube never quite catches: a while of light, then a fit
     const fit = Math.sin(t * 0.61) + Math.sin(t * 0.27 + 2) > 0.55, spark = Math.sin(t * 47) + Math.sin(t * 73.3 + 1) + Math.sin(t * 11.7) > 0.4; fall(this.flick, o < 1.4 ? 0 : fit ? spark ? 0.9 : 0.05 : 0.8 + 0.05 * Math.sin(t * 90));
-    const h = this.hue.value, [A, B] = this.groups, r = (c: number[], k: number) => c.map(v => v * k), a1 = r(TUBE, this.cold.value * GAIN.tube), a2 = r(TUBE, this.flick.value * GAIN.flick), a3 = r(CITY, this.city.value * GAIN.city), b1 = r([h.r, h.g, h.b], this.neon.value * GAIN.neon), b2 = r([h.r, h.g, h.b], this.under.value * GAIN.under), b3 = r(WARM, this.warm.value * GAIN.warm); A.value.set(...[...a1, ...a2, ...a3] as Parameters<THREE.Matrix3['set']>); B.value.set(...[...b1, ...b2, ...b3] as Parameters<THREE.Matrix3['set']>);
+    const h = this.hue.value, [A, B] = this.groups, r = (c: number[], k: number) => c.map(v => v * k), a1 = r(TUBE, this.cold.value * GAIN.tube), a2 = r(TUBE, this.flick.value * GAIN.flick), a3 = r(CITY, this.city.value * GAIN.city), b1 = r([h.r, h.g, h.b], this.neon.value * GAIN.neon), b2 = r([h.r, h.g, h.b], this.under.value * GAIN.under * (U.axle.value ? 0 : 1)), b3 = r(WARM, this.warm.value * GAIN.warm); A.value.set(...[...a1, ...a2, ...a3] as Parameters<THREE.Matrix3['set']>); B.value.set(...[...b1, ...b2, ...b3] as Parameters<THREE.Matrix3['set']>);
     if (!this.free) { this.spin -= Math.round(this.spin / (2 * Math.PI)) * 2 * Math.PI; const k = Math.exp(-dt * 3); this.spin *= k; this.tip *= k; }
     this.speed = Math.min(3.4, this.speed + dt * 5); const k = 1 - Math.exp(-dt * this.speed), a = this.angle, w = this.want, go = (p: number, q: number) => p + (q - p) * k; let d = (w.turn - a.turn) % 360; if (d > 180) d -= 360; if (d < -180) d += 360; a.turn += d * k; a.lift = go(a.lift, w.lift); a.far = go(a.far, w.far); a.fov = go(a.fov, w.fov); a.aside = go(a.aside, w.aside); a.at = a.at.map((v, i) => go(v, w.at[i])) as Angle['at'];
     // A slow drift, so the picture is never quite still

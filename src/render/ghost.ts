@@ -2,6 +2,8 @@ import * as THREE from 'three/webgpu';
 import type { Pose } from '../game/telemetry.ts';
 import type { VehicleParams } from '../physics/vehicle.ts';
 import { Bones } from './carmodel.ts';
+import { factoryWheels } from './bodykit.ts';
+import { FACTORY } from './stock.ts';
 import { BONE } from './carparts.ts';
 import { CarValues, pale } from './carskin.ts';
 import { type CarSet, leave, take } from './carstore.ts';
@@ -12,6 +14,7 @@ import { uniform } from './tsl.ts';
  * block the view. Its holes are punched pixel by pixel and smoothed over time, so that nothing behind it needs sorting.
  */
 export class Ghost {
+  private wheels?: THREE.Mesh;
   readonly root = new THREE.Group(); private body = new THREE.Group(); private mesh: THREE.Mesh; private values = new CarValues(); private bones = new Bones(this.values); private spin = 0; private set: CarSet | null = null; private p: VehicleParams | null = null; private request = 0; private near = 0; private fresh = true;
   private now = uniform(new THREE.Matrix4()); private prev = uniform(new THREE.Matrix4()); private strength = uniform(0); private glow = uniform(new THREE.Color(0.3, 0.6, 1));
   constructor() { this.root.visible = false; this.mesh = new THREE.Mesh(new THREE.BufferGeometry(), pale(this.values, { glow: this.glow, strength: this.strength, now: this.now, prev: this.prev })); this.mesh.name = 'ghost'; this.mesh.frustumCulled = false; this.mesh.renderOrder = 4; this.body.add(this.mesh); this.root.add(this.body); }
@@ -23,6 +26,13 @@ export class Ghost {
     const s = await take(id);
     if (request !== this.request) { leave(id); return; }
     const was = this.set; this.set = s; this.p = p; this.mesh.geometry = s.ghost; this.values.wear(s.pack, s.shape, s.livery); this.glow.value.copy(color); this.fresh = true; if (was) leave(was.id);
+    if (this.wheels) { this.body.remove(this.wheels); this.wheels.geometry.dispose(); this.wheels = undefined; }
+    if (FACTORY[id]) {
+      this.wheels = new THREE.Mesh(factoryWheels(s), this.mesh.material);
+      this.wheels.renderOrder = 4;
+      this.wheels.frustumCulled = false;
+      this.body.add(this.wheels);
+    }
     this.body.position.set(0, (p.ride ?? 0) - p.cgHeight, p.wheelbase * (1 - p.frontWeight) - p.wheelbase / 2); this.bones.hide(BONE.body, false); this.bones.hide(BONE.head, false);
   }
   /** `me`: the player's car. `show` false hides it, for instance after its finish. */

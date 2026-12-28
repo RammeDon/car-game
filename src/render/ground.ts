@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu';
 import { STRIDE } from '../game/scatter.ts';
 import type { GroundTextures, StripData } from './assets.ts';
 import { Flock, Herd, Pieces } from './herd.ts';
-import { carShade, heightAt, mapNormal, mapUV, type N, RoughMaterial, skyAt, toView, U, W } from './shared.ts';
+import { underglow, carShade, heightAt, mapNormal, mapUV, type N, RoughMaterial, skyAt, toView, U, W } from './shared.ts';
 import { attribute, cameraPosition, dFdx, dFdy, dot, float, floor, Fn, fract, If, int, mat4, max, mix, normalize, positionGeometry, positionWorld, reflect, smoothstep, texture, varying, vec2, vec3, vec4 } from './tsl.ts';
 void STRIDE; void reflect;
 
@@ -39,7 +39,7 @@ export const MEAN = [0.46, 0.34, 0.55, 0.51, 0.53, 0.42];
 /** Shade between stones and grains, from their height against the average of their kind. It comes to 1 over a whole patch, so the tone of the road stays the same where single stones can no longer be seen. */
 export const hollow = (rel: N): N => mix(float(0.64), float(1.13), smoothstep(0, 1.5, rel));
 export function finish(m: RoughMaterial, s: Surface, p: N, extraAO: N, shine: N = 0.25): void {
-  m.shine = shine; m.airy = true; if (s.low) m.low = s.low; const sky = (s.sky ?? skyAt(p)).toVar(); if (m.glossy) m.open = sky;
+  m.emissiveNode = underglow(positionWorld); m.shine = shine; m.airy = true; if (s.low) m.low = s.low; const sky = (s.sky ?? skyAt(p)).toVar(); if (m.glossy) m.open = sky;
   // Right under the car even the low sun hardly gets in
   m.colorNode = vec4(s.color.mul(extraAO.mul(0.62).add(0.38)), 1); m.normalNode = toView(s.normal); m.roughnessNode = s.rough; m.metalnessNode = float(0);
   m.aoNode = s.ao.mul(sky).mul(extraAO).mul(U.ambient);

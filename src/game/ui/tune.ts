@@ -1,3 +1,5 @@
+import { sections } from '../customs.ts';
+import { isStreet } from '../tuning.ts';
 import type { Measured } from '../measure.ts';
 import type { Chosen, Setups } from '../setups.ts';
 import { READY, SLIDERS, speedIn, STEPS, type Slider, tabsFor, type Tune, tuned } from '../tuning.ts';
@@ -34,8 +36,10 @@ export function bench(now: Measured | null, base: Measured | null, busy: boolean
 /** How far a setting is from the factory's, 0-1. */
 const far = (s: Slider, t: Tune): number => s.pick ? 1 : Math.abs(t[s.key]) / STEPS;
 /** What is different from the factory, in words, for the list of setups. */
-export const changes = (t: Tune, car: CarPhysics): string => { const l = SLIDERS.filter(s => t[s.key] && (!s.has || s.has(car))).sort((a, b) => far(b, t) - far(a, t)); return l.length ? l.slice(0, 7).map(s => `<li><span>${s.name}</span><b>${t[s.key] > 0 ? s.high : s.low}</b><em style="width:${far(s, t) * 100}%"></em></li>`).join('') + (l.length > 7 ? `<li class="soft">and ${l.length - 7} more</li>` : '') : '<li class="soft">Everything as it left the factory.</li>'; };
-export const aboutSetup = (S: Setups, car: string, id: string, base: CarPhysics): string => { const r = READY.find(q => q.id === id), o = S.own(car).find(q => q.id === id), t = r?.tune ?? o?.tune ?? {}; return `<h2>${r?.name ?? o?.name ?? ''}</h2><p class="soft">${r?.about ?? (o?.changed ? `Saved on ${new Date(o.changed).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })}.` : '')}</p><ul class="diff">${changes(t, base)}</ul>`; };
+export const changes = (t: Tune, car: CarPhysics): string => { const packages = sections.Performance.filter(s => t[s.key]);
+  const l = SLIDERS.filter(s => t[s.key] && !(isStreet(car.id) && s.key === 'tyres') && (!s.has || s.has(car))).sort((a, b) => far(b, t) - far(a, t)); if (packages.length) return packages.slice(0, 6).map(p => `<li><span>${p.label}</span><b>${p.picks[t[p.key]]}</b><em style="width:${t[p.key] * 100 / 3}%"></em></li>`).join('') + (packages.length > 6 || l.length ? '<li class="soft">See workshop for full setup</li>' : '');
+  return l.length ? l.slice(0, 7).map(s => `<li><span>${s.name}</span><b>${t[s.key] > 0 ? s.high : s.low}</b><em style="width:${far(s, t) * 100}%"></em></li>`).join('') + (l.length > 7 ? `<li class="soft">and ${l.length - 7} more</li>` : '') : '<li class="soft">Everything as it left the factory.</li>'; };
+export const aboutSetup = (S: Setups, car: string, id: string, base: CarPhysics): string => { const r = isStreet(car) && id === 'factory' ? { name: 'Stock', about: 'Factory settings on road tyres.', tune: { tyres: 1 } } : READY.find(q => q.id === id), o = S.own(car).find(q => q.id === id), t = r?.tune ?? o?.tune ?? {}; return `<h2>${r?.name ?? o?.name ?? ''}</h2><p class="soft">${r?.about ?? (o?.changed ? `Saved on ${new Date(o.changed).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })}.` : '')}</p><ul class="diff">${changes(t, base)}</ul>`; };
 export const setupName = (n: Chosen): string => n.open && n.id === 'factory' && n.name.endsWith('changed') ? 'Not saved yet' : n.name;
 
 /** Letters for a name, so that a controller can write as well. */

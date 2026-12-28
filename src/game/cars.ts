@@ -69,64 +69,64 @@ function build(number: number, model: string, group: Group['id'], year: number, 
   const gauge = { top: Math.ceil((e.limiter + 300) / 1000) * 1000, red: e.limiter - 300, shift: e.shift.up[0] + e.shift.up[1], boost: e.press ? Math.ceil((Math.max(...e.press) - 1) * 2) / 2 : 0 };
   STREET.push({ id, number, model, group, year, engine, place, drive, gauge, about, story, tips: [model + ' · ' + tip], street: number < 75 || number >= 86 ? 'JDM' : number < 80 ? 'Muscle' : 'German' });
 }
-build(70, 'Hibiki', 'Z', 1997, '2.0 straight four, four throttles', 'Front',
-  'Close ratios, wide front track and a second wind at seven thousand.',
+build(70, 'Hibiki', 'Z', 1997, '1.6 straight four, twin cam', 'Front',
+  'Close ratios, a light shell and a second wind at seven thousand.',
   'A brass band practised above the shop. The first time they heard the new intake they came downstairs to find the other trumpet. Hibiki means resonance.',
-  'Keep it above 6500 and let the front tyres finish turning before you use all four throttles.');
+  'Keep it above 6500 and let the front tyres finish turning before you use full throttle.');
 build(71, 'Taifu', 'X', 1996, '2.0 straight four, turbo', 'Front',
-  'Bigger intercooler, shorter pipes. It hooks up as soon as the wheel is straight.',
+  'Short gearing and four driven wheels. It hooks up as soon as the wheel is straight.',
   'Four doors were essential. At the end of the month the whole pit crew drove home in the car, with the old turbo still hot in a biscuit tin.',
   'Brake early, clip the first kerb and let the centre differential bring the nose round.');
 build(72, 'Kiba', 'S', 1999, '2.6 straight six, twin turbo', 'Front',
-  'Two turbines, a deep front tray and enough sixth gear to chase the horizon.',
+  'Two turbines, five gears and enough torque to chase the horizon.',
   'At full boost the first bonnet lifted by the width of a finger. They fitted a pair of steel pins and kept the gap to draw hot air out. Kiba is a fang.',
   'Choose your exit gear before the apex. The long ratios punish a late change.');
-build(73, 'Tobiuo', 'Z', 1992, '2.2 straight four, high cams', 'Mid',
+build(73, 'Tobiuo', 'Z', 1992, '2.2 straight four', 'Mid',
   'A short wheelbase and a light flywheel. Turns on a breath of throttle.',
   'The ferry shed built this one around two seats salvaged from a speedboat. Tobiuo is a flying fish. The rear wing went through three revisions before it stopped living up to its name.',
   'Brake straight and hold a little throttle all the way through the bend.');
-build(74, 'Hachi', 'X', 1995, '1.6 straight four, turbo', 'Mid',
+build(74, 'Hachi', 'X', 1995, '2.0 straight four, turbo', 'Mid',
   'The light shell changes direction twice while the big turbo catches up.',
   'There were seven test shells. The eighth was the first to clear the tram tracks without leaving its splitter behind. Hachi means eight.',
   'Wind on the boost in third. Second needs a very straight road.');
-build(75, 'Cottonmouth', 'Z', 1994, '3.8 V6, ported heads', 'Front',
+build(75, 'Cottonmouth', 'Z', 1994, '3.8 V6', 'Front',
   'A broad spread of torque under a long, low bonnet. Easy to place on the brakes.',
   'The apprentice got the six nobody wanted. He spent the winter with a die grinder and a flow bench. In spring there was a queue at his door, all carrying cylinder heads.',
-  'Change up at 5700. It has already done the hard work by then.');
-build(76, 'Boa', 'X', 1998, '5.7 V8, long headers', 'Front',
+  'Change up early. It has already done the hard work by then.');
+build(76, 'Boa', 'X', 1998, '5.7 V8', 'Front',
   'Half a pedal will turn the rear wheels loose. The tall gears are your friends.',
   'Every pipe had to be the same length. The one behind the steering box took a very long way round and gave the car its name.',
   'Let third do the work out of slow corners. Straighten the wheel as the revs climb.');
-build(77, 'Big Bend', 'S', 1999, '5.4 V8, flat crank', 'Front',
-  'Six hundred horses, a deep splitter and a high wing built for the fastest sweepers.',
+build(77, 'Big Bend', 'S', 1999, '5.4 V8', 'Front',
+  'A naturally aspirated V8, a deep splitter and a high wing built for the fastest sweepers.',
   'The two paint stripes were meant to be the width of the county line. The foreman measured the line where the painter had stopped for lunch.',
   'Get the braking done early. Keep fourth through the long turns and lean on the wing.');
 build(78, 'Six Gun', 'X', 1990, '3.8 V6, turbo', 'Front',
   'A single big turbo on a square saloon. Docile until the needle swings past three.',
   'The boost gauge sits where the clock used to be. The owner says he can still tell when it is a quarter past twelve. It is the moment the rear wheels catch up.',
   'Squeeze the pedal before you want the torque and be ready to unwind the steering.');
-build(79, 'Pike', 'Z', 1991, '5.0 V8, street cam', 'Front',
+build(79, 'Pike', 'Z', 1991, '5.0 V8', 'Front',
   'The short gears and the big engine make it quick from a slow corner.',
   'The nose came from a parts car. The boot came from another. The number stamped into the block belongs to a pick-up that is still in regular use.',
   'Short-shift on corner exits. Even at 3000 the rear tyres have their hands full.');
-build(80, 'Spuk', 'S', 1997, '3.8 flat six, individual throttles', 'Rear',
+build(80, 'Spuk', 'S', 1997, '3.8 flat six', 'Rear',
   'A narrow waist, huge rear tyres and a pendulum beyond the back axle.',
   'Spuk is a haunting. The first owner paid for a spare set of keys so the mechanic could run the engine in overnight. Nobody has ever seen the second set.',
   'Trail the brake to settle the nose, then drive it out. A sudden lift swaps ends.');
 build(81, 'Sula', 'S', 1994, '2.2 straight five, turbo', 'Front',
-  'A German hillclimb shop put a five into a Skarv shell. The boost lasts halfway down the next straight.',
+  'A five-cylinder coupe with four driven wheels. The boost lasts halfway down the next straight.',
   'They built the intercooler first and took a saw to the front of the car until it fitted. The offcuts hang on the workshop wall in Wolfsgrund.',
   'Turn in off the gas. Get the nose in place before all four tyres start pulling.');
-build(82, 'Pique', 'Z', 1993, '1.8 straight four, race cams', 'Front',
-  'A French hatch on German coilovers. It nips through gaps the big cars have to go round.',
+build(82, 'Pique', 'Z', 1993, '1.8 straight four', 'Front',
+  'A French hatch with a short wheelbase. It nips through gaps the big cars have to go round.',
   'A Nürburg suspension fitter kept a Pique to collect customers from the station. The detour back to the workshop became so popular that people began taking the train.',
-  'Ask for the next gear at nine thousand. Lifting a fraction tucks the nose in.');
-build(83, 'Krahe', 'X', 1995, '1.8 straight four, turbo', 'Mid',
+  'Ask for the next gear near the red line. Lifting a fraction tucks the nose in.');
+build(83, 'Krahe', 'X', 1995, '1.4 straight four, turbo', 'Mid',
   'An engine where the rear seats used to be. An eager tail and a fierce rush on boost.',
   'The original drawing shows a shopping basket above the gearbox. It survived until the first test, when the milk boiled on the way home.',
   'Keep your steering quiet over a crest. The short wheelbase magnifies every move.');
-build(84, 'Riss', 'S', 1998, '2.0 straight four, turbo', 'Mid',
-  'Wide tracks, a close six-speed and four driven wheels. The fastest way through a tight chicane.',
+build(84, 'Riss', 'S', 1998, '1.8 straight four, turbo', 'Mid',
+  'Wide tracks, a close five-speed and four driven wheels. The fastest way through a tight chicane.',
   'Riss means a crack. The first one appeared in the old roller shutter when the car returned with its new arches. The door is wider now.',
   'Take the first apex gently so you can use full throttle before the second.');
 
@@ -136,7 +136,7 @@ build(86, 'Tsuru', 'Z', 1994, '1.6 twin cam, 16 valves', 'Front',
   'Keep it above 4500. Lift briefly to tuck the nose in, then feed the power back in as the tail comes round.');
 
 build(87, 'Arashi', 'S', 1999, '2.6 straight six, parallel twins', 'Front',
-  'Six throttles and two turbos. Nearly two thirds of the torque goes to the rear tyres.',
+  'Six throttles and two turbos. The rear tyres take the greater share of the torque.',
   'On the first night the new boost gauge misted up. The mechanic rode along with his ear against the bulkhead, listening for the two turbines to rise together. Arashi means storm.',
   'Keep it over 4000 and unwind the steering as the second half of the rev counter lights up.');
 build(88, 'Hayate', 'S', 1998, '3.0 straight six, sequential twins', 'Front',

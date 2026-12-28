@@ -43,7 +43,7 @@ function joinSetups(base: Data, mine: Data, theirs: Data): Data {
     const b = B.get(id), m = M.get(id), t = T.get(id); if (m && t) { own.push(num(m.changed) > num(t.changed) ? m : t); continue; }
     const left = (m ?? t)!; if (!b || num(left.changed) > num(b.changed)) own.push(left); // otherwise the other side has deleted it
   }
-  return { ...theirs, ...mine, own, now: joinKeys(obj(base.now), obj(mine.now), obj(theirs.now)) };
+  return { ...theirs, ...mine, own, ...(mine.looks || theirs.looks ? { looks: joinKeys(obj(base.looks), obj(mine.looks), obj(theirs.looks)) } : {}), now: joinKeys(obj(base.now), obj(mine.now), obj(theirs.now)) };
 }
 const driven = (s: Data): number => (Array.isArray(s.runs) ? s.runs : []).reduce((n: number, r) => n + (Array.isArray(r) ? r.length : 0), 0);
 function joinCareer(base: Data | null, mine: Data, theirs: Data): Data {
@@ -60,9 +60,9 @@ export function join(slot: Slot, base: Data | null, mine: Data, theirs: Data): D
 /** What was driven without an account comes into one. Times, setups and finished championships are added; settings and a championship on its way only where the account has none. */
 export function bring(slot: Slot, account: Data | null, guest: Data): Data {
   if (!account) return guest; if (slot === 'times') return joinTimes(account, guest);
-  if (slot === 'setups') return { ...account, own: [...arr(account.own), ...arr(guest.own).filter(g => !arr(account.own).some(s => s.id === g.id))], now: { ...obj(guest.now), ...obj(account.now) } };
+  if (slot === 'setups') return { ...account, ...(guest.looks ? { looks: { ...obj(guest.looks), ...obj(account.looks) } } : {}), own: [...arr(account.own), ...arr(guest.own).filter(g => !arr(account.own).some(s => s.id === g.id))], now: { ...obj(guest.now), ...obj(account.now) } };
   if (slot === 'career') return { ...account, season: account.season ?? guest.season ?? null, past: joinCareer(null, account, guest).past };
   return account;
 }
 /** Is there anything worth taking along? Settings alone are not. */
-export const worth = (d: Partial<Record<Slot, Data | null>>): boolean => Object.values(obj(d.times)).some(t => object(obj(t).best)) || arr(d.setups?.own).length > 0 || !!d.career?.season || arr(d.career?.past).length > 0;
+export const worth = (d: Partial<Record<Slot, Data | null>>): boolean => Object.values(obj(d.times)).some(t => object(obj(t).best)) || arr(d.setups?.own).length > 0 || Object.values(obj(d.setups?.looks)).some(l => Object.values(obj(l)).some(Boolean)) || Object.values(obj(d.setups?.now)).some(n => Object.keys(obj(obj(n).tune)).some(k => k.startsWith('part_'))) || !!d.career?.season || arr(d.career?.past).length > 0;

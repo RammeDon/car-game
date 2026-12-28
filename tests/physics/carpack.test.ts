@@ -1,9 +1,11 @@
+import { BufferAttribute, BufferGeometry } from 'three/webgpu';
+import { Fitting, outlets } from '../../src/render/bodykit.ts';
 import { readFileSync, statSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { ALL_CARS, carOf } from '../../src/game/cars.ts';
 import { usualCar } from '../../src/game/setups.ts';
 import { unpack } from '../../src/render/carpack.ts';
-import { BONE, FLAG, MATERIALS, OWN } from '../../src/render/carparts.ts';
+import { BONE, FLAG, MATERIALS, OWN, TITANIUM } from '../../src/render/carparts.ts';
 
 /** C: the packed cars hold everything the game asks of them. */
 describe.each(ALL_CARS.map(c => c.id))('packed car %s', async id => {
@@ -37,30 +39,42 @@ describe.each(ALL_CARS.map(c => c.id))('packed car %s', async id => {
     expect(p.lamps.length).toBeGreaterThanOrEqual(2); expect(p.lamps.length % 2).toBe(0); for (const l of p.lamps) expect(l[2]).toBeLessThan(shape.arches.rear); expect(p.lamps.reduce((a, l) => a + l[0], 0)).toBeCloseTo(0, 1);
   });
   it('C6 the livery keeps its sharpness: paint uses the whole range of its coordinates', () => { let a = 65535, b2 = 0; for (let i = 0; i < p.points; i++) if (p.info[i * 4 + 1] === 0) { a = Math.min(a, p.tex[i * 2]); b2 = Math.max(b2, p.tex[i * 2]); } expect(b2 - a).toBeGreaterThan(65535 * 0.7); });
-  if (carOf(id).street) it('C7 has alloy rims, a low splitter, two sill extensions, a diffuser and a full-span spoiler', () => {
-    // Measure the delivered geometry, so a missing mesh cannot pass on the
-    // strength of a material name or a downforce figure in the setup.
-    const rim = MATERIALS.length + p.own.indexOf('street_alloy') * 2 + 1, carbon = MATERIALS.indexOf('carbon');
-    let rims = 0, lip = 0, diffuser = 0;
+  if (carOf(id).street) it('C7 fits factory wheels and keeps track parts optional', () => {
+    const front = new BufferGeometry();
+    front.setAttribute('position', new BufferAttribute(p.pos, 4, true));
+    front.setAttribute('info', new BufferAttribute(p.info, 4, true));
+    const fit = new Fitting({ shape, pack: p, front });
+    const stock = fit.make({});
+    const kit = fit.make({ front: 2, rear: 2, skirts: 2, spoiler: 2, rims: 2, exhaust: 2 });
+    const stockBones = new Set<number>();
+    for (const i of stock.index!.array) stockBones.add(stock.attributes.info.array[4*i+2]);
+    expect(stockBones).toEqual(new Set([0,1,2,3].map(i=>BONE.spin+i)));
+    expect(stock.attributes.info.count).toBeGreaterThan(2000);
+    const carbon = MATERIALS.indexOf('carbon');
+    let lip = 0, diffuser = 0, titanium = 0;
     const skirts = [0, 0], wing = [0, 0];
-    for (let i = 0; i < p.points; i++) {
-      const m = p.info[i * 4 + 1], bone = p.info[i * 4 + 2];
-      if (bone === BONE.spin && m === rim) rims++;
-      if (bone !== BONE.body) continue;
-      const [x, y, z] = at(i), side = x > 0 ? 1 : 0;
-      if (m === carbon && y < 0.16) {
-        if (z > shape.arches.front + 0.4) lip++;
-        if (z < shape.arches.rear - 0.3) diffuser++;
-        if (Math.abs(z) < shape.arches.front && Math.abs(x) > shape.width * 0.44) skirts[side]++;
+    for (const i of kit.index!.array) {
+      const m = kit.attributes.info.array[i*4+1];
+      if (m === TITANIUM) titanium++;
+      if (m !== carbon || kit.attributes.info.array[i*4+2] !== BONE.body) continue;
+      const [x,y,z] = [0,1,2].map(k => p.lo[k]+kit.attributes.position.array[i*4+k]*(p.hi[k]-p.lo[k]));
+      const side = x > 0 ? 1 : 0;
+      if (y < .25) {
+        if (z > shape.arches.front + .4) lip++;
+        if (z < shape.arches.rear - .3) diffuser++;
+        if (Math.abs(z) < shape.arches.front && Math.abs(x) > shape.width*.4) skirts[side]++;
       }
-      if (z < shape.arches.rear - 0.16 && y > shape.heightWing - 0.06 && Math.abs(x) > 0.55) wing[side]++;
+      if (z < -.95 && y > .93 && Math.abs(x) > .55) wing[side]++;
     }
-    expect(rims).toBeGreaterThan(500);
     expect(lip).toBeGreaterThan(100);
-    expect(diffuser).toBeGreaterThan(4);
-    for (const n of [...skirts, ...wing]) expect(n).toBeGreaterThan(10);
+    expect(diffuser).toBeGreaterThan(100);
+    for (const n of [...skirts, ...wing, titanium]) expect(n).toBeGreaterThan(10);
+    const twins = outlets(shape.tailpipes, true);
+    expect(twins.length).toBe(outlets(shape.tailpipes, false).length*2);
+    for (let i=1;i<twins.length;i++) expect(twins[i].x-twins[i-1].x).toBeGreaterThan(twins[i].width+twins[i-1].width);
+    stock.dispose(); kit.dispose(); front.dispose();
   });
-  if (carOf(id).street) it('C8 keeps the tyre lettering, rotor and fixed caliper on their own assemblies', () => {
+  if (carOf(id).street) it('C8 uses plain sidewalls and separates the turning rotor from its fixed caliper', () => {
     expect(shape.streetTread).toBe(true);
     expect(p.own).toContain('sidewall_ink');
     const ink = MATERIALS.length + p.own.indexOf('sidewall_ink') * 2 + 1;
@@ -75,13 +89,13 @@ describe.each(ALL_CARS.map(c => c.id))('packed car %s', async id => {
         const radius = Math.hypot(y, z);
         if (Math.abs(x) > shape.tyreWidth * 0.44 && radius > shape.tyreRadius * 0.7 && radius < shape.tyreRadius) markings++;
       }
-      if (bone === BONE.body && material === MATERIALS.indexOf('carbon') && at(i)[1] < 0.3) {
+      if (bone === BONE.body && material === MATERIALS.indexOf('black_plastic') && at(i)[1] < 0.3) {
         if (shade < 95) dark++;
         if (shade > 185) bright++;
       }
     }
-    expect(markings).toBeGreaterThan(100);
-    for (const m of ['disc', 'tyre', 'chrome', 'steel']) expect(wheel.has(MATERIALS.indexOf(m)), m).toBe(true);
+    expect(markings).toBe(0);
+    for (const m of ['disc', 'tyre']) expect(wheel.has(MATERIALS.indexOf(m)), m).toBe(true);
     expect(upright.has(MATERIALS.indexOf('disc'))).toBe(false);
     expect(upright.has(MATERIALS.indexOf('red')) || upright.has(MATERIALS.indexOf('yellow'))).toBe(true);
     // Both contact shadows and exposed edges must survive the kit bake.
@@ -123,7 +137,7 @@ describe.each(ALL_CARS.map(c => c.id))('packed car %s', async id => {
     }
   });
 
-  if (['car75', 'car76', 'car84', 'car87', 'car88'].includes(id)) it('keeps both halves of the high brake lamp active under the spoiler', () => {
+  if (['car75', 'car76', 'car84', 'car87', 'car88'].includes(id)) it('keeps both halves of the high brake lamp active on the stock tail', () => {
     const stop = MATERIALS.indexOf('emit_brake');
     for (const list of [p.lists.both, p.lists.both1, p.lists.both2]) {
       const halves = new Set<number>();

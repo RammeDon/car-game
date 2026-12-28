@@ -153,6 +153,19 @@ describe('browser motor routing', () => {
     expect(started.some(s => s.buffer.file === 'drive/release.flac')).toBe(false);
   });
 
+  it('adds compressor layers to an atmospheric motor only while the conversion supplies boost', async () => {
+    const { mixer, started } = graph();
+    await mixer.load(await fetchClips());
+    const frame = (boost: number) => mixer.frame({ rpm: 4800, volume: 1, turbo: 0.9, boost, load: 1 },
+      [{ type: 'blowoff', amount: 0.6 }], [], false, 'car70');
+    frame(0);
+    expect(started).toHaveLength(0);
+    frame(0.5);
+    expect(started.map(s => s.buffer.file)).toEqual(['drive/spool.flac', 'drive/release.flac']);
+    frame(0);
+    expect(started).toHaveLength(2);
+  });
+
   it('reserves the fifteen crank motors and retains shared beds and every other car', async () => {
     const { request, mixer, started, frame } = graph();
     const files = await fetchClips();

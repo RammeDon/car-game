@@ -40,6 +40,7 @@ function controller(): Gamepad | undefined {
 }
 
 export class Input {
+  nitrous = false; orbit = 0;
   private keys = new Set<string>(); readonly raw: RawInput = { left: 0, right: 0, up: 0, down: 0, handbrake: 0, clutch: 0, analogue: false, steer: 0, throttle: 0, brake: 0 };
   private padPrev: boolean[] = []; private confirmHeld = false; private stickWait = 0; padName = ''; onPad: (k: PadKind | 'keys') => void = () => undefined;
   /** Any button or key while a menu is open. Returns true if that was all it was for. */ onAny: () => boolean = () => false;
@@ -63,11 +64,12 @@ export class Input {
     addEventListener('mousemove', e => { if (!this.menu || e.buttons & 1) { this.look.mouseX += e.movementX; this.look.mouseY += e.movementY; } });
   }
   /** Let go of everything, so that no key stays down behind a menu. */
-  release(): void { this.keys.clear(); Object.assign(this.raw, { left: 0, right: 0, up: 0, down: 0, handbrake: 0, clutch: 0, steer: 0, throttle: 0, brake: 0 }); this.look.x = this.look.y = this.look.mouseX = this.look.mouseY = 0; }
+  release(): void { this.keys.clear(); this.nitrous = false; this.orbit = 0; Object.assign(this.raw, { left: 0, right: 0, up: 0, down: 0, handbrake: 0, clutch: 0, steer: 0, throttle: 0, brake: 0 }); this.look.x = this.look.y = this.look.mouseX = this.look.mouseY = 0; }
   private k(...c: string[]): number { return c.some(x => this.keys.has(x)) ? 1 : 0; }
   /** Once per picture, also while a menu is open. */
   poll(dt = 1 / 60): void {
     const r = this.raw; if (!this.menu) { r.left = this.k('ArrowLeft', 'KeyA'); r.right = this.k('ArrowRight', 'KeyD'); r.up = this.k('ArrowUp', 'KeyW'); r.down = this.k('ArrowDown', 'KeyS'); r.handbrake = this.k('Space'); r.clutch = this.k('KeyX'); }
+    this.nitrous = !this.menu && !!this.k('KeyZ'); this.orbit = this.k('KeyJ') - this.k('KeyK');
     const p = controller(); this.rev = this.menu ? this.k('ArrowUp', 'KeyW') : 0; if (!p) {
       r.analogue = false; r.steer = r.throttle = r.brake = 0;
       if (this.padName) { this.padName = ''; this.stickWait = 0; this.onPad('keys'); }
@@ -77,10 +79,11 @@ export class Input {
     const s = readPad(p), on = s.b.map(v => v > 0.5), first = this.padPrev.length === 0, map = this.menu ? PAD_MENU : PAD_ACTIONS;
     if (this.menu || !on[0]) this.confirmHeld = on[0];
     if (this.menu) { // the left stick also moves through the menu, repeating while held
-      this.stickWait -= dt; const a = s.ly < -0.6 ? 'menu-up' : s.ly > 0.6 ? 'menu-down' : s.lx < -0.7 ? 'menu-left' : s.lx > 0.7 ? 'menu-right' : ''; if (!a) this.stickWait = 0; else if (this.stickWait <= 0) { this.stickWait = 0.24; this.onPad(padKind(p.id)); this.onAction(a); } this.look.x = dead(s.rx, 0.15) + this.k('ArrowRight', 'KeyD') - this.k('ArrowLeft', 'KeyA'); this.look.y = dead(s.ry, 0.15); this.rev = Math.max(this.rev, s.b[7]);
+      this.stickWait -= dt; const a = s.ly < -0.6 ? 'menu-up' : s.ly > 0.6 ? 'menu-down' : s.lx < -0.7 ? 'menu-left' : s.lx > 0.7 ? 'menu-right' : ''; if (!a) this.stickWait = 0; else if (this.stickWait <= 0) { this.stickWait = 0.24; this.onPad(padKind(p.id)); this.onAction(a); } this.orbit += dead(s.rx, 0.15); this.look.x = dead(s.rx, 0.15) + this.k('ArrowRight', 'KeyD') - this.k('ArrowLeft', 'KeyA'); this.look.y = dead(s.ry, 0.15); this.rev = Math.max(this.rev, s.b[7]);
     } else {
       const st = -dead(s.lx, 0.07), th = s.b[7], br = s.b[6]; if (Math.abs(st) > 0.05 || th > 0.05 || br > 0.05) r.analogue = true; if (r.analogue) { r.steer = st; r.throttle = th; r.brake = br; }
       if (on[0] && !this.confirmHeld) r.handbrake = 1;
+      if (on[11]) this.nitrous = true;
       if (on[4]) r.clutch = 1;
       this.look.x = dead(s.rx, 0.15); this.look.y = dead(s.ry, 0.15);
     }
