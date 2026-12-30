@@ -1,0 +1,20 @@
+Cyborg Ninja by Kevin MacLeod
+
+Licence:       CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
+Page:          https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1600008
+File:          https://incompetech.com/music/royalty-free/mp3-royaltyfree/Cyborg%20Ninja.mp3
+SHA-256:       b266d2ac6af6b295b8ac278dafc63cb6c336551b7cc3c66e824f9c1bda945f7a
+Read on:       2026-12-24
+
+What the page says
+  "Cyborg Ninja" Kevin MacLeod (incompetech.com) Licensed under Creative Commons: By Attribution 4.0 License http://creativecommons.org/licenses/by/4.0/
+  Put online: 2016-02-03
+  Description: Your girlfriend has be kidnapped by ninja! Stage 1: Desert. Avoid the flaming balls and shoot cyborg ninja in the eye to win round. Retro-gaming circa 1988. I was seriously considering naming this piece "Flaming Balls" as that would also have been appropriate. Cyborg ninjas are just a little more '1988' to me. Need 10 hours of this? Loop it!
+  Feel: Action, Bouncy, Driving
+
+Copyright field inside the file: none
+
+Checked elsewhere on 2026-12-24
+  The composer's own site. Its page about licences offers two ways: Creative Commons for nothing, if the music is credited, or a paid licence without a credit; the game takes the first. He asks for a credit with title, name, site and licence, and the game gives it. Much of his music is also on sale at Apple Music. He calls this song "Action, Bouncy, Driving".
+
+Changes made for the game: re-encoded, volume adjusted, silence trimmed.

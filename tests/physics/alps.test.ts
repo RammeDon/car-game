@@ -1,0 +1,47 @@
+/** The two hill climbs: always uphill, ice only where it does no harm, no steps in the ground, solid edges, and drivable from standstill anywhere. */
+import { readFileSync } from 'node:fs';
+import { expect, it } from 'vitest';
+import { Backward } from '../../src/game/course.ts';
+import { solidEdges } from '../../src/game/edges.ts';
+import type { StageData } from '../../src/game/layout.ts';
+import type { Stage } from '../../src/game/stage.ts';
+import { DT, Sim } from '../../src/physics/sim.ts';
+import { KIND, makeSample } from '../../src/physics/surface.ts';
+import { CAR_PHYSICS } from '../../src/physics/vehicle.ts';
+import { braking } from '../../tools/stage/ice.ts';
+import { loadStage } from './stagedrive.ts';
+const G = loadStage('givre'), N = loadStage('neiges'), keep: Sim[] = [], ALL: [string, () => Stage][] = [['givre', () => G], ['neiges', () => N]];
+/** loadStage moves the hills under the map: take the one that is about to be used. */
+const use = (n: string): Stage => loadStage(n as 'givre');
+const share = (st: Stage, a: number, b: number) => { const g = makeSample(), c: Record<number, number> = {}, D = st.data, L = D.finishS - D.startS; let n = 0; for (let s = D.startS + L * a; s < D.startS + L * b; s += 2.5) for (const d of [-1.6, -0.8, 0, 0.8, 1.6]) { const q = st.place(s, d); st.sample(q.x, q.z, g); c[g.kind] = (c[g.kind] ?? 0) + 1; n++; } return (k: number) => (c[k] ?? 0) / n; };
+it('Y1 uphill all the way, 5 km and more than 300 m of climb, and backwards all the way down', () => { for (const [, f] of ALL) { const st = f(), y = st.data.y, b = new Backward(st); for (let i = 1; i < y.length; i++) expect(y[i]).toBeGreaterThan(y[i - 1]); expect(y[st.data.finishS] - y[st.data.startS]).toBeGreaterThan(300); expect(st.data.finishS - st.data.startS).toBeGreaterThan(4700); let steep = 0; for (let i = 5; i < y.length; i++) steep = Math.max(steep, (y[i] - y[i - 5]) / 5); expect(steep).toBeLessThan(0.115); expect(b.py[100]).toBeGreaterThan(b.py[4000]); expect(st.data.notes.filter(q => q.grade === 0).length).toBeGreaterThanOrEqual(5); } });
+/** Curvature counts as a corner from a radius of 450 m on, and 15 m before and behind it still belong to it. */
+const bend = (st: Stage, s: number): boolean => { for (let i = Math.max(0, Math.round(s) - 15); i <= Math.min(st.n - 1, s + 15); i++) if (Math.abs(st.kv[i]) > 1 / 450) return true; return false; };
+it('Y2 ice lies in small patches on straight road only, never in a corner nor where one brakes for it, and there is dry road beside each', () => {
+  for (const [name] of ALL) { const st = use(name), g = makeSample(), D = st.data; let icy = 0, all = 0; const spots = new Set<number>(); for (let s = D.startS; s < D.finishS; s += 1) { let across = 0, n = 0; const w = st.at(st.w, s) / 2; for (let d = -w + 0.1; d < w; d += 0.35) { const q = st.place(s, d); st.sample(q.x, q.z, g); n++; all++; if (g.kind !== KIND.ice) continue; across++; icy++; expect(bend(st, s), `${name}: ice in a corner at ${s} m`).toBe(false); } if (across) { spots.add(Math.floor(s / 12)); expect(across / n, `${name}: room beside the ice at ${s} m`).toBeLessThan(0.62); } }
+    expect(icy / all, `${name}: little ice`).toBeLessThan(0.03); expect(icy / all, name).toBeGreaterThan(0.002); expect(spots.size, `${name}: in many places`).toBeGreaterThan(10); for (const q of D.notes) if (q.extra === 'ice') { expect(bend(st, q.s) || bend(st, q.s + q.radius)).toBe(false); expect(new Backward(st).data.notes.some(b => b.extra === 'ice' && Math.abs(st.n - 1 - b.s - q.s - q.radius) < 1)).toBe(q.s + q.radius > 95); } }
+});
+it('Y7 nobody has to brake on ice, whichever way the stage is driven', async () => {
+  for (const [name] of ALL) { const st = use(name), D = JSON.parse(readFileSync(`public/assets/stage/${name}.json`, 'utf8')) as StageData, hard = await braking(D, ['car17']); expect(hard.reduce((a, b) => a + b, 0), `${name}: metres on which it brakes`).toBeGreaterThan(200); for (const [s, , l] of st.alps!.lumps!) for (let i = Math.ceil(s - l); i <= s + l; i++) expect(hard[i], `${name}: braking on the ice at ${i} m`).toBe(0); }
+}, 90_000);
+it('Y3 Col du Givre is tarmac all the way; Route des Neiges is dry in the valley, has single patches of ice on the way and snow at the top', () => {
+  const G2 = share(use('givre'), 0, 1); expect(G2(KIND.asphalt)).toBeGreaterThan(0.96); expect(G2(KIND.snow)).toBe(0); const st = use('neiges'), dry = share(st, 0, 0.19), top = share(st, 0.78, 1), mid = share(st, 0.2, 0.7); expect(dry(KIND.asphalt)).toBe(1); expect(top(KIND.snow)).toBeGreaterThan(0.95); expect(top(KIND.ice)).toBe(0); expect(mid(KIND.asphalt)).toBeGreaterThan(0.95); expect(mid(KIND.ice)).toBeGreaterThan(0);
+});
+it('Y4 no steps in the ground, also where two legs of the road meet', () => { for (const [n] of ALL) { const st = use(n); let bad = 0; for (let s = 12; s < st.n - 12; s += 3) for (let d = -44; d <= 44; d += 1.1) { const q = st.place(s, d), h = st.shape(q.x, q.z); if (Math.max(Math.abs(st.shape(q.x + 0.05, q.z) - h), Math.abs(st.shape(q.x, q.z + 0.05) - h)) > 0.20) bad++; } expect(bad, n).toBe(0); } }, 30_000);
+it('Y5 grip: tarmac above 1 g, snow about half of that, ice about a third', async () => {
+  const { TestGround } = await import('../../src/physics/surface.ts'), most = async (kind: number) => { const sim = await Sim.create(new TestGround(kind, 0.3)), c = sim.car; keep.push(sim); c.reset(0, 0, 0, 20, 3); let m = 0, n = 0; const w: number[] = []; for (let i = 0; i < 5 / DT; i++) { c.input.steer = Math.min(0.55, i * DT * 0.10); c.input.throttle = 0.3; sim.step(); w.push(Math.abs(c.accelLat) / 9.81); if (w.length > 40) w.shift(); m = Math.max(m, w.reduce((a, b) => a + b, 0) / w.length); n++; } return m; };
+  const t = await most(KIND.asphalt), s = await most(KIND.snow), i = await most(KIND.ice); expect(t).toBeGreaterThan(1.05); expect(t).toBeLessThan(1.3); expect(s / t).toBeGreaterThan(0.42); expect(s / t).toBeLessThan(0.62); expect(i / t).toBeGreaterThan(0.26); expect(i / t).toBeLessThan(0.40);
+});
+it('Y6 every car can start on a patch of ice', async () => {
+  const st = use('givre'), L = [...st.alps!.lumps!].sort((a, b) => b[2] * b[3] - a[2] * a[3])[0]; for (const id of ['car17', 'car30', 'car6']) { const sim = await Sim.create(st, { car: CAR_PHYSICS[id] }), c = sim.car, p = st.place(L[0], L[1]); keep.push(sim); c.reset(p.x, p.z, p.yaw, 0, 1); let spin = 0, foot = 1; for (let i = 0; i < 5 / DT; i++) { spin = Math.max(...c.wheels.map((_, k) => c.drive.w[k] * c.tyre.radius)) - c.speedForward; foot = Math.max(0.12, Math.min(1, foot + (spin > 1.2 ? -4 : 2) * DT)); c.input.throttle = foot; c.input.steer = Math.max(-1, Math.min(1, (c.driftAngle * 1.2 - c.yawRate * 0.15) / c.p.maxSteer)); sim.step(); } expect(c.speedForward * 3.6, id).toBeGreaterThan(14); }
+}, 30_000);
+it('Y7 walls, rails and rock hold a car, from a brush to a full hit, and say what they are', async () => {
+  const st = use('givre'), solid = solidEdges(st), kinds = new Set(solid.map(o => o.kind)); expect(kinds.has('wall') && kinds.has('rail') && kinds.has('rock')).toBe(true); const { edgePieces } = await import('../../src/game/edges.ts'), P = edgePieces(st);
+  for (const kind of ['wall', 'rail', 'rock'] as const) for (const [kmh, deg] of [[50, 12], [90, 25], [70, 60]]) { const row = P.filter((p, i) => p.kind === kind && P[i + 6]?.kind === kind && P[i - 2]?.kind === kind && Math.abs(st.kv[Math.round(p.s)]) < 0.004), p = row[Math.floor(row.length / 2)], sim = await Sim.create(st, { obstacles: solid }), c = sim.car, q = st.place(p.s - 6, p.side * 0.4); keep.push(sim); c.reset(q.x, q.z, q.yaw + p.side * deg / 57.3, kmh / 3.6, 2); let hit = '', out = 0, scrape = 0; const rp = { s: 0, d: 0, i: 0, dist: 0 }; for (let i = 0; i < 2.6 / DT; i++) { sim.step(); if (sim.lastImpact && sim.lastImpact.kind !== 'ground' && !hit) hit = sim.lastImpact.kind; scrape = Math.max(scrape, sim.bodyScrape); st.project(c.px, c.pz, rp); out = Math.max(out, rp.dist - st.at(st.w, rp.s) / 2); } if (hit || deg > 20) expect(hit, `${kind} at ${kmh}`).toBe(kind); else expect(scrape, `${kind}: a gentle touch only scrapes`).toBeGreaterThan(0.15); expect(out, `${kind} at ${kmh} km/h, ${deg} degrees`).toBeLessThan(2.2); }
+}, 40_000);
+it('Y8 a snow bank slows the car and gives it back to the road; it neither lifts it nor throws it over', async () => {
+  const st = use('givre'), solid = solidEdges(st), A = st.alps!, rp = { s: 0, d: 0, i: 0, dist: 0 }; let n = 0, kept = 0;
+  for (const e of A.edges) { if (e.kind !== 'bank' || e.to - e.from < 45 || n >= 9) continue; const mid = Math.round(e.from + 6); let k = 0; for (let i = mid; i < mid + 40; i++) k = Math.max(k, Math.abs(st.kv[i])); if (k > 0.006) continue; n++;
+    const id = ['car17', 'car30', 'car6'][n % 3], sim = await Sim.create(st, { obstacles: solid, car: CAR_PHYSICS[id] }), c = sim.car, q = st.place(mid, e.side * (st.at(st.w, mid) / 2 - 0.9)); keep.push(sim); c.reset(q.x, q.z, q.yaw + e.side * 6 / 57.3, 65 / 3.6, 2); let far = 0, tilt = 1; for (let i = 0; i < 2 / DT; i++) { sim.step(); if (!st.project(c.px, c.pz, rp)) break; far = Math.max(far, rp.dist - st.at(st.w, rp.s) / 2); tilt = Math.min(tilt, c.U[1]); } if (far < 1.9) kept++; expect(tilt, `${id} at ${mid} stays upright`).toBeGreaterThan(0.75); expect(c.speed * 3.6, 'slower').toBeLessThan(62); }
+  expect(n).toBeGreaterThan(5); expect(kept / n, 'share that stays on the road side').toBeGreaterThan(0.7);
+}, 60_000);

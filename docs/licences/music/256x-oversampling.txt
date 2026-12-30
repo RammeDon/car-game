@@ -1,0 +1,20 @@
+256x Oversampling by sdacfn
+
+Licence:       CC0 1.0, https://creativecommons.org/publicdomain/zero/1.0/
+Page:          https://freemusicarchive.org/music/sdacfn/single/256x-oversampling/
+File:          https://files.freemusicarchive.org/storage-freemusicarchive-org/tracks/BEe52oirkkuFMXm1dUo9RPUTbZjAccttxN2Txin4.mp3
+SHA-256:       021f6f9620badbae98cb810d9a1bdbc1904d69a6823999a9cd047007e3214b19
+Read on:       2026-12-23
+
+What the page says
+  "256x Oversampling by sdacfn is licensed under a (https://creativecommons.org/publicdomain/zero/1.0/) CC0 1.0 Universal License ."
+  Released: Nov 26, 2026
+  AI generated?: No
+  Description: Free lossless version: sdacfn.bandcamp.com License: CC0 / Public Domain — Free to use in any way without attribution.
+
+Copyright field inside the file: CC0 1.0 Universal
+
+Checked elsewhere on 2026-12-23
+  The artist page says "I don't use AI." The same artist publishes other tracks as CC0 on archive.org. The song is from November 2026, so it has no long history.
+
+Changes made for the game: re-encoded, volume adjusted, silence trimmed.

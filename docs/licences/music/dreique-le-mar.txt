@@ -1,0 +1,19 @@
+Dreique Le Mar by Grumplefunk
+
+Licence:       CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
+Page:          https://freemusicarchive.org/music/grumplefunk/single/dreique-le-mar/
+File:          https://files.freemusicarchive.org/storage-freemusicarchive-org/tracks/F5g8caudb64wiwHC1oyOtFxBjRPOrUng3BEsYg9H.mp3
+SHA-256:       4ac32cc61d2afdaf4c20c9178a0158c11c3a9cbd690f370b269859826f7ec396
+Read on:       2026-12-23
+
+What the page says
+  "Dreique Le Mar by Grumplefunk is licensed under a (https://creativecommons.org/licenses/by/4.0) Attribution 4.0 International License ."
+  Released: Dec 25, 2024
+  AI generated?: No
+
+Copyright field inside the file: none
+
+Checked elsewhere on 2026-12-23
+  The artist page says "I make music for fun. Use it for anything you like, I would be honored." Nothing about this artist was found outside the archive.
+
+Changes made for the game: re-encoded, volume adjusted, silence trimmed.

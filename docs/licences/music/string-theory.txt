@@ -1,0 +1,19 @@
+String Theory by Andre Jetson
+
+Licence:       CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
+Page:          https://freemusicarchive.org/music/Andre_Jetson/single/Andre_Jetson_-_String_Theory/
+File:          https://files.freemusicarchive.org/storage-freemusicarchive-org/music/none_given/Andre_Jetson/Andre_Jetson_-_Singles/Andre_Jetson_-_Andre_Jetson_-_String_Theory.mp3
+SHA-256:       0d19a7f45a95929ebd7054c4c19c385468dd30fcb832b8a583c68657ce718f2e
+Read on:       2026-12-23
+
+What the page says
+  "Andre Jetson - String Theory by Andre Jetson is licensed under a (https://creativecommons.org/licenses/by/4.0/) Attribution License ."
+  Released: Sep 06, 2018
+  AI generated?: No
+
+Copyright field inside the file: Attribution: http://creativecommons.org/licenses/by/4.0/
+
+Checked elsewhere on 2026-12-23
+  The artist wrote on his archive page on 20 July 2018: "Fell free to share, upload and use my music guys!" Two later songs (Realization, Redemption, 2020) are on Jamendo as CC BY-NC-ND; this one was not found there. No label release of it was found.
+
+Changes made for the game: re-encoded, volume adjusted, silence trimmed.

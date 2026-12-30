@@ -1,0 +1,21 @@
+Runnin' by JMHBM
+
+Licence:       CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
+Page:          https://freemusicarchive.org/music/beat-mekanik/single/runnin/
+File:          https://files.freemusicarchive.org/storage-freemusicarchive-org/tracks/cWTwHwm5F7QpIK6zT0cNyzumSJ5FU4aMufjPGF4P.mp3
+SHA-256:       3e541ee7a6b24fc1766e974c342d60a7d9d448b1768ce6e3dd046568d3bb0699
+Read on:       2026-12-23
+
+What the page says
+  "Runnin' by JMHBM is licensed under a (https://creativecommons.org/licenses/by/4.0) Attribution 4.0 International License ."
+  Released: May 31, 2024
+  AI generated?: No
+  Description: Intense Hip Hop Drill Type Beat. Enjoy! Cue Info: Composer/Producer: Johnathon M. Horner (Beat Mekanik) Song Title: Runnin' Album: NA Genre: Hip Hop/Drill Key: G Minor BPM: 145 Time Signature: 4/4 LUFS: -14 Length: 00:03:05 Type: Instrumental License: Creative Commons 4.0 International. Softwares: Cubase 13 Pro/FL Studio 21, Audacity, and Acon Digital Acoustica 7 Premium. Noteable Plugins: Infiltrator v2 by Devious Machines, Ozone 11 by iZotope, Native Plugins Bundle v6 by Solid State Logic (SSL) For more original Creative Commons music, check out my channel on Telegram here: t.me/ccmusic4free Like my work? Send me a tip: PayPal: paypal.me/beatmekanik CashApp: $TheDigiGod Bitcoin (BTC): 3PKrVYKa4kGBtDADLHK5VnhKt2GoyVZKW1 Thank you for your support :)
+
+Copyright field inside the file: none
+Comment inside the file: Instrumental Copyright © 2024, Johnathon M. Horner (Beat Mekanik) - All Rights Reserved.
+
+Checked elsewhere on 2026-12-23
+  The artist is Johnathon M. Horner, also called Beat Mekanik, by his own account a producer for over 25 years. Next to this song he names himself and the programs he made it with. Next to another one (One More) he wrote "I don't normally use samples. But when I do...magic", so nothing points to a sample here, but it is no promise either. One other song of his is marked as made with AI (Suno), this one is marked as not. The comment inside the file says "All Rights Reserved", the page and its description both give the Creative Commons licence. A web search shows his Bandcamp page (https://johnathonhorner.bandcamp.com), where he sells beats made to order, but not this song under other terms, on a label or in Content ID. Next to a few older songs he names a shop of his own (www.beatmekanik.com), which did not answer.
+
+Changes made for the game: re-encoded, volume adjusted, silence trimmed, quiet start shortened.

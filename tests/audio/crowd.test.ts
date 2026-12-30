@@ -1,0 +1,10 @@
+/** The spectators as they are heard: from the right side, louder when near, gone soon behind the car. */
+import { existsSync, readFileSync } from 'node:fs';
+import { expect, it } from 'vitest';
+import { type Ears, heard, voices } from '../../src/audio/crowd.ts';
+const E: Ears = { x: 0, z: 0, fx: 0, fz: 1, rx: -1, rz: 0 }, at = (x: number, z: number) => { const o = { gain: 0, pan: 0, tone: 0 }; heard(E, x, z, o); return o; };
+it('Z1 people are louder and brighter the nearer they are, and nothing is left of them 190 m away', () => { let g = 9, t = 1e9; for (const d of [4, 10, 25, 60, 120, 180]) { const o = at(0, d); expect(o.gain).toBeLessThan(g); expect(o.tone).toBeLessThanOrEqual(t); g = o.gain; t = o.tone; } expect(at(0, 4).gain).toBeGreaterThan(0.8); expect(at(0, 195).gain).toBe(0); });
+it('Z2 they come from where they stand', () => { expect(at(8, 4).pan).toBeLessThan(-0.6); expect(at(-8, 4).pan).toBeGreaterThan(0.6); expect(Math.abs(at(0, 12).pan)).toBeLessThan(0.05); expect(Math.abs(at(1, 0.5).pan)).toBeLessThan(0.4); });
+it('Z3 behind the car they fade faster and lose their treble', () => { for (const d of [10, 30, 60]) { const a = at(0, d), b = at(0, -d); expect(b.gain).toBeLessThan(a.gain * 0.75); expect(b.tone).toBeLessThan(a.tone * 0.75); } });
+it('Z4 more voices are louder, but never without end, and nobody chats while he cheers', () => { const v = { cheer: 0, claps: 0, murmur: 0 }, w = { cheer: 0, claps: 0, murmur: 0 }; voices(0, 0, 20, v); expect(v.cheer).toBe(0); expect(v.murmur).toBeGreaterThan(0.8); voices(6, 5, 20, w); expect(w.cheer).toBeGreaterThan(0.4); expect(w.murmur).toBeLessThan(v.murmur); voices(80, 80, 80, w); expect(w.cheer).toBe(1); expect(w.claps).toBe(1); });
+it('Z5 every clip on the list is there', () => { const D = 'public/assets/sound/crowd/', l = JSON.parse(readFileSync(D + 'list.json', 'utf8')) as Record<string, string[]>; expect(Object.keys(l).sort()).toEqual(['bell', 'cheer', 'claps', 'horn', 'murmur', 'whistle', 'yell']); for (const f of Object.values(l).flat()) expect(existsSync(D + f)).toBe(true); });

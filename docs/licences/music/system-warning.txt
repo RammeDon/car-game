@@ -1,0 +1,20 @@
+system warning by wekont
+
+Licence:       CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
+Page:          https://freemusicarchive.org/music/wekont/single/system-warning/
+File:          https://files.freemusicarchive.org/storage-freemusicarchive-org/tracks/wlMz3SDhVwUHVw3d8itQkJ8mDgn6jX5TgKMqQ66Y.mp3
+SHA-256:       9f239984c161eaaf8c37a7c6c56b7de407d70b51315bcf016b1ccbacf236cb7e
+Read on:       2026-12-24
+
+What the page says
+  "system warning by wekont is licensed under a (https://creativecommons.org/licenses/by/4.0) Attribution 4.0 International License ."
+  Released: Apr 27, 2025
+  AI generated?: No
+  Description: "System Warning" (Instrumental Synth-Pop/Techno ) A dark electronic pulse merging nostalgic synth waves with driving techno rhythms. Ideal for: - Cyberpunk media projects - Futuristic podcasts - Underground DJ sets - Sci-fi game soundtracks CC BY 4.0 - free use with attribution Tags: synth-pop, techno, instrumental, cyberpunk, electronic
+
+Copyright field inside the file: none
+
+Checked elsewhere on 2026-12-24
+  The artist himself writes "free use with attribution" and names games as a use. The artist page links to a page for supporters (Boosty). The song is marked as not made with AI. Nothing about this song was found outside the archive.
+
+Changes made for the game: re-encoded, volume adjusted, silence trimmed, quiet start shortened, end shortened.

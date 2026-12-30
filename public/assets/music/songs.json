@@ -1,0 +1,681 @@
+[
+ {
+  "id": "256x-oversampling",
+  "title": "256x Oversampling",
+  "artist": "sdacfn",
+  "licence": "CC0 1.0",
+  "licenceUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "pageUrl": "https://freemusicarchive.org/music/sdacfn/single/256x-oversampling/",
+  "files": [
+   {
+    "src": "256x-oversampling.webm",
+    "type": "audio/webm; codecs=\"opus\""
+   }
+  ],
+  "style": "techno",
+  "use": "home",
+  "uses": [
+   "home"
+  ],
+  "changes": "re-encoded, volume adjusted, silence trimmed",
+  "seconds": 243.32,
+  "bpm": 127.0,
+  "lufs": -14.0
+ },
+ {
+  "id": "blue",
+  "title": "Blue",
+  "artist": "Of Far Different Nature",
+  "licence": "CC BY 4.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by/4.0/",
+  "pageUrl": "https://archive.org/details/ofdn-escape",
+  "files": [
+   {
+    "src": "blue.webm",
+    "type": "audio/webm; codecs=\"opus\""
+   }
+  ],
+  "style": "techno",
+  "use": "home",
+  "uses": [
+   "home"
+  ],
+  "changes": "re-encoded, volume adjusted, silence trimmed, quiet start shortened",
+  "seconds": 173.9,
+  "bpm": 128.0,
+  "lufs": -14.0
+ },
+ {
+  "id": "string-theory",
+  "title": "String Theory",
+  "artist": "Andre Jetson",
+  "licence": "CC BY 4.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by/4.0/",
+  "pageUrl": "https://freemusicarchive.org/music/Andre_Jetson/single/Andre_Jetson_-_String_Theory/",
+  "files": [
+   {
+    "src": "string-theory.webm",
+    "type": "audio/webm; codecs=\"opus\""
+   }
+  ],
+  "style": "techno",
+  "use": "home",
+  "uses": [
+   "home",
+   "finish"
+  ],
+  "drop": 84.4,
+  "changes": "re-encoded, volume adjusted, silence trimmed",
+  "seconds": 256.22,
+  "bpm": 125.0,
+  "lufs": -14.0
+ },
+ {
+  "id": "club-diver",
+  "title": "Club Diver",
+  "artist": "Kevin MacLeod",
+  "licence": "CC BY 4.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by/4.0/",
+  "pageUrl": "https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1200020",
+  "files": [
+   {
+    "src": "club-diver.webm",
+    "type": "audio/webm; codecs=\"opus\""
+   }
+  ],
+  "style": "techno",
+  "use": "home",
+  "uses": [
+   "home"
+  ],
+  "changes": "re-encoded, volume adjusted, silence trimmed, quiet start shortened, end shortened",
+  "seconds": 138.72,
+  "bpm": 140.0,
+  "lufs": -14.0
+ },
+ {
+  "id": "drown-in-noise",
+  "title": "Drown in noise",
+  "artist": "Dancefloor is Lava",
+  "licence": "CC0 1.0",
+  "licenceUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "pageUrl": "https://freemusicarchive.org/music/Dancefloor_is_Lava/La_Boum_2020/Dancefloor_is_Lava_-_La_Boum_2020_-_04_Drown_in_noise/",
+  "files": [
+   {
+    "src": "drown-in-noise.webm",
+    "type": "audio/webm; codecs=\"opus\""
+   }
+  ],
+  "style": "techno",
+  "use": "home",
+  "uses": [
+   "home",
+   "finish"
+  ],
+  "drop": 82.19,
+  "changes": "re-encoded, volume adjusted, silence trimmed",
+  "seconds": 184.48,
+  "bpm": 140.0,
+  "lufs": -14.0
+ },
+ {
+  "id": "system-warning",
+  "title": "system warning",
+  "artist": "wekont",
+  "licence": "CC BY 4.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by/4.0/",
+  "pageUrl": "https://freemusicarchive.org/music/wekont/single/system-warning/",
+  "files": [
+   {
+    "src": "system-warning.webm",
+    "type": "audio/webm; codecs=\"opus\""
+   }
+  ],
+  "style": "techno",
+  "use": "home",
+  "uses": [
+   "home"
+  ],
+  "changes": "re-encoded, volume adjusted, silence trimmed, quiet start shortened, end shortened",
+  "seconds": 148.21,
+  "bpm": 140.0,
+  "lufs": -14.0
+ },
+ {
+  "id": "irukandji",
+  "title": "Irukandji",
+  "artist": "Woopekken on Babbochjas",
+  "licence": "CC BY 3.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by/3.0/",
+  "pageUrl": "https://archive.org/details/onmp180",
+  "files": [
+   {
+    "src": "irukandji.webm",
+    "type": "audio/webm; codecs=\"opus\""
+   }
+  ],
+  "style": "techno",
+  "use": "home",
+  "uses": [
+   "home"
+  ],
+  "changes": "re-encoded, volume adjusted, silence trimmed, quiet start shortened, a middle part cut out",
+  "seconds": 206.67,
+  "bpm": 130.1,
+  "lufs": -14.0
+ },
+ {
+  "id": "storm-chase",
+  "title": "Storm Chase",
+  "artist": "Grumplefunk",
+  "licence": "CC BY 4.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by/4.0/",
+  "pageUrl": "https://freemusicarchive.org/music/grumplefunk/single/storm-chase/",
+  "files": [
+   {
+    "src": "storm-chase.webm",
+    "type": "audio/webm; codecs=\"opus\""
+   }
+  ],
+  "style": "techno",
+  "use": "drive",
+  "uses": [
+   "drive"
+  ],
+  "changes": "re-encoded, volume adjusted, silence trimmed",
+  "seconds": 282.66,
+  "bpm": 164.0,
+  "lufs": -14.0
+ },
+ {
+  "id": "dreique-le-mar",
+  "title": "Dreique Le Mar",
+  "artist": "Grumplefunk",
+  "licence": "CC BY 4.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by/4.0/",
+  "pageUrl": "https://freemusicarchive.org/music/grumplefunk/single/dreique-le-mar/",
+  "files": [
+   {
+    "src": "dreique-le-mar.webm",
+    "type": "audio/webm; codecs=\"opus\""
+   }
+  ],
+  "style": "techno",
+  "use": "drive",
+  "uses": [
+   "drive",
+   "finish"
+  ],
+  "drop": 12.91,
+  "changes": "re-encoded, volume adjusted, silence trimmed",
+  "seconds": 245.86,
+  "bpm": 148.0,
+  "lufs": -14.0
+ },
+ {
+  "id": "pressurized",
+  "title": "Pressurized",
+  "artist": "Grumplefunk",
+  "licence": "CC BY 4.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by/4.0/",
+  "pageUrl": "https://freemusicarchive.org/music/grumplefunk/single/pressurized/",
+  "files": [
+   {
+    "src": "pressurized.webm",
+    "type": "audio/webm; codecs=\"opus\""
+   }
+  ],
+  "style": "techno",
+  "use": "drive",
+  "uses": [
+   "drive"
+  ],
+  "changes": "re-encoded, volume adjusted, silence trimmed",
+  "seconds": 304.64,
+  "bpm": 164.0,
+  "lufs": -14.0
+ },
+ {
+  "id": "cyborg-ninja",
+  "title": "Cyborg Ninja",
+  "artist": "Kevin MacLeod",
+  "licence": "CC BY 4.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by/4.0/",
+  "pageUrl": "https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1600008",
+  "files": [
+   {
+    "src": "cyborg-ninja.webm",
+    "type": "audio/webm; codecs=\"opus\""
+   }
+  ],
+  "style": "techno",
+  "use": "drive",
+  "uses": [
+   "drive"
+  ],
+  "changes": "re-encoded, volume adjusted, silence trimmed",
+  "seconds": 180.06,
+  "bpm": 160.0,
+  "lufs": -14.0
+ },
+ {
+  "id": "blown-away",
+  "title": "Blown Away",
+  "artist": "Kevin MacLeod",
+  "licence": "CC BY 4.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by/4.0/",
+  "pageUrl": "https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1200100",
+  "files": [
+   {
+    "src": "blown-away.webm",
+    "type": "audio/webm; codecs=\"opus\""
+   }
+  ],
+  "style": "techno",
+  "use": "drive",
+  "uses": [
+   "drive"
+  ],
+  "changes": "re-encoded, volume adjusted, silence trimmed, end shortened",
+  "seconds": 214.04,
+  "bpm": 170.0,
+  "lufs": -14.0
+ },
+ {
+  "id": "kitty-flip",
+  "title": "Kitty Flip",
+  "artist": "Grumplefunk",
+  "licence": "CC BY 4.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by/4.0/",
+  "pageUrl": "https://freemusicarchive.org/music/grumplefunk/single/kitty-flip/",
+  "files": [
+   {
+    "src": "kitty-flip.webm",
+    "type": "audio/webm; codecs=\"opus\""
+   }
+  ],
+  "style": "techno",
+  "use": "drive",
+  "uses": [
+   "drive"
+  ],
+  "changes": "re-encoded, volume adjusted, silence trimmed, a middle part cut out",
+  "seconds": 190.54,
+  "bpm": 175.0,
+  "lufs": -14.0
+ },
+ {
+  "id": "branky-beat",
+  "title": "Branky Beat",
+  "artist": "Grumplefunk",
+  "licence": "CC BY 4.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by/4.0/",
+  "pageUrl": "https://freemusicarchive.org/music/grumplefunk/single/branky-beat/",
+  "files": [
+   {
+    "src": "branky-beat.webm",
+    "type": "audio/webm; codecs=\"opus\""
+   }
+  ],
+  "style": "techno",
+  "use": "drive",
+  "uses": [
+   "drive"
+  ],
+  "changes": "re-encoded, volume adjusted, silence trimmed, quiet start shortened, end shortened",
+  "seconds": 201.18,
+  "bpm": 144.0,
+  "lufs": -14.0
+ },
+ {
+  "id": "tinnitus-dance",
+  "title": "Tinnitus Dance",
+  "artist": "Dancefloor is Lava",
+  "licence": "CC0 1.0",
+  "licenceUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "pageUrl": "https://freemusicarchive.org/music/Dancefloor_is_Lava/La_Boum_2020/Dancefloor_is_Lava_-_La_Boum_2020_-_03_Tinnitus_Dance/",
+  "files": [
+   {
+    "src": "tinnitus-dance.webm",
+    "type": "audio/webm; codecs=\"opus\""
+   }
+  ],
+  "style": "techno",
+  "use": "drive",
+  "uses": [
+   "drive"
+  ],
+  "changes": "re-encoded, volume adjusted, silence trimmed, a middle part cut out",
+  "seconds": 206.5,
+  "bpm": 160.0,
+  "lufs": -14.0
+ },
+ {
+  "id": "heat-grind",
+  "title": "Heat Grind",
+  "artist": "TeknoAXE",
+  "licence": "CC BY 4.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by/4.0/",
+  "pageUrl": "https://teknoaxe.com/Link_Code_3.php?q=1743",
+  "files": [
+   {
+    "src": "heat-grind.webm",
+    "type": "audio/webm; codecs=\"opus\""
+   }
+  ],
+  "style": "techno",
+  "use": "drive",
+  "uses": [
+   "drive",
+   "finish"
+  ],
+  "drop": 64.01,
+  "changes": "re-encoded, volume adjusted, silence trimmed, quiet start shortened, end shortened",
+  "seconds": 173.15,
+  "bpm": 180.0,
+  "lufs": -14.0
+ },
+ {
+  "id": "xteq-nasrex",
+  "title": "Xteq Nasrex",
+  "artist": "Sentna",
+  "licence": "CC BY 3.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by/3.0/",
+  "pageUrl": "https://archive.org/details/PSTRO2",
+  "files": [
+   {
+    "src": "xteq-nasrex.webm",
+    "type": "audio/webm; codecs=\"opus\""
+   }
+  ],
+  "style": "techno",
+  "use": "drive",
+  "uses": [
+   "drive"
+  ],
+  "changes": "re-encoded, volume adjusted, silence trimmed, quiet start shortened, a middle part cut out, end shortened",
+  "seconds": 174.69,
+  "bpm": 143.5,
+  "lufs": -14.0
+ },
+ {
+  "id": "triple-10",
+  "title": "Triple 10 (Mr.Devo!'s hit it hard mix)",
+  "artist": "Ekim",
+  "licence": "CC BY 3.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by/3.0/",
+  "pageUrl": "https://archive.org/details/onmp201",
+  "files": [
+   {
+    "src": "triple-10.webm",
+    "type": "audio/webm; codecs=\"opus\""
+   }
+  ],
+  "style": "techno",
+  "use": "drive",
+  "uses": [
+   "drive"
+  ],
+  "changes": "re-encoded, volume adjusted, silence trimmed, a middle part cut out, end shortened",
+  "seconds": 214.15,
+  "bpm": 140.0,
+  "lufs": -14.0
+ },
+ {
+  "id": "night-city",
+  "title": "Night City",
+  "artist": "JMHBM",
+  "licence": "CC BY 4.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by/4.0/",
+  "pageUrl": "https://freemusicarchive.org/music/beat-mekanik/single/night-city/",
+  "files": [
+   {
+    "src": "night-city.webm",
+    "type": "audio/webm; codecs=\"opus\""
+   }
+  ],
+  "style": "hiphop",
+  "use": "home",
+  "uses": [
+   "home"
+  ],
+  "changes": "re-encoded, volume adjusted, silence trimmed, quiet start shortened",
+  "seconds": 158.91,
+  "bpm": 90.0,
+  "lufs": -15.0
+ },
+ {
+  "id": "heavyweights",
+  "title": "Heavyweights",
+  "artist": "JMHBM",
+  "licence": "CC BY 4.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by/4.0/",
+  "pageUrl": "https://freemusicarchive.org/music/beat-mekanik/single/heavyweights/",
+  "files": [
+   {
+    "src": "heavyweights.webm",
+    "type": "audio/webm; codecs=\"opus\""
+   }
+  ],
+  "style": "hiphop",
+  "use": "home",
+  "uses": [
+   "home"
+  ],
+  "changes": "re-encoded, volume adjusted, silence trimmed",
+  "seconds": 198.7,
+  "bpm": 91.0,
+  "lufs": -14.0
+ },
+ {
+  "id": "unrighteous",
+  "title": "Unrighteous",
+  "artist": "JMHBM",
+  "licence": "CC BY 4.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by/4.0/",
+  "pageUrl": "https://freemusicarchive.org/music/beat-mekanik/single/unrighteous/",
+  "files": [
+   {
+    "src": "unrighteous.webm",
+    "type": "audio/webm; codecs=\"opus\""
+   }
+  ],
+  "style": "hiphop",
+  "use": "home",
+  "uses": [
+   "home",
+   "finish"
+  ],
+  "drop": 53.57,
+  "changes": "re-encoded, volume adjusted, silence trimmed",
+  "seconds": 148.56,
+  "bpm": 85.0,
+  "lufs": -14.0
+ },
+ {
+  "id": "broken-hustle",
+  "title": "Broken Hustle",
+  "artist": "HoliznaCC0",
+  "licence": "CC0 1.0",
+  "licenceUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "pageUrl": "https://freemusicarchive.org/music/holiznacc0/all-the-years-ive-haunted-part-3/broken-hustle/",
+  "files": [
+   {
+    "src": "broken-hustle.webm",
+    "type": "audio/webm; codecs=\"opus\""
+   }
+  ],
+  "style": "hiphop",
+  "use": "home",
+  "uses": [
+   "home"
+  ],
+  "changes": "re-encoded, volume adjusted, silence trimmed, quiet start shortened",
+  "seconds": 267.96,
+  "bpm": 84.0,
+  "lufs": -14.0
+ },
+ {
+  "id": "rogue",
+  "title": "Rogue",
+  "artist": "JMHBM",
+  "licence": "CC BY 4.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by/4.0/",
+  "pageUrl": "https://freemusicarchive.org/music/beat-mekanik/single/rogue-2/",
+  "files": [
+   {
+    "src": "rogue.webm",
+    "type": "audio/webm; codecs=\"opus\""
+   }
+  ],
+  "style": "hiphop",
+  "use": "drive",
+  "uses": [
+   "drive"
+  ],
+  "changes": "re-encoded, volume adjusted, silence trimmed",
+  "seconds": 161.46,
+  "bpm": 150.0,
+  "lufs": -14.0
+ },
+ {
+  "id": "runnin",
+  "title": "Runnin'",
+  "artist": "JMHBM",
+  "licence": "CC BY 4.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by/4.0/",
+  "pageUrl": "https://freemusicarchive.org/music/beat-mekanik/single/runnin/",
+  "files": [
+   {
+    "src": "runnin.webm",
+    "type": "audio/webm; codecs=\"opus\""
+   }
+  ],
+  "style": "hiphop",
+  "use": "drive",
+  "uses": [
+   "drive"
+  ],
+  "changes": "re-encoded, volume adjusted, silence trimmed, quiet start shortened",
+  "seconds": 175.08,
+  "bpm": 145.0,
+  "lufs": -15.2
+ },
+ {
+  "id": "dope",
+  "title": "Dope",
+  "artist": "JMHBM",
+  "licence": "CC BY 4.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by/4.0/",
+  "pageUrl": "https://freemusicarchive.org/music/beat-mekanik/single/dope/",
+  "files": [
+   {
+    "src": "dope.webm",
+    "type": "audio/webm; codecs=\"opus\""
+   }
+  ],
+  "style": "hiphop",
+  "use": "drive",
+  "uses": [
+   "drive"
+  ],
+  "changes": "re-encoded, volume adjusted, silence trimmed",
+  "seconds": 216.84,
+  "bpm": 140.0,
+  "lufs": -15.0
+ },
+ {
+  "id": "slick-bypass",
+  "title": "Slick Bypass",
+  "artist": "ROZKOL",
+  "licence": "CC BY 4.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by/4.0/",
+  "pageUrl": "https://freemusicarchive.org/music/ROZKOL/demos-oneiron/slick-bypass/",
+  "files": [
+   {
+    "src": "slick-bypass.webm",
+    "type": "audio/webm; codecs=\"opus\""
+   }
+  ],
+  "style": "hiphop",
+  "use": "drive",
+  "uses": [
+   "drive"
+  ],
+  "changes": "re-encoded, volume adjusted, silence trimmed",
+  "seconds": 210.62,
+  "bpm": 154.0,
+  "lufs": -14.0
+ },
+ {
+  "id": "wolf",
+  "title": "WOLF",
+  "artist": "HoliznaCC0",
+  "licence": "CC0 1.0",
+  "licenceUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "pageUrl": "https://freemusicarchive.org/music/holiznacc0/after-dark/wolf-1/",
+  "files": [
+   {
+    "src": "wolf.webm",
+    "type": "audio/webm; codecs=\"opus\""
+   }
+  ],
+  "style": "hiphop",
+  "use": "drive",
+  "uses": [
+   "drive"
+  ],
+  "changes": "re-encoded, volume adjusted, silence trimmed, quiet start shortened",
+  "seconds": 166.28,
+  "bpm": 150.0,
+  "lufs": -14.1
+ },
+ {
+  "id": "invincible",
+  "title": "Invincible",
+  "artist": "JMHBM",
+  "licence": "CC BY 4.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by/4.0/",
+  "pageUrl": "https://freemusicarchive.org/music/beat-mekanik/single/invincible-1/",
+  "files": [
+   {
+    "src": "invincible.webm",
+    "type": "audio/webm; codecs=\"opus\""
+   }
+  ],
+  "style": "hiphop",
+  "use": "drive",
+  "uses": [
+   "finish"
+  ],
+  "drop": 52.86,
+  "changes": "re-encoded, volume adjusted, silence trimmed",
+  "seconds": 155.44,
+  "bpm": 140.0,
+  "lufs": -14.0
+ },
+ {
+  "id": "all-star",
+  "title": "All-Star",
+  "artist": "JMHBM",
+  "licence": "CC BY 4.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by/4.0/",
+  "pageUrl": "https://freemusicarchive.org/music/beat-mekanik/single/all-star/",
+  "files": [
+   {
+    "src": "all-star.webm",
+    "type": "audio/webm; codecs=\"opus\""
+   }
+  ],
+  "style": "hiphop",
+  "use": "drive",
+  "uses": [
+   "finish"
+  ],
+  "drop": 47.92,
+  "changes": "re-encoded, volume adjusted, silence trimmed",
+  "seconds": 150.76,
+  "bpm": 120.0,
+  "lufs": -14.0
+ }
+]
